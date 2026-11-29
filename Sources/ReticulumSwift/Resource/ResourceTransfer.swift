@@ -511,6 +511,8 @@ public final class ResourceTransfer {
   private(set) var timeout: TimeInterval = 0
   private(set) var timeoutFactor: Double = Link.trafficTimeoutFactor
   private(set) var partTimeoutFactor: Double = partTimeoutFactorInitial
+  /// The transfer's own round-trip time.
+  ///
   /// Sender: time from advertisement to first request (`Resource.py:1011-1013`).
   /// Receiver: the link's RTT, then smoothed per round (`Resource.py:856-863`).
   private(set) var rtt: TimeInterval?
@@ -557,8 +559,10 @@ public final class ResourceTransfer {
     t?.cancel()
   }
 
-  /// `update_eifr` (`Resource.py:566-575`). Caller MUST hold `stateLock`; `linkRtt` and
-  /// `establishmentCost` are read from the link before taking it.
+  /// Updates the expected in-flight rate, Python `update_eifr` (`Resource.py:566-575`).
+  ///
+  /// Caller MUST hold `stateLock`; `linkRtt` and `establishmentCost` are read from the link
+  /// before taking it.
   private func updateEifrLocked(linkRtt: TimeInterval, establishmentCost: Int) {
     let rtt = self.rtt ?? linkRtt
     if reqDataRttRate != 0 {
@@ -568,7 +572,8 @@ public final class ResourceTransfer {
     } else {
       // shortcut: a responder-side Link records no establishment cost (Python counts the
       // request and proof bytes, `Link.py:215`, `:460`); until it does, use the initiator's.
-      let cost = establishmentCost > 0 ? establishmentCost : ResourceTransfer.initiatorEstablishmentCost
+      let cost =
+        establishmentCost > 0 ? establishmentCost : ResourceTransfer.initiatorEstablishmentCost
       eifr = Double(cost * 8) / max(rtt, 0.0001)
     }
   }
@@ -585,8 +590,10 @@ public final class ResourceTransfer {
     case cancel(String)
   }
 
-  /// One pass of Python's watchdog loop (`Resource.py:584-687`): computes the state's
-  /// deadline, acts when it has passed, and returns `sleep_time`, negative when it acted.
+  /// Runs one pass of Python's watchdog loop (`Resource.py:584-687`).
+  ///
+  /// Computes the state's deadline, acts when it has passed, and returns `sleep_time`,
+  /// negative when it acted.
   /// Nil once the transfer is past the states the watchdog covers.
   @discardableResult
   func watchdogStep() -> TimeInterval? {
@@ -1600,8 +1607,10 @@ public final class ResourceTransfer {
     unsafeAdvertisement?.randomHash ?? Data()
   }
 
-  /// Counts a round above `RATE_FAST`, opening the window to `WINDOW_MAX_FAST` at
-  /// `FAST_RATE_THRESHOLD` (`Resource.py:871-875`, `:930-934`). Caller MUST hold `stateLock`.
+  /// Counts a round above `RATE_FAST`.
+  ///
+  /// At `FAST_RATE_THRESHOLD` rounds the window opens to `WINDOW_MAX_FAST`
+  /// (`Resource.py:871-875`, `:930-934`). Caller MUST hold `stateLock`.
   private func noteFastRoundLocked(_ rate: Double) {
     guard rate > ResourceTransfer.rateFast, fastRateRounds < ResourceTransfer.fastRateThreshold
     else { return }

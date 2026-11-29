@@ -124,6 +124,8 @@ final class ResourceWatchdogTests: XCTestCase {
 
   // MARK: - TRANSFERRING, receiver
 
+  /// A receiver retries at the part timeout and shrinks its window.
+  ///
   /// Before any part arrives `req_resp_rtt_rate` is 0, so the wait is
   /// `last_activity + PART_TIMEOUT_FACTOR * (3*sdu)/eifr + RETRY_GRACE_TIME + extra_wait`
   /// with `eifr = establishment_cost*8 / link.rtt` (`Resource.py:566-575`, `:612-623`).
@@ -190,6 +192,8 @@ final class ResourceWatchdogTests: XCTestCase {
     sender.cancel()
   }
 
+  /// A fast link raises the window ceiling to `WINDOW_MAX_FAST`.
+  ///
   /// The first part sets the receiver's `rtt` to the link's and drops
   /// `part_timeout_factor` to `PART_TIMEOUT_FACTOR_AFTER_RTT` (`Resource.py:854-861`).
   /// On a fast link `fast_rate_rounds` reaches `FAST_RATE_THRESHOLD` and `window_max` rises
@@ -248,7 +252,9 @@ final class ResourceWatchdogTests: XCTestCase {
 
   // MARK: - TRANSFERRING, sender
 
-  /// A sender never requests parts. It cancels after
+  /// A sender never requests parts.
+  ///
+  /// It cancels after
   /// `rtt*timeout_factor*max_retries + SENDER_GRACE_TIME + sum((r+1)*PER_RETRY_DELAY)`
   /// without a request (`Resource.py:646-653`), its `rtt` taken from the first request
   /// (`:1011-1013`).
