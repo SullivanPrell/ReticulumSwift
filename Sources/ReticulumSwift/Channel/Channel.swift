@@ -665,8 +665,14 @@ public final class Channel {
   }
 
   private func getPacketTimeout(tries: Int) -> TimeInterval {
+    Channel.packetTimeout(tries: tries, rtt: outlet.rtt, ringCount: txRing.count)
+  }
+
+  /// `Channel._get_packet_timeout_time` (`RNS/Channel.py:456`).
+  static func packetTimeout(tries: Int, rtt: TimeInterval, ringCount: Int) -> TimeInterval {
+    // Python has no clamp; every caller increments `tries` first, so this never changes a value.
     let t = max(tries, 1)
-    return pow(1.5, Double(t - 1)) * max(outlet.rtt * 2.5, 0.025) * Double(txRing.count + 1)
+    return pow(1.5, Double(t - 1)) * max(rtt * 2.5, 0.025) * (Double(ringCount) + 1.5)
   }
 
   private func updatePacketTimeouts() {
