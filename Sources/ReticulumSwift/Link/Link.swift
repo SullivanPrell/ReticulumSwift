@@ -825,6 +825,12 @@ public final class Link {
     expectedRate = Double(dataSize * 8) / elapsed
   }
 
+  /// A receiving resource publishes its expected in-flight rate on every update
+  /// (`self.link.expected_rate = self.eifr`, `Resource.py:575`).
+  func updateExpectedRate(_ rate: Double) {
+    expectedRate = rate
+  }
+
   func registerOutgoingResource(_ rt: ResourceTransfer) {
     stateLock.lock()
     outgoingResources.append(rt)
@@ -2037,7 +2043,7 @@ public final class Link {
     // RESOURCE data parts—pre-encrypted by the resource layer; pass raw.
     if packet.context == .resource {
       let data = packet.data
-      for rt in snapshotIncomingResources() { rt.receivePart(data) }
+      for rt in snapshotIncomingResources() { rt.receivePart(data, rawSize: packet.rawByteCount) }
       return
     }
 

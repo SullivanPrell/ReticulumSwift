@@ -71,14 +71,32 @@ public final class ResourceTransfer {
   /// `HASHMAP_IS_EMPTY`: the advertisement carried no hashmap (`Resource.py:142`).
   static let hashmapIsEmpty: UInt8 = 0xFE
   static let windowInitial: Int = 4  // WINDOW
-  static let windowMin: Int = 2  // WINDOW_MIN
-  static let windowMax: Int = 10  // WINDOW_MAX_SLOW
-  /// Fast-window cap.
+  static let windowMinimum: Int = 2  // WINDOW_MIN
+  static let windowMaxSlow: Int = 10  // WINDOW_MAX_SLOW
+  static let windowMaxVerySlow: Int = 4  // WINDOW_MAX_VERY_SLOW
+  /// Fast-window cap, which also sizes the collision-guard search window and rewinds the
+  /// sender's search height after a hashmap update.
   ///
-  /// Used only to size the collision-guard search window and to
-  /// rewind the sender's search height after a hashmap update.
   /// Mirrors Python `Resource.WINDOW_MAX = WINDOW_MAX_FAST = 75`.
   static let windowMaxFast: Int = 75
+  static let windowFlexibility: Int = 4  // WINDOW_FLEXIBILITY
+  /// `FAST_RATE_THRESHOLD = WINDOW_MAX_SLOW - WINDOW - 2` (`Resource.py:79`).
+  static let fastRateThreshold: Int = windowMaxSlow - windowInitial - 2
+  static let verySlowRateThreshold: Int = 2  // VERY_SLOW_RATE_THRESHOLD
+  /// Bytes per second (`Resource.py:89`, `:95`).
+  static let rateFast: Double = (50 * 1000) / 8
+  static let rateVerySlow: Double = (2 * 1000) / 8
+
+  // Watchdog timing (`Resource.py:127-138`).
+  static let partTimeoutFactorInitial: Double = 4  // PART_TIMEOUT_FACTOR
+  static let partTimeoutFactorAfterRtt: Double = 2
+  static let proofTimeoutFactor: Double = 3
+  static let senderGraceTimeDefault: TimeInterval = 10  // SENDER_GRACE_TIME
+  static let processingGrace: TimeInterval = 1
+  static let retryGraceTime: TimeInterval = 0.25
+  static let perRetryDelay: TimeInterval = 0.5
+  static let hmuWaitFactor: Double = 3.5
+  static let watchdogMaxSleep: TimeInterval = 1
   /// Maximum efficient segment size (~1 MB).
   ///
   /// Mirrors Python Resource.MAX_EFFICIENT_SIZE.
@@ -449,11 +467,29 @@ public final class ResourceTransfer {
   private var parts: [Data?] = []
   private var hashmap: [Data?] = []
   private var consecutiveCompletedHeight: Int = -1
-  private var window: Int = windowInitial
+  private(set) var window: Int = windowInitial
+  private(set) var windowMax: Int = windowMaxSlow
+  private(set) var windowMin: Int = windowMinimum
   private var outstandingParts: Int = 0
   private var waitingForHMU: Bool = false
   private var receivedCount: Int = 0
   private var totalParts: Int = 0
+  /// The receiver's part size, Python `self.sdu` (`Resource.py:345`).
+  private var sdu: Int = 0
+
+  // Rate measurement (`Resource.py:356-366`).
+  private var reqSent: Date?
+  private var reqSentBytes: Int = 0
+  private var reqResp: Date?
+  private var rttRxdBytes: Int = 0
+  private var rttRxdBytesAtPartReq: Int = 0
+  private(set) var reqRespRttRate: Double = 0
+  private(set) var reqDataRttRate: Double = 0
+  /// Expected in-flight rate, bits per second (`update_eifr`, `Resource.py:566-575`).
+  private(set) var eifr: Double?
+  private var previousEifr: Double?
+  private(set) var fastRateRounds: Int = 0
+  private(set) var verySlowRateRounds: Int = 0
 
   // MARK: - Watchdog
 
@@ -461,13 +497,25 @@ public final class ResourceTransfer {
   public var maxRetries: Int = 16
   /// Maximum ADV retransmissions (sender: awaiting first REQ).
   public var maxAdvRetries: Int = 4
-  /// Timeout per retry round (seconds).
-  ///
-  /// Not RTT-adapted—matches Python SENDER_GRACE_TIME.
-  public var retryTimeout: TimeInterval = 30.0
+  /// Slack a sender allows on top of its RTT-scaled waits, Python `sender_grace_time`
+  /// (`Resource.py:353`).
+  public var senderGraceTime: TimeInterval = senderGraceTimeDefault
 
-  private var retriesLeft: Int = 16
-  private var lastActivity: Date = Date()
+  /// The time source for every timestamp the transfer and its watchdog compare.
+  var clock: () -> Date = Date.init
+
+  private(set) var retriesLeft: Int = 16
+  private(set) var lastActivity: Date = Date()
+  /// The sender's wait for a first request, `link.rtt * traffic_timeout_factor`
+  /// (`Resource.py:386-387`).
+  private(set) var timeout: TimeInterval = 0
+  private(set) var timeoutFactor: Double = Link.trafficTimeoutFactor
+  private(set) var partTimeoutFactor: Double = partTimeoutFactorInitial
+  /// Sender: time from advertisement to first request (`Resource.py:1011-1013`).
+  /// Receiver: the link's RTT, then smoothed per round (`Resource.py:856-863`).
+  private(set) var rtt: TimeInterval?
+  private var advSent: Date = Date()
+  private var lastPartSent: Date = Date()
   private var watchdogTimer: DispatchSourceTimer?
   private static let watchdogQueue = DispatchQueue(label: "ResourceTransfer.watchdog")
 
@@ -480,18 +528,28 @@ public final class ResourceTransfer {
 
   // MARK: - Watchdog
 
+  /// Runs `watchdogStep()` and sleeps what it returns, capped at `WATCHDOG_MAX_SLEEP`, as
+  /// Python's watchdog thread loops (`Resource.py:581-687`).
   private func startWatchdog() {
     stopWatchdog()
     let t = DispatchSource.makeTimerSource(queue: ResourceTransfer.watchdogQueue)
-    t.schedule(deadline: .now() + retryTimeout, repeating: retryTimeout)
-    t.setEventHandler { [weak self] in self?.watchdogTick() }
+    t.setEventHandler { [weak self, weak t] in
+      guard let self, let t else { return }
+      guard let sleep = self.watchdogStep() else {
+        self.stopWatchdog()
+        return
+      }
+      // Python sleeps 0.001 after acting so the next pass reads the new deadlines.
+      t.schedule(deadline: .now() + min(max(sleep, 0.001), ResourceTransfer.watchdogMaxSleep))
+    }
+    t.schedule(deadline: .now() + 0.001)
     stateLock.lock()
     watchdogTimer = t
     stateLock.unlock()
     t.resume()
   }
 
-  private func stopWatchdog() {
+  func stopWatchdog() {
     stateLock.lock()
     let t = watchdogTimer
     watchdogTimer = nil
@@ -499,53 +557,165 @@ public final class ResourceTransfer {
     t?.cancel()
   }
 
-  private func watchdogTick() {
-    stateLock.lock()
-    if unsafeStatus.isTerminal {
-      stateLock.unlock()
-      stopWatchdog()
-      return
-    }
-    let sinceActivity = Date().timeIntervalSince(lastActivity)
-    guard sinceActivity >= retryTimeout else {
-      stateLock.unlock()
-      return
-    }
-
-    if retriesLeft > 0 {
-      retriesLeft -= 1
-      lastActivity = Date()
-      let snapStatus = unsafeStatus
-      let adv = unsafeAdvertisement
-      let expectedProofData = unsafeResourceHash + expectedProof
-      stateLock.unlock()
-
-      // ACT OUTSIDE LOCK—every branch below calls into Link.
-      switch snapStatus {
-      case .advertised:
-        // No REQ received—retransmit ADV.
-        if let adv { try? link.send(adv.pack(mdu: link.mdu), context: .resourceAdvertisement) }
-      case .transferring:
-        // Receiver: outstanding parts not received—resend REQ.
-        sendRequest()
-      case .awaitingProof:
-        // All parts sent but no proof: ask the receiver's packet cache for the proof packet
-        // it should have sent (`Resource.py:663-669`).
-        guard let linkID = link.linkID,
-          let hashable = try? Packet(
-            destinationType: .link, packetType: .proof, destinationHash: linkID,
-            context: .resourceProof, data: expectedProofData
-          ).hashablePart()
-        else { break }
-        link.transport?.cacheRequest(packetHash: Hashes.fullHash(hashable), link: link)
-      default:
-        break
-      }
+  /// `update_eifr` (`Resource.py:566-575`). Caller MUST hold `stateLock`; `linkRtt` and
+  /// `establishmentCost` are read from the link before taking it.
+  private func updateEifrLocked(linkRtt: TimeInterval, establishmentCost: Int) {
+    let rtt = self.rtt ?? linkRtt
+    if reqDataRttRate != 0 {
+      eifr = reqDataRttRate * 8
+    } else if let previousEifr {
+      eifr = previousEifr
     } else {
-      stateLock.unlock()
-      fail("watchdog timeout")
+      // shortcut: a responder-side Link records no establishment cost (Python counts the
+      // request and proof bytes, `Link.py:215`, `:460`); until it does, use the initiator's.
+      let cost = establishmentCost > 0 ? establishmentCost : ResourceTransfer.initiatorEstablishmentCost
+      eifr = Double(cost * 8) / max(rtt, 0.0001)
     }
   }
+
+  /// What `Link` records as `establishment_cost` on the initiator side.
+  private static let initiatorEstablishmentCost =
+    Constants.keySize * 2 + Constants.keySize + Constants.halfKeySize + Constants.keySize
+
+  private enum WatchdogAction {
+    case none
+    case resendAdvertisement(ResourceAdvertisement?)
+    case requestNext
+    case cacheRequest(Data)
+    case cancel(String)
+  }
+
+  /// One pass of Python's watchdog loop (`Resource.py:584-687`): computes the state's
+  /// deadline, acts when it has passed, and returns `sleep_time`, negative when it acted.
+  /// Nil once the transfer is past the states the watchdog covers.
+  @discardableResult
+  func watchdogStep() -> TimeInterval? {
+    let now = clock()
+    let linkRtt = link.rtt ?? 0
+    let establishmentCost = link.establishmentCost
+    var action = WatchdogAction.none
+    var publishEifr: Double?
+
+    stateLock.lock()
+    let sleepTime: TimeInterval
+    switch unsafeStatus {
+    case .advertised:
+      sleepTime =
+        advSent.addingTimeInterval(timeout + ResourceTransfer.processingGrace)
+        .timeIntervalSince(now)
+      if sleepTime < 0 {
+        if retriesLeft <= 0 {
+          action = .cancel("resource transfer timeout after sending advertisement")
+        } else {
+          retriesLeft -= 1
+          lastActivity = now
+          advSent = now
+          action = .resendAdvertisement(unsafeAdvertisement)
+        }
+      }
+
+    case .transferring where isReceiver:
+      // Python's ASSEMBLING ends the loop; this port assembles in `.transferring`.
+      guard receivedCount < totalParts || totalParts == 0 else {
+        stateLock.unlock()
+        return nil
+      }
+      let extraWait = Double(maxRetries - retriesLeft) * ResourceTransfer.perRetryDelay
+      updateEifrLocked(linkRtt: linkRtt, establishmentCost: establishmentCost)
+      publishEifr = eifr
+      let eifr = self.eifr ?? 1
+      let expectedHmuWaitRemaining =
+        waitingForHMU || outstandingParts == 0
+        ? Double(sdu * 8) * ResourceTransfer.hmuWaitFactor / eifr : 0
+      let expectedTofRemaining = Double(outstandingParts * sdu * 8) / eifr
+      // Python mixes units here (bytes over bits per second); ported as written (`:623`).
+      let wait =
+        reqRespRttRate != 0
+        ? partTimeoutFactor * expectedTofRemaining + expectedHmuWaitRemaining
+        : partTimeoutFactor * (Double(3 * sdu) / eifr)
+      sleepTime =
+        lastActivity.addingTimeInterval(wait + ResourceTransfer.retryGraceTime + extraWait)
+        .timeIntervalSince(now)
+      if sleepTime < 0 {
+        if retriesLeft > 0 {
+          if window > windowMin {
+            window -= 1
+            if windowMax > windowMin {
+              windowMax -= 1
+              if windowMax - window > ResourceTransfer.windowFlexibility - 1 { windowMax -= 1 }
+            }
+          }
+          retriesLeft -= 1
+          waitingForHMU = false
+          action = .requestNext
+        } else {
+          action = .cancel("resource timed out waiting for parts")
+        }
+      }
+
+    case .transferring:
+      let maxExtraWait = (0..<ResourceTransfer.maxRetriesForExtraWait).reduce(0.0) {
+        $0 + Double($1 + 1) * ResourceTransfer.perRetryDelay
+      }
+      let maxWait =
+        (rtt ?? 0) * timeoutFactor * Double(maxRetries) + senderGraceTime + maxExtraWait
+      sleepTime = lastActivity.addingTimeInterval(maxWait).timeIntervalSince(now)
+      if sleepTime < 0 { action = .cancel("resource timed out waiting for part requests") }
+
+    case .awaitingProof:
+      // Proofs are much smaller than a full request/response round trip (`:656-659`).
+      timeoutFactor = ResourceTransfer.proofTimeoutFactor
+      sleepTime =
+        lastPartSent.addingTimeInterval((rtt ?? 0) * timeoutFactor + senderGraceTime)
+        .timeIntervalSince(now)
+      if sleepTime < 0 {
+        if retriesLeft <= 0 {
+          action = .cancel("resource timed out waiting for proof")
+        } else {
+          retriesLeft -= 1
+          lastPartSent = now
+          action = .cacheRequest(unsafeResourceHash + expectedProof)
+        }
+      }
+
+    default:
+      stateLock.unlock()
+      return nil
+    }
+    stateLock.unlock()
+
+    // ACT OUTSIDE LOCK—every branch below calls into Link.
+    if let publishEifr { link.updateExpectedRate(publishEifr) }
+    switch action {
+    case .none:
+      break
+    case .resendAdvertisement(let adv):
+      guard ensureLinkActive() else { break }
+      do {
+        if let adv { try link.send(adv.pack(mdu: link.mdu), context: .resourceAdvertisement) }
+      } catch {
+        cancel(reason: "could not resend advertisement packet: \(error)")
+      }
+    case .requestNext:
+      sendRequest()
+    case .cacheRequest(let expectedProofData):
+      // Ask the receiver's packet cache for the proof packet it should have sent
+      // (`Resource.py:663-669`).
+      guard let linkID = link.linkID,
+        let hashable = try? Packet(
+          destinationType: .link, packetType: .proof, destinationHash: linkID,
+          context: .resourceProof, data: expectedProofData
+        ).hashablePart()
+      else { break }
+      link.transport?.cacheRequest(packetHash: Hashes.fullHash(hashable), link: link)
+    case .cancel(let reason):
+      cancel(reason: reason)
+    }
+    return sleepTime
+  }
+
+  /// `MAX_RETRIES` as the class constant, which `max_extra_wait` sums over (`:648`).
+  private static let maxRetriesForExtraWait = 16
 
   // MARK: - Sender
 
@@ -798,11 +968,18 @@ public final class ResourceTransfer {
       appFlag: appFlagSnapshot
     )
 
+    // Each segment is a new Resource in Python, so its timing starts over (`Resource.py:386-387`,
+    // `:548-554`).
+    let linkRtt = link.rtt ?? 0
     stateLock.lock()
     unsafeAdvertisement = adv
     unsafeStatus = .advertised
     retriesLeft = maxAdvRetries
-    lastActivity = Date()
+    timeout = linkRtt * Link.trafficTimeoutFactor
+    timeoutFactor = Link.trafficTimeoutFactor
+    rtt = nil
+    lastActivity = clock()
+    advSent = lastActivity
     stateLock.unlock()
 
     link.registerOutgoingResource(self)
@@ -839,11 +1016,13 @@ public final class ResourceTransfer {
       stateLock.unlock()
       return
     }
+    let now = clock()
+    if rtt == nil { rtt = now.timeIntervalSince(advSent) }  // `Resource.py:1011-1013`
     if unsafeStatus != .transferring {
       unsafeStatus = .transferring
       if startedTransferring == nil { startedTransferring = Date() }
     }
-    lastActivity = Date()
+    lastActivity = now
     retriesLeft = maxRetries
 
     // Send the requested parts, searching only within the collision-guard window
@@ -922,6 +1101,12 @@ public final class ResourceTransfer {
     for part in partsToSend {
       try? link.sendResourcePart(part)
     }
+    if !partsToSend.isEmpty {
+      stateLock.lock()
+      lastActivity = clock()
+      lastPartSent = lastActivity
+      stateLock.unlock()
+    }
     if let cancelReason {
       cancel(reason: cancelReason)
       return
@@ -929,6 +1114,9 @@ public final class ResourceTransfer {
     if let hmuPayload {
       guard ensureLinkActive() else { return }
       try? link.send(hmuPayload, context: .resourceHashmapUpdate)
+      stateLock.lock()
+      lastActivity = clock()
+      stateLock.unlock()
     }
 
     // If proof already arrived (loopback) leave the completed status alone.
@@ -937,6 +1125,7 @@ public final class ResourceTransfer {
     if unsafeStatus != .complete, unsafeStatus != .rejected, sentMapHashes.count == mapHashes.count
     {
       unsafeStatus = .awaitingProof
+      retriesLeft = 3  // `Resource.py:1104-1106`
     }
     stateLock.unlock()
 
@@ -1030,10 +1219,16 @@ public final class ResourceTransfer {
   }
 
   internal func reject() {
-    closeSegmentSource()
     stateLock.lock()
+    // `if self.status < Resource.COMPLETE` (`Resource.py:1148-1149`): a sender that cancelled
+    // gets the receiver's RCL back and stays failed.
+    guard !unsafeStatus.isTerminal else {
+      stateLock.unlock()
+      return
+    }
     unsafeStatus = .rejected
     stateLock.unlock()
+    closeSegmentSource()
     stopWatchdog()
     link.unregisterOutgoingResource(self)
     onFailed?(self, .rejected)
@@ -1132,10 +1327,10 @@ public final class ResourceTransfer {
     // `adv.partCount` is why two consistently wrong implementations interoperate with each
     // other and with nothing else: this port sized parts at a fixed 464 and believed whatever
     // it was told, so Swift↔Swift always agreed and Swift↔Python silently timed out.
-    let sdu = Resource.segmentSize(for: link)
+    let partSize = Resource.segmentSize(for: link)
     let derived = ResourceTransfer.derivedPartCount(
       size: Int(adv.transferSize),
-      segmentSize: sdu)
+      segmentSize: partSize)
 
     stateLock.lock()
     isReceiver = true
@@ -1169,17 +1364,36 @@ public final class ResourceTransfer {
           + "The peer is sizing parts from a different MTU; the transfer will not "
           + "complete.", level: .error)
     }
+    // Python builds a Resource per segment, seeded from the link's last one (`Resource.py:216-221`).
+    let previousWindow = link.getLastResourceWindow()
+    let lastEifr = link.getLastResourceEifr()
     stateLock.lock()
 
     parts = [Data?](repeating: nil, count: totalParts)
     consecutiveCompletedHeight = -1
     receivedCount = 0
-    window = ResourceTransfer.windowInitial
+    window = previousWindow.flatMap { $0 > 0 ? $0 : nil } ?? ResourceTransfer.windowInitial
+    windowMax = ResourceTransfer.windowMaxSlow
+    windowMin = ResourceTransfer.windowMinimum
+    previousEifr = lastEifr.flatMap { $0 > 0 ? $0 : nil }
+    eifr = nil
+    rtt = nil
+    reqSent = nil
+    reqResp = nil
+    reqSentBytes = 0
+    rttRxdBytes = 0
+    rttRxdBytesAtPartReq = 0
+    reqRespRttRate = 0
+    reqDataRttRate = 0
+    fastRateRounds = 0
+    verySlowRateRounds = 0
+    partTimeoutFactor = ResourceTransfer.partTimeoutFactorInitial
+    sdu = partSize
     outstandingParts = 0
     waitingForHMU = false
     unsafeStatus = .transferring
     retriesLeft = maxRetries
-    lastActivity = Date()
+    lastActivity = clock()
     if startedTransferring == nil { startedTransferring = Date() }
     stateLock.unlock()
 
@@ -1190,14 +1404,41 @@ public final class ResourceTransfer {
   }
 
   /// Called by Link for each inbound RESOURCE data part (raw pre-encrypted bytes).
-  internal func receivePart(_ data: Data) {
+  ///
+  /// `rawSize` is the packet's `len(packet.raw)`, which the request/response rate counts
+  /// (`Resource.py:866`); it defaults to a HEADER_1 link packet carrying `data`.
+  internal func receivePart(_ data: Data, rawSize: Int? = nil) {
+    let linkRtt = link.rtt ?? 0
+    let establishmentCost = link.establishmentCost
+    let now = clock()
     stateLock.lock()
     guard unsafeStatus == .transferring else {
       stateLock.unlock()
       return
     }
-    lastActivity = Date()
+    lastActivity = now
     retriesLeft = maxRetries
+
+    // `Resource.py:854-875`.
+    if reqResp == nil {
+      reqResp = now
+      let roundTrip = reqSent.map { now.timeIntervalSince($0) } ?? 0
+      partTimeoutFactor = ResourceTransfer.partTimeoutFactorAfterRtt
+      if let current = rtt {
+        if roundTrip < current {
+          rtt = max(current - current * 0.05, roundTrip)
+        } else if roundTrip > current {
+          rtt = min(current + current * 0.05, roundTrip)
+        }
+      } else {
+        rtt = linkRtt
+      }
+      if roundTrip > 0 {
+        let reqRespCost = (rawSize ?? Constants.headerMinSize + data.count) + reqSentBytes
+        reqRespRttRate = Double(reqRespCost) / roundTrip
+        noteFastRoundLocked(reqRespRttRate)
+      }
+    }
 
     let partHash = Hashes.fullHash(data + randomHashForReceiverLocked()).prefix(
       ResourceTransfer.mapHashLength)
@@ -1212,6 +1453,7 @@ public final class ResourceTransfer {
       guard let mh = hashmap[i], mh == partHashData else { continue }
       if parts[i] == nil {
         parts[i] = data
+        rttRxdBytes += data.count
         receivedCount += 1
         outstandingParts = max(0, outstandingParts - 1)
 
@@ -1231,11 +1473,36 @@ public final class ResourceTransfer {
 
     let doAssemble = (receivedCount == totalParts)
     var doSendRequest = false
+    var publishEifr: Double?
     if !doAssemble, outstandingParts == 0 {
-      if window < ResourceTransfer.windowMax { window += 1 }
+      // `Resource.py:913-944`.
+      if window < windowMax {
+        window += 1
+        if window - windowMin > ResourceTransfer.windowFlexibility - 1 { windowMin += 1 }
+      }
+      if let reqSent {
+        let roundTrip = now.timeIntervalSince(reqSent)
+        let reqTransferred = rttRxdBytes - rttRxdBytesAtPartReq
+        if roundTrip != 0 {
+          reqDataRttRate = Double(reqTransferred) / roundTrip
+          updateEifrLocked(linkRtt: linkRtt, establishmentCost: establishmentCost)
+          publishEifr = eifr
+          rttRxdBytesAtPartReq = rttRxdBytes
+          noteFastRoundLocked(reqDataRttRate)
+          if fastRateRounds == 0, reqDataRttRate < ResourceTransfer.rateVerySlow,
+            verySlowRateRounds < ResourceTransfer.verySlowRateThreshold
+          {
+            verySlowRateRounds += 1
+            if verySlowRateRounds == ResourceTransfer.verySlowRateThreshold {
+              windowMax = ResourceTransfer.windowMaxVerySlow
+            }
+          }
+        }
+      }
       doSendRequest = true
     }
     stateLock.unlock()
+    if let publishEifr { link.updateExpectedRate(publishEifr) }
 
     // Python fires the progress callback for every newly accepted part, right
     // after advancing the consecutive-completed pointer (Resource.py:889-893).
@@ -1333,6 +1600,24 @@ public final class ResourceTransfer {
     unsafeAdvertisement?.randomHash ?? Data()
   }
 
+  /// Counts a round above `RATE_FAST`, opening the window to `WINDOW_MAX_FAST` at
+  /// `FAST_RATE_THRESHOLD` (`Resource.py:871-875`, `:930-934`). Caller MUST hold `stateLock`.
+  private func noteFastRoundLocked(_ rate: Double) {
+    guard rate > ResourceTransfer.rateFast, fastRateRounds < ResourceTransfer.fastRateThreshold
+    else { return }
+    fastRateRounds += 1
+    if fastRateRounds == ResourceTransfer.fastRateThreshold {
+      windowMax = ResourceTransfer.windowMaxFast
+    }
+  }
+
+  /// `len(packet.raw)` of a HEADER_1 link DATA packet carrying `plaintext` once encrypted:
+  /// IV, PKCS7-padded ciphertext and HMAC (`Token.py`).
+  static func linkPacketRawSize(plaintext: Int) -> Int {
+    Constants.headerMinSize + Constants.tokenOverhead
+      + (plaintext / Constants.aes128BlockSize + 1) * Constants.aes128BlockSize
+  }
+
   private func sendRequest() {
     stateLock.lock()
     guard !waitingForHMU else {
@@ -1383,10 +1668,20 @@ public final class ResourceTransfer {
     }
     reqData.append(contentsOf: unsafeResourceHash)
     reqData.append(contentsOf: requestedHashes)
+    // Recorded before the send: a loopback peer answers inside it (`Resource.py:987-993`).
+    lastActivity = clock()
+    reqSent = lastActivity
+    reqSentBytes = ResourceTransfer.linkPacketRawSize(plaintext: reqData.count)
+    rttRxdBytesAtPartReq = rttRxdBytes
+    reqResp = nil
     stateLock.unlock()
 
     guard ensureLinkActive() else { return }
-    try? link.send(reqData, context: .resourceRequest)
+    do {
+      try link.send(reqData, context: .resourceRequest)
+    } catch {
+      cancel(reason: "could not send resource request packet: \(error)")
+    }
   }
 
   private func assemble() {
@@ -1493,6 +1788,7 @@ public final class ResourceTransfer {
       unsafeStatus = .idle
       stateLock.unlock()
       stopWatchdog()
+      recordConclusionOnLink()
       // Stay registered in incomingResources so the next ADV is dispatched
       // to this object directly—don't unregister + re-register since that
       // would miss synchronously cascaded ADVs from loopback interfaces.
@@ -1562,6 +1858,7 @@ public final class ResourceTransfer {
       proofBasis = plaintext
     }
 
+    recordConclusionOnLink()
     // Send proof before notifying application.
     let proof = Hashes.fullHash(proofBasis + adv.resourceHash)
     let proofPacket = adv.resourceHash + proof
@@ -1591,6 +1888,14 @@ public final class ResourceTransfer {
     link.unregisterIncomingResource(self)
     onComplete?(self)
     removeStorage()
+  }
+
+  /// The window and EIFR the link hands its next incoming resource (`Link.py:1348-1350`).
+  private func recordConclusionOnLink() {
+    stateLock.lock()
+    let (window, eifr) = (self.window, self.eifr)
+    stateLock.unlock()
+    link.recordIncomingResourceConclusion(window: window, eifr: eifr)
   }
 
   /// Appends one segment's payload to ``storagePath``, creating it for the first segment.

@@ -5,6 +5,40 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The resource watchdog now times each state the way Python's `__watchdog_job` does
+  (`Resource.py:577-687`), where it used one flat 30 s timeout for all of them. On a TCP link a
+  lost part costs well under a second, not 30 s, and a stalled sender gives up after about 80 s,
+  not 8 minutes.
+  - An advertisement is resent at `adv_sent + link.rtt * 6 + PROCESSING_GRACE`
+    (`Resource.py:386-387`, `:590`).
+  - A receiver retries at `last_activity + part_timeout_factor * expected_tof_remaining +
+    expected_hmu_wait_remaining + RETRY_GRACE_TIME + retries_used * PER_RETRY_DELAY`, from
+    `update_eifr` (`:566-575`, `:612-643`). `part_timeout_factor` drops from 4 to 2 after the
+    first part (`:858`). Each timeout shrinks `window` and `window_max`, and clears
+    `waiting_for_hmu`, so a lost hashmap update is asked for again. Before, a receiver waiting
+    for one never asked.
+  - A sender no longer sends a RESOURCE_REQ for its own resource. It cancels after
+    `rtt * timeout_factor * MAX_RETRIES + SENDER_GRACE_TIME + 68 s` without a request
+    (`:646-653`), its `rtt` taken from the first request (`:1011-1013`).
+  - A sender awaiting proof makes three cache requests, at `last_part_sent + rtt * 3 +
+    sender_grace_time`, then cancels (`:655-675`, `:1104-1106`).
+- A receiver adapts its window to the link, as `receive_part` does (`Resource.py:846-945`),
+  where it was capped at 10 parts. After `FAST_RATE_THRESHOLD` rounds above `RATE_FAST`
+  (6250 B/s) `window_max` rises to `WINDOW_MAX_FAST` (75). After `VERY_SLOW_RATE_THRESHOLD`
+  rounds below `RATE_VERY_SLOW` (250 B/s) it falls to `WINDOW_MAX_VERY_SLOW` (4). The next
+  resource on the link starts from the last one's window and EIFR (`Resource.py:216-221`,
+  `Link.py:1348-1350`). `Link.recordIncomingResourceConclusion` was never called before. Each
+  EIFR update also sets `link.expectedRate` (`Resource.py:575`).
+- A sender that cancels stays `.failed` when the receiver's RCL arrives in reply. It became
+  `.rejected`. Python's `_rejected` acts only below COMPLETE (`Resource.py:1148-1149`).
+
+### Removed
+
+- `ResourceTransfer.retryTimeout`. Python has no such setting. `senderGraceTime`
+  (Python `sender_grace_time`, `Resource.py:353`) replaces it as the sender's adjustable slack.
+
 ## [1.31.1]—link requests grind their stamped key on every core
 
 ### Fixed

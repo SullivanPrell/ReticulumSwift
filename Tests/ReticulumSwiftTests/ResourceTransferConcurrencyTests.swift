@@ -118,7 +118,7 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
     let hmuData = makeHMUBytes()
 
     let rt = ResourceTransfer(link: bLink)
-    rt.retryTimeout = 0.02  // fire the watchdog aggressively during the run
+    rt.senderGraceTime = 0
     rt.bindAsReceiver()
     rt.receiveAdvertisement(advData)  // seed valid receiver state + start watchdog
 
@@ -155,7 +155,7 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
     let (aLink, _) = try establishLink()
 
     let rt = ResourceTransfer(link: aLink)
-    rt.retryTimeout = 0.02
+    rt.senderGraceTime = 0  // fire the sender watchdog aggressively during the run
     rt.testSegmentSizeOverride = 300  // force several parts
     // seed sender state (encryptedSegments/mapHashes/adv)
     try? rt.send(payload: Data(repeating: 0xAB, count: 900))
