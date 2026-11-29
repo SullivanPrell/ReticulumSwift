@@ -78,6 +78,8 @@ final class ManagementAnnounceTests: XCTestCase {
 
     transport.announceManagementDestinations(now: first + Transport.managementAnnounceInterval)
     XCTAssertEqual(sink.sent.count, afterFirst, "`>` at Transport.py:1179")
+    // Two hours pass only on the injected clock; the wall clock would defer a same-second announce.
+    for destination in transport.managementDestinations { destination.announceTimebase = 0 }
     transport.announceManagementDestinations(
       now: first + Transport.managementAnnounceInterval + 1)
     XCTAssertGreaterThan(sink.sent.count, afterFirst)

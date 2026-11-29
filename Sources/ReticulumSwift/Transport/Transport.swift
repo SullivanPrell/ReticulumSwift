@@ -648,6 +648,8 @@ public final class Transport {
 
   /// Python's stamper thread: one serial queue, so stamp work never runs on a caller's thread.
   private let stampQueue = DispatchQueue(label: "ReticulumSwift.Transport.stamper", qos: .utility)
+  /// Guards each destination's `announceTimebase` and `timebaseDeferredWaiting`.
+  private let timebaseLock = NSLock()
 
   /// The stamp value an announce received on `interface` needs: the interface's
   /// `destination_cost`, else the transport's (`Interface.py:350-353`).
@@ -1302,7 +1304,7 @@ public final class Transport {
   /// Python's `last_mgmt_announce` (`Transport.py:265`).
   var lastManagementAnnounce: TimeInterval = 0
   /// Python's `mgmt_destinations`, in its order (`Transport.py:371`, `:383-384`, `:515`).
-  private var managementDestinations: [Destination] = []
+  private(set) var managementDestinations: [Destination] = []
   /// When the jobs loop last culled the packet cache.
   ///
   /// Python's `last_cache_clean` starts at 0.
@@ -5287,6 +5289,41 @@ public final class Transport {
     isPathResponse: Bool = false,
     onInterface: (any Interface)? = nil
   ) throws -> PacketReceipt? {
+    // An announce carrying the last one's emission second is dropped by every peer holding a
+    // path (`Transport.py:2631-2638`), so it waits 2.5 s once and a further one is dropped
+    // (`Destination.py:299-311`, RNS master bd1024ff).
+    if !isPathResponse {
+      timebaseLock.lock()
+      let sameSecond = Int(Date().timeIntervalSince1970) <= destination.announceTimebase
+      let alreadyWaiting = destination.timebaseDeferredWaiting
+      if sameSecond && !alreadyWaiting { destination.timebaseDeferredWaiting = true }
+      timebaseLock.unlock()
+      if sameSecond {
+        if alreadyWaiting {
+          Reticulum.log(
+            "Timebase-equivalent announce emission with already deferred announce attempted on "
+              + destination.hexHash + ", dropping", level: .warning)
+          return nil
+        }
+        Reticulum.log(
+          "Timebase-equivalent announce emission attempted on \(destination.hexHash), deferring",
+          level: .debug)
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2.5) { [weak self] in
+          do {
+            _ = try self?.announce(
+              destination: destination, appData: appData, ratchet: ratchet,
+              isPathResponse: isPathResponse, onInterface: onInterface)
+          } catch {
+            Reticulum.log(
+              "Error while processing timebase-deferred announce: \(error)", level: .error)
+          }
+          self?.timebaseLock.lock()
+          destination.timebaseDeferredWaiting = false
+          self?.timebaseLock.unlock()
+        }
+        return nil
+      }
+    }
     var trailer: Data?
     if stamps.stampDestinations {
       // Python grinds a missing stamp on its stamper thread and announces once it's ready
@@ -5310,9 +5347,13 @@ public final class Transport {
       guard destination.awaitStamp(stamps, directory: stampsDirectory) else { return nil }
       trailer = destination.stampTrailer(stamps)
     }
+    let now = Date().timeIntervalSince1970
     let packet = try Announce.make(
-      for: destination, appData: appData, ratchet: ratchet, isPathResponse: isPathResponse,
-      stampTrailer: trailer)
+      for: destination, appData: appData, ratchet: ratchet, timestamp: now,
+      isPathResponse: isPathResponse, stampTrailer: trailer)
+    timebaseLock.lock()
+    destination.announceTimebase = Int(now)
+    timebaseLock.unlock()
     if let iface = onInterface {
       try transmit(packet, on: iface)
       return nil
