@@ -556,6 +556,14 @@ public final class Destination {
   private var linkCostSetting: Double?
   /// Python: `stamp_generation_lock`.
   private let stampLock = NSLock()
+  /// Emission second of the last announce built.
+  ///
+  /// Python: `announce_timebase`. Guarded by Transport's `timebaseLock`.
+  var announceTimebase = 0
+  /// Whether a same-second announce is already waiting to go out.
+  ///
+  /// Python: `timebase_deferred_waiting`. Guarded by Transport's `timebaseLock`.
+  var timebaseDeferredWaiting = false
 
   /// `destination_hash + public_key + name_hash`, what this destination's stamp is over.
   ///
