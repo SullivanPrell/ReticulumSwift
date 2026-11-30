@@ -7,6 +7,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ### Fixed
 
+- A destination announced twice in the same second no longer loses the second announce. Each
+  announce carries its emission second, and a peer that already holds a path drops one whose
+  second equals the stored one (`Transport.py:2631-2638`), so app data sent right after a start-up
+  announce never reached it. As on RNS master (bd1024ff, past 1.6.1), the second announce now
+  waits 2.5 s, a third in that window is dropped with a warning, and path responses are exempt
+  (`Destination.py:299-311`). `rnsProtocolVersion` stays 1.6.1 until upstream tags this.
 - The resource watchdog now times each state the way Python's `__watchdog_job` does
   (`Resource.py:577-687`), where it used one flat 30 s timeout for all of them. On a TCP link a
   lost part costs well under a second, not 30 s, and a stalled sender gives up after about 80 s,
