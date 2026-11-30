@@ -18,7 +18,9 @@ All notable changes to ReticulumSwift are documented here. This project follows
   lost part costs well under a second, not 30 s, and a stalled sender gives up after about 80 s,
   not 8 minutes.
   - An advertisement is resent at `adv_sent + link.rtt * 6 + PROCESSING_GRACE`
-    (`Resource.py:386-387`, `:590`).
+    (`Resource.py:386-387`, `:590`). A request too large for one packet waits the request's
+    timeout instead, `rtt * 6 + 11.25` s unless the caller set one (`Link.py:577-593`), on its
+    first segment. The new `timeout:` parameter of `ResourceTransfer.send(payload:)` carries it.
   - A receiver retries at `last_activity + part_timeout_factor * expected_tof_remaining +
     expected_hmu_wait_remaining + RETRY_GRACE_TIME + retries_used * PER_RETRY_DELAY`, from
     `update_eifr` (`:566-575`, `:612-643`). `part_timeout_factor` drops from 4 to 2 after the

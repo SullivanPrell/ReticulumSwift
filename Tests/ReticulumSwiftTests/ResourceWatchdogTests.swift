@@ -122,6 +122,40 @@ final class ResourceWatchdogTests: XCTestCase {
     }
   }
 
+  /// A request too large for a packet goes as a Resource given the request's timeout,
+  /// `rtt * traffic_timeout_factor + RESPONSE_MAX_GRACE_TIME * 1.125` unless the caller set one
+  /// (`Link.py:577-578`, `:593`), which replaces `rtt * traffic_timeout_factor` (`Resource.py:386`).
+  func testARequestSentAsAResourceWaitsTheRequestTimeoutForItsAdvertisement() throws {
+    let env = try establishLink()
+    env.aI.drops = { $0.context == .resourceAdvertisement }
+    env.aLink.testSetRtt(0.5)
+    let body = Data(repeating: 0x42, count: env.aLink.mdu * 2)
+
+    _ = try env.aLink.request(path: "/big", data: body)
+    _ = try env.aLink.request(path: "/big", data: body, timeout: 40)
+
+    let resources = env.aLink.outgoingResources
+    for resource in resources { resource.stopWatchdog() }
+    XCTAssertEqual(resources.map(\.timeout), [0.5 * 6 + 10 * 1.125, 40])
+  }
+
+  /// Python's watchdog loop exits on a stale job id and never touches a newer loop
+  /// (`Resource.py:582-584`); a stale timer here must not cancel the one installed after it.
+  func testAStaleWatchdogTickLeavesTheCurrentTimerRunning() throws {
+    let env = try establishLink()
+    env.aI.drops = { $0.context == .resourceAdvertisement }
+    let sender = ResourceTransfer(link: env.aLink)
+    try sender.send(payload: Data(repeating: 0x41, count: 100))
+    let stale = DispatchSource.makeTimerSource()
+    stale.resume()  // a source freed while still inactive traps
+
+    sender.stopWatchdog(only: stale)
+
+    XCTAssertNotNil(sender.watchdogTimer)
+    XCTAssertTrue(stale.isCancelled)
+    sender.stopWatchdog()
+  }
+
   // MARK: - TRANSFERRING, receiver
 
   /// A receiver retries at the part timeout and shrinks its window.

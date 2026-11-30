@@ -563,7 +563,7 @@ extension Link {
       let rt = ResourceTransfer(link: self)
       rt.onFailed = { [weak receipt] _, _ in receipt?.requestResourceConcluded(complete: false) }
       rt.onComplete = { [weak receipt] _ in receipt?.requestResourceConcluded(complete: true) }
-      try rt.send(payload: body, requestID: requestID, isRequest: true)
+      try rt.send(payload: body, requestID: requestID, isRequest: true, timeout: effectiveTimeout)
 
       return receipt
     }

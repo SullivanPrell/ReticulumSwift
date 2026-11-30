@@ -518,7 +518,8 @@ public final class ResourceTransfer {
   private(set) var rtt: TimeInterval?
   private var advSent: Date = Date()
   private var lastPartSent: Date = Date()
-  private var watchdogTimer: DispatchSourceTimer?
+  private(set) var watchdogTimer: DispatchSourceTimer?
+  private var firstSegmentTimeout: TimeInterval?
   private static let watchdogQueue = DispatchQueue(label: "ResourceTransfer.watchdog")
 
   // MARK: - Init
@@ -538,7 +539,7 @@ public final class ResourceTransfer {
     t.setEventHandler { [weak self, weak t] in
       guard let self, let t else { return }
       guard let sleep = self.watchdogStep() else {
-        self.stopWatchdog()
+        self.stopWatchdog(only: t)
         return
       }
       // Python sleeps 0.001 after acting so the next pass reads the new deadlines.
@@ -551,12 +552,16 @@ public final class ResourceTransfer {
     t.resume()
   }
 
-  func stopWatchdog() {
+  /// Cancels the watchdog.
+  ///
+  /// With `only`, cancels that timer and leaves a newer one installed.
+  func stopWatchdog(only expected: DispatchSourceTimer? = nil) {
     stateLock.lock()
     let t = watchdogTimer
-    watchdogTimer = nil
+    let current = expected.map { $0 === t } ?? true
+    if current { watchdogTimer = nil }
     stateLock.unlock()
-    t?.cancel()
+    (current ? t : expected)?.cancel()
   }
 
   /// Updates the expected in-flight rate, Python `update_eifr` (`Resource.py:566-575`).
@@ -767,13 +772,18 @@ public final class ResourceTransfer {
     autoCompress: Resource.AutoCompress = .enabled,
     /// Carried to the receiver on every segment for the application's own use
     /// (`Resource.py:262`).
-    appFlag: Bool = false
+    appFlag: Bool = false,
+    /// The first segment's advertisement wait; `nil` is `link.rtt * trafficTimeoutFactor`.
+    /// Later segments always use the default, as Python passes no timeout to them
+    /// (`Resource.py:386-387`, `:787-795`).
+    timeout: TimeInterval? = nil
   ) throws {
     guard !payload.isEmpty else { throw Error.payloadEmpty }
     try send(
       source: .memory(payload), dataSize: payload.count, metadata: metadata,
       segmentSize: segmentSize, requestID: requestID, isRequest: isRequest,
-      isResponse: isResponse, autoCompress: autoCompress, appFlag: appFlag)
+      isResponse: isResponse, autoCompress: autoCompress, appFlag: appFlag,
+      firstSegmentTimeout: timeout)
   }
 
   /// Prepare and advertise a resource whose payload is a file on disk.
@@ -839,7 +849,8 @@ public final class ResourceTransfer {
   private func send(
     source: SegmentSource, dataSize: Int, metadata: Data?, segmentSize: Int?,
     requestID: Data?, isRequest: Bool, isResponse: Bool,
-    autoCompress: Resource.AutoCompress, appFlag: Bool
+    autoCompress: Resource.AutoCompress, appFlag: Bool,
+    firstSegmentTimeout: TimeInterval? = nil
   ) throws {
     guard link.status == .active else { throw Error.linkNotActive }
 
@@ -866,6 +877,7 @@ public final class ResourceTransfer {
     segmentIsResponse = isResponse
     segmentAutoCompress = autoCompress
     segmentAppFlag = appFlag
+    self.firstSegmentTimeout = firstSegmentTimeout
     stateLock.unlock()
 
     guard let first = try readNextSegment() else { throw Error.payloadEmpty }
@@ -982,7 +994,8 @@ public final class ResourceTransfer {
     unsafeAdvertisement = adv
     unsafeStatus = .advertised
     retriesLeft = maxAdvRetries
-    timeout = linkRtt * Link.trafficTimeoutFactor
+    timeout =
+      (segIdxSnapshot == 1 ? firstSegmentTimeout : nil) ?? linkRtt * Link.trafficTimeoutFactor
     timeoutFactor = Link.trafficTimeoutFactor
     rtt = nil
     lastActivity = clock()
