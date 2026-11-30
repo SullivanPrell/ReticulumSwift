@@ -368,6 +368,21 @@ final class ChannelTests: XCTestCase {
 
   // MARK: - Window and send-readiness
 
+  /// Pins Python's `_get_packet_timeout_time` (`RNS/Channel.py:456`).
+  ///
+  /// Expected values were computed in Python with rtt 0.5 by
+  /// `pow(1.5, tries-1) * max(rtt*2.5, 0.025) * (len(tx_ring)+1.5)`.
+  func testPacketTimeoutMatchesPythonFormula() {
+    let cases: [(tries: Int, ring: Int, expected: TimeInterval)] = [
+      (1, 0, 1.875), (1, 2, 4.375), (3, 0, 4.21875), (3, 2, 9.84375),
+    ]
+    for c in cases {
+      XCTAssertEqual(
+        Channel.packetTimeout(tries: c.tries, rtt: 0.5, ringCount: c.ring), c.expected,
+        accuracy: 1e-9, "tries \(c.tries), ring \(c.ring)")
+    }
+  }
+
   func testLinkNotReadyWhenWindowFull() throws {
     let outlet = MockChannelOutlet()
     outlet.autoDeliver = false  // keep packets undelivered

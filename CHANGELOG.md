@@ -39,6 +39,11 @@ All notable changes to ReticulumSwift are documented here. This project follows
   EIFR update also sets `link.expectedRate` (`Resource.py:575`).
 - A sender that cancels stays `.failed` when the receiver's RCL arrives in reply. It became
   `.rejected`. Python's `_rejected` acts only below COMPLETE (`Resource.py:1148-1149`).
+- Channel retransmit timeouts now scale by the send ring's size plus 1.5, as Python's
+  `_get_packet_timeout_time` has since 0.5.9 (`RNS/Channel.py:456`, commit `8c8affc8`), not
+  plus 1. Swift retried channel messages 20–33% sooner than Python, so on a slow link it
+  reached the five-try teardown sooner. The formula is now `Channel.packetTimeout`, pinned
+  against values Python computes.
 
 ### Removed
 
