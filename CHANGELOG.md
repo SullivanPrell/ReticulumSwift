@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.32.0]—resource timing, same-second announces and Channel timeouts follow Python
+
 ### Fixed
 
 - A destination announced twice in the same second no longer loses the second announce. Each
