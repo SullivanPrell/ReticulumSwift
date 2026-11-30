@@ -7,6 +7,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ### Fixed
 
+- A destination announced twice in the same second no longer loses the second announce. Each
+  announce carries its emission second, and a peer that already holds a path drops one whose
+  second equals the stored one (`Transport.py:2631-2638`), so app data sent right after a start-up
+  announce never reached it. As on RNS master (bd1024ff, past 1.6.1), the second announce now
+  waits 2.5 s, a third in that window is dropped with a warning, and path responses are exempt
+  (`Destination.py:299-311`). `rnsProtocolVersion` stays 1.6.1 until upstream tags this.
 - Channel retransmit timeouts now scale by the send ring's size plus 1.5, as Python's
   `_get_packet_timeout_time` has since 0.5.9 (`RNS/Channel.py:456`, commit `8c8affc8`), not
   plus 1. Swift retried channel messages 20–33% sooner than Python, so on a slow link it
