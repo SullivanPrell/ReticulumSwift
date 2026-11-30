@@ -210,7 +210,7 @@ final class ResourceProofCacheTests: XCTestCase {
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
     let sender = ResourceTransfer(link: aLink)
-    sender.retryTimeout = 0.2
+    sender.senderGraceTime = 0
     try sender.send(payload: Data(repeating: 0x5B, count: 100))
 
     XCTAssertTrue(waitUntil(timeout: 3.0) { aI.sent.contains { $0.context == .cacheRequest } })
@@ -240,7 +240,7 @@ final class ResourceProofCacheTests: XCTestCase {
     receiver.bindAsReceiver()
     let completed = expectation(description: "completed")
     let sender = ResourceTransfer(link: aLink)
-    sender.retryTimeout = 0.2
+    sender.senderGraceTime = 0
     sender.onComplete = { _ in completed.fulfill() }
     try sender.send(payload: Data(repeating: 0x5C, count: 100))
 
