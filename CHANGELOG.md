@@ -5,6 +5,24 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A link records its establishment cost the way Python does: the raw bytes of the link request
+  and the proof on each side (`Link.py:215`, `:402`, `:460`, `:497`), about 204 bytes. It was a
+  fixed 288 on the initiator and 0 on the responder, so a resource's first wait for parts ran
+  about 29% shorter than Python's (`Resource.py:572`).
+- An awaited hashmap update restores a receiver's retries and restarts its activity clock
+  (`Resource.py:491-495`). The retries it had used kept counting against it.
+- A sender restarts its activity clock only after it sends a part or a hashmap update
+  (`Resource.py:1054-1055`, `:1093`), not on every request.
+- A receiver asks only for the missing parts in `parts[cch+1 : cch+1+window]`, the range
+  `receive_part` accepts (`Resource.py:966-979`, `:883`). It scanned on until it had `window`
+  missing parts, so a retry could ask for parts it would then discard, and each such round
+  shrank the window.
+- An announce waiting for its destination stamp is sent without the same-second check, and a
+  later announce for that destination replaces one still waiting (`Transport.py:111-115`,
+  `:1529-1561`). Two announces made before the stamp was ready sent the second 2.5 s late.
+
 ## [1.32.0]—resource timing, same-second announces and Channel timeouts follow Python
 
 ### Fixed

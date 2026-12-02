@@ -20,6 +20,7 @@ final class LinkEstablishmentRateTests: XCTestCase {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
+    var hwMtu: Int? = 500  // keeps the request's MTU signalling (`Transport.py:2952`)
     weak var paired: Loopback?
     var inboundHandler: ((Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
@@ -67,13 +68,14 @@ final class LinkEstablishmentRateTests: XCTestCase {
     XCTAssertGreaterThan(aLink.establishmentRate!, 0)
   }
 
-  func testEstablishmentCostMatchesPythonFormula() throws {
-    let (aLink, _) = try makeEstablishedLink()
-    // Python: KEYSIZE/8*2 + SIGLENGTH/8 + ECPUBSIZE/2 + ECPUBSIZE
-    // = 64*2 + 64 + 32 + 64 = 288
-    let expected =
-      Constants.keySize * 2 + Constants.keySize + Constants.halfKeySize + Constants.keySize
-    XCTAssertEqual(aLink.establishmentCost, expected)
+  /// Python adds `len(packet.raw)` of the link request and the proof on each side
+  /// (`Link.py:215`, `:402`, `:460`, `:497`): an 86-byte request (19-byte header, two
+  /// 32-byte keys, 3 signalling bytes) and a 118-byte proof (19-byte header, 64-byte
+  /// signature, 32-byte key, 3 signalling bytes).
+  func testEstablishmentCostIsTheRequestAndProofBytesOnBothSides() throws {
+    let (aLink, bLink) = try makeEstablishedLink()
+    XCTAssertEqual(aLink.establishmentCost, 86 + 118)
+    XCTAssertEqual(bLink.establishmentCost, 86 + 118)
   }
 
   func testEstablishmentRateEqualsEstablishmentCostDividedByRTT() throws {

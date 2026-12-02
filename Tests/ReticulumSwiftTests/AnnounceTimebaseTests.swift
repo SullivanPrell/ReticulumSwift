@@ -80,23 +80,58 @@ final class AnnounceTimebaseTests: XCTestCase {
     // Start early in a second, so all three fall in the same one.
     while Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1) > 0.5 { usleep(10_000) }
 
+    let start = Date()
     try transport.announce(destination: dest, appData: Data("one".utf8))
     try transport.announce(destination: dest, appData: Data("two".utf8))
     try transport.announce(destination: dest, appData: Data("three".utf8))
     XCTAssertEqual(iface.sent.count, 1, "only the first goes out at once")
 
-    let deadline = Date().addingTimeInterval(5)
-    while iface.sent.count < 2, Date() < deadline { usleep(50_000) }
-    usleep(500_000)  // a dropped third would have been sent by now
+    // A third deferred too would be deferred again behind the second, so out at about 5 s.
+    usleep(useconds_t(max(0, 5.8 - Date().timeIntervalSince(start)) * 1_000_000))
     let sent = iface.sent
     XCTAssertEqual(sent.count, 2, "the deferred one is sent once, the third is dropped")
+    XCTAssertFalse(
+      transport.timebaseLock.withLock { dest.timebaseDeferredWaiting },
+      "the deferral clears once it has run")
     guard sent.count == 2 else { return }
-    XCTAssertGreaterThan(try emitted(sent[1]), try emitted(sent[0]))
+    XCTAssertGreaterThanOrEqual(try emitted(sent[1]) - emitted(sent[0]), 2, "waited 2.5 s")
     XCTAssertEqual(try Announce.parse(sent[1]).appData, Data("two".utf8))
+  }
+
+  /// The stamper emits a queued announce without the timebase check, and a later announce
+  /// for the same destination replaces one still queued (`Transport.py:1529-1561`, `:111-115`).
+  func testAnnouncesWaitingForTheStampAreCollapsedAndNotDeferred() throws {
+    let (transport, iface, dest) = try setUpTransport()
+    transport.stamps.stampDestinations = true
+    transport.stamps.destinationValue = 6
+    while Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1) > 0.5 { usleep(10_000) }
+
+    dest.stampLock.lock()  // the first job takes its announce, then waits for the stamp
+    try transport.announce(destination: dest, appData: Data("one".utf8))
+    XCTAssertTrue(
+      waitUntil { transport.timebaseLock.withLock { transport.stampedAnnounces.isEmpty } })
+    try transport.announce(destination: dest, appData: Data("two".utf8))
+    try transport.announce(destination: dest, appData: Data("three".utf8))
+    dest.stampLock.unlock()
+
+    XCTAssertTrue(waitUntil { iface.sent.count == 2 })
+    usleep(3_000_000)  // a deferred one goes out 2.5 s later
+    let sent = iface.sent
+    XCTAssertEqual(
+      try sent.map { try Announce.validate($0, requiredValue: 6).appData },
+      ["one", "three"].map { Data($0.utf8) })
+    XCTAssertEqual(Set(try sent.map(emitted)).count, 1, "no announce waited for a later second")
+  }
+
+  private func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while !condition(), Date() < deadline { usleep(10_000) }
+    return condition()
   }
 
   func testPathResponseInTheSameSecondGoesOutAtOnce() throws {
     let (transport, iface, dest) = try setUpTransport()
+    while Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1) > 0.5 { usleep(10_000) }
 
     try transport.announce(destination: dest)
     try transport.announce(destination: dest, isPathResponse: true)

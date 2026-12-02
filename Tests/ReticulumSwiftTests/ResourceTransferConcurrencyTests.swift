@@ -118,7 +118,6 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
     let hmuData = makeHMUBytes()
 
     let rt = ResourceTransfer(link: bLink)
-    rt.senderGraceTime = 0
     rt.bindAsReceiver()
     rt.receiveAdvertisement(advData)  // seed valid receiver state + start watchdog
 
@@ -135,7 +134,7 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
           case 1: rt.receivePart(Data(repeating: UInt8(i & 0xFF), count: 40))
           case 2: rt.handleHashmapUpdate(hmuData)  // hashmap mutation
           case 3: self.hammerAccessors(rt)  // torn-read surface
-          case 4: self.hammerAccessors(rt)
+          case 4: _ = rt.watchdogStep()  // the watchdog racing the workers
           case 5: rt.receivePart(Data(repeating: UInt8(w & 0xFF), count: 40))
           case 6: if (w &+ i) % 97 == 0 { rt.cancel() }  // occasional terminal transition
           default: self.hammerAccessors(rt)
@@ -155,7 +154,6 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
     let (aLink, _) = try establishLink()
 
     let rt = ResourceTransfer(link: aLink)
-    rt.senderGraceTime = 0  // fire the sender watchdog aggressively during the run
     rt.testSegmentSizeOverride = 300  // force several parts
     // seed sender state (encryptedSegments/mapHashes/adv)
     try? rt.send(payload: Data(repeating: 0xAB, count: 900))
@@ -178,7 +176,7 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
           case 1: rt.handleRequest(reqBase)  // sends parts / advances status
           case 2: rt.validateProof(proofRandom)  // proof-mismatch → fail path
           case 3: self.hammerAccessors(rt)
-          case 4: self.hammerAccessors(rt)
+          case 4: _ = rt.watchdogStep()  // the watchdog racing the workers
           case 5: rt.handleRequest(reqBase + Data([UInt8(i & 0xFF)]))
           case 6: if (w &+ i) % 113 == 0 { rt.cancel() }
           default: self.hammerAccessors(rt)

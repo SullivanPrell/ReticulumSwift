@@ -575,17 +575,9 @@ public final class ResourceTransfer {
     } else if let previousEifr {
       eifr = previousEifr
     } else {
-      // shortcut: a responder-side Link records no establishment cost (Python counts the
-      // request and proof bytes, `Link.py:215`, `:460`); until it does, use the initiator's.
-      let cost =
-        establishmentCost > 0 ? establishmentCost : ResourceTransfer.initiatorEstablishmentCost
-      eifr = Double(cost * 8) / max(rtt, 0.0001)
+      eifr = Double(establishmentCost * 8) / max(rtt, 0.0001)
     }
   }
-
-  /// What `Link` records as `establishment_cost` on the initiator side.
-  private static let initiatorEstablishmentCost =
-    Constants.keySize * 2 + Constants.keySize + Constants.halfKeySize + Constants.keySize
 
   private enum WatchdogAction {
     case none
@@ -1042,7 +1034,7 @@ public final class ResourceTransfer {
       unsafeStatus = .transferring
       if startedTransferring == nil { startedTransferring = Date() }
     }
-    lastActivity = now
+    // `last_activity` moves only once a part or an HMU goes out (`Resource.py:1054`, `:1093`).
     retriesLeft = maxRetries
 
     // Send the requested parts, searching only within the collision-guard window
@@ -1562,6 +1554,8 @@ public final class ResourceTransfer {
       stateLock.unlock()
       return
     }
+    lastActivity = clock()  // `Resource.py:494-495`
+    retriesLeft = maxRetries
 
     // An HMU carrying fewer than one full map-hash is invalid—abort the
     // transfer. Mirrors Python `hashmap_update` (`if hashes < 1: cancel()`).
@@ -1653,10 +1647,11 @@ public final class ResourceTransfer {
 
     // "Initial advertisement-carried hashmap was empty" (`Resource.py:958-961`).
     let hashmapIsEmpty = hashmap.first.map { $0 == nil } ?? false
+    // The slice `parts[cch+1 : cch+1+window]`, as `receive_part` scans it (`Resource.py:966-979`).
     let searchStart = max(0, consecutiveCompletedHeight + 1)
+    let searchEnd = min(searchStart + window, totalParts)
     var i = searchStart
-    var count = 0
-    while !hashmapIsEmpty, i < totalParts, count < window {
+    while !hashmapIsEmpty, i < searchEnd {
       if parts[i] == nil {
         guard let mh = hashmap[i] else {
           // Hashmap entry unknown—request more hashmap.
@@ -1672,7 +1667,6 @@ public final class ResourceTransfer {
         }
         requestedHashes.append(contentsOf: mh)
         outstandingParts += 1
-        count += 1
       }
       i += 1
     }

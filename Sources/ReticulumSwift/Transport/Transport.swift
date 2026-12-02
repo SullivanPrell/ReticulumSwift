@@ -649,7 +649,7 @@ public final class Transport {
   /// Python's stamper thread: one serial queue, so stamp work never runs on a caller's thread.
   private let stampQueue = DispatchQueue(label: "ReticulumSwift.Transport.stamper", qos: .utility)
   /// Guards each destination's `announceTimebase` and `timebaseDeferredWaiting`.
-  private let timebaseLock = NSLock()
+  let timebaseLock = NSLock()
 
   /// The stamp value an announce received on `interface` needs: the interface's
   /// `destination_cost`, else the transport's (`Interface.py:350-353`).
@@ -5324,26 +5324,69 @@ public final class Transport {
         return nil
       }
     }
+    // Python grinds a missing stamp on its stamper thread and announces once it's ready
+    // (`Destination.py:313-316`). A persisted stamp loads on that thread too, so the first
+    // announce after a start is asynchronous here even when no work is needed.
+    if stamps.stampDestinations && destination.stamp == nil {
+      enqueueStampedAnnounce(
+        destination, appData: appData, ratchet: ratchet, isPathResponse: isPathResponse,
+        onInterface: onInterface)
+      return nil
+    }
+    return try emitAnnounce(
+      destination, appData: appData, ratchet: ratchet, isPathResponse: isPathResponse,
+      onInterface: onInterface)
+  }
+
+  /// Announces queued for a stamp, by destination.
+  ///
+  /// A later one replaces one still queued (`Transport.py:111-115`, `:1529-1531`). Guarded by
+  /// `timebaseLock`.
+  var stampedAnnounces: [Data: (appData: Data?, ratchet: Data?, onInterface: (any Interface)?)] =
+    [:]
+
+  /// Python's `enqueue_stamped_announce` and `stamper_job` (`Transport.py:1529-1561`).
+  ///
+  /// The job emits through `_announce`, past the timebase check. Path responses aren't keyed.
+  private func enqueueStampedAnnounce(
+    _ destination: Destination, appData: Data?, ratchet: Data?, isPathResponse: Bool,
+    onInterface: (any Interface)?
+  ) {
+    if !isPathResponse {
+      timebaseLock.lock()
+      let queued = stampedAnnounces[destination.hash] != nil
+      stampedAnnounces[destination.hash] = (appData, ratchet, onInterface)
+      timebaseLock.unlock()
+      if queued { return }
+    }
+    let (settings, directory) = (stamps, stampsDirectory)
+    stampQueue.async { [weak self] in
+      guard let self else { return }
+      var job = (appData: appData, ratchet: ratchet, onInterface: onInterface)
+      if !isPathResponse {
+        self.timebaseLock.lock()
+        job = self.stampedAnnounces.removeValue(forKey: destination.hash) ?? job
+        self.timebaseLock.unlock()
+      }
+      guard destination.awaitStamp(settings, directory: directory) else {
+        Reticulum.log(
+          "Could not generate destination stamp for \(destination.hexHash), announce "
+            + "emission cancelled", level: .warning)
+        return
+      }
+      _ = try? self.emitAnnounce(
+        destination, appData: job.appData, ratchet: job.ratchet, isPathResponse: isPathResponse,
+        onInterface: job.onInterface)
+    }
+  }
+
+  /// Builds and sends the announce, Python's `Destination._announce`.
+  private func emitAnnounce(
+    _ destination: Destination, appData: Data?, ratchet: Data?, isPathResponse: Bool,
+    onInterface: (any Interface)?
+  ) throws -> PacketReceipt? {
     var trailer: Data?
     if stamps.stampDestinations {
-      // Python grinds a missing stamp on its stamper thread and announces once it's ready
-      // (`Destination.py:297-301`). A persisted stamp loads on that thread too, so the first
-      // announce after a start is asynchronous here even when no work is needed.
-      if destination.stamp == nil {
-        let (settings, directory) = (stamps, stampsDirectory)
-        stampQueue.async { [weak self] in
-          guard destination.awaitStamp(settings, directory: directory) else {
-            Reticulum.log(
-              "Could not generate destination stamp for \(destination.hexHash), announce "
-                + "emission cancelled", level: .warning)
-            return
-          }
-          _ = try? self?.announce(
-            destination: destination, appData: appData, ratchet: ratchet,
-            isPathResponse: isPathResponse, onInterface: onInterface)
-        }
-        return nil
-      }
       guard destination.awaitStamp(stamps, directory: stampsDirectory) else { return nil }
       trailer = destination.stampTrailer(stamps)
     }
