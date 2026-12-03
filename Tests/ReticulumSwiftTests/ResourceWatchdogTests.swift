@@ -107,6 +107,7 @@ final class ResourceWatchdogTests: XCTestCase {
     XCTAssertLessThan(try step(sender), 0)
     XCTAssertEqual(Self.count(env.aI.dropped, .resourceAdvertisement), 2, "retried")
     XCTAssertEqual(sender.status, .advertised)
+    XCTAssertEqual(try step(sender), deadline, accuracy: 1e-6, "the retry restarts adv_sent")
 
     for _ in 0..<3 {
       clock.advance(deadline + 0.01)
@@ -203,6 +204,40 @@ final class ResourceWatchdogTests: XCTestCase {
     sender.cancel()
   }
 
+  /// After the first part the wait is the outstanding parts' time in flight, not three SDUs:
+  /// `part_timeout_factor * outstanding*sdu*8/eifr + hmu_wait`, with the factor down to
+  /// `PART_TIMEOUT_FACTOR_AFTER_RTT` (`Resource.py:612-623`, `:854-861`).
+  func testReceiverWaitsForTheOutstandingPartsOnceOneHasArrived() throws {
+    let env = try establishLink()
+    env.aLink.testSetRtt(0.1)
+    let clock = FakeClock()
+    let lock = NSLock()
+    var partsSent = 0
+    env.bI.drops = { packet in
+      guard packet.context == .resource else { return false }
+      lock.lock()
+      defer { lock.unlock() }
+      partsSent += 1
+      if partsSent == 1 { clock.advance(0.05) }
+      return partsSent > 1
+    }
+    let receiver = ResourceTransfer(link: env.aLink)
+    receiver.clock = { clock.now }
+    receiver.bindAsReceiver()
+    let sender = ResourceTransfer(link: env.bLink)
+    try sender.send(payload: Self.random(8 * Resource.segmentSize(for: env.bLink)))
+    XCTAssertTrue(waitUntil { lock.withLock { partsSent } == 4 })
+    receiver.stopWatchdog()
+    XCTAssertGreaterThan(receiver.reqRespRttRate, 0)
+    XCTAssertEqual(receiver.partTimeoutFactor, 2)
+
+    let sleep = try step(receiver)
+    let sdu = Double(Resource.segmentSize(for: env.aLink))
+    let eifr = try XCTUnwrap(receiver.eifr)
+    XCTAssertEqual(sleep, 2 * (3 * sdu * 8) / eifr + 0.25, accuracy: 1e-6)
+    sender.cancel()
+  }
+
   /// A retry while an HMU is outstanding asks for it again: the watchdog clears
   /// `waiting_for_hmu` before `request_next` (`Resource.py:642`).
   func testReceiverReRequestsAMissingHashmapUpdate() throws {
@@ -226,6 +261,68 @@ final class ResourceWatchdogTests: XCTestCase {
     sender.cancel()
   }
 
+  /// An awaited HMU restores the retries and restarts the activity clock before its
+  /// hashes are read (`Resource.py:491-495`); the watchdog's retry touches neither clock.
+  func testAHashmapUpdateRestoresTheRetriesAndTheActivityClock() throws {
+    let env = try establishLink()
+    env.bI.drops = { $0.context == .resourceHashmapUpdate }
+    let clock = FakeClock()
+    let receiver = ResourceTransfer(link: env.aLink)
+    receiver.clock = { clock.now }
+    receiver.bindAsReceiver()
+    let sender = ResourceTransfer(link: env.bLink)
+    let parts = ResourceAdvertisement.hashmapMaxLength + 5
+    try sender.send(payload: Self.random(parts * Resource.segmentSize(for: env.bLink)))
+    XCTAssertTrue(waitUntil { Self.count(env.bI.dropped, .resourceHashmapUpdate) == 1 })
+    receiver.stopWatchdog()
+
+    // The retry's HMU arrives; the parts it then asks for are lost, so only the HMU resets.
+    env.bI.drops = { $0.context == .resource }
+    clock.advance(60)
+    XCTAssertLessThan(try step(receiver), 0)
+    XCTAssertTrue(waitUntil { Self.count(env.bI.sent, .resourceHashmapUpdate) == 1 })
+    XCTAssertEqual(receiver.retriesLeft, receiver.maxRetries)
+    XCTAssertEqual(receiver.lastActivity, clock.now)
+    sender.cancel()
+  }
+
+  /// A retry asks only for the missing parts in `parts[cch+1 : cch+1+window]`, the range
+  /// `receive_part` accepts (`Resource.py:966-979`, `:883`).
+  func testARetryRequestsOnlyTheMissingPartsInsideTheWindow() throws {
+    let env = try establishLink()
+    let lock = NSLock()
+    var partsSent = 0
+    // Lose the second part of the first round, and every part after it.
+    env.bI.drops = { packet in
+      guard packet.context == .resource else { return false }
+      lock.lock()
+      defer { lock.unlock() }
+      partsSent += 1
+      return partsSent == 2 || partsSent > 4
+    }
+    let clock = FakeClock()
+    let receiver = ResourceTransfer(link: env.aLink)
+    receiver.clock = { clock.now }
+    receiver.bindAsReceiver()
+    let sender = ResourceTransfer(link: env.bLink)
+    try sender.send(payload: Self.random(12 * Resource.segmentSize(for: env.bLink)))
+    XCTAssertTrue(
+      waitUntil {
+        Self.count(env.aI.sent, .resourceRequest) == 1 && lock.withLock { partsSent } == 4
+      })
+    receiver.stopWatchdog()
+    XCTAssertEqual(receiver.window, 4)
+
+    clock.advance(60)
+    XCTAssertLessThan(try step(receiver), 0)
+    XCTAssertEqual(receiver.window, 3)
+    // parts[1:4] holds one missing part; parts 4 and 5 lie outside it.
+    XCTAssertTrue(waitUntil { lock.withLock { partsSent } >= 5 })
+    usleep(100_000)
+    XCTAssertEqual(lock.withLock { partsSent }, 5)
+    sender.cancel()
+  }
+
   /// A fast link raises the window ceiling to `WINDOW_MAX_FAST`.
   ///
   /// The first part sets the receiver's `rtt` to the link's and drops
@@ -234,7 +331,14 @@ final class ResourceWatchdogTests: XCTestCase {
   /// to `WINDOW_MAX_FAST` (`:871-875`, `:930-934`), so the window grows past 10.
   func testAFastLinkRaisesTheWindowCeilingToWindowMaxFast() throws {
     let env = try establishLink()
+    // A clock that moves only with the parts, so no stall on a busy host times a round out.
+    let clock = FakeClock()
+    env.bI.drops = { packet in
+      if packet.context == .resource { clock.advance(0.001) }
+      return false
+    }
     let receiver = ResourceTransfer(link: env.aLink)
+    receiver.clock = { clock.now }
     receiver.bindAsReceiver()
     let done = expectation(description: "received")
     receiver.onComplete = { _ in done.fulfill() }
@@ -249,6 +353,8 @@ final class ResourceWatchdogTests: XCTestCase {
     let window = try XCTUnwrap(env.aLink.getLastResourceWindow(), "Link.py:1349")
     XCTAssertGreaterThan(window, 10)
     XCTAssertEqual(env.aLink.getLastResourceEifr(), receiver.eifr)
+    // Each step past WINDOW_FLEXIBILITY raises window_min with the window (`Resource.py:916-918`).
+    XCTAssertEqual(receiver.windowMin, receiver.window - ResourceTransfer.windowFlexibility + 1)
 
     // The next resource on the link starts from that window (`Resource.py:216-221`).
     env.bI.drops = { $0.context == .resource }
@@ -256,6 +362,10 @@ final class ResourceWatchdogTests: XCTestCase {
     next.bindAsReceiver()
     try ResourceTransfer(link: env.bLink).send(payload: Self.random(3000))
     XCTAssertEqual(next.window, window)
+    // Its rate before a round completes is the last one's (`Resource.py:222-225`, `:570-571`).
+    next.stopWatchdog()
+    _ = try step(next)
+    XCTAssertEqual(next.eifr, env.aLink.getLastResourceEifr())
     next.cancel()
   }
 
@@ -364,12 +474,32 @@ final class ResourceWatchdogTests: XCTestCase {
       XCTAssertLessThan(try step(sender), 0)
       XCTAssertEqual(Self.count(env.aI.sent, .cacheRequest), sent)
       XCTAssertEqual(sender.status, .awaitingProof)
+      XCTAssertEqual(try step(sender), wait, accuracy: 1e-6, "the retry restarts last_part_sent")
     }
     clock.advance(wait + 0.01)
     _ = try step(sender)
     guard case .failed = sender.status else {
       return XCTFail("cancelled once the retries run out, got \(sender.status)")
     }
+  }
+
+  /// A sender restarts its activity clock only after it sends a part or an HMU
+  /// (`Resource.py:1054-1055`, `:1093`), so a request matching no part leaves it alone.
+  func testARequestMatchingNoPartLeavesTheSendersActivityClock() throws {
+    let env = try establishLink()
+    env.aI.drops = { $0.context == .resourceAdvertisement }
+    let clock = FakeClock()
+    let sender = ResourceTransfer(link: env.aLink)
+    sender.clock = { clock.now }
+    try sender.send(payload: Data(repeating: 0x41, count: 100))
+    sender.stopWatchdog()
+    let before = sender.lastActivity
+
+    clock.advance(5)
+    sender.handleRequest(
+      Data([ResourceTransfer.hashmapIsNotExhausted]) + sender.hash + Data([1, 2, 3, 4]))
+    XCTAssertEqual(sender.status, .transferring)
+    XCTAssertEqual(sender.lastActivity, before)
   }
 
   private func waitUntil(timeout: TimeInterval = 3, _ condition: () -> Bool) -> Bool {

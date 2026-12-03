@@ -555,7 +555,7 @@ public final class Destination {
   /// Python: `_link_cost`, nil until `setLinkCost(_:)`.
   private var linkCostSetting: Double?
   /// Python: `stamp_generation_lock`.
-  private let stampLock = NSLock()
+  let stampLock = NSLock()
   /// Emission second of the last announce built.
   ///
   /// Python: `announce_timebase`. Guarded by Transport's `timebaseLock`.

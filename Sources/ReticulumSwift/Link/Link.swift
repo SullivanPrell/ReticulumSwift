@@ -1105,6 +1105,7 @@ public final class Link {
       destinationHash: destination.hash,
       data: body
     )
+    link.establishmentCost += packet.rawByteCount  // `Link.py:402`
 
     // Python strips any signalling bytes beyond ECPUBSIZE from the hashable part
     // before computing the link ID. Mirrors `Link.link_id_from_lr_packet`:
@@ -1210,6 +1211,9 @@ public final class Link {
     link.establishmentTimeout =
       Link.establishmentTimeoutPerHop * TimeInterval(max(1, Int(packet.hops)))
       + Link.keepaliveInterval
+    // shortcut: Python counts the received bytes, so a request whose signalling Transport
+    // stripped (no HW MTU) costs 3 bytes more there; carry the wire length if that matters.
+    link.establishmentCost += packet.rawByteCount  // `Link.py:215`
 
     // Adopt the MTU signalled in the LINK_REQUEST (RNS link MTU discovery).
     // Mirrors Python `validate_request`: `link.mtu = mtu_from_lr_packet(packet) or MTU`.
@@ -1250,6 +1254,9 @@ public final class Link {
       data: signature + pubBytes + sig
     )
     try transport.send(proof, generateReceipt: false)
+    stateLock.lock()
+    establishmentCost += proof.rawByteCount  // `Link.py:460`
+    stateLock.unlock()
   }
 
   // MARK: - Data-packet proof (mirrors Python Link.prove_packet)
@@ -1523,11 +1530,8 @@ public final class Link {
     self.attachedInterface = packet.receivingInterface  // `Link.py:506`
     self.unsafeStatus = .active
     self.establishedAt = Date()
-    // establishment_cost = KEYSIZE/8*2 + SIGLENGTH/8 + ECPUBSIZE/2 + ECPUBSIZE
-    // Matches Python's formula: 64*2 + 64 + 32 + 64 = 288 bytes.
-    let cost = Constants.keySize * 2 + Constants.keySize + Constants.halfKeySize + Constants.keySize
-    self.establishmentCost = cost
-    if let r = self.rtt, r > 0 { self.establishmentRate = Double(cost) / r }
+    self.establishmentCost += packet.rawByteCount  // `Link.py:497`
+    if let r = self.rtt, r > 0 { self.establishmentRate = Double(establishmentCost) / r }
     let rttValue = self.rtt ?? 0
     let transportSnap = transport
     stateLock.unlock()
