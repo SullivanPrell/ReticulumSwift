@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.32.1]—resource retries and stamped announces follow Python
+
 ### Fixed
 
 - A link records its establishment cost the way Python does: the raw bytes of the link request
