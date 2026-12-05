@@ -61,3 +61,61 @@ final class InterfacePropertyConcurrencyTests: XCTestCase {
     wait(for: [delivered], timeout: 3)
   }
 }
+
+/// A restarted client interface dials a new connection while the superseded one can still
+/// deliver bytes.
+///
+/// Run under `--sanitize=thread`: a decoder shared between connections reports a data race.
+final class ClientRestartConcurrencyTests: XCTestCase {
+
+  func testTCPClientRestartWhileTheServerStreams() throws {
+    try restartWhileTheServerStreams {
+      TCPClientInterface(name: "restart", host: "127.0.0.1", port: $0)
+    }
+  }
+
+  func testLocalClientRestartWhileTheServerStreams() throws {
+    try restartWhileTheServerStreams {
+      LocalInterface(name: "restart", host: "127.0.0.1", port: $0)
+    }
+  }
+
+  func testBackboneClientRestartWhileTheServerStreams() throws {
+    try restartWhileTheServerStreams {
+      BackboneInterface(name: "restart", host: "127.0.0.1", port: $0)
+    }
+  }
+
+  private func restartWhileTheServerStreams(_ makeClient: (UInt16) -> any Interface) throws {
+    let port = try freeLoopbackPort()
+    let server = TCPServerInterface(name: "restart-server", port: port, bindIP: "127.0.0.1")
+    var client = makeClient(port)
+    client.inboundHandler = { _, _ in }
+    try server.start()
+    defer { server.stop() }
+    let packet = Packet(
+      destinationType: .plain, packetType: .data,
+      destinationHash: Data(repeating: 0x42, count: 16), data: Data(repeating: 0x7E, count: 300))
+    let streaming = LockedFlag(true)
+    let streamer = Thread {
+      while streaming.value {
+        try? server.send(packet)
+        usleep(200)
+      }
+    }
+    streamer.start()
+    defer { streaming.value = false }
+
+    for _ in 0..<5 {
+      try client.start()
+      usleep(50_000)
+      client.stop()
+    }
+    try client.start()
+    defer { client.stop() }
+    let received = expectation(description: "frames still decode after the restarts")
+    received.assertForOverFulfill = false
+    client.inboundHandler = { _, _ in received.fulfill() }
+    wait(for: [received], timeout: 3)
+  }
+}
