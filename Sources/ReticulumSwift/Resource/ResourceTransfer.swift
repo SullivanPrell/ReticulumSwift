@@ -115,7 +115,11 @@ public final class ResourceTransfer {
   ///
   /// Nil in production; only ever set from tests, and only while
   /// no other transfer is running.
-  static var testSegmentSizeOverrideGlobal: Int? = nil
+  static var testSegmentSizeOverrideGlobal: Int? {
+    get { testSegmentSizeOverrideGlobalStorage.wrappedValue }
+    set { testSegmentSizeOverrideGlobalStorage.wrappedValue = newValue }
+  }
+  private static let testSegmentSizeOverrideGlobalStorage = Locked<Int?>(wrappedValue: nil)
 
   // MARK: - Public state
 

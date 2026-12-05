@@ -63,7 +63,8 @@ public enum InterfaceStatsPayload {
   }
 
   private static let ifacSignatureLock = NSLock()
-  private static var ifacSignatures: [Data: Data] = [:]
+  // `ifacSignatureLock` guards `ifacSignatures`.
+  nonisolated(unsafe) private static var ifacSignatures: [Data: Data] = [:]
 
   /// The signature Python stores as `interface.ifac_signature` for `key`.
   ///

@@ -90,5 +90,9 @@ extension Resource {
   ///
   /// Set to `NoCompressor()` to opt out (resources always sent uncompressed;
   /// compressed resources from peers can't be received).
-  public static var compressor: any DataCompressor = BZip2Compressor()
+  public static var compressor: any DataCompressor {
+    get { compressorStorage.wrappedValue }
+    set { compressorStorage.wrappedValue = newValue }
+  }
+  private static let compressorStorage = Locked<any DataCompressor>(wrappedValue: BZip2Compressor())
 }

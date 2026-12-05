@@ -11,6 +11,19 @@ All notable changes to ReticulumSwift are documented here. This project follows
   token encryption, HDLC framing, MsgPack, `Transport` inbound delivery and the log-level gate.
   `make bench` runs it. The library gains no dependency.
 
+### Changed
+
+- Global mutable state is thread-safe. The 52 public and internal `static var`s that nothing
+  guarded (the `Reticulum.stored*` configuration values, `Reticulum.shared`, `allowProbes`,
+  `rpcKey`, `compactLogFmt`, `useImplicitProof`, `linkMtuDiscoveryEnabled`,
+  `sharedInstanceType`, `Transport.allowLinkPathRebalance`, both `compressor`s and the four
+  `InterfaceTransportFactories`) are now computed properties over a lock, so names and access
+  levels don't change. Complete concurrency checking reports 70 library diagnostics, down
+  from 172, none of them global state, down from 102.
+- `Destination.ProofStrategy`, `Destination.AllowPolicy`, `Packet.Context`,
+  `StorageInventory.Entry`, `ArgparseHelp.Entry`, `ArgumentParser.OptionSpec` and
+  `RNXExecution` conform to `Sendable`. `FileLogSink.defaultConsoleWriter` is `@Sendable`.
+
 ## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
 
 ### Reference parity moves to RNS 1.6.2

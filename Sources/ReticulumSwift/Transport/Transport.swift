@@ -789,7 +789,11 @@ public final class Transport {
   /// RNS 1.4.1's
   /// headline path-convergence feature. Mirrors Python's
   /// `Transport.ALLOW_LINK_PATH_REBALANCE = True`.
-  public static var allowLinkPathRebalance = true
+  public static var allowLinkPathRebalance: Bool {
+    get { allowLinkPathRebalanceStorage.wrappedValue }
+    set { allowLinkPathRebalanceStorage.wrappedValue = newValue }
+  }
+  private static let allowLinkPathRebalanceStorage = Locked<Bool>(wrappedValue: true)
 
   /// Per-session hop-count obfuscation delta.
   ///

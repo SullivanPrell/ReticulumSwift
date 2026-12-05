@@ -14,7 +14,7 @@ import Foundation
 ///
 /// Python reference: the locals of `execute_received_command`—`process`, `stdout`,
 /// `stderr` and `process.returncode` (rnx.py:178-241).
-public struct RNXExecution: Equatable {
+public struct RNXExecution: Equatable, Sendable {
 
   /// Whether `subprocess.Popen` succeeded.
   ///
