@@ -37,8 +37,8 @@ final class LinkProofStrategyTests: XCTestCase {
   private func establishLink(
     configure: (Destination) -> Void
   ) throws -> (initiator: Link, responder: Link) {
-    initiatorTransport = Transport()
-    responderTransport = Transport()
+    initiatorTransport = Transport.unenforced()
+    responderTransport = Transport.unenforced()
     let identity = Identity()
     let inbound = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "spec", aspects: ["proof"])

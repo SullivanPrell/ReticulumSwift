@@ -45,8 +45,8 @@ final class DestinationAllowPolicyTests: XCTestCase {
   // MARK: - Request handler allow policies work correctly
 
   func testAllowNoneBlocksAllRequests() throws {
-    var aT: Transport! = Transport()
-    var bT: Transport! = Transport()
+    var aT: Transport! = Transport.unenforced()
+    var bT: Transport! = Transport.unenforced()
     defer { _ = (aT, bT) }
     let bId = Identity()
     let bDest = try Destination(

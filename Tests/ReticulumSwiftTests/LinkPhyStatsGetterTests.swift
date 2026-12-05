@@ -31,7 +31,7 @@ final class LinkPhyStatsGetterTests: XCTestCase {
   }
 
   private func makeLink() throws -> Link {
-    let t = Transport()
+    let t = Transport.unenforced()
     let identity = Identity()
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,

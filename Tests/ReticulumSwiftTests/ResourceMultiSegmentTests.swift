@@ -68,8 +68,8 @@ final class ResourceMultiSegmentTests: XCTestCase {
   }
 
   func makeAsyncLinkedPair() throws -> (aLink: Link, bLink: Link) {
-    aT = Transport()
-    bT = Transport()
+    aT = Transport.unenforced()
+    bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "ms")
     bT.ownerIdentity = bId
@@ -92,8 +92,8 @@ final class ResourceMultiSegmentTests: XCTestCase {
   }
 
   func makeLinkedPair() throws -> (aLink: Link, bLink: Link) {
-    aT = Transport()
-    bT = Transport()
+    aT = Transport.unenforced()
+    bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "ms")
     bT.ownerIdentity = bId
@@ -511,8 +511,8 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
   private func makeProofGatedPair() throws -> (aLink: Link, bLink: Link, gate: ProofGate) {
     let gate = ProofGate()
-    aT = Transport()
-    bT = Transport()
+    aT = Transport.unenforced()
+    bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "msgate")
     bT.ownerIdentity = bId

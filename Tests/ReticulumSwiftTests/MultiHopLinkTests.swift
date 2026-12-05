@@ -41,9 +41,9 @@ final class MultiHopLinkTests: XCTestCase {
 
   func testLinkEstablishesAndExchangesDataThroughRelay() throws {
     // A (initiator) <-> R (relay) <-> B (responder)
-    let aTransport = Transport()
-    let rTransport = Transport()
-    let bTransport = Transport()
+    let aTransport = Transport.unenforced()
+    let rTransport = Transport.unenforced()
+    let bTransport = Transport.unenforced()
 
     // Responder identity + destination, registered on B.
     let bIdentity = Identity()

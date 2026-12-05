@@ -24,8 +24,8 @@ final class TransportActiveLinksTests: XCTestCase {
   }
 
   func testAnEstablishedLinkIsActiveOnBothEndsAndInNeitherLinkTable() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "al")
     bT.ownerIdentity = bId
@@ -63,8 +63,8 @@ final class TransportActiveLinksTests: XCTestCase {
   }
 
   func testTeardownEmptiesTheActiveLinkList() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "al2")
     bT.ownerIdentity = bId

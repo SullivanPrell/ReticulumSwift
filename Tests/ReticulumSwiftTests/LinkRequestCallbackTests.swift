@@ -24,8 +24,8 @@ final class LinkRequestCallbackTests: XCTestCase {
   }
 
   private func makeEstablishedPair() throws -> TestPair {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

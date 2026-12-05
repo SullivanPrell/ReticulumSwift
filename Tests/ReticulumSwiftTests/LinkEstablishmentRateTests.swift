@@ -34,8 +34,8 @@ final class LinkEstablishmentRateTests: XCTestCase {
   }
 
   func makeEstablishedLink() throws -> (initiator: Link, responder: Link) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "test")
     bT.ownerIdentity = bId
@@ -116,7 +116,7 @@ final class LinkEstablishmentRateTests: XCTestCase {
   // MARK: - Transport.deregister(destination:)
 
   func testDeregisterDestinationRemovesFromTransport() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let id = Identity()
     let dest = try Destination(identity: id, direction: .in, kind: .single, appName: "dereg")
     transport.register(destination: dest)
@@ -127,8 +127,8 @@ final class LinkEstablishmentRateTests: XCTestCase {
   }
 
   func testDeregisterDestinationMakesItIgnoreLinkRequests() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "dereg2")
     bT.ownerIdentity = bId

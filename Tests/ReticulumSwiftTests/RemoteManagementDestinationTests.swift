@@ -27,7 +27,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
   }
 
   func testRemoteManagementDestinationNotCreatedByDefault() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
     XCTAssertNil(transport.remoteManagementDestination)
@@ -35,7 +35,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testRemoteManagementDestinationCreatedWhenEnabled() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
     XCTAssertNotNil(transport.remoteManagementDestination)
@@ -43,7 +43,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testRemoteManagementDestinationIsSingleType() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
     XCTAssertEqual(transport.remoteManagementDestination?.kind, .single)
@@ -52,7 +52,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
   func testRemoteManagementDestinationHashMatchesExpected() throws {
     Reticulum.storedRemoteManagementEnabled = true
     let identity = Identity()
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = identity
     try? transport.start()
 
@@ -64,7 +64,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testRemoteManagementDestinationRegistersStatusHandler() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -80,7 +80,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testRemoteManagementDestinationRegistersPathHandler() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -96,7 +96,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testStatusHandlerAllowListPolicy() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -112,7 +112,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testPathHandlerAllowListPolicy() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -128,7 +128,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testStatusHandlerReturnsNilForNilData() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -148,7 +148,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testPathHandlerReturnsNilForNilData() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -167,7 +167,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
 
   func testRemoteManagementDestinationRegisteredInTransport() {
     Reticulum.storedRemoteManagementEnabled = true
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try? transport.start()
 
@@ -188,7 +188,7 @@ final class RemoteManagementDestinationTests: XCTestCase {
     let dest = try! Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "dummy", aspects: ["link"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let loopback = LoopbackInterface(name: "MgmtTest")
     transport.register(interface: loopback)
     return try! Link.initiate(destination: dest, transport: transport)

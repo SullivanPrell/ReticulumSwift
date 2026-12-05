@@ -41,8 +41,8 @@ final class DestinationAcceptsLinksTests: XCTestCase {
   }
 
   func testLinkEstablishesWhenAcceptsLinksTrue() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -65,8 +65,8 @@ final class DestinationAcceptsLinksTests: XCTestCase {
   }
 
   func testLinkNotEstablishedWhenAcceptsLinksFalse() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

@@ -70,8 +70,8 @@ final class ResourceAdvertisement160Tests: XCTestCase {
   private var transports: [Transport] = []
 
   private func linkPair() throws -> (Link, Link, Loopback, Loopback) {
-    let a = Transport()
-    let b = Transport()
+    let a = Transport.unenforced()
+    let b = Transport.unenforced()
     transports = [a, b]
     let identity = Identity()
     let destination = try Destination(

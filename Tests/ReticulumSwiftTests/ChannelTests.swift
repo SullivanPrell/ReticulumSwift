@@ -580,8 +580,8 @@ final class ChannelTests: XCTestCase {
   var bTransport: Transport!
 
   func makeEstablishedLinkPair() throws -> LinkPair {
-    aTransport = Transport()
-    bTransport = Transport()
+    aTransport = Transport.unenforced()
+    bTransport = Transport.unenforced()
     let bIdentity = Identity()
     let bDestination = try Destination(
       identity: bIdentity, direction: .in, kind: .single,

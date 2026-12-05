@@ -98,8 +98,8 @@ final class LinkConstantsParityTests: XCTestCase {
 
   // After handshake both sides must hold a 64-byte derived key (AES-256-CBC).
   func testEstablishedLinkDerivedKeyIs64Bytes() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -131,8 +131,8 @@ final class LinkConstantsParityTests: XCTestCase {
 
   // Encrypt/decrypt round-trip using the AES-256-CBC session key.
   func testEstablishedLinkAES256EncryptDecryptRoundTrip() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -165,8 +165,8 @@ final class LinkConstantsParityTests: XCTestCase {
 
   // Cross-direction: responder encrypts, initiator decrypts.
   func testEstablishedLinkAES256BidirectionalRoundTrip() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

@@ -45,8 +45,8 @@ final class LinkMTUNegotiationTests: XCTestCase {
   }
 
   private func establish(hwMtu: Int?) throws -> (initiator: Link, responder: Link) {
-    let aTransport = Transport()
-    let bTransport = Transport()
+    let aTransport = Transport.unenforced()
+    let bTransport = Transport.unenforced()
 
     let bIdentity = Identity()
     let bDest = try Destination(

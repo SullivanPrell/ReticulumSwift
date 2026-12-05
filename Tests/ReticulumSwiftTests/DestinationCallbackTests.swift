@@ -17,8 +17,8 @@ final class DestinationCallbackTests: XCTestCase {
   private func makePairedTransports() -> (
     Transport, Transport, LoopbackInterface, LoopbackInterface
   ) {
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let iA = LoopbackInterface(name: "A")
     let iB = LoopbackInterface(name: "B")
     iA.paired = iB

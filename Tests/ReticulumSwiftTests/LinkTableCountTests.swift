@@ -49,8 +49,8 @@ final class LinkTableCountTests: XCTestCase {
   // MARK: - A link this node terminates isn't in the link table
 
   func testADirectLinkAddsNothingToEitherSideLinkTable() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "lc")
     bT.ownerIdentity = bId
@@ -82,9 +82,9 @@ final class LinkTableCountTests: XCTestCase {
   // MARK: - A relayed link is
 
   func testARelayedLinkAppearsInTheRelayLinkTableOnly() throws {
-    let aT = Transport()
-    let rT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let rT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -145,7 +145,7 @@ final class LinkTableCountTests: XCTestCase {
   // MARK: - The count follows the table, not the links dictionary
 
   func testTheCountTracksLinkTableEntriesAsTheyAreSwept() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     XCTAssertEqual(t.getLinkCount(), 0)
 
     let iface = HopInterface(name: "lo")

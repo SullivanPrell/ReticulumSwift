@@ -55,7 +55,7 @@ final class PathTableUsageTests: XCTestCase {
   /// `path_entry[IDX_PT_USED] = outbound_time` replaced 1.5.7's timestamp refresh
   /// (`Transport.py:1618`).
   func testSendingOverAPathMarksItUsedAndLeavesItsTimestamp() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = Hop(name: "send")
     t.register(interface: hop)
     let heard = Date().addingTimeInterval(-3600)
@@ -72,7 +72,7 @@ final class PathTableUsageTests: XCTestCase {
 
   /// A replacing announce keeps the old entry's `path_used` (`Transport.py:2510`, `2726`).
   func testAReplacingAnnounceKeepsTheUseTime() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.stamps.destinationCost = 8
     let hop = Hop(name: "announce")
     t.register(interface: hop)
@@ -95,7 +95,7 @@ final class PathTableUsageTests: XCTestCase {
 
   /// `elif path_used == 0 and now > path_timestamp + unused_path_linger * …` (`:1145`).
   func testANeverUsedPathGoesAfterTheLinger() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = Hop(name: "linger")
     t.register(interface: hop)
     let now = Date()
@@ -115,7 +115,7 @@ final class PathTableUsageTests: XCTestCase {
 
   /// `UNUSED_PATH_LINGER_LEAF` when transport is off (`Transport.py:451-454`).
   func testALeafNodeLingersTwelveMinutes() {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = false
     let hop = Hop(name: "leaf")
     t.register(interface: hop)
@@ -133,7 +133,7 @@ final class PathTableUsageTests: XCTestCase {
 
   /// `PATH_SLOW_LINGER_FACTOR` below `PATH_SLOW_BITRATE` (`Transport.py:1132`, `1145`).
   func testASlowInterfaceLingersTenTimesLonger() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let slow = Hop(name: "slow", bitrate: 1200)
     t.register(interface: slow)
     let now = Date()
@@ -153,7 +153,7 @@ final class PathTableUsageTests: XCTestCase {
   /// Above `PATH_POOL_UNUSED_MAX`, the never-used paths sorting first by
   /// `(slow, expiry)` go, checked every `pool_size_check_interval` (`Transport.py:1150-1159`).
   func testTheNeverUsedPoolIsCulledToItsTarget() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let fast = Hop(name: "fast")
     let slow = Hop(name: "slow", bitrate: 1200)
     t.register(interface: fast)
@@ -187,7 +187,7 @@ final class PathTableUsageTests: XCTestCase {
 
   /// `mark_path_responsive` refreshes timestamp, expiry and use (`Transport.py:3632-3646`).
   func testMarkingAPathResponsiveRefreshesIt() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = Hop(name: "responsive")
     t.register(interface: hop)
     let old = Date().addingTimeInterval(-3600)
@@ -205,8 +205,8 @@ final class PathTableUsageTests: XCTestCase {
 
   /// An established link proves its destination live (`Link.py:513`).
   func testAnEstablishedLinkMarksItsPathResponsive() throws {
-    let a = Transport()
-    let b = Transport()
+    let a = Transport.unenforced()
+    let b = Transport.unenforced()
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "test", aspects: ["used"])

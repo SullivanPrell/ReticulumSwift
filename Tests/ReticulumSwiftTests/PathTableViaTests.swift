@@ -48,7 +48,7 @@ final class PathTableViaTests: XCTestCase {
   private let nextHop = Data(repeating: 0xCD, count: 16)
 
   private func makeTransport() throws -> Transport {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try transport.start()
     return transport
@@ -59,7 +59,7 @@ final class PathTableViaTests: XCTestCase {
     let destination = try! Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "dummy", aspects: ["link"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.register(interface: LoopbackInterface(name: "PathViaTest"))
     return try! Link.initiate(destination: destination, transport: transport)
   }

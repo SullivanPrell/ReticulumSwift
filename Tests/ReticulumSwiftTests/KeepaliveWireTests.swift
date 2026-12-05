@@ -52,8 +52,8 @@ final class KeepaliveWireTests: XCTestCase {
   }
 
   private func establishLink() throws -> (Link, Link, RecordingLoopback, RecordingLoopback) {
-    aTransport = Transport()
-    bTransport = Transport()
+    aTransport = Transport.unenforced()
+    bTransport = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "x", aspects: ["keepalive"])

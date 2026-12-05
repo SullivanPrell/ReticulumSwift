@@ -72,8 +72,8 @@ final class ResourceProgressCallbackTests: XCTestCase {
     requestPayload: Data? = nil,
     asynchronous: Bool = false
   ) throws -> (Link, Link, Destination) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

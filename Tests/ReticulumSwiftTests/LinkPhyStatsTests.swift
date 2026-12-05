@@ -41,8 +41,8 @@ final class LinkPhyStatsTests: XCTestCase {
   var bTransport: Transport!
 
   private func establishLink() throws -> (Link, Link) {
-    aTransport = Transport()
-    bTransport = Transport()
+    aTransport = Transport.unenforced()
+    bTransport = Transport.unenforced()
 
     let bId = Identity()
     let bDest = try Destination(
@@ -97,8 +97,8 @@ final class LinkPhyStatsTests: XCTestCase {
     aIface.paired = bIface
     bIface.paired = aIface
 
-    let aTransport = Transport()
-    let bTransport = Transport()
+    let aTransport = Transport.unenforced()
+    let bTransport = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["phy"])
