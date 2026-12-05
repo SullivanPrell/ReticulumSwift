@@ -11,6 +11,19 @@ All notable changes to ReticulumSwift are documented here. This project follows
   token encryption, HDLC framing, MsgPack, `Transport` inbound delivery and the log-level gate.
   `make bench` runs it. The library gains no dependency.
 
+### Changed
+
+- Global mutable state is thread-safe. The 52 public and internal `static var`s that nothing
+  guarded (the `Reticulum.stored*` configuration values, `Reticulum.shared`, `allowProbes`,
+  `rpcKey`, `compactLogFmt`, `useImplicitProof`, `linkMtuDiscoveryEnabled`,
+  `sharedInstanceType`, `Transport.allowLinkPathRebalance`, both `compressor`s and the four
+  `InterfaceTransportFactories`) are now computed properties over a lock, so names and access
+  levels don't change. Complete concurrency checking reports 70 library diagnostics, down
+  from 172, none of them global state, down from 102.
+- `Destination.ProofStrategy`, `Destination.AllowPolicy`, `Packet.Context`,
+  `StorageInventory.Entry`, `ArgparseHelp.Entry`, `ArgumentParser.OptionSpec` and
+  `RNXExecution` conform to `Sendable`. `FileLogSink.defaultConsoleWriter` is `@Sendable`.
+
 ### Fixed
 
 - **An interface's handlers and settings are locked.** `inboundHandler`, `rawInboundHandler`,
@@ -19,6 +32,11 @@ All notable changes to ReticulumSwift are documented here. This project follows
   while the interface's own threads read them for every frame (ThreadSanitizer,
   `TCPServerInterface.swift:249`). They're now `@Locked`, and their names and types don't
   change.
+- **`PacketReceipt` state is read and set under its lock.** `setTimeout(_:)` and the `timeout`
+  and `peerIdentity` setters wrote without `stateLock`, and the `status`, `proved`,
+  `concludedAt`, `proofPacket` and `rtt` getters read without it, while the `Transport` jobs
+  loop checked the receipt under the lock (ThreadSanitizer, `PacketReceipt.swift:147`). The
+  properties keep their names and access levels.
 - **A spawned interface is registered before its first read.** `TCPServerInterface` started
   reading an accepted connection before `onClientConnected` registered it with `Transport`, and
   `I2PInterfacePeer` started streaming before `onConnected`. A frame that arrived in between found

@@ -167,7 +167,7 @@ public final class Reticulum {
     get { logLock.withLock { unsafeGlobalLogLevel } }
     set { logLock.withLock { unsafeGlobalLogLevel = newValue } }
   }
-  private static var unsafeGlobalLogLevel: LogLevel = .notice
+  nonisolated(unsafe) private static var unsafeGlobalLogLevel: LogLevel = .notice
   /// Guards the log level and handler: config loads and apps replace them while every thread logs.
   private static let logLock = NSLock()
 
@@ -178,7 +178,7 @@ public final class Reticulum {
     get { logLock.withLock { unsafeLogTimestamps } }
     set { logLock.withLock { unsafeLogTimestamps = newValue } }
   }
-  private static var unsafeLogTimestamps = true
+  nonisolated(unsafe) private static var unsafeLogTimestamps = true
 
   /// Optional custom log handler.
   ///
@@ -188,7 +188,7 @@ public final class Reticulum {
     get { logLock.withLock { unsafeLogHandler } }
     set { logLock.withLock { unsafeLogHandler = newValue } }
   }
-  private static var unsafeLogHandler: ((String, LogLevel) -> Void)?
+  nonisolated(unsafe) private static var unsafeLogHandler: ((String, LogLevel) -> Void)?
 
   /// Whether an interface that gives up for good exits the process.
   ///
@@ -198,7 +198,7 @@ public final class Reticulum {
     get { logLock.withLock { unsafePanicOnInterfaceError } }
     set { logLock.withLock { unsafePanicOnInterfaceError = newValue } }
   }
-  private static var unsafePanicOnInterfaceError = false
+  nonisolated(unsafe) private static var unsafePanicOnInterfaceError = false
 
   /// Exits the process with status 255.
   ///
@@ -207,7 +207,7 @@ public final class Reticulum {
     get { logLock.withLock { unsafePanic } }
     set { logLock.withLock { unsafePanic = newValue } }
   }
-  private static var unsafePanic: () -> Void = { exit(255) }
+  nonisolated(unsafe) private static var unsafePanic: () -> Void = { exit(255) }
 
   /// Logs that an interface gave up for good, then panics when the config asks.
   ///
@@ -310,7 +310,11 @@ public final class Reticulum {
   ///
   /// Mirrors Python's
   /// `RNS.Reticulum.get_instance()`. Set by `start()`.
-  public private(set) static var shared: Reticulum?
+  public private(set) static var shared: Reticulum? {
+    get { sharedStorage.wrappedValue }
+    set { sharedStorage.wrappedValue = newValue }
+  }
+  private static let sharedStorage = Locked<Reticulum?>(wrappedValue: nil)
 
   // MARK: - Wire-format constants (mirrors Python Reticulum class attributes)
 
@@ -422,7 +426,11 @@ public final class Reticulum {
   /// When `true`, log lines omit the log-level label (compact format).
   ///
   /// Mirrors Python `RNS.compact_log_fmt = False`.
-  public static var compactLogFmt: Bool = false
+  public static var compactLogFmt: Bool {
+    get { compactLogFmtStorage.wrappedValue }
+    set { compactLogFmtStorage.wrappedValue = newValue }
+  }
+  private static let compactLogFmtStorage = Locked<Bool>(wrappedValue: false)
 
   // MARK: - Example configuration
 
@@ -457,7 +465,11 @@ public final class Reticulum {
   /// Defaults to `true` (implicit), matching
   /// Python's `Reticulum.__use_implicit_proof = True`.
   /// Mirrors `RNS.Reticulum.should_use_implicit_proof()`.
-  public static var useImplicitProof: Bool = true
+  public static var useImplicitProof: Bool {
+    get { useImplicitProofStorage.wrappedValue }
+    set { useImplicitProofStorage.wrappedValue = newValue }
+  }
+  private static let useImplicitProofStorage = Locked<Bool>(wrappedValue: true)
 
   /// Returns whether implicit proofs are in use.
   ///
@@ -532,7 +544,11 @@ public final class Reticulum {
   /// nowhere to be applied—the same shape as the get-only interface attributes, and the reason
   /// adding the config parser alone would not have been enough. See `swift_devel/bugs/025-*.md`
   /// and `bugs/030-*.md`.
-  public static var linkMtuDiscoveryEnabled: Bool = true
+  public static var linkMtuDiscoveryEnabled: Bool {
+    get { linkMtuDiscoveryEnabledStorage.wrappedValue }
+    set { linkMtuDiscoveryEnabledStorage.wrappedValue = newValue }
+  }
+  private static let linkMtuDiscoveryEnabledStorage = Locked<Bool>(wrappedValue: true)
 
   /// Returns whether link MTU discovery is enabled.
   public static func linkMtuDiscovery() -> Bool { linkMtuDiscoveryEnabled }
@@ -546,7 +562,11 @@ public final class Reticulum {
   ///
   /// Mirrors Python's `Reticulum.static_transport_identity()`. Settable so tests can control
   /// the flag without a full config file.
-  public static var storedStaticTransportIdentity: Bool = false
+  public static var storedStaticTransportIdentity: Bool {
+    get { storedStaticTransportIdentityStorage.wrappedValue }
+    set { storedStaticTransportIdentityStorage.wrappedValue = newValue }
+  }
+  private static let storedStaticTransportIdentityStorage = Locked<Bool>(wrappedValue: false)
   /// Returns whether `static_transport_identity` is configured.
   public static func staticTransportIdentity() -> Bool { storedStaticTransportIdentity }
 
@@ -554,7 +574,11 @@ public final class Reticulum {
   ///
   /// Mirrors Python's `Reticulum.probe_destination_enabled()`.
   /// Settable so tests can control the flag without a full config file.
-  public static var allowProbes: Bool = false
+  public static var allowProbes: Bool {
+    get { allowProbesStorage.wrappedValue }
+    set { allowProbesStorage.wrappedValue = newValue }
+  }
+  private static let allowProbesStorage = Locked<Bool>(wrappedValue: false)
   /// Returns whether the probe destination is enabled.
   public static func probeDestinationEnabled() -> Bool { allowProbes }
 
@@ -563,7 +587,11 @@ public final class Reticulum {
   /// Defaults to false.
   /// Mirrors Python's `Reticulum.remote_management_enabled()`.
   /// Settable so tests can control the flag without a full config file.
-  public static var storedRemoteManagementEnabled: Bool = false
+  public static var storedRemoteManagementEnabled: Bool {
+    get { storedRemoteManagementEnabledStorage.wrappedValue }
+    set { storedRemoteManagementEnabledStorage.wrappedValue = newValue }
+  }
+  private static let storedRemoteManagementEnabledStorage = Locked<Bool>(wrappedValue: false)
   /// Returns whether remote management is enabled.
   public static func remoteManagementEnabled() -> Bool { storedRemoteManagementEnabled }
 
@@ -571,26 +599,42 @@ public final class Reticulum {
   ///
   /// Mirrors Python's `Reticulum.__interface_management_enabled` (RNS 1.5.5,
   /// `Reticulum.py:553-556`).
-  public static var storedInterfaceManagementEnabled = true
+  public static var storedInterfaceManagementEnabled: Bool {
+    get { storedInterfaceManagementEnabledStorage.wrappedValue }
+    set { storedInterfaceManagementEnabledStorage.wrappedValue = newValue }
+  }
+  private static let storedInterfaceManagementEnabledStorage = Locked<Bool>(wrappedValue: true)
 
   /// Returns the required stamp value for interface discovery validation.
   ///
   /// Mirrors Python's `Reticulum.required_discovery_value()`.
-  public private(set) static var storedRequiredDiscoveryValue: Double = 16
+  public private(set) static var storedRequiredDiscoveryValue: Double {
+    get { storedRequiredDiscoveryValueStorage.wrappedValue }
+    set { storedRequiredDiscoveryValueStorage.wrappedValue = newValue }
+  }
+  private static let storedRequiredDiscoveryValueStorage = Locked<Double>(wrappedValue: 16)
   /// Returns the required stamp value for interface discovery validation.
   public static func requiredDiscoveryValue() -> Double { storedRequiredDiscoveryValue }
 
   /// Returns whether blackhole list publishing is enabled.
   ///
   /// Mirrors Python's `Reticulum.publish_blackhole_enabled()`.
-  public internal(set) static var storedPublishBlackholeEnabled: Bool = false
+  public internal(set) static var storedPublishBlackholeEnabled: Bool {
+    get { storedPublishBlackholeEnabledStorage.wrappedValue }
+    set { storedPublishBlackholeEnabledStorage.wrappedValue = newValue }
+  }
+  private static let storedPublishBlackholeEnabledStorage = Locked<Bool>(wrappedValue: false)
   /// Returns whether blackhole list publishing is enabled.
   public static func publishBlackholeEnabled() -> Bool { storedPublishBlackholeEnabled }
 
   /// Returns the list of transport identity hashes from which blackhole lists are sourced.
   ///
   /// Mirrors Python's `Reticulum.blackhole_sources()`.
-  public private(set) static var storedBlackholeSources: [Data] = []
+  public private(set) static var storedBlackholeSources: [Data] {
+    get { storedBlackholeSourcesStorage.wrappedValue }
+    set { storedBlackholeSourcesStorage.wrappedValue = newValue }
+  }
+  private static let storedBlackholeSourcesStorage = Locked<[Data]>(wrappedValue: [])
   /// Returns the transport identity hashes blackhole lists are sourced from.
   public static func blackholeSources() -> [Data] { storedBlackholeSources }
 
@@ -600,14 +644,22 @@ public final class Reticulum {
   /// `blackhole_update_interval` config key (value in minutes).
   /// Mirrors Python's `Reticulum.blackhole_update_interval()` accessor +
   /// `BlackholeUpdater.UPDATE_INTERVAL` default (RNS commit 02924656).
-  public private(set) static var storedBlackholeUpdateInterval: TimeInterval = 3600
+  public private(set) static var storedBlackholeUpdateInterval: TimeInterval {
+    get { storedBlackholeUpdateIntervalStorage.wrappedValue }
+    set { storedBlackholeUpdateIntervalStorage.wrappedValue = newValue }
+  }
+  private static let storedBlackholeUpdateIntervalStorage = Locked<TimeInterval>(wrappedValue: 3600)
   /// Returns the interval in seconds between blackhole list re-fetches.
   public static func blackholeUpdateInterval() -> TimeInterval { storedBlackholeUpdateInterval }
 
   /// Returns a list of interfaces discovered over the network.
   ///
   /// Mirrors Python's `Reticulum.discovered_interfaces()`.
-  public private(set) static var storedDiscoveredInterfaces: [String] = []
+  public private(set) static var storedDiscoveredInterfaces: [String] {
+    get { storedDiscoveredInterfacesStorage.wrappedValue }
+    set { storedDiscoveredInterfacesStorage.wrappedValue = newValue }
+  }
+  private static let storedDiscoveredInterfacesStorage = Locked<[String]>(wrappedValue: [])
   /// Returns the interfaces discovered over the network.
   public static func discoveredInterfaces() -> [String] { storedDiscoveredInterfaces }
 
@@ -620,7 +672,11 @@ public final class Reticulum {
   ///
   /// `internal(set)` for the same reason as `storedInterfaceDiscoverySources`: config loading is
   /// the only production writer and lives in this module.
-  public internal(set) static var storedDiscoveryEnabled: Bool = false
+  public internal(set) static var storedDiscoveryEnabled: Bool {
+    get { storedDiscoveryEnabledStorage.wrappedValue }
+    set { storedDiscoveryEnabledStorage.wrappedValue = newValue }
+  }
+  private static let storedDiscoveryEnabledStorage = Locked<Bool>(wrappedValue: false)
   /// Returns whether any configured interface asked to be announced as discoverable.
   public static func discoveryEnabled() -> Bool { storedDiscoveryEnabled }
 
@@ -630,7 +686,11 @@ public final class Reticulum {
   /// `internal(set)`, not `private(set)`: the announce-time allowlist check in
   /// `InterfaceAnnounceHandler` needs to be testable, and config loading (the
   /// only production writer) already lives in this module.
-  public internal(set) static var storedInterfaceDiscoverySources: [Data] = []
+  public internal(set) static var storedInterfaceDiscoverySources: [Data] {
+    get { storedInterfaceDiscoverySourcesStorage.wrappedValue }
+    set { storedInterfaceDiscoverySourcesStorage.wrappedValue = newValue }
+  }
+  private static let storedInterfaceDiscoverySourcesStorage = Locked<[Data]>(wrappedValue: [])
   /// Returns the network identity hashes interfaces are discovered from.
   public static func interfaceDiscoverySources() -> [Data] { storedInterfaceDiscoverySources }
 
@@ -638,7 +698,11 @@ public final class Reticulum {
   /// 0 means auto-connect is disabled.
   ///
   /// Mirrors Python's `Reticulum.__autoconnect_discovered_interfaces`.
-  public static var storedMaxAutoconnectedInterfaces: Int = 0
+  public static var storedMaxAutoconnectedInterfaces: Int {
+    get { storedMaxAutoconnectedInterfacesStorage.wrappedValue }
+    set { storedMaxAutoconnectedInterfacesStorage.wrappedValue = newValue }
+  }
+  private static let storedMaxAutoconnectedInterfacesStorage = Locked<Int>(wrappedValue: 0)
 
   /// Returns true if discovered interfaces should be automatically connected.
   ///
@@ -655,7 +719,11 @@ public final class Reticulum {
   // MARK: - RNS 1.4.1 gravity / autoconnect policy
 
   /// Configured `default_gravity`, or `nil` when unset.
-  public static var storedDefaultGravity: Int? = nil
+  public static var storedDefaultGravity: Int? {
+    get { storedDefaultGravityStorage.wrappedValue }
+    set { storedDefaultGravityStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultGravityStorage = Locked<Int?>(wrappedValue: nil)
 
   /// Gravity for an interface that doesn't configure its own.
   ///
@@ -667,21 +735,35 @@ public final class Reticulum {
   /// Configured `autoconnect_interface_mode`, or `nil` when unset.
   ///
   /// Mirrors Python's `Reticulum.autoconnect_interface_mode()`.
-  public static var storedAutoconnectInterfaceMode: InterfaceMode? = nil
+  public static var storedAutoconnectInterfaceMode: InterfaceMode? {
+    get { storedAutoconnectInterfaceModeStorage.wrappedValue }
+    set { storedAutoconnectInterfaceModeStorage.wrappedValue = newValue }
+  }
+  private static let storedAutoconnectInterfaceModeStorage = Locked<InterfaceMode?>(
+    wrappedValue: nil)
   /// Returns the configured `autoconnect_interface_mode`, or `nil` when unset.
   public static func autoconnectInterfaceMode() -> InterfaceMode? { storedAutoconnectInterfaceMode }
 
   /// Configured `autoconnect_interface_gravity`, or `nil` when unset.
   ///
   /// Mirrors Python's `Reticulum.autoconnect_interface_gravity()`.
-  public static var storedAutoconnectInterfaceGravity: Int? = nil
+  public static var storedAutoconnectInterfaceGravity: Int? {
+    get { storedAutoconnectInterfaceGravityStorage.wrappedValue }
+    set { storedAutoconnectInterfaceGravityStorage.wrappedValue = newValue }
+  }
+  private static let storedAutoconnectInterfaceGravityStorage = Locked<Int?>(wrappedValue: nil)
   /// Returns the configured `autoconnect_interface_gravity`, or `nil` when unset.
   public static func autoconnectInterfaceGravity() -> Int? { storedAutoconnectInterfaceGravity }
 
   /// Configured `autoconnect_unverified_implementations`, `false` unless set.
   ///
   /// Mirrors Python's `Reticulum.__autoconnect_unverified` (RNS 1.5.5, `Reticulum.py:632-634`).
-  public static var storedAutoconnectUnverifiedImplementations = false
+  public static var storedAutoconnectUnverifiedImplementations: Bool {
+    get { storedAutoconnectUnverifiedImplementationsStorage.wrappedValue }
+    set { storedAutoconnectUnverifiedImplementationsStorage.wrappedValue = newValue }
+  }
+  private static let storedAutoconnectUnverifiedImplementationsStorage = Locked<Bool>(
+    wrappedValue: false)
   /// Whether auto-connect may dial an endpoint whose announce doesn't name a verified
   /// implementation and version.
   ///
@@ -693,7 +775,11 @@ public final class Reticulum {
   /// Configured `autoconnect_announces_to_internal`, or `nil` when unset.
   ///
   /// Mirrors Python's `Reticulum.autoconnect_announces_to_internal()`.
-  public static var storedAutoconnectAnnouncesToInternal: Bool? = nil
+  public static var storedAutoconnectAnnouncesToInternal: Bool? {
+    get { storedAutoconnectAnnouncesToInternalStorage.wrappedValue }
+    set { storedAutoconnectAnnouncesToInternalStorage.wrappedValue = newValue }
+  }
+  private static let storedAutoconnectAnnouncesToInternalStorage = Locked<Bool?>(wrappedValue: nil)
   /// Returns the configured `autoconnect_announces_to_internal`, or `nil` when unset.
   public static func autoconnectAnnouncesToInternal() -> Bool? {
     storedAutoconnectAnnouncesToInternal
@@ -731,21 +817,37 @@ public final class Reticulum {
   /// Configured shared-instance RPC key, or `nil` to derive one from the transport identity.
   ///
   /// Mirrors Python's `self.rpc_key` (`Reticulum.py:494-499`).
-  public static var rpcKey: Data? = nil
+  public static var rpcKey: Data? {
+    get { rpcKeyStorage.wrappedValue }
+    set { rpcKeyStorage.wrappedValue = newValue }
+  }
+  private static let rpcKeyStorage = Locked<Data?>(wrappedValue: nil)
 
   /// Configured `instance_name`.
   ///
   /// Mirrors Python's `local_socket_path` (`Reticulum.py:475-478`).
-  public static var storedInstanceName: String? = nil
+  public static var storedInstanceName: String? {
+    get { storedInstanceNameStorage.wrappedValue }
+    set { storedInstanceNameStorage.wrappedValue = newValue }
+  }
+  private static let storedInstanceNameStorage = Locked<String?>(wrappedValue: nil)
   /// Returns the configured instance name, or `default` when unset.
   public static func instanceName() -> String { storedInstanceName ?? "default" }
 
   /// Configured `shared_instance_type`—`"tcp"` or `"unix"` (`Reticulum.py:479-484`).
-  public static var sharedInstanceType: String? = nil
+  public static var sharedInstanceType: String? {
+    get { sharedInstanceTypeStorage.wrappedValue }
+    set { sharedInstanceTypeStorage.wrappedValue = newValue }
+  }
+  private static let sharedInstanceTypeStorage = Locked<String?>(wrappedValue: nil)
 
   /// Configured `force_shared_instance_bitrate` (`Reticulum.py:560-562`), applied to the
   /// shared-instance interface at `:397-399` and `:424-425`.
-  public static var storedForceSharedInstanceBitrate: Int? = nil
+  public static var storedForceSharedInstanceBitrate: Int? {
+    get { storedForceSharedInstanceBitrateStorage.wrappedValue }
+    set { storedForceSharedInstanceBitrateStorage.wrappedValue = newValue }
+  }
+  private static let storedForceSharedInstanceBitrateStorage = Locked<Int?>(wrappedValue: nil)
 
   /// The configured forced shared-instance bitrate, or nil.
   ///
@@ -780,11 +882,23 @@ public final class Reticulum {
   /// Announce-rate defaults for interfaces that don't configure their own.
   ///
   /// Mirrors `Reticulum._default_ar_target/penalty/grace()` (`:1146-1152`).
-  public static var storedDefaultArTarget: Int? = nil
+  public static var storedDefaultArTarget: Int? {
+    get { storedDefaultArTargetStorage.wrappedValue }
+    set { storedDefaultArTargetStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultArTargetStorage = Locked<Int?>(wrappedValue: nil)
   /// Configured `default_ar_penalty`, or `nil` when unset.
-  public static var storedDefaultArPenalty: Int? = nil
+  public static var storedDefaultArPenalty: Int? {
+    get { storedDefaultArPenaltyStorage.wrappedValue }
+    set { storedDefaultArPenaltyStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultArPenaltyStorage = Locked<Int?>(wrappedValue: nil)
   /// Configured `default_ar_grace`, or `nil` when unset.
-  public static var storedDefaultArGrace: Int? = nil
+  public static var storedDefaultArGrace: Int? {
+    get { storedDefaultArGraceStorage.wrappedValue }
+    set { storedDefaultArGraceStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultArGraceStorage = Locked<Int?>(wrappedValue: nil)
   /// Returns the announce-rate target an interface starts from.
   public static func defaultArTarget() -> Int? { storedDefaultArTarget }
   /// Returns the announce-rate penalty an interface starts from.
@@ -795,9 +909,17 @@ public final class Reticulum {
   /// Egress-control defaults every interface starts from.
   ///
   /// Mirrors `Reticulum._default_egress_control()` / `_default_ec_pr_freq()` (`:1173-1176`).
-  public static var storedDefaultEgressControl: Bool? = nil
+  public static var storedDefaultEgressControl: Bool? {
+    get { storedDefaultEgressControlStorage.wrappedValue }
+    set { storedDefaultEgressControlStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultEgressControlStorage = Locked<Bool?>(wrappedValue: nil)
   /// Configured `default_ec_pr_freq`, or `nil` when unset.
-  public static var storedDefaultEcPrFreq: Double? = nil
+  public static var storedDefaultEcPrFreq: Double? {
+    get { storedDefaultEcPrFreqStorage.wrappedValue }
+    set { storedDefaultEcPrFreqStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultEcPrFreqStorage = Locked<Double?>(wrappedValue: nil)
   /// Returns whether egress control is on for an interface that doesn't configure it.
   public static func defaultEgressControl() -> Bool { storedDefaultEgressControl ?? false }
   /// Returns the egress-control path-request frequency an interface starts from.
@@ -807,23 +929,59 @@ public final class Reticulum {
   ///
   /// Mirrors `Reticulum._default_ic_*()` (`:1154-1185`), each falling back to the
   /// `IngressControlState` constant that holds the Python class value.
-  public static var storedDefaultIcMaxHeldAnnounces: Int? = nil
+  public static var storedDefaultIcMaxHeldAnnounces: Int? {
+    get { storedDefaultIcMaxHeldAnnouncesStorage.wrappedValue }
+    set { storedDefaultIcMaxHeldAnnouncesStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcMaxHeldAnnouncesStorage = Locked<Int?>(wrappedValue: nil)
   /// Configured `ic_burst_hold`, or `nil` when unset.
-  public static var storedDefaultIcBurstHold: Double? = nil
+  public static var storedDefaultIcBurstHold: Double? {
+    get { storedDefaultIcBurstHoldStorage.wrappedValue }
+    set { storedDefaultIcBurstHoldStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcBurstHoldStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_burst_freq_new`, or `nil` when unset.
-  public static var storedDefaultIcBurstFreqNew: Double? = nil
+  public static var storedDefaultIcBurstFreqNew: Double? {
+    get { storedDefaultIcBurstFreqNewStorage.wrappedValue }
+    set { storedDefaultIcBurstFreqNewStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcBurstFreqNewStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_burst_freq`, or `nil` when unset.
-  public static var storedDefaultIcBurstFreq: Double? = nil
+  public static var storedDefaultIcBurstFreq: Double? {
+    get { storedDefaultIcBurstFreqStorage.wrappedValue }
+    set { storedDefaultIcBurstFreqStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcBurstFreqStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_pr_burst_freq_new`, or `nil` when unset.
-  public static var storedDefaultIcPrBurstFreqNew: Double? = nil
+  public static var storedDefaultIcPrBurstFreqNew: Double? {
+    get { storedDefaultIcPrBurstFreqNewStorage.wrappedValue }
+    set { storedDefaultIcPrBurstFreqNewStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcPrBurstFreqNewStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_pr_burst_freq`, or `nil` when unset.
-  public static var storedDefaultIcPrBurstFreq: Double? = nil
+  public static var storedDefaultIcPrBurstFreq: Double? {
+    get { storedDefaultIcPrBurstFreqStorage.wrappedValue }
+    set { storedDefaultIcPrBurstFreqStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcPrBurstFreqStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_new_time`, or `nil` when unset.
-  public static var storedDefaultIcNewTime: Double? = nil
+  public static var storedDefaultIcNewTime: Double? {
+    get { storedDefaultIcNewTimeStorage.wrappedValue }
+    set { storedDefaultIcNewTimeStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcNewTimeStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_burst_penalty`, or `nil` when unset.
-  public static var storedDefaultIcBurstPenalty: Double? = nil
+  public static var storedDefaultIcBurstPenalty: Double? {
+    get { storedDefaultIcBurstPenaltyStorage.wrappedValue }
+    set { storedDefaultIcBurstPenaltyStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcBurstPenaltyStorage = Locked<Double?>(wrappedValue: nil)
   /// Configured `ic_held_release_interval`, or `nil` when unset.
-  public static var storedDefaultIcHeldReleaseInterval: Double? = nil
+  public static var storedDefaultIcHeldReleaseInterval: Double? {
+    get { storedDefaultIcHeldReleaseIntervalStorage.wrappedValue }
+    set { storedDefaultIcHeldReleaseIntervalStorage.wrappedValue = newValue }
+  }
+  private static let storedDefaultIcHeldReleaseIntervalStorage = Locked<Double?>(wrappedValue: nil)
 
   /// Returns the held-announce ceiling every interface starts from.
   public static func defaultIcMaxHeldAnnounces() -> Int {
@@ -865,13 +1023,29 @@ public final class Reticulum {
   /// Configured inbound data-queue capacity, or `nil` when unset.
   ///
   /// Mirrors `Reticulum.__inbound_data_queue_length` (`Reticulum.py:290`).
-  public static var storedInboundDataQueueLength: Int? = nil
+  public static var storedInboundDataQueueLength: Int? {
+    get { storedInboundDataQueueLengthStorage.wrappedValue }
+    set { storedInboundDataQueueLengthStorage.wrappedValue = newValue }
+  }
+  private static let storedInboundDataQueueLengthStorage = Locked<Int?>(wrappedValue: nil)
   /// Configured inbound announce-queue capacity, or `nil` when unset.
-  public static var storedInboundAnnounceQueueLength: Int? = nil
+  public static var storedInboundAnnounceQueueLength: Int? {
+    get { storedInboundAnnounceQueueLengthStorage.wrappedValue }
+    set { storedInboundAnnounceQueueLengthStorage.wrappedValue = newValue }
+  }
+  private static let storedInboundAnnounceQueueLengthStorage = Locked<Int?>(wrappedValue: nil)
   /// Configured inbound path-request-queue capacity, or `nil` when unset.
-  public static var storedInboundPrQueueLength: Int? = nil
+  public static var storedInboundPrQueueLength: Int? {
+    get { storedInboundPrQueueLengthStorage.wrappedValue }
+    set { storedInboundPrQueueLengthStorage.wrappedValue = newValue }
+  }
+  private static let storedInboundPrQueueLengthStorage = Locked<Int?>(wrappedValue: nil)
   /// Configured inbound ingress-limited-queue capacity, or `nil` when unset.
-  public static var storedInboundIlQueueLength: Int? = nil
+  public static var storedInboundIlQueueLength: Int? {
+    get { storedInboundIlQueueLengthStorage.wrappedValue }
+    set { storedInboundIlQueueLengthStorage.wrappedValue = newValue }
+  }
+  private static let storedInboundIlQueueLengthStorage = Locked<Int?>(wrappedValue: nil)
 
   /// Returns the data-queue capacity a starting transport uses (`Transport.py:310`).
   public static func defaultDataQueueLength() -> Int {
