@@ -102,8 +102,8 @@ final class ResourceCompressionTests: XCTestCase {
   var bt: Transport!
 
   private func makeActiveLinks() throws -> (Link, Link) {
-    at = Transport()
-    bt = Transport()
+    at = Transport.unenforced()
+    bt = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

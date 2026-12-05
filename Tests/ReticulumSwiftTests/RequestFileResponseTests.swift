@@ -74,8 +74,8 @@ final class RequestFileResponseTests: XCTestCase {
 
   /// The responder is `aLink.destination`; requests are sent from `bLink`.
   private func makeLinkedPair() throws -> (aLink: Link, bLink: Link) {
-    aT = Transport()
-    bT = Transport()
+    aT = Transport.unenforced()
+    bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "fr")

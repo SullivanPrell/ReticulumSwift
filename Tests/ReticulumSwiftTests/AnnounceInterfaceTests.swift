@@ -88,7 +88,7 @@ final class AnnounceInterfaceTests: XCTestCase {
     try t.announce(destination: dest)
 
     let announce = try XCTUnwrap(iface.sent.first(where: { $0.packetType == .announce }))
-    let decoded = try Announce.validate(announce)
+    let decoded = try Announce.validate(announce, stamps: .unenforced)
     XCTAssertEqual(decoded.destinationHash, dest.hash)
   }
 }

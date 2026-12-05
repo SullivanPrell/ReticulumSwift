@@ -213,7 +213,7 @@ final class IngressBurstControlTests: XCTestCase {
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["hold"])
     let pkt = try Announce.make(for: dest)
-    let decoded = try Announce.validate(pkt)
+    let decoded = try Announce.validate(pkt, stamps: .unenforced)
 
     t.holdAnnounce(pkt, destinationHash: decoded.destinationHash, on: iface)
     XCTAssertEqual(

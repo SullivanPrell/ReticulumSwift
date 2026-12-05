@@ -68,7 +68,7 @@ final class RNS142ParityTests: XCTestCase {
   /// so the negative test below is measuring the offline flag and not a
   /// fixture that never forwards anything.
   func testRecursivePathRequestReachesAnOnlineInterface() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let ingress = ToggleableInterface(name: "ingress")
@@ -94,7 +94,7 @@ final class RNS142ParityTests: XCTestCase {
   /// reconnecting transport it's also a write into a socket that's being
   /// torn down.
   func testRecursivePathRequestSkipsAnOfflineInterface() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let ingress = ToggleableInterface(name: "ingress")
@@ -120,7 +120,7 @@ final class RNS142ParityTests: XCTestCase {
   /// re-checks the blackhole list on every listing, so an identity blackholed
   /// now is gone from the next listing rather than up to a minute later.
   func testBlackholingRemovesADiscoveredInterfaceOnTheNextListing() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let dir = FileManager.default.temporaryDirectory
       .appendingPathComponent("rns142-discovery-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: dir) }

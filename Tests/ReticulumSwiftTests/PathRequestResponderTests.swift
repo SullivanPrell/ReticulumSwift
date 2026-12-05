@@ -57,7 +57,7 @@ final class PathRequestResponderTests: XCTestCase {
     }
     XCTAssertGreaterThan(announces.count, 0, "should auto-respond to path request")
     if let a = announces.first {
-      let decoded = try Announce.validate(a)
+      let decoded = try Announce.validate(a, stamps: .unenforced)
       XCTAssertEqual(decoded.destinationHash, dest.hash)
       XCTAssertTrue(decoded.isPathResponse)
     }

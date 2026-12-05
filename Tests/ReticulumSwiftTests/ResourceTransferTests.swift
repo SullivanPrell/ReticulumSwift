@@ -41,8 +41,8 @@ final class ResourceTransferTests: XCTestCase {
   func makeLinkedPair() throws -> (
     aTransport: Transport, bTransport: Transport, aLink: Link, bLink: Link
   ) {
-    let aTransport = Transport()
-    let bTransport = Transport()
+    let aTransport = Transport.unenforced()
+    let bTransport = Transport.unenforced()
 
     let bIdentity = Identity()
     let bDestination = try Destination(

@@ -35,8 +35,8 @@ final class KeepaliveTests: XCTestCase {
   var bTransport: Transport!
 
   private func establishLink() throws -> (Link, Link) {
-    aTransport = Transport()
-    bTransport = Transport()
+    aTransport = Transport.unenforced()
+    bTransport = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "x"

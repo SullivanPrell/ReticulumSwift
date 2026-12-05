@@ -33,7 +33,7 @@ final class Header2BindingTests: XCTestCase {
   }
 
   func testForwardedAnnounceIsHeader2WithRelayTransportID() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     let inIface = RecordingInterface(name: "in")
     let outIface = RecordingInterface(name: "out")
     let inPair = RecordingInterface(name: "inPair")
@@ -65,7 +65,7 @@ final class Header2BindingTests: XCTestCase {
     // Simulate: an upstream relay (with a known transportID) sends a
     // HEADER_2 announce to this node, whose transport ID belongs in
     // the path entry.
-    let receiver = Transport()
+    let receiver = Transport.unenforced()
     let iface = RecordingInterface(name: "edge")
     let pair = RecordingInterface(name: "pair")
     iface.paired = pair
@@ -93,7 +93,7 @@ final class Header2BindingTests: XCTestCase {
     // Relay knows a path (via prior announce) where next-hop
     // transport ID is X. When a data packet in transport to the relay arrives
     // for that destination, the relay rewrites HEADER_2 with X.
-    let relay = Transport()
+    let relay = Transport.unenforced()
     let inIface = RecordingInterface(name: "in")
     let outIface = RecordingInterface(name: "out")
     let inPair = RecordingInterface(name: "inPair")

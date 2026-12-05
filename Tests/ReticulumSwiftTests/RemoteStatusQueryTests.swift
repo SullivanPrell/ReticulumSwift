@@ -157,12 +157,12 @@ final class RemoteStatusQueryTests: XCTestCase {
     let serverIdentity = Identity()
     let clientIdentity = Identity()
 
-    let serverTransport = Transport()
+    let serverTransport = Transport.unenforced()
     serverTransport.transportIdentity = serverIdentity
     if allowClient { serverTransport.remoteManagementAllowed = [clientIdentity] }
     try serverTransport.start()
 
-    let clientTransport = Transport()
+    let clientTransport = Transport.unenforced()
     let clientInterface = LoopbackInterface(name: "client")
     let serverInterface = LoopbackInterface(name: "server")
     clientInterface.paired = serverInterface

@@ -28,7 +28,8 @@ final class LinkRequestModeTests: XCTestCase {
       data: LinkStampTests.pub + LinkStampTests.sig
         + LinkMTUSignallingTests.signallingBytes(mode: mode))
     return try Link.answer(
-      request: request, destination: destination, owner: identity, transport: Transport())
+      request: request, destination: destination, owner: identity, transport: Transport.unenforced()
+    )
   }
 
   func testTheEnabledModeIsAnswered() throws {

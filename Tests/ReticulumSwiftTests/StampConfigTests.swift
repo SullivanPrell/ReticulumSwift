@@ -69,7 +69,7 @@ final class StampConfigTests: XCTestCase {
     var stamps = StampSettings()
     ReticulumConfig.parse("[reticulum]").stamps.apply(to: &stamps)
     XCTAssertEqual(stamps.destinationCost, StampSettings().destinationCost)
-    XCTAssertFalse(stamps.enforced)
+    XCTAssertTrue(stamps.enforced)
   }
 
   /// `destination_cost` and `pr_cost` on an interface clamp to `STAMP_COST_CAP`

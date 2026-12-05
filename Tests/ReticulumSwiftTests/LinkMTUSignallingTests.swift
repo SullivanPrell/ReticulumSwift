@@ -74,7 +74,7 @@ final class LinkMTUSignallingTests: XCTestCase {
 
   /// Responder must accept a 67-byte LRR (with 3 MTU signalling bytes).
   func testResponderAccepts67ByteLinkRequest() throws {
-    let responderTransport = Transport()
+    let responderTransport = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"
@@ -133,7 +133,7 @@ final class LinkMTUSignallingTests: XCTestCase {
       func send(_ packet: Packet) throws { sent.append(packet) }
     }
     for (hwMtu, expected) in [(Int?.some(262_144), 262_144), (nil, Constants.mtu)] {
-      let transport = Transport()
+      let transport = Transport.unenforced()
       let identity = Identity()
       let dest = try Destination(
         identity: identity, direction: .in, kind: .single, appName: "clamp")
@@ -161,8 +161,8 @@ final class LinkMTUSignallingTests: XCTestCase {
   /// Initiator must accept a 99-byte LRPR (with 3 MTU signalling bytes)
   /// and validate its signature correctly.
   func testInitiatorAccepts99ByteLinkProof() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
 
     let bIdentity = Identity()
     let bDest = try Destination(
@@ -194,7 +194,7 @@ final class LinkMTUSignallingTests: XCTestCase {
   func testFullRoundTripWithSignalling() throws {
     // This test simulates the full handshake as Python would do it
     // by intercepting the LRR and injecting a Python-style LRPR.
-    let aT = Transport()
+    let aT = Transport.unenforced()
 
     let bIdentity = Identity()
     let bDest = try Destination(
@@ -258,7 +258,7 @@ final class LinkMTUSignallingTests: XCTestCase {
       func send(_ packet: Packet) throws { sent.append(packet) }
     }
 
-    let aT = Transport()
+    let aT = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "mtudisco"
@@ -296,7 +296,7 @@ final class LinkMTUSignallingTests: XCTestCase {
 
   /// When no path is known, initiator falls back to signalling Constants.mtu (500).
   func testInitiatorFallsBackToDefaultMtuWhenNoPath() throws {
-    let aT = Transport()
+    let aT = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "nomtu"

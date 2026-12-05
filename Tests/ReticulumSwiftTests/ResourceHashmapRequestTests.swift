@@ -42,8 +42,8 @@ final class ResourceHashmapRequestTests: XCTestCase {
   }
 
   func testAnEmptyHashmapRequestGetsTheNextHashmapSegment() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     transports = [aT, bT]
     let bId = Identity()
     let bDest = try Destination(

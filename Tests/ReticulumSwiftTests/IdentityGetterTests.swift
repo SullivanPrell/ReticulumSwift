@@ -45,7 +45,7 @@ final class LinkHadOutboundTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["hob"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.register(interface: LoopbackInterface(name: "HOBTest"))
     return try Link.initiate(destination: dest, transport: transport)
   }

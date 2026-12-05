@@ -19,7 +19,7 @@ final class ResourceGetterTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["rgt"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.register(interface: LoopbackInterface(name: "RGTTest"))
     return try Link.initiate(destination: dest, transport: transport)
   }

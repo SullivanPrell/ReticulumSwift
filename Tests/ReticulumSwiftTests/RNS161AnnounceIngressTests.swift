@@ -61,7 +61,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
   /// `if packet.header_type == HEADER_1 and MTU-len(raw) < TRUNCATED_HASHLENGTH//8`
   /// (`Transport.py:2117`).
   func testAHeaderOneAnnounceWithoutRoomForATransportIDIsAViolation() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let port = Port(name: "tight")
     t.register(interface: port)
     let packet = try rawAnnounce(payload: 470)
@@ -74,7 +74,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
 
   /// `if len(packet.data) < KEYSIZE//8+NAME_HASH_LENGTH//8+10` (`Transport.py:2118`).
   func testAShortAnnouncePayloadIsAViolation() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let port = Port(name: "short")
     t.register(interface: port)
 
@@ -100,7 +100,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
   /// A known destination's announce emitted before its path's newest blob can't update the
   /// path, so it's counted with no size and filtered (`Transport.py:2131-2143`).
   func testAnAnnounceOlderThanItsPathIsFiltered() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let port = Port(name: "prefilter")
     t.register(interface: port)
     let (packet, destinationHash) = try makeAnnounce("old")
@@ -131,7 +131,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
         destinationHash: destinationHash, nextHopInterface: port, hops: 1, lastHeard: Date(),
         identityHash: Data(repeating: 0x01, count: 16), randomBlobs: [blob(at: timebase)])
     }
-    let t = Transport()
+    let t = Transport.unenforced()
     t.register(interface: port)
     let incoming = Port(name: "incoming")
     t.register(interface: incoming)
@@ -153,7 +153,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
   /// A held announce that a newer path made useless is culled at release time
   /// (`Interface.py:316-336`).
   func testAHeldAnnounceAPathMadeUselessIsCulled() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let port = Port(name: "held")
     t.register(interface: port)
     let (packet, destinationHash) = try makeAnnounce("held")
@@ -172,7 +172,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
 
   /// A replaced or refused held announce counts as filtered (`Interface.py:298-306`).
   func testRefusedAndReplacedHeldAnnouncesCountAsFiltered() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let port = Port(name: "full")
     t.register(interface: port)
     port.interfaceState.icMaxHeldAnnounces = 1
@@ -190,7 +190,7 @@ final class RNS161AnnounceIngressTests: XCTestCase {
 
   /// `if interface.hop_limiter and not packet.hops < interface.hop_limiter` (`Transport.py:2108`).
   func testAnInterfaceHopLimiterDropsFarPackets() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let port = Port(name: "limited")
     t.register(interface: port)
     port.interfaceState.hopLimiter = 2

@@ -61,7 +61,7 @@ final class LinkStampTests: XCTestCase {
     XCTAssertEqual(destination.hash.hexString, "cb20bb86f3256654f6ca46b3139b1187")
     let link = try Link.answer(
       request: request(to: destination), destination: destination, owner: identity,
-      transport: Transport())
+      transport: Transport.unenforced())
     XCTAssertEqual(link.stampCost, Self.value)
   }
 
@@ -131,7 +131,7 @@ final class LinkStampTests: XCTestCase {
   }
 
   func testNoCostSendsTheRequestAtOnce() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = Hop(name: "lr-plain")
     t.register(interface: hop)
     defer { t.deregister(interface: hop) }
@@ -141,6 +141,21 @@ final class LinkStampTests: XCTestCase {
     let link = try Link.initiate(destination: destination, transport: t)
     XCTAssertEqual(hop.linkRequests.count, 1)
     XCTAssertNil(link.stampCost)
+  }
+
+  /// RNS 1.6.2 stamps a link request to a destination that announced no cost at `LR_COST`
+  /// (`Link.py:320`, `ALWAYS_STAMP_LRS = True`).
+  func testNoCostIsStampedAtTheDefaultLinkCost() throws {
+    let t = Transport()
+    t.stamps.lrCost = 4
+    let hop = Hop(name: "lr-default")
+    t.register(interface: hop)
+    defer { t.deregister(interface: hop) }
+    let destination = try Destination(
+      identity: Identity(), direction: .out, kind: .single, appName: "rs162", aspects: ["plain"])
+
+    let link = try Link.initiate(destination: destination, transport: t)
+    XCTAssertEqual(link.stampCost, 4)
   }
 
   /// A key that can't be ground in time closes the link with `STAMP_FAILURE`

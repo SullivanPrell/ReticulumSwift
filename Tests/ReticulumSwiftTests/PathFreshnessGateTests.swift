@@ -47,7 +47,7 @@ final class PathFreshnessGateTests: XCTestCase {
   ///
   /// (Old "fewer hops always wins" behavior—the bug.)
   func testSameSecondFewerHopsDoesNotReplace() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
     let b = NamedInterface(name: "B")
     t.register(interface: a)
@@ -76,7 +76,7 @@ final class PathFreshnessGateTests: XCTestCase {
   /// A fewer-hop announce emitted in a LATER second is a genuine re-announce and
   /// must optimize the path.
   func testLaterEmissionFewerHopsReplaces() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
     let b = NamedInterface(name: "B")
     t.register(interface: a)
@@ -102,7 +102,7 @@ final class PathFreshnessGateTests: XCTestCase {
 
   /// More hops but a strictly newer emission replaces (the source route changed).
   func testMoreHopsNewerEmissionReplaces() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
     let b = NamedInterface(name: "B")
     t.register(interface: a)
@@ -128,7 +128,7 @@ final class PathFreshnessGateTests: XCTestCase {
 
   /// More hops AND an older emission is ignored (a stale announce arriving late).
   func testMoreHopsOlderEmissionRejected() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
     let b = NamedInterface(name: "B")
     t.register(interface: a)
@@ -157,7 +157,7 @@ final class PathFreshnessGateTests: XCTestCase {
   /// The SAME announce (same blob, same emission second) arriving via a longer
   /// alternate route MUST revive a path that was marked unresponsive.
   func testSameBlobMoreHopsRevivesUnresponsivePath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
     let b = NamedInterface(name: "B")
     t.register(interface: a)
@@ -196,7 +196,7 @@ final class PathFreshnessGateTests: XCTestCase {
   /// Control: while the path is RESPONSIVE, the same announce via a longer route
   /// must NOT move the path (the duplicate early return handles it).
   func testSameBlobMoreHopsDoesNotReplaceResponsivePath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
     let b = NamedInterface(name: "B")
     t.register(interface: a)

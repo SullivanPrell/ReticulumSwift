@@ -39,7 +39,7 @@ final class PacketCacheTests: XCTestCase {
   // MARK: - Basic round-trip
 
   func testCacheAndRetrieveAnnounce() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
     let identity = Identity()
@@ -56,7 +56,7 @@ final class PacketCacheTests: XCTestCase {
   }
 
   func testCachedPacketPreservesRawBytes() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
     let identity = Identity()
@@ -79,7 +79,7 @@ final class PacketCacheTests: XCTestCase {
   // MARK: - Missing file returns nil
 
   func testGetCachedAnnounceReturnsNilForMissingHash() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
     let fakeHash = Data(repeating: 0xDE, count: 32)
@@ -90,7 +90,7 @@ final class PacketCacheTests: XCTestCase {
   // MARK: - Announces directory created automatically
 
   func testCacheCreatesAnnouncesSubdirectory() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
     let identity = Identity()
@@ -109,7 +109,7 @@ final class PacketCacheTests: XCTestCase {
   // MARK: - cleanAnnounceCache removes stale entries
 
   func testCleanAnnounceCacheRemovesUnreferencedEntries() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
     // Cache two announces—a path references one, but not the other.
@@ -154,7 +154,7 @@ final class PacketCacheTests: XCTestCase {
   // MARK: - Wired into announce handling
 
   func testAnnounceHandlingCachesPacketWhenCacheDirectorySet() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
     let identity = Identity()

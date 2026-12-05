@@ -94,7 +94,7 @@ final class RNS138ParityTests: XCTestCase {
   }
 
   func testHoldAnnounceHoldsBelowNearMax() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = NoopInterface(name: "hold-lo")
     t.register(interface: iface)
     let pkt = announcePacket(hops: 126, tag: "lo")
@@ -105,7 +105,7 @@ final class RNS138ParityTests: XCTestCase {
   }
 
   func testHoldAnnounceSkipsAtNearMax() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = NoopInterface(name: "hold-hi")
     t.register(interface: iface)
     let pkt = announcePacket(hops: 127, tag: "hi")  // == PATHFINDER_M - 1
@@ -118,7 +118,7 @@ final class RNS138ParityTests: XCTestCase {
   // MARK: - Link.expectedHops on the initiator side
 
   func testInitiatorExpectedHopsFromPathTable() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = NoopInterface(name: "nh")
     t.register(interface: iface)
 
@@ -142,7 +142,7 @@ final class RNS138ParityTests: XCTestCase {
 
   /// `expected_hops = hops_to(...)` (`Link.py:280`), which answers `PATHFINDER_M` for no path.
   func testInitiatorExpectedHopsIsPathfinderMWhenNoPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = NoopInterface(name: "nh2")
     t.register(interface: iface)
     let id = Identity()

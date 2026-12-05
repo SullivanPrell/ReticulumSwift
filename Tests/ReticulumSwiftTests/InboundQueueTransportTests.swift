@@ -107,7 +107,7 @@ final class InboundQueueTransportTests: XCTestCase {
   private func heldTransport(file: StaticString = #filePath, line: UInt = #line) throws
     -> HeldTransport
   {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let interface = QueueInterface(name: "queued")
     transport.register(interface: interface)
     let blocker = try plainDestination("blocker")
@@ -164,12 +164,12 @@ final class InboundQueueTransportTests: XCTestCase {
 
   /// `USE_INBOUND_QUEUE = True` is the default for every transport (`Transport.py:141`).
   func testATransportUsesTheInboundQueueByDefault() {
-    XCTAssertTrue(Transport().usesInboundQueue)
+    XCTAssertTrue(Transport.unenforced().usesInboundQueue)
   }
 
   /// No worker runs before `start()`, so inbound runs to completion on the caller's thread.
   func testAnUnstartedTransportProcessesInline() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let interface = QueueInterface(name: "inline")
     transport.register(interface: interface)
     let destination = try plainDestination("inline")
@@ -186,7 +186,7 @@ final class InboundQueueTransportTests: XCTestCase {
 
   /// A started transport hands inbound to its drain worker.
   func testAStartedTransportProcessesOnTheDrainWorker() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let interface = QueueInterface(name: "worker")
     transport.register(interface: interface)
     let destination = try plainDestination("worker")
@@ -209,7 +209,7 @@ final class InboundQueueTransportTests: XCTestCase {
 
   /// `USE_INBOUND_QUEUE = False` keeps a started transport inline (`Transport.py:1891`).
   func testDisablingTheQueueKeepsAStartedTransportInline() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.usesInboundQueue = false
     let interface = QueueInterface(name: "disabled")
     transport.register(interface: interface)
@@ -229,7 +229,7 @@ final class InboundQueueTransportTests: XCTestCase {
 
   /// `stop()` ends the worker; inbound after that runs inline.
   func testStopEndsTheWorker() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let interface = QueueInterface(name: "stopped")
     transport.register(interface: interface)
     let destination = try plainDestination("stopped")
@@ -248,7 +248,7 @@ final class InboundQueueTransportTests: XCTestCase {
 
   /// A transport started again after `stop()` gets a fresh worker.
   func testARestartedTransportQueuesAgain() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let interface = QueueInterface(name: "restarted")
     transport.register(interface: interface)
     let destination = try plainDestination("restarted")
@@ -273,7 +273,7 @@ final class InboundQueueTransportTests: XCTestCase {
   func testAStartedTransportStillDeallocates() throws {
     weak var weakTransport: Transport?
     try autoreleasepool {
-      let transport = Transport()
+      let transport = Transport.unenforced()
       try transport.start()
       weakTransport = transport
     }
@@ -289,7 +289,7 @@ final class InboundQueueTransportTests: XCTestCase {
     Reticulum.storedInboundAnnounceQueueLength = 4
     Reticulum.storedInboundPrQueueLength = 5
     Reticulum.storedInboundIlQueueLength = 6
-    let transport = Transport()
+    let transport = Transport.unenforced()
     try transport.start()
     defer { transport.stop() }
     XCTAssertEqual(transport.inboundQueueLengths, [3, 4, 5, 6])
@@ -430,7 +430,7 @@ final class InboundQueueTransportTests: XCTestCase {
   /// waits for a path and then recalls the identity, as `git-remote-rns` does, otherwise finds
   /// none while the transport writes the announce cache.
   func testAPathNeverAppearsBeforeItsIdentity() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let cache = FileManager.default.temporaryDirectory
       .appendingPathComponent("path-identity-\(UUID().uuidString)")
     addTeardownBlock { try? FileManager.default.removeItem(at: cache) }

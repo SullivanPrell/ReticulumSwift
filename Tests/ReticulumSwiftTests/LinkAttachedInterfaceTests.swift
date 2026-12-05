@@ -45,10 +45,10 @@ final class LinkAttachedInterfaceTests: XCTestCase {
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "attached", aspects: ["iface"])
-    let responder = Transport()
+    let responder = Transport.unenforced()
     responder.ownerIdentity = identity
     responder.register(destination: destination)
-    let initiatorTransport = Transport()
+    let initiatorTransport = Transport.unenforced()
 
     let a = LoopbackInterface(name: "A")
     let b = LoopbackInterface(name: "B")

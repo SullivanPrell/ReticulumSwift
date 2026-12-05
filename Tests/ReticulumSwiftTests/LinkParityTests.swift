@@ -85,8 +85,8 @@ final class LinkParityTests: XCTestCase {
 
   /// Build a fully established A↔B link via loopback.
   private func establishLink() throws -> (aLink: Link, bLink: Link, aT: Transport, bT: Transport) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -117,9 +117,9 @@ final class LinkParityTests: XCTestCase {
     bT: Transport, rT: Transport, aT: Transport,
     aDest: Destination, aIdentity: Identity
   ) {
-    let bT = Transport()
-    let rT = Transport()
-    let aT = Transport()
+    let bT = Transport.unenforced()
+    let rT = Transport.unenforced()
+    let aT = Transport.unenforced()
     rT.transportEnabled = true
 
     let aIdentity = Identity()
@@ -171,7 +171,7 @@ final class LinkParityTests: XCTestCase {
   ///   `self.establishment_timeout  = RNS.Reticulum.get_instance().get_first_hop_timeout(destination.hash)`
   ///   `self.establishment_timeout += Link.ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, RNS.Transport.hops_to(...))`
   func testInitiatorEstablishmentTimeoutIncludesFirstHopTimeout() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.register(interface: SinkInterface())
 
     let remoteId = Identity()

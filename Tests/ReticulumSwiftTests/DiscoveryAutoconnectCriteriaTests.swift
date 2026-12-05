@@ -63,7 +63,7 @@ final class DiscoveryAutoconnectCriteriaTests: XCTestCase {
   private func discovered(
     type: String = "BackboneInterface", reachableOn: String = "hub.example.net",
     port: Int = 4965, name: String = "Example hub",
-    implName: String? = "RNS", version: String? = "1.5.7", transport: Bool = true,
+    implName: String? = "RNS", version: String? = "1.6.1", transport: Bool = true,
     dstCost: Double? = nil, prCost: Double? = nil
   ) -> DiscoveredInterfaceInfo {
     let now = Date().timeIntervalSince1970
@@ -121,7 +121,8 @@ final class DiscoveryAutoconnectCriteriaTests: XCTestCase {
   }
 
   func testAVersionBelowTheMinimumIsNotDialled() {
-    discovery.autoconnect(discovered(version: "1.5.6"))
+    discovery.autoconnect(discovered(version: "1.6.0"))
+    discovery.autoconnect(discovered(version: "1.5.7"))
     discovery.autoconnect(discovered(version: "1.5.1"))
     discovery.autoconnect(discovered(version: "1.4.9"))
     discovery.autoconnect(discovered(version: "1.5"))
@@ -129,7 +130,7 @@ final class DiscoveryAutoconnectCriteriaTests: XCTestCase {
   }
 
   func testTheMinimumVersionAndLaterAreDialled() {
-    for (i, v) in ["1.5.7", "1.10.0", "2.0", "1.5.7rc1"].enumerated() {
+    for (i, v) in ["1.6.1", "1.10.0", "2.0", "1.6.1rc1"].enumerated() {
       var info = discovered(reachableOn: "hub\(i).example.net", name: "hub\(i)", version: v)
       info.discoveryHash = Data(repeating: UInt8(i), count: 32)
       discovery.autoconnect(info)

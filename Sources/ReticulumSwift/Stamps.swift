@@ -14,15 +14,15 @@ import Foundation
 /// The stamping switches and costs Python keeps as `Transport` class attributes
 /// (`Transport.py:191-206`), set from the `[stamps]` config section.
 ///
-/// Every value defaults to RNS 1.6.1's.
+/// Every value defaults to RNS 1.6.2's.
 public struct StampSettings: Equatable {
   /// Python: `STAMPS_ENABLED`, whether announces and path requests are checked for stamps.
   public var enabled = true
   /// Python: `STAMPS_ENFORCED`, whether an announce or path request without a sufficient stamp
   /// is dropped.
-  public var enforced = false
+  public var enforced = true
   /// Python: `LR_STAMPS_ENFORCED`, whether a link request without a sufficient stamp is refused.
-  public var lrEnforced = false
+  public var lrEnforced = true
   /// Python: `STAMP_DESTINATIONS`, whether this node stamps its own announces.
   public var stampDestinations = true
   /// Python: `STAMP_PRS`, whether this node stamps its own path requests.
@@ -32,7 +32,7 @@ public struct StampSettings: Equatable {
   public var stampLRs = true
   /// Python: `ALWAYS_STAMP_LRS`, whether link requests are stamped even without an announced
   /// cost.
-  public var alwaysStampLRs = false
+  public var alwaysStampLRs = true
   /// Python: `DESTINATION_COST`, the value an announce stamp needs unless the receiving
   /// interface sets its own.
   public var destinationCost = 23.5
@@ -65,8 +65,8 @@ public enum Stamps {
 
   /// Python: `WORKBLOCK_EXPAND_CHUNK`.
   public static let workblockExpandChunk = 256
-  /// Python: `WORKBLOCK_EXPAND_ROUNDS`.
-  public static let workblockExpandRounds = 3000
+  /// Python: `WORKBLOCK_EXPAND_ROUNDS`, 0 since RNS 1.6.2: the workblock is the material itself.
+  public static let workblockExpandRounds = 0
   /// Python: `STAMP_SIZE`, the default for detached stamps.
   ///
   /// Announce and path-request stamps are `Identity.stampLength` bytes.

@@ -33,7 +33,7 @@ final class TunnelTests: XCTestCase {
   // MARK: - synthesizeTunnel
 
   func testSynthesizeTunnelSendsDataPacketOnInterface() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let identity = Identity()
     transport.transportIdentity = identity
 
@@ -60,7 +60,7 @@ final class TunnelTests: XCTestCase {
   }
 
   func testSynthesizeTunnelNilIdentityDoesNothing() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     // No transportIdentity set—shouldn't crash or send
     let iface = TunnelTestIface(name: "no-id")
     transport.synthesizeTunnel(iface)
@@ -68,7 +68,7 @@ final class TunnelTests: XCTestCase {
   }
 
   func testSynthesizeTunnelClearsWantsTunnel() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     let iface = TunnelTestIface(name: "tun-clr")
     iface.wantsTunnel = true
@@ -80,7 +80,7 @@ final class TunnelTests: XCTestCase {
   // MARK: - tunnelSynthesizeHandler (via inbound dispatch)
 
   func testTunnelSynthesizeHandlerCreatesEntry() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let remoteIdentity = Identity()
 
     // Build valid synthesize data: public_key + interface_hash + random_hash + signature
@@ -114,7 +114,7 @@ final class TunnelTests: XCTestCase {
   }
 
   func testTunnelSynthesizeHandlerRejectsInvalidSignature() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let remoteIdentity = Identity()
 
     let ifaceName = "bad-sig"
@@ -140,7 +140,7 @@ final class TunnelTests: XCTestCase {
   }
 
   func testTunnelSynthesizeHandlerRejectsWrongLength() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let synthPacket = Packet(
       destinationType: .plain,
       packetType: .data,
@@ -162,7 +162,7 @@ final class TunnelTests: XCTestCase {
   }
 
   func testRegisterInterfaceWithWantsTunnelAutoSynthesizes() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
 
     let iface = TunnelTestIface(name: "auto-tun")
@@ -181,7 +181,7 @@ final class TunnelTests: XCTestCase {
   // MARK: - Announce recorded in tunnel paths
 
   func testAnnounceOnTunneledInterfaceRecordedInTunnelPaths() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
 
     let iface = TunnelTestIface(name: "tun-ann")
     transport.register(interface: iface)

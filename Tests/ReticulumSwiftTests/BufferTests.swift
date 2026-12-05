@@ -277,8 +277,8 @@ final class BufferTests: XCTestCase {
   }
 
   func makeEstablishedLinkPair() throws -> LinkPair {
-    aTransport = Transport()
-    bTransport = Transport()
+    aTransport = Transport.unenforced()
+    bTransport = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single,

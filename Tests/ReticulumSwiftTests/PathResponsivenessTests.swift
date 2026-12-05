@@ -36,8 +36,8 @@ final class PathResponsivenessTests: XCTestCase {
   }
 
   func testSuccessfulLinkEstablishmentMarksThePathResponsive() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -76,7 +76,7 @@ final class PathResponsivenessTests: XCTestCase {
   }
 
   func testLinkTimeoutLeavesThePathStateAlone() throws {
-    let aT = Transport()
+    let aT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

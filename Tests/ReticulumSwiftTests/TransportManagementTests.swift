@@ -20,12 +20,12 @@ final class TransportManagementTests: XCTestCase {
   // MARK: - getPathTable
 
   func testGetPathTableEmptyWhenNoPaths() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     XCTAssertTrue(transport.getPathTable().isEmpty)
   }
 
   func testGetPathTableContainsRestoredPath() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let destHash = Data(repeating: 0xAB, count: 16)
     let identity = Identity()
 
@@ -49,7 +49,7 @@ final class TransportManagementTests: XCTestCase {
   }
 
   func testGetPathTableMaxHopsFilter() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let h1 = Data(repeating: 0x01, count: 16)
     let h2 = Data(repeating: 0x02, count: 16)
     let id = Identity()
@@ -71,7 +71,7 @@ final class TransportManagementTests: XCTestCase {
   }
 
   func testGetPathTableNilMaxHopsReturnsAll() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let id = Identity()
     for i in UInt8(0)..<5 {
       let h = Data(repeating: i, count: 16)
@@ -87,14 +87,14 @@ final class TransportManagementTests: XCTestCase {
   // MARK: - getLinkCount
 
   func testGetLinkCountZeroWhenNoLinks() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     XCTAssertEqual(transport.getLinkCount(), 0)
   }
 
   // MARK: - getInterfaceStats
 
   func testGetInterfaceStatsReturnsRegisteredInterfaces() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LinkCountLoopback(name: "eth0")
     transport.register(interface: iface)
 
@@ -105,14 +105,14 @@ final class TransportManagementTests: XCTestCase {
   }
 
   func testGetInterfaceStatsEmpty() {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     XCTAssertTrue(transport.getInterfaceStats().isEmpty)
   }
 
   // MARK: - dropAllPaths
 
   func testDropAllPathsViaTransportHash() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let id = Identity()
     let transportHash = Data(repeating: 0xAB, count: 16)
 
@@ -140,7 +140,7 @@ final class TransportManagementTests: XCTestCase {
   // MARK: - dropAnnounceQueues
 
   func testDropAnnounceQueuesClearsQueues() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     // Just verify the call doesn't crash.
     transport.dropAnnounceQueues()
     XCTAssertEqual(transport.getPathTable().count, 0)
@@ -152,8 +152,8 @@ final class TransportManagementTests: XCTestCase {
   /// `activeLinks` and leaves `getLinkCount()` at zero. `LinkTableCountTests` covers the
   /// relayed case and the distinction between the two counts.
   func testAnEstablishedLinkIsRegisteredButAddsNoLinkTableEntry() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "lc")
     bT.ownerIdentity = bId

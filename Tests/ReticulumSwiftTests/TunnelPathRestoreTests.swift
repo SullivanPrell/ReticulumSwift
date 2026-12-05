@@ -77,7 +77,7 @@ final class TunnelPathRestoreTests: XCTestCase {
   }
 
   private func makeTransport() -> Transport {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir.appendingPathComponent("cache")
     retained.append(t)
     return t

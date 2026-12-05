@@ -91,7 +91,7 @@ final class PathTableHopCountTests: XCTestCase {
   }
 
   private func makeTransport() -> (Transport, MeshIface, ServingIface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = tmpDir.appendingPathComponent("cache-\(UUID().uuidString)")
     let mesh = MeshIface(name: "mesh")
     let serving = ServingIface(name: "LocalInterface[50001]")
@@ -150,7 +150,7 @@ final class PathTableHopCountTests: XCTestCase {
   }
 
   func testADestinationBehindTheSharedInstanceKeepsItsWireCount() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let toInstance = LocalInterface(name: "to-instance")
     t.register(interface: toInstance)
     retained += [t, toInstance]
@@ -228,7 +228,7 @@ final class PathTableHopCountTests: XCTestCase {
     let mgmt = try XCTUnwrap(t.remoteManagementDestination)
     let pathHash = Hashes.truncatedHash(Data("/path".utf8))
     let handler = try XCTUnwrap(mgmt.requestHandlers[pathHash])
-    let linkTransport = Transport()
+    let linkTransport = Transport.unenforced()
     let linkIface = MeshIface(name: "link")
     linkTransport.register(interface: linkIface)
     retained += [linkTransport, linkIface]
@@ -298,8 +298,8 @@ final class PathTableHopCountTests: XCTestCase {
 
   /// Two transports on a looped pair; `b` holds a destination `a` can link to.
   private func makeLinkPair() throws -> (Transport, Transport, Destination) {
-    let a = Transport()
-    let b = Transport()
+    let a = Transport.unenforced()
+    let b = Transport.unenforced()
     let identity = Identity()
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "pathhops", aspects: ["link"])

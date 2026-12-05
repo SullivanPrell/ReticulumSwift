@@ -38,7 +38,7 @@ final class RemotePathHandlerShapeTests: XCTestCase {
   }
 
   private func makeTransport() throws -> Transport {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     try transport.start()
     return transport
@@ -80,7 +80,7 @@ final class RemotePathHandlerShapeTests: XCTestCase {
     let destination = try! Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "dummy", aspects: ["link"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.register(interface: LoopbackInterface(name: "PathShapeTest"))
     return try! Link.initiate(destination: destination, transport: transport)
   }

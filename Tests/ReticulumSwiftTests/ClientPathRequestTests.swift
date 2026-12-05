@@ -38,7 +38,7 @@ final class ClientPathRequestTests: XCTestCase {
   }
 
   private func makeNode() -> (Transport, RequestInterface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = RequestInterface(name: "mesh")
     t.register(interface: iface)
     t.prioritizeInterfaces()

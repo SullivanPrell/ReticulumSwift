@@ -33,7 +33,7 @@ final class AnnounceForwardDedupTests: XCTestCase {
   }
 
   func testDuplicateAnnounceIsNotReforwarded() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let inbound = RecordingInterface(name: "in")
     let outbound = RecordingInterface(name: "out")
@@ -56,7 +56,7 @@ final class AnnounceForwardDedupTests: XCTestCase {
   }
 
   func testFreshReannounceIsForwardedAgain() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let inbound = RecordingInterface(name: "in")
     let outbound = RecordingInterface(name: "out")

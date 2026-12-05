@@ -64,7 +64,7 @@ final class RNS136InterfaceFeatureTests: XCTestCase {
   /// A `recursive_prs` interface must trigger discovery of unknown paths even
   /// when its mode (`.full`) isn't in DISCOVER_PATHS_FOR.
   func testRecursivePrsForcesDiscoveryOnFullModeInterface() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let ingress = ConfigurableInterface(name: "ingress")
@@ -95,7 +95,7 @@ final class RNS136InterfaceFeatureTests: XCTestCase {
   /// Control: a plain `.full` interface *without* recursive_prs must NOT
   /// discover unknown paths (mode not in DISCOVER_PATHS_FOR).
   func testFullModeWithoutRecursivePrsDoesNotDiscover() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let ingress = ConfigurableInterface(name: "ingress")

@@ -416,8 +416,9 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
   public static let flagEncrypted: UInt8 = 0b00000010
   /// PoW workblock expansion rounds for interface discovery stamps.
   ///
-  /// Matches Python `InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS`.
-  public static let workblockExpandRounds: Int = 20
+  /// Python: `InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS_LEGACY`, the rounds a pre-1.6.2 stamp
+  /// was made over. Python drops it in 1.6.3 (`Discovery.py:79`).
+  public static let workblockExpandRoundsLegacy: Int = 20
   /// Default minimum stamp value required to accept a discovery announce.
   ///
   /// Mirrors Python `InterfaceAnnouncer.DEFAULT_STAMP_VALUE` (bumped 14 → 16 in
@@ -507,7 +508,7 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
     var workblock = stampValidator.stampWorkblock(material: infohash, expandRounds: 0)
     if !stampValidator.stampValid(stamp: stamp, targetCost: requiredValue, workblock: workblock) {
       workblock = stampValidator.stampWorkblock(
-        material: infohash, expandRounds: Self.workblockExpandRounds)
+        material: infohash, expandRounds: Self.workblockExpandRoundsLegacy)
       guard
         stampValidator.stampValid(stamp: stamp, targetCost: requiredValue, workblock: workblock)
       else { return }
@@ -865,7 +866,7 @@ public final class InterfaceDiscovery {
   /// The lowest announced version autoconnect dials.
   ///
   /// Python: `InterfaceDiscovery.AUTOCONNECT_MIN_V` (`Discovery.py:487`).
-  public static let autoconnectMinVersion = "1.5.7"
+  public static let autoconnectMinVersion = "1.6.1"
 
   /// The mode a transport node adopts a discovered peer under.
   ///

@@ -154,7 +154,7 @@ final class AnnounceModeForwardingTests: XCTestCase {
   /// Announce received on a FULL interface must reach GATEWAY and ROAMING
   /// outbound, but NOT reach AP outbound (AP is always blocked).
   func testFullReceivingDoesNotForwardToAP() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = true
 
     let fullReceive = ModeInterface(name: "full-rx", mode: .full)
@@ -187,7 +187,7 @@ final class AnnounceModeForwardingTests: XCTestCase {
   /// Announce received on a ROAMING interface must NOT reach ROAMING or
   /// BOUNDARY outbound, but must reach FULL/GATEWAY outbound.
   func testRoamingReceivingBlocksRoamingAndBoundaryOutbound() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = true
 
     let roamRx = ModeInterface(name: "roam-rx", mode: .roaming)
@@ -221,7 +221,7 @@ final class AnnounceModeForwardingTests: XCTestCase {
   /// (next-hop is BOUNDARY, which blocks ROAMING outbound), but must reach
   /// FULL outbound.
   func testBoundaryReceivingBlocksRoamingOutbound() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = true
 
     let boundRx = ModeInterface(name: "bound-rx", mode: .boundary)

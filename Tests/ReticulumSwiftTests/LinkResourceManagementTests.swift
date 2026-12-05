@@ -19,7 +19,7 @@ final class LinkResourceManagementTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["lrm"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "LRMTest")
     transport.register(interface: iface)
     let link = try Link.initiate(destination: dest, transport: transport)

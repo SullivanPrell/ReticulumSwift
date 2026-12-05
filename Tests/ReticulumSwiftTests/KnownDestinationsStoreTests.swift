@@ -226,7 +226,7 @@ final class KnownDestinationsStoreTests: XCTestCase {
   /// A start imports the legacy file and the ratchet files, renames the one and removes the
   /// others (`Identity.py:286-312`), and a restart reads everything back from the database.
   func testAStartImportsLegacyStateAndARestartReadsTheDatabase() throws {
-    let writer = Transport()
+    let writer = Transport.unenforced()
     writer.ratchetsDirectory = StorageInventory.url(.ratchets, storage: dir)
     let (destination, ratchet) = try learn(on: writer)
     try writer.saveKnownDestinations(to: StorageInventory.url(.knownDestinations, storage: dir))
@@ -257,7 +257,7 @@ final class KnownDestinationsStoreTests: XCTestCase {
 
   /// The jobs loop flushes every `kd_flush_interval` seconds (`Transport.py:351`, `:1005-1007`).
   func testTheJobsLoopFlushesEveryTenSeconds() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.knownDestinationsStore = try KnownDestinationsStore(path: database)
     let (destination, ratchet) = try learn(on: transport)
     let reader = try KnownDestinationsStore(path: database, readOnly: true)
@@ -277,7 +277,7 @@ final class KnownDestinationsStoreTests: XCTestCase {
   /// `_remember_ratchet` returns before storing an identical ratchet (`Identity.py:538`), so
   /// a repeated announce doesn't move the ratchet's received time.
   func testARepeatedRatchetKeepsItsReceivedTime() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "kdstore-repeat")
     transport.register(interface: iface)
     let identity = Identity()

@@ -34,8 +34,8 @@ final class LinkAdaptiveKeepaliveTests: XCTestCase {
   }
 
   private func establishLink() throws -> (Link, Link, Transport, Transport) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

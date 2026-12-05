@@ -65,7 +65,7 @@ final class AutoPathResponseTests: XCTestCase {
 
     // Validate the response announce
     if let response = responses.first {
-      let decoded = try Announce.validate(response)
+      let decoded = try Announce.validate(response, stamps: .unenforced)
       XCTAssertEqual(decoded.destinationHash, dest.hash)
       XCTAssertTrue(decoded.isPathResponse)
     }

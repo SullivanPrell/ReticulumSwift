@@ -43,8 +43,8 @@ final class ResourceMetadataSegmentationTests: XCTestCase {
   var bT: Transport!
 
   private func makeLink() throws -> Link {
-    aT = Transport()
-    bT = Transport()
+    aT = Transport.unenforced()
+    bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "meta")
     bT.ownerIdentity = bId

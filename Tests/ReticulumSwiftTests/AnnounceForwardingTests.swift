@@ -39,7 +39,7 @@ final class AnnounceForwardingTests: XCTestCase {
     // Topology: A -> [Transport with two interfaces] -> C
     //           ifaceFromA  is the inbound side
     //           ifaceToC    is where the relay should appear
-    let transport = Transport()
+    let transport = Transport.unenforced()
 
     let ifaceFromA = RecordingInterface(name: "fromA")
     let ifaceToC = RecordingInterface(name: "toC")
@@ -73,7 +73,7 @@ final class AnnounceForwardingTests: XCTestCase {
   }
 
   func testDuplicateAnnounceIsNotRelayed() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let ifaceFromA = RecordingInterface(name: "fromA")
     let ifaceToC = RecordingInterface(name: "toC")
     let upstream = RecordingInterface(name: "upstream")
@@ -98,7 +98,7 @@ final class AnnounceForwardingTests: XCTestCase {
   }
 
   func testTransportDisabledNodeDoesNotForward() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = false
     let ifaceFromA = RecordingInterface(name: "fromA")
     let ifaceToC = RecordingInterface(name: "toC")
@@ -123,7 +123,7 @@ final class AnnounceForwardingTests: XCTestCase {
   }
 
   func testHopLimitDropsForwarding() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.propagationLimit = 2
     let ifaceFromA = RecordingInterface(name: "fromA")
     let ifaceToC = RecordingInterface(name: "toC")

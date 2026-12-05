@@ -39,7 +39,7 @@ final class PathUpdateLogicTests: XCTestCase {
   }
 
   private func makeTransport(named name: String = "A") -> (Transport, LoopbackInterface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = LoopbackInterface(name: name)
     t.register(interface: iface)
     return (t, iface)

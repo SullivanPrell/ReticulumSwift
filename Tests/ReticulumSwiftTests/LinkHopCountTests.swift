@@ -109,7 +109,7 @@ final class LinkHopCountTests: XCTestCase {
     towardResponder: RecordingHop = RecordingHop(name: "R→B"),
     hairpin: Bool = false
   ) -> Relay {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let responder = Identity()
     let destinationHash = Data(repeating: 0x4D, count: Constants.truncatedHashLength)
@@ -363,8 +363,8 @@ final class LinkHopCountTests: XCTestCase {
   ///
   /// A's path to B's destination stores `pathHops` on the wire.
   private func initiateAdjacent(pathHops: UInt8) throws -> (Transport, Packet, Link) {
-    let a = Transport()
-    let b = Transport()
+    let a = Transport.unenforced()
+    let b = Transport.unenforced()
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "linkhops", aspects: ["tap"])
@@ -418,9 +418,9 @@ final class LinkHopCountTests: XCTestCase {
   /// A—R—B. R's path to B's destination stores `relayPathHops` on the wire although B is
   /// adjacent, and A's path runs through R.
   private func makeChain(relayPathHops: UInt8) throws -> Chain {
-    let a = Transport()
-    let r = Transport()
-    let b = Transport()
+    let a = Transport.unenforced()
+    let r = Transport.unenforced()
+    let b = Transport.unenforced()
     r.transportEnabled = true
     let identity = Identity()
     let destination = try Destination(
@@ -517,8 +517,8 @@ final class LinkHopCountTests: XCTestCase {
 
   /// A and B on a looped pair; B's side serves A as a local client when `serving` is set.
   private func makePair(serving: Bool) throws -> (Transport, Transport, Destination) {
-    let a = Transport()
-    let b = Transport()
+    let a = Transport.unenforced()
+    let b = Transport.unenforced()
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "linkhops", aspects: ["pair"])

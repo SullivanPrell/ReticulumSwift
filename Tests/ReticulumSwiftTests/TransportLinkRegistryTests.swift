@@ -32,8 +32,8 @@ final class TransportLinkRegistryTests: XCTestCase {
   }
 
   func testLinkRegisteredAfterEstablishment() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     defer { _ = (aT, bT) }
     let bId = Identity()
     let bDest = try Destination(
@@ -64,8 +64,8 @@ final class TransportLinkRegistryTests: XCTestCase {
   }
 
   func testLinkDeregisteredAfterTeardown() throws {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     defer { _ = (aT, bT) }
     let bId = Identity()
     let bDest = try Destination(

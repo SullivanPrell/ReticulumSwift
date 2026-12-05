@@ -29,8 +29,8 @@ final class RequestReceiptStatusTests: XCTestCase {
   }
 
   private func makeEstablishedPair() throws -> Pair {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "rrstatus", aspects: ["req"])

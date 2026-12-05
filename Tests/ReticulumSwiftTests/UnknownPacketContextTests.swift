@@ -47,7 +47,7 @@ final class UnknownPacketContextTests: XCTestCase {
   }
 
   func testATransportNodeRelaysAnUnknownContextUnchanged() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let from = InTransportRelayTests.MeshIface(name: "meshA")
     let toward = InTransportRelayTests.MeshIface(name: "meshB")
@@ -88,8 +88,8 @@ final class UnknownPacketContextTests: XCTestCase {
   private func establishLink() throws -> (
     Transport, Transport, Link, Link, LinkCallbackAPITests.LoopbackInterface
   ) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["context"])

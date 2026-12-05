@@ -132,8 +132,8 @@ final class ResourceMTUSegmentationTests: XCTestCase {
   /// Two transports on paired interfaces: a link needs a real peer to answer the request, and
   /// a self-delivering loopback never completes the handshake.
   private func makeActiveLink(mtu: Int) throws -> Link {
-    let initiatorTransport = Transport()
-    let responderTransport = Transport()
+    let initiatorTransport = Transport.unenforced()
+    let responderTransport = Transport.unenforced()
 
     let responderIdentity = Identity()
     let destination = try Destination(

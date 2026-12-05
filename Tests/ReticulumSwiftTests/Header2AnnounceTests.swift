@@ -44,7 +44,7 @@ final class Header2AnnounceTests: XCTestCase {
   }
 
   func testAnnounceViaHeader2StoresTransportID() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = CapturingInterface(name: "in")
     t.register(interface: iface)
 
@@ -72,7 +72,7 @@ final class Header2AnnounceTests: XCTestCase {
   }
 
   func testAnnounceDirectHeader1HasNilTransportID() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = CapturingInterface(name: "in")
     t.register(interface: iface)
 
@@ -94,7 +94,7 @@ final class Header2AnnounceTests: XCTestCase {
   }
 
   func testOutboundPacketUsesStoredTransportID() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let outIface = CapturingInterface(name: "out")
     t.register(interface: outIface)
 
@@ -136,7 +136,7 @@ final class Header2AnnounceTests: XCTestCase {
   /// packet in HEADER_2 with the backbone's transport ID.  Without this the
   /// backbone drops the packet because it has no transport_id to route on.
   func testOutboundPacketUsesTransportIDForOneHopBackbonePath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let outIface = CapturingInterface(name: "backbone-tcp")
     t.register(interface: outIface)
 
@@ -186,7 +186,7 @@ final class Header2AnnounceTests: XCTestCase {
   /// local client isn't the addressed transport), silently breaking every link a Swift
   /// shared-instance client tried to open to a Python peer (rncp, LXMF, NomadNet).
   func testOutboundZeroHopSharedInstanceClientUsesHeader1() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.isConnectedToSharedInstance = true
     let outIface = SharedInstanceIface(name: "local-to-instance")
     t.register(interface: outIface)
@@ -229,7 +229,7 @@ final class Header2AnnounceTests: XCTestCase {
 
   /// Direct 1-hop peer (no intermediate transport) must stay HEADER_1.
   func testOutboundPacketIsHeader1ForDirectPeer() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let outIface = CapturingInterface(name: "direct")
     t.register(interface: outIface)
 

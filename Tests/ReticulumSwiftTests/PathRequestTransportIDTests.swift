@@ -78,7 +78,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   // MARK: - Requestor transport ID: suppress answer when next hop is requestor
 
   func testPathResponseSuppressedWhenNextHopIsRequestor() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-s", relayName: "relay-in-s")
@@ -124,7 +124,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   // MARK: - Requestor transport ID: answer when next hop differs from requestor
 
   func testPathResponseSentWhenNextHopDifferentFromRequestor() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-d", relayName: "relay-in-d")
@@ -173,7 +173,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   // MARK: - No requestor ID: answer normally
 
   func testPathResponseSentWithoutRequestorTransportID() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-n", relayName: "relay-in-n")
@@ -208,7 +208,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   // MARK: - Discovery propagation: DISCOVER_PATHS_FOR mode + unknown path
 
   func testDiscoveryPropagationOnUnknownPathGatewayMode() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-gw", relayName: "relay-in-gw")
@@ -238,7 +238,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   }
 
   func testDiscoveryPropagationInRoamingMode() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-rm", relayName: "relay-in-rm")
@@ -262,7 +262,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   // MARK: - No discovery propagation in full mode
 
   func testNoDiscoveryPropagationInFullMode() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-fm", relayName: "relay-in-fm")
@@ -286,7 +286,7 @@ final class PathRequestTransportIDTests: XCTestCase {
   // MARK: - Discovery propagation: egress-limited interface skipped
 
   func testDiscoveryPropagationSkipsEgressLimitedInterface() throws {
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-el", relayName: "relay-in-el")
@@ -330,7 +330,7 @@ final class PathRequestTransportIDTests: XCTestCase {
     // request only when `destination_hash in Transport.path_table`
     // (Transport.py:2969); answering from a stale cached announce with no
     // live path would black-hole traffic to an unusable route.
-    let relay = Transport()
+    let relay = Transport.unenforced()
     relay.transportEnabled = true
 
     let (requesterIface, relayInIface) = makePair(requesterName: "req-np", relayName: "relay-in-np")

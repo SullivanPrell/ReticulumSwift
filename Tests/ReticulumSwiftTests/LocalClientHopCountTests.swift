@@ -53,7 +53,7 @@ final class LocalClientHopCountTests: XCTestCase {
   private var instances: [Transport] = []
 
   private func makeInstance(transportEnabled: Bool) -> (Transport, ServingIface, MeshIface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     instances.append(t)
     t.transportEnabled = transportEnabled
     let serving = ServingIface(name: "LocalInterface[50001]")
@@ -215,7 +215,7 @@ final class LocalClientHopCountTests: XCTestCase {
   // MARK: - Data, links and proofs
 
   func testRelayHopsTakesBackTheArrivalHopOnLocalInterfaces() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let packet = dataPacket(to: Data(repeating: 0x01, count: 16), hops: 2)
     XCTAssertEqual(
       t.relayHops(packet, from: ServingIface(name: "serving"), staysLocal: false), 2,

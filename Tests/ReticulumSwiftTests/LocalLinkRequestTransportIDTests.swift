@@ -41,7 +41,7 @@ final class LocalLinkRequestTransportIDTests: XCTestCase {
 
   /// A client of a shared instance, set up as `Reticulum` sets one up with transport off.
   override func setUpWithError() throws {
-    client = Transport()
+    client = Transport.unenforced()
     client.isConnectedToSharedInstance = true
     let ephemeral = Identity()
     client.transportIdentity = ephemeral

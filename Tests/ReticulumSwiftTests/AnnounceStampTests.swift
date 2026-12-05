@@ -47,7 +47,7 @@ final class AnnounceStampTests: XCTestCase {
   /// Below the required value the stamp is still read and valued, but the trailer stays on
   /// the app data and no link cost is taken from it (`Identity.py:865-870`, `915-918`).
   func testAnInsufficientStampStaysOnTheAppData() throws {
-    let decoded = try Announce.validate(Packet.unpack(Self.withAppData))
+    let decoded = try Announce.validate(Packet.unpack(Self.withAppData), stamps: .unenforced)
     XCTAssertEqual(decoded.appData, Data("hello".utf8) + Self.trailer)
     XCTAssertEqual(decoded.stamp, Self.stamp)
     XCTAssertEqual(decoded.stampValue, 8.01953125)
@@ -86,7 +86,7 @@ final class AnnounceStampTests: XCTestCase {
     reserved[reserved.count - 1] |= 0x80
     for appData in [reserved, Data([0xC0]) + Self.trailer.dropFirst()] {
       let packet = try Announce.make(for: destination(), appData: appData)
-      let decoded = try Announce.validate(packet, requiredValue: 0)
+      let decoded = try Announce.validate(packet, stamps: .unenforced, requiredValue: 0)
       XCTAssertEqual(decoded.appData, appData)
       XCTAssertNil(decoded.stamp)
     }

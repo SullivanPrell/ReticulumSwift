@@ -35,8 +35,8 @@ final class LinkTrafficStatsTests: XCTestCase {
   var bT: Transport!
 
   private func establishLink() throws -> (Link, Link) {
-    aT = Transport()
-    bT = Transport()
+    aT = Transport.unenforced()
+    bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

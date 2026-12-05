@@ -33,7 +33,7 @@ final class AnnounceReplayProtectionTests: XCTestCase {
   }
 
   func testReplayedAnnounceDoesNotMovePath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface1 = NamedInterface(name: "iface1")
     let iface2 = NamedInterface(name: "iface2")
     t.register(interface: iface1)
@@ -58,7 +58,7 @@ final class AnnounceReplayProtectionTests: XCTestCase {
   }
 
   func testFreshAnnounceStillUpdatesPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface1 = NamedInterface(name: "iface1")
     let iface2 = NamedInterface(name: "iface2")
     t.register(interface: iface1)

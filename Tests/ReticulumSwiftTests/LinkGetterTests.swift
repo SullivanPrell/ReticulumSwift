@@ -180,15 +180,15 @@ final class LinkGetterTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["getter"])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let loopback = LoopbackInterface(name: "GetterTest")
     transport.register(interface: loopback)
     return try Link.initiate(destination: dest, transport: transport)
   }
 
   private func makeEstablishedPair() throws -> (Link, Link) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

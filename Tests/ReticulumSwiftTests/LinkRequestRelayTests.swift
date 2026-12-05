@@ -60,9 +60,9 @@ final class LinkRequestRelayTests: XCTestCase {
     aDest: Destination,
     rToA: SpyInterface, aIface: SpyInterface
   ) {
-    let bT = Transport()
-    let rT = Transport()
-    let aT = Transport()
+    let bT = Transport.unenforced()
+    let rT = Transport.unenforced()
+    let aT = Transport.unenforced()
 
     // rT is the relay—must have transport enabled.
     rT.transportEnabled = true
@@ -214,7 +214,7 @@ final class LinkRequestRelayTests: XCTestCase {
   /// Stripping doesn't change the link_id (both sides hash the packet with
   /// signalling bytes removed), so routing is unaffected.
   func testRelayStripsMTUSignallingWhenNextHopHasNoHWMTU() throws {
-    let rT = Transport()
+    let rT = Transport.unenforced()
     rT.transportEnabled = true
 
     let rFromB = SpyInterface(name: "R←B")  // initiator side
@@ -292,7 +292,7 @@ final class LinkRequestRelayTests: XCTestCase {
   /// the clamp target is the next-hop MTU (Swift forwards rather than dropping,
   /// the documented divergence from Python's `min(None)` crash-drop).
   func testRelayClampsMTUSignallingToNextHopHWMTU() throws {
-    let rT = Transport()
+    let rT = Transport.unenforced()
     rT.transportEnabled = true
 
     let rFromB = SpyInterface(name: "R←B")  // prev hop: hwMtu nil

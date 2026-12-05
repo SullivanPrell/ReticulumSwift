@@ -31,12 +31,12 @@ final class PropagationLimitTests: XCTestCase {
 
   func testPropagationLimitDefault() {
     // Python: PATHFINDER_M = 128
-    let t = Transport()
+    let t = Transport.unenforced()
     XCTAssertEqual(t.propagationLimit, 128)
   }
 
   func testAnnounceWithMaxHopsNotForwarded() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let id = Identity()
@@ -61,7 +61,7 @@ final class PropagationLimitTests: XCTestCase {
   }
 
   func testAnnounceJustBelowMaxHopsIsForwarded() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let id = Identity()
@@ -86,7 +86,7 @@ final class PropagationLimitTests: XCTestCase {
   }
 
   func testDataPacketAtHopLimitDropped() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let in1 = CapturingInterface(name: "in1")

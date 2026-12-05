@@ -68,8 +68,8 @@ final class LargeRequestResponseTests: XCTestCase {
   }
 
   private func establishedPair(aspect: String) throws -> (Link, Destination, Transport, Transport) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bID = Identity()
     let bDest = try Destination(
       identity: bID, direction: .in, kind: .single,

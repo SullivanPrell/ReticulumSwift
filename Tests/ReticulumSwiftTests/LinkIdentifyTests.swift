@@ -25,8 +25,8 @@ final class LinkIdentifyTests: XCTestCase {
       aspects: []
     )
 
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let iA = LoopbackInterface(name: "A")
     let iB = LoopbackInterface(name: "B")
     iA.paired = iB
@@ -68,12 +68,12 @@ final class LinkIdentifyTests: XCTestCase {
       appName: "test",
       aspects: []
     )
-    let tA = Transport()
+    let tA = Transport.unenforced()
     let iA = LoopbackInterface(name: "A")
     let iB = LoopbackInterface(name: "B")
     iA.paired = iB
     iB.paired = iA
-    let tB = Transport()
+    let tB = Transport.unenforced()
     tA.register(interface: iA)
     tB.register(interface: iB)
     tB.register(destination: dst)
@@ -106,8 +106,8 @@ final class LinkIdentifyTests: XCTestCase {
       appName: "test",
       aspects: []
     )
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let iA = LoopbackInterface(name: "A")
     let iB = LoopbackInterface(name: "B")
     iA.paired = iB

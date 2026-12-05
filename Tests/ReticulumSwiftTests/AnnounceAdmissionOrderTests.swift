@@ -64,7 +64,7 @@ final class AnnounceAdmissionOrderTests: XCTestCase {
   }
 
   private func transportWithInterface(port: UInt16) -> (Transport, UDPInterface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = UDPInterface(name: "in", listenPort: port, forwardPort: port + 1)
     t.register(interface: iface)
     return (t, iface)
@@ -123,7 +123,9 @@ final class AnnounceAdmissionOrderTests: XCTestCase {
 
     // The signature really is good, so the admission gate lets it through.
     XCTAssertTrue(
-      Identity.validateAnnounce(forged, onlyValidateSignature: true),
+      (Identity.validateAnnounce(
+        forged, onlyValidateSignature: true, stamps: .unenforced, isBlackholed: { _ in false })
+        == .valid),
       "fixture must carry a genuinely valid signature")
 
     t.handleIncoming(packet: forged, from: iface)

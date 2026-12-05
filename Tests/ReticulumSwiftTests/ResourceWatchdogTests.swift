@@ -45,8 +45,8 @@ final class ResourceWatchdogTests: XCTestCase {
   }
 
   private func establishLink() throws -> (aLink: Link, bLink: Link, aI: Loopback, bI: Loopback) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     transports = [aT, bT]
     aT.transportEnabled = false
     bT.transportEnabled = false

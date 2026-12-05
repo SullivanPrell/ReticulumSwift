@@ -67,7 +67,7 @@ final class RatchetTests: XCTestCase {
   }
 
   func testTransportLearnsRatchetFromAnnounce() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = RecordingInterface(name: "in")
     let pair = RecordingInterface(name: "pair")
     iface.paired = pair
@@ -87,7 +87,7 @@ final class RatchetTests: XCTestCase {
   }
 
   func testTransportEncryptUsesLearnedRatchet() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = RecordingInterface(name: "x")
     let pair = RecordingInterface(name: "p")
     iface.paired = pair
@@ -184,7 +184,7 @@ final class RatchetTests: XCTestCase {
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
 
-    let t1 = Transport()
+    let t1 = Transport.unenforced()
     t1.cacheDirectory = dir
     let iface1 = LoopbackInterface(name: "iface")
     t1.register(interface: iface1)
@@ -200,7 +200,7 @@ final class RatchetTests: XCTestCase {
       encoded.range(of: ratchet),
       "the reference's path entry holds no ratchet (Transport.py:3390-3397)")
 
-    let t2 = Transport()
+    let t2 = Transport.unenforced()
     t2.cacheDirectory = dir
     t2.register(interface: LoopbackInterface(name: "iface"))
     try PathStore.decode(encoded).apply(to: t2)
