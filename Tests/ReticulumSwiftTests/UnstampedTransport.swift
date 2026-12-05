@@ -34,9 +34,10 @@ extension Transport {
 }
 
 extension StampSettings {
-  /// RNS 1.6.1's defaults: stamps checked and emitted but not enforced, and link requests
-  /// stamped only to a destination that announced a cost. 1.6.2 turns all three on
-  /// (`Transport.py:192-197`).
+  /// RNS 1.6.1's stamp defaults.
+  ///
+  /// Stamps are checked and emitted but not enforced, and link requests are stamped only to a
+  /// destination that announced a cost. 1.6.2 turns all three on (`Transport.py:192-197`).
   static var unenforced: StampSettings {
     var stamps = StampSettings()
     stamps.enforced = false

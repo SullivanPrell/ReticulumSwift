@@ -123,7 +123,9 @@ final class AnnounceAdmissionOrderTests: XCTestCase {
 
     // The signature really is good, so the admission gate lets it through.
     XCTAssertTrue(
-      (Identity.validateAnnounce(forged, onlyValidateSignature: true, stamps: .unenforced, isBlackholed: { _ in false }) == .valid),
+      (Identity.validateAnnounce(
+        forged, onlyValidateSignature: true, stamps: .unenforced, isBlackholed: { _ in false })
+        == .valid),
       "fixture must carry a genuinely valid signature")
 
     t.handleIncoming(packet: forged, from: iface)

@@ -610,7 +610,8 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
   }
 
   func testAnExpandedStampIsStillAccepted() {
-    XCTAssertNotNil(receiveStamped(expandRounds: InterfaceAnnounceHandler.workblockExpandRoundsLegacy))
+    XCTAssertNotNil(
+      receiveStamped(expandRounds: InterfaceAnnounceHandler.workblockExpandRoundsLegacy))
   }
 }
 
