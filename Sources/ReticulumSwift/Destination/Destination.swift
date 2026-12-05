@@ -243,7 +243,7 @@ public final class Destination {
   // MARK: - Proof strategy
 
   /// Policy deciding which received packets are proved.
-  public enum ProofStrategy { case proveNone, proveAll, proveApp }
+  public enum ProofStrategy: Sendable { case proveNone, proveAll, proveApp }
 
   /// Proof strategy for inbound DATA packets.
   ///
@@ -265,7 +265,7 @@ public final class Destination {
   /// Controls which remote peers are allowed to invoke a request handler.
   ///
   /// Mirrors Python's `Destination.ALLOW_NONE / ALLOW_ALL / ALLOW_LIST`.
-  public enum AllowPolicy {
+  public enum AllowPolicy: Sendable {
     case none  // never answer (default—must opt in explicitly)
     case all  // answer requests from any peer
     case list  // answer only from identities in allowedList

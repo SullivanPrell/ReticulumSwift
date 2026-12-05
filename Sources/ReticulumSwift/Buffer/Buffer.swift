@@ -36,7 +36,12 @@ public final class StreamDataMessage: MessageBase {
   /// saves space (`Buffer.py:243-258`), and received chunks with the compressed flag set are
   /// decompressed with it. Set to `nil` to send every chunk uncompressed; readers then can't decode
   /// compressed chunks from peers.
-  public static var compressor: (any DataCompressor)? = BZip2Compressor()
+  public static var compressor: (any DataCompressor)? {
+    get { compressorStorage.wrappedValue }
+    set { compressorStorage.wrappedValue = newValue }
+  }
+  private static let compressorStorage = Locked<(any DataCompressor)?>(
+    wrappedValue: BZip2Compressor())
 
   public override class var typeID: UInt16 { SystemMessageTypes.streamData }
 

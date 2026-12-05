@@ -58,7 +58,7 @@ public struct ArgumentParser {
   ///
   /// A declared option, exposed so an external formatter can reproduce `argparse`'s own
   /// help layout. Python: the fields of an `argparse.Action`.
-  public struct OptionSpec {
+  public struct OptionSpec: Sendable {
     /// Every spelling, in declaration order.
     ///
     /// Python: `action.option_strings`.
@@ -73,7 +73,7 @@ public struct ArgumentParser {
     public let hidden: Bool
 
     /// How many values the option takes.
-    public enum Nargs: Equatable {
+    public enum Nargs: Equatable, Sendable {
       case none  // store_true / count
       case one  // store
       case optional  // nargs="?"

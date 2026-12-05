@@ -244,7 +244,9 @@ public enum RSG {
     }
 
     /// Python: `return False, None, None`.
-    static let rejected = ValidationResult(isValid: false, signedData: nil, signingIdentity: nil)
+    static var rejected: ValidationResult {
+      ValidationResult(isValid: false, signedData: nil, signingIdentity: nil)
+    }
   }
 
   /// Errors raised while generating or validating a signature.

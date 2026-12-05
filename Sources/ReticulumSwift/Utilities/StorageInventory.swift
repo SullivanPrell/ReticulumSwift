@@ -31,7 +31,7 @@ public enum StorageInventory {
   /// Both matter: the reference creates
   /// `storage/blackhole` with `os.makedirs` (`Reticulum.py:324`), so getting the kind wrong is
   /// as incompatible as getting the name wrong.
-  public enum Kind {
+  public enum Kind: Sendable {
     case file
     case directory
   }
@@ -42,7 +42,7 @@ public enum StorageInventory {
   /// and which belong to this port. `bugs/029`'s conclusion is that the one indefensible position is a
   /// divergence nobody wrote down—and a divergence recorded in prose nothing can read is
   /// barely better.
-  public enum Authority {
+  public enum Authority: Sendable {
     /// The Python `file:line` this name and encoding mirror.
     case reference(String)
     /// A path the reference has no counterpart for, and why it exists anyway.
@@ -64,7 +64,7 @@ public enum StorageInventory {
   }
 
   /// One file or directory the stack persists.
-  public struct Entry {
+  public struct Entry: Sendable {
     /// Path components relative to the configuration directory.
     public let components: [String]
     /// Whether the entry is a file or a directory.

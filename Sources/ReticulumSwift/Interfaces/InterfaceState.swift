@@ -571,7 +571,8 @@ public final class InterfaceState {
   /// The keys are held weakly, so an interface's state is released with the interface.
   static let fallbackStorage = FallbackStore()
 
-  final class FallbackStore {
+  // `lock` guards `table`.
+  final class FallbackStore: @unchecked Sendable {
     private let table = NSMapTable<AnyObject, InterfaceState>.weakToStrongObjects()
     private let lock = NSLock()
 

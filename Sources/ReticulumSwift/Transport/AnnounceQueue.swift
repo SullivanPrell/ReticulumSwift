@@ -48,7 +48,11 @@ final class AnnounceQueue {
   /// `allowed_at` on the fast path to spread out synchronized rebroadcasts.
   /// This mirrors Python `Transport.outbound`'s random jitter logic.
   /// Set to 0 in tests via `jitterMultiplierOverride` to keep tests deterministic.
-  static var jitterMultiplierOverride: Double? = nil
+  static var jitterMultiplierOverride: Double? {
+    get { jitterMultiplierOverrideStorage.wrappedValue }
+    set { jitterMultiplierOverrideStorage.wrappedValue = newValue }
+  }
+  private static let jitterMultiplierOverrideStorage = Locked<Double?>(wrappedValue: nil)
 
   private(set) var entries: [Entry] = []
   /// Destination hashes queued, for O(1) duplicate detection.

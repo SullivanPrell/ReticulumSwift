@@ -113,12 +113,13 @@ public final class I2PDaemon: I2PDaemonProtocol {
   // relaunch requirement in Interfaces ▸ I2P Network.
 
   private static let globalLock = NSLock()
-  private static var globalPhase: I2PDaemonPhase = .idle
+  // `globalLock` guards `globalPhase` and `activeDaemon`.
+  nonisolated(unsafe) private static var globalPhase: I2PDaemonPhase = .idle
   /// The daemon that owns the globals.
   ///
   /// Weak: ownership of the
   /// *object* stays with whoever created it, and `deinit` still stops i2pd.
-  private static weak var activeDaemon: I2PDaemon?
+  nonisolated(unsafe) private static weak var activeDaemon: I2PDaemon?
 
   /// Stops i2pd during `exit()`, before the C++ runtime destroys its globals.
   ///
