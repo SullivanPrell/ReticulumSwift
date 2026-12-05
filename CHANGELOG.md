@@ -5,6 +5,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- `Benchmarks/`, a separate package-benchmark package that times packet pack and unpack,
+  token encryption, HDLC framing, MsgPack, `Transport` inbound delivery and the log-level gate.
+  `make bench` runs it. The library gains no dependency.
+
 ## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
 
 ### Reference parity moves to RNS 1.6.2

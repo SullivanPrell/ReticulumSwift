@@ -4,7 +4,7 @@
 SWIFT               ?= swift
 BUILD_CONFIGURATION ?= debug
 WARNINGS_AS_ERRORS  ?= true
-SWIFT_SRC            = Sources Tests
+SWIFT_SRC            = Sources Tests Benchmarks/Benchmarks
 
 ifeq ($(WARNINGS_AS_ERRORS),true)
 SWIFT_FLAGS += -Xswiftc -warnings-as-errors
@@ -12,7 +12,7 @@ endif
 
 .DEFAULT_GOAL := build
 .PHONY: build release test fmt check swift-fmt swift-fmt-check \
-        update-licenses check-licenses lint-docs pre-commit clean
+        update-licenses check-licenses lint-docs pre-commit clean bench
 
 build:
 	$(SWIFT) build -c $(BUILD_CONFIGURATION) $(SWIFT_FLAGS)
@@ -46,6 +46,11 @@ lint-docs:
 	vale $(SWIFT_SRC) docs *.md
 
 pre-commit: check build test
+
+## Hot-path benchmarks (package-benchmark). Malloc counts need jemalloc: set BENCHMARK_DISABLE_JEMALLOC=false.
+BENCHMARK_DISABLE_JEMALLOC ?= true
+bench:
+	cd Benchmarks && BENCHMARK_DISABLE_JEMALLOC=$(BENCHMARK_DISABLE_JEMALLOC) $(SWIFT) package --disable-sandbox benchmark $(BENCH_ARGS)
 
 clean:
 	$(SWIFT) package clean
