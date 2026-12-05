@@ -656,7 +656,7 @@ public final class WeaveInterface: Interface {
   /// Configured interface name.
   public let name: String
   /// Interface bitrate in bits per second.
-  public var bitrate: Int = WeaveInterface.bitrateGuess
+  @Locked public var bitrate: Int = WeaveInterface.bitrateGuess
 
   private let onlineFlag = LockedFlag(false)
   /// Whether the device connection is up.
@@ -682,16 +682,16 @@ public final class WeaveInterface: Interface {
   /// Hardware MTU in bytes.
   public var hwMtu: Int? { WeaveInterface.hwMtuValue }
   /// Called with each packet decoded from the device.
-  public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
   /// Called with each frame received before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
 
   /// Identity deriving the IFAC key, when IFAC is configured.
-  public var ifacIdentity: Identity? = nil
+  @Locked public var ifacIdentity: Identity? = nil
   /// IFAC key, when a network name or passphrase is configured.
-  public var ifacKey: Data? = nil
+  @Locked public var ifacKey: Data? = nil
   /// IFAC token size in bytes.
-  public var ifacSize: Int = WeaveInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = WeaveInterface.defaultIfacSize
 
   /// Whether this interface asks Transport to synthesize a tunnel.
   public var wantsTunnel: Bool = false
@@ -921,7 +921,7 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
   /// Name identifying this peer.
   public let name: String
   /// Interface bitrate in bits per second.
-  public var bitrate: Int = WeaveInterface.bitrateGuess
+  @Locked public var bitrate: Int = WeaveInterface.bitrateGuess
 
   private let onlineFlag = LockedFlag(true)
   /// Whether the owning interface is up and the peer is still advertised.
@@ -947,16 +947,16 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
   /// Hardware MTU in bytes, inherited from the owning interface.
   public var hwMtu: Int? { owner?.hwMtu }
   /// Called with each packet decoded from this peer.
-  public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
   /// Called with each frame received before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
 
   /// Identity deriving the IFAC key, inherited from the owning interface.
-  public var ifacIdentity: Identity? = nil
+  @Locked public var ifacIdentity: Identity? = nil
   /// IFAC key, inherited from the owning interface.
-  public var ifacKey: Data? = nil
+  @Locked public var ifacKey: Data? = nil
   /// IFAC token size in bytes.
-  public var ifacSize: Int = WeaveInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = WeaveInterface.defaultIfacSize
 
   /// Whether this interface asks Transport to synthesize a tunnel.
   public var wantsTunnel: Bool = false

@@ -47,7 +47,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
   /// and `::` every address.
   public let bindIP: String
   /// Interface bitrate in bits per second.
-  public var bitrate: Int = 10_000_000
+  @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(false)
   /// Whether the listening socket is open.
   public private(set) var isOnline: Bool {
@@ -57,7 +57,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
 
   // Python TCPServerInterface: HW_MTU = 262144, AUTOCONFIGURE_MTU = True
   /// Hardware MTU in bytes.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
   /// Whether the MTU is negotiated with each peer.
   public let autoconfigureMtu: Bool = true
 
@@ -67,17 +67,17 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
 
   // IFAC settings inherited by spawned clients.
   /// Identity deriving the IFAC key, when IFAC is configured.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC token size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   // Unused for the server itself (clients use their own handlers).
   /// Called with each packet decoded from a connected client.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each frame received before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
 
   /// Called by Transport when a new client connects.
   ///
@@ -320,7 +320,7 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   /// Name identifying this accepted client.
   public let name: String
   /// Interface bitrate in bits per second.
-  public var bitrate: Int = 10_000_000
+  @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(true)
   /// Whether the client socket is still connected.
   public internal(set) var isOnline: Bool {
@@ -329,7 +329,7 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   }
 
   /// Hardware MTU in bytes.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
   /// Whether the MTU is negotiated with the peer.
   public let autoconfigureMtu: Bool = true
 
@@ -338,15 +338,15 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   public var isRoutingEndpoint: Bool { true }
 
   /// Called with each packet decoded from the client.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each frame received before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, inherited from the server.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// IFAC key, inherited from the server.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC token size in bytes.
-  public var ifacSize: Int
+  @Locked public var ifacSize: Int
 
   /// Lock-guarded—inbound frames are counted from the parent server's
   /// delivery queue while `send` runs on the caller's thread and the UI

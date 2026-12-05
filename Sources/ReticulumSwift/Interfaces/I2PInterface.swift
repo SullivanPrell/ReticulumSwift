@@ -48,7 +48,7 @@ public final class I2PInterface: Interface {
   /// Interface name as it appears in configuration and status output.
   public let name: String
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = I2PInterface.bitrateGuess
+  @Locked public var bitrate: Int = I2PInterface.bitrateGuess
   /// Whether the interface is up and able to carry traffic.
   public var isOnline: Bool = false
 
@@ -90,17 +90,17 @@ public final class I2PInterface: Interface {
 
   // IFAC (inherited by spawned peers)
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity? = nil
+  @Locked public var ifacIdentity: Identity? = nil
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data? = nil
+  @Locked public var ifacKey: Data? = nil
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = I2PInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = I2PInterface.defaultIfacSize
 
   // Inbound handlers set by Transport
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
 
   /// The parent interface never routes packets itself—its dialed peers
   /// are the routing endpoints (mirrors Python, where the parent's

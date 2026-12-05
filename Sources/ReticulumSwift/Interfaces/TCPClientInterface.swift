@@ -36,7 +36,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
   /// TCP port the client connects to.
   public let port: UInt16
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 10_000_000
+  @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -46,20 +46,20 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
 
   // Python TCPClientInterface: HW_MTU = 262144, AUTOCONFIGURE_MTU = True
   /// Hardware maximum transmission unit in bytes.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
   /// Whether the link maximum transmission unit is negotiated with the peer.
   public let autoconfigureMtu: Bool = true
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Seconds `start()` waits for the initial connect.
   ///

@@ -57,7 +57,7 @@ public final class AutoInterface: Interface {
   /// Interface name as it appears in configuration and status output.
   public let name: String
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 10_000_000
+  @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -72,9 +72,9 @@ public final class AutoInterface: Interface {
   public let fixedMtu: Bool = true
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.
@@ -86,11 +86,11 @@ public final class AutoInterface: Interface {
   /// Total bytes transmitted on this interface.
   public var txBytes: Int { counters.txBytes }
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   // MARK: - Configuration
 

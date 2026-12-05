@@ -84,7 +84,7 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
   /// Interface name as it appears in configuration and status output.
   public let name: String
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = I2PInterface.bitrateGuess
+  @Locked public var bitrate: Int = I2PInterface.bitrateGuess
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -102,16 +102,16 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
   public let hwMtu: Int? = I2PInterface.hwMtu
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
 
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = I2PInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = I2PInterface.defaultIfacSize
 
   /// Python wait_job: `self.wants_tunnel = True` before connecting, so
   /// Transport synthesizes a tunnel when the peer is registered.
