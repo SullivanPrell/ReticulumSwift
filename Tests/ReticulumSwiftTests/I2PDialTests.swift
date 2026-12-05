@@ -33,6 +33,9 @@ final class MockSAMSocket: SAMSocket {
   private(set) var closedLocally = false
   var connectShouldFail = false
 
+  /// Bytes the remote sent before the data phase began, delivered as streaming starts.
+  var inboundOnStart: Data?
+
   private var streamHandler: ((Data) -> Void)?
   private var closeHandler: (() -> Void)?
 
@@ -67,7 +70,9 @@ final class MockSAMSocket: SAMSocket {
     streaming = true
     streamHandler = handler
     closeHandler = onClose
+    let early = inboundOnStart
     lock.unlock()
+    if let early { handler(early) }
   }
 
   func close() {
@@ -281,6 +286,26 @@ final class I2PPeerDialTests: XCTestCase {
     XCTAssertTrue(
       peer.wantsTunnel,
       "Python wait_job sets wants_tunnel before connecting")
+    peer.stop()
+  }
+
+  /// A frame that arrives as streaming starts reaches the handler registration installs.
+  ///
+  /// Python adds a peer to `Transport.interfaces` before its read loop runs
+  /// (`I2PInterface.py:875`, `:933-936`), so no frame is read ahead of its handler.
+  func testFrameArrivingAsStreamingStartsReachesTheRegisteredHandler() throws {
+    let stream = streamSocket()
+    let packet = Packet(
+      destinationType: .plain, packetType: .data,
+      destinationHash: Data(repeating: 0x42, count: 16), data: Data("first".utf8))
+    stream.inboundOnStart = HDLC.frame(try packet.pack())
+    let peer = makePeer(
+      target: fakeB64Dest, factory: MockSAMSocketFactory([sessionSocket(), stream]))
+
+    let received = expectation(description: "first frame delivered")
+    peer.onConnected = { p in p.inboundHandler = { _, _ in received.fulfill() } }
+    try peer.start()
+    wait(for: [received], timeout: 2)
     peer.stop()
   }
 

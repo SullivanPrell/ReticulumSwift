@@ -24,6 +24,17 @@ All notable changes to ReticulumSwift are documented here. This project follows
   `StorageInventory.Entry`, `ArgparseHelp.Entry`, `ArgumentParser.OptionSpec` and
   `RNXExecution` conform to `Sendable`. `FileLogSink.defaultConsoleWriter` is `@Sendable`.
 
+### Fixed
+
+- **A spawned interface is registered before its first read.** `TCPServerInterface` started
+  reading an accepted connection before `onClientConnected` registered it with `Transport`, and
+  `I2PInterfacePeer` started streaming before `onConnected`. A frame that arrived in between found
+  no handler and was dropped, and the handler assignment raced the delivery thread. Python adds
+  the interface to `Transport` before its read loop (`TCPInterface.py:665-669`,
+  `I2PInterface.py:875`, `:933-936`). `PosixTCPServer` already did.
+- **`AutoInterface.stop()` no longer races its receive loops.** The loops read `discoverySocket`
+  and `dataSocket` on their own threads while `stop()` closed them. Both are now `@Locked`.
+
 ## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
 
 ### Reference parity moves to RNS 1.6.2

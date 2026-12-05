@@ -128,8 +128,9 @@ public final class AutoInterface: Interface {
     return peers.count
   }
 
-  private var discoverySocket: Int32 = -1
-  private var dataSocket: Int32 = -1
+  // Locked: the receive loops read these on their own threads while `stop()` closes them.
+  @Locked private var discoverySocket: Int32 = -1
+  @Locked private var dataSocket: Int32 = -1
   private let queue = DispatchQueue(label: "AutoInterface", attributes: .concurrent)
   private var announceTimers: [DispatchSourceTimer] = []
   private var peerJobTimer: DispatchSourceTimer?
