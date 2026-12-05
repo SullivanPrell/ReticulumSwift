@@ -59,7 +59,7 @@ public struct Packet: Equatable {
   }
 
   /// Context byte values (the ones from Python `Packet.NONE`/`RESOURCE`/...).
-  public enum Context: UInt8 {
+  public enum Context: UInt8, Sendable {
     case none = 0x00
     case resource = 0x01
     case resourceAdvertisement = 0x02

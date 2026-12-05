@@ -96,7 +96,7 @@ public final class FileLogSink {
   }
 
   /// `print` + `fflush`, so a daemon's output isn't lost when stdout is a pipe.
-  public static let defaultConsoleWriter: (String) -> Void = { line in
+  public static let defaultConsoleWriter: @Sendable (String) -> Void = { line in
     Swift.print(line)
     fflush(stdout)
   }
