@@ -267,10 +267,10 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
     self.spawned.append(spawned)
     lock.unlock()
 
-    spawned.start()
-
-    // Register the sub-interface with Transport.
+    // Registered before the first read, as Python adds the interface to Transport before
+    // its read loop (`TCPInterface.py:665-669`), so no frame arrives ahead of its handler.
     onClientConnected?(clientIface)
+    spawned.start()
   }
 
   /// The remote address of an accepted connection, for the spawned interface's name.
