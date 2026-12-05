@@ -66,16 +66,17 @@ final class AutoInterfaceTests: XCTestCase {
     let (discoveryPort, dataPort) = (ports[0], ports[1])
     let iface = AutoInterface(
       name: "ingress", groupID: group, discoveryPort: discoveryPort, dataPort: dataPort)
-    try iface.start()
-    defer { iface.stop() }
-    try XCTSkipUnless(iface.isOnline, "no IPv6 link-local interface on this host")
     let lock = NSLock()
     var frames: [Data] = []
+    // Set before `start()`, as `Transport.register(interface:)` runs before the interface starts.
     iface.rawInboundHandler = { data, _ in
       lock.lock()
       frames.append(data)
       lock.unlock()
     }
+    try iface.start()
+    defer { iface.stop() }
+    try XCTSkipUnless(iface.isOnline, "no IPv6 link-local interface on this host")
     func received() -> [Data] {
       lock.lock()
       defer { lock.unlock() }
@@ -92,6 +93,24 @@ final class AutoInterfaceTests: XCTestCase {
     let deadline = Date().addingTimeInterval(2)
     while received().isEmpty, Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
     XCTAssertEqual(received(), [Data("peer".utf8)])
+  }
+
+  /// `stop()` closes the sockets while the receive loops read them, without a race.
+  ///
+  /// Run under `--sanitize=thread`: the loops read `discoverySocket` and `dataSocket` on their
+  /// own threads after `stop()` writes them.
+  func testStopWhileReceiveLoopsRun() throws {
+    for _ in 0..<5 {
+      let ports = try freeLoopbackPorts(2)
+      let iface = AutoInterface(
+        name: "stop", groupID: Data("stop-\(UUID())".utf8), discoveryPort: ports[0],
+        dataPort: ports[1])
+      try iface.start()
+      try XCTSkipUnless(iface.isOnline, "no IPv6 link-local interface on this host")
+      Thread.sleep(forTimeInterval: 0.05)
+      iface.stop()
+      Thread.sleep(forTimeInterval: 0.05)
+    }
   }
 
   /// A changed link-local address is followed, so beacons keep authenticating.

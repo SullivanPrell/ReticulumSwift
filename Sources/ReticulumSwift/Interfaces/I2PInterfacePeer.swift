@@ -425,6 +425,9 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
     rxBuffer.removeAll()
     lock.unlock()
 
+    // Registered before the first read, as Python adds a peer to Transport before its read
+    // loop (`I2PInterface.py:875`, `:933-936`), so no frame arrives ahead of its handler.
+    onConnected?(self)
     stream.startStreaming(
       { [weak self] data in
         self?.handleStreamBytes(data, from: stream)
@@ -435,7 +438,6 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
 
     startWatchdog()
     Reticulum.log("\(displayName) tunnel setup complete", level: .verbose)
-    onConnected?(self)
   }
 
   /// SAM HELLO exchange on a fresh connection.
