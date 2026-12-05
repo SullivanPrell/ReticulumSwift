@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
+
 ### Reference parity moves to RNS 1.6.2
 
 `Reticulum.rnsProtocolVersion` reads `1.6.2`, up from `1.6.1`.
