@@ -102,6 +102,17 @@ git status --porcelain | awk '{print $NF}' | grep '\.swift$' \
     | xargs python3 .vale/tools/verify_code_unchanged.py
 ```
 
+## Benchmarks
+
+`Benchmarks/` is a separate package that times the hot paths with
+[package-benchmark](https://github.com/ordo-one/package-benchmark), so the library gains no
+dependency. Compare a change against `main` on the same machine:
+
+```sh
+make bench BENCH_ARGS="baseline update main"        # on main
+make bench BENCH_ARGS="baseline compare main"       # on your branch
+```
+
 ## Submitting changes
 
 1. Branch from `main`.

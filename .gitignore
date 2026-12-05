@@ -25,3 +25,6 @@ __pycache__/
 # Agent instructions stay local; they are not published.
 CLAUDE.md
 CLAUDE.local.md
+
+# Local package-benchmark baselines are machine-specific.
+.benchmarkBaselines/
