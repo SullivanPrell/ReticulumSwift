@@ -106,7 +106,7 @@ final class RatchetParityTests: XCTestCase {
 
     XCTAssertNil(identity.activeRatchetPrivateKey)
     let announce = try Announce.make(for: dest)
-    let decoded = try Announce.validate(announce)
+    let decoded = try Announce.validate(announce, stamps: .unenforced)
     XCTAssertNotNil(decoded.ratchet)
     XCTAssertEqual(decoded.ratchet, identity.activeRatchetPublicKey)
     XCTAssertTrue(FileManager.default.fileExists(atPath: sidecar.path))
@@ -166,7 +166,7 @@ final class RatchetParityTests: XCTestCase {
   func testTransportPersistsLearnedRatchetToDirectory() throws {
     let dir = tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     let iface = RecordingInterface(name: "in")
     let pair = RecordingInterface(name: "pair")
@@ -186,7 +186,7 @@ final class RatchetParityTests: XCTestCase {
     XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
 
     // A fresh Transport pointed at the same directory must rehydrate.
-    let restored = Transport()
+    let restored = Transport.unenforced()
     restored.ratchetsDirectory = dir
     restored.loadKnownRatchets()
     XCTAssertEqual(restored.knownRatchets[destination.hash], ratchet)
@@ -196,7 +196,7 @@ final class RatchetParityTests: XCTestCase {
   func testSweepKnownRatchetsDropsExpired() throws {
     let dir = tempDir()
     defer { try? FileManager.default.removeItem(at: dir) }
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     transport.ratchetExpiry = 60
 

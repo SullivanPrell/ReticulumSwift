@@ -63,7 +63,7 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
   }
 
   func testAnnounceForwardedToLocalClientEvenWhenTransportDisabled() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = false
 
     let ifaceFromA = RecordingInterface(name: "fromA")
@@ -92,7 +92,7 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
   }
 
   func testAnnounceNotEchoedBackToSourceLocalClient() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = false
 
     let localClient = RecordingLocalClientInterface(name: "Shared Instance[37428]")
@@ -112,7 +112,7 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
   }
 
   func testNoLocalClientsConnectedDoesNotCrashOrForward() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = false
 
     let ifaceFromA = RecordingInterface(name: "fromA")
@@ -144,7 +144,7 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
   /// context != PATH_RESPONSE:` (Transport.py:2351) with immediate retransmit
   /// for local-client announces (retries = PATHFINDER_R).
   func testLocalClientAnnounceForwardedToMeshWhenTransportDisabled() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = false
 
     let mesh = RecordingInterface(name: "mesh")  // isRoutingEndpoint = true (default)
@@ -178,7 +178,7 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
   ///
   /// This is the boundary the local-client OR-clause must not cross.
   func testMeshAnnounceNotForwardedByNonTransportNode() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = false
 
     let meshA = RecordingInterface(name: "meshA")
@@ -205,7 +205,7 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
     // separate, unconditional local-client forward. The relay reaches the local client
     // too, as Python's announce-table retransmission does through `Transport.outbound`
     // (`Transport.py:1449`), after the immediate copy.
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = true
 
     let ifaceFromA = RecordingInterface(name: "fromA")

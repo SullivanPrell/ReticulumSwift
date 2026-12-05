@@ -231,7 +231,7 @@ final class RNS141ParityTests: XCTestCase {
   /// The same announce arriving later on a higher-gravity interface must
   /// replace the existing path entry.
   func testHigherGravityInterfaceTakesOverPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let low = StubInterface(name: "low", gravity: 0)
     let high = StubInterface(name: "high", gravity: 10)
     t.register(interface: low)
@@ -257,7 +257,7 @@ final class RNS141ParityTests: XCTestCase {
   }
 
   func testLowerGravityInterfaceDoesNotTakeOverPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let high = StubInterface(name: "high", gravity: 10)
     let low = StubInterface(name: "low", gravity: 0)
     t.register(interface: high)
@@ -277,7 +277,7 @@ final class RNS141ParityTests: XCTestCase {
   }
 
   func testEqualGravityDoesNotTakeOverPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let a = StubInterface(name: "a", gravity: 4)
     let b = StubInterface(name: "b", gravity: 4)
     t.register(interface: a)
@@ -310,7 +310,7 @@ final class RNS141ParityTests: XCTestCase {
   /// assertion would hold whether or not the reset happened, and would pass
   /// with the behaviour it exists to pin removed.
   func testGravitySwapResetsPathState() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let low = StubInterface(name: "low", gravity: 0)
     let high = StubInterface(name: "high", gravity: 10)
     t.register(interface: low)
@@ -338,7 +338,7 @@ final class RNS141ParityTests: XCTestCase {
   /// fire for the *same* announce arriving over a longer, lower-gravity route,
   /// silently handing the path back and undoing the takeover.
   func testGravityTakeoverIsNotUndoneByALongerLowerGravityRoute() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let low = StubInterface(name: "low", gravity: 0)
     let high = StubInterface(name: "high", gravity: 10)
     let far = StubInterface(name: "far", gravity: 0)
@@ -405,7 +405,7 @@ final class RNS141ParityTests: XCTestCase {
   /// three-sample deque so that raising `ecBurstMinSamples` back to 6—or repointing the
   /// deactivation gate at it—fails here.
   func testIngressBurstClearsOnADequeTooSmallForTheEgressFloor() {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = BurstTestInterface(
       name: "subsiding",
       createdAt: Date(timeIntervalSinceNow: -(IngressControlState.icNewTime + 1)))
@@ -481,8 +481,8 @@ final class RNS141ParityTests: XCTestCase {
     Transport.allowLinkPathRebalance = false
     defer { Transport.allowLinkPathRebalance = previous }
 
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -510,8 +510,8 @@ final class RNS141ParityTests: XCTestCase {
   }
 
   private func establishRebalancingLink() throws -> (Link, Link, Int?) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

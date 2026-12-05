@@ -38,7 +38,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
   // MARK: - The cull
 
   func testAPathThroughADeregisteredInterfaceIsCulled() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "eth0")
     transport.register(interface: iface)
     let destinationHash = try learnPath(on: transport, through: iface, aspect: "deregistered")
@@ -64,7 +64,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
   }
 
   func testAPathThroughADetachedInterfaceIsCulled() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "eth0")
     transport.register(interface: iface)
     let destinationHash = try learnPath(on: transport, through: iface, aspect: "detached")
@@ -79,7 +79,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
   ///
   /// Python's `None in Transport.interfaces` is false, so it culls that case too.
   func testAPathWhoseInterfaceWasDeallocatedIsCulled() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     var destinationHash = Data()
     // The pool releases what the Objective-C runtime autoreleased while the path was learned.
     try autoreleasepool {
@@ -105,7 +105,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
   /// The port registers only the parent, which delivers each sub-interface's traffic. Python
   /// registers every sub-interface (`RNodeMultiInterface.py:381`).
   func testAPathThroughASubInterfaceOfARegisteredMultiInterfaceStays() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let sub = RNodeSubInterface(
       name: "sub0", index: 0, interfaceType: "SX127X",
       frequency: 867_200_000, bandwidth: 125_000, txPower: 0, sf: 8, cr: 5)
@@ -137,7 +137,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: storage) }
     let cache = storage.appendingPathComponent("cache")
 
-    let live = Transport()
+    let live = Transport.unenforced()
     live.cacheDirectory = cache
     let liveIface = LoopbackInterface(name: "eth0")
     live.register(interface: liveIface)
@@ -147,7 +147,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
     let store = PathStore.snapshot(of: live)
     XCTAssertEqual(store.entries.count, 1)
 
-    let revived = Transport()
+    let revived = Transport.unenforced()
     revived.cacheDirectory = cache
     store.apply(to: revived)
     revived.runJobs()
@@ -164,7 +164,7 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
   /// `handle_tunnel` restores when the endpoint reappears (`Transport.py:1031-1033`,
   /// `:2820-2867`).
   func testATunnelKeepsItsPathWhenThePathTableEntryIsCulled() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "eth0")
     let tunnelID = Data(repeating: 0x7A, count: 32)
     transport.register(interface: iface)

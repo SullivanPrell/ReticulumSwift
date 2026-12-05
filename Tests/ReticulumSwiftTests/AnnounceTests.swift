@@ -20,7 +20,7 @@ final class AnnounceTests: XCTestCase {
       identity: identity, direction: .in, kind: .single, appName: "test"
     )
     let packet = try Announce.make(for: destination)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertFalse(decoded.isPathResponse, "fresh announce is not a path response")
   }
 
@@ -31,7 +31,7 @@ final class AnnounceTests: XCTestCase {
     )
     var packet = try Announce.make(for: destination)
     packet.context = .pathResponse
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertTrue(decoded.isPathResponse, "pathResponse context sets isPathResponse")
   }
 
@@ -49,7 +49,7 @@ final class AnnounceTests: XCTestCase {
     XCTAssertEqual(packet.packetType, .announce)
     XCTAssertEqual(packet.destinationHash, destination.hash)
 
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertEqual(decoded.identity.publicKeyBytes, identity.publicKeyBytes)
     XCTAssertEqual(decoded.appData, appData)
     XCTAssertEqual(decoded.destinationHash, destination.hash)
@@ -65,7 +65,7 @@ final class AnnounceTests: XCTestCase {
     let ratchet = Data((0..<Constants.ratchetSize).map { _ in UInt8.random(in: 0...255) })
     let packet = try Announce.make(for: destination, ratchet: ratchet)
     XCTAssertEqual(packet.contextFlag, .set)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertEqual(decoded.ratchet, ratchet)
   }
 
@@ -78,7 +78,7 @@ final class AnnounceTests: XCTestCase {
     // flip a bit in the signature region
     let sigOffset = Constants.keySize + Constants.nameHashLength + Constants.randomHashLength
     packet.data[sigOffset] ^= 0x01
-    XCTAssertThrowsError(try Announce.validate(packet))
+    XCTAssertThrowsError(try Announce.validate(packet, stamps: .unenforced))
   }
 
   func testDestinationHashIsTruncatedSHA256OfNameHashAndIdentityHash() throws {
@@ -104,7 +104,7 @@ final class AnnounceTests: XCTestCase {
       identity: identity, direction: .in, kind: .single, appName: "test"
     )
     let packet = try Announce.make(for: destination)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     // packetHash = truncatedHash(hashable_part)—must be 16 bytes
     XCTAssertEqual(decoded.packetHash.count, Constants.truncatedHashLength)
   }
@@ -121,7 +121,7 @@ final class AnnounceTests: XCTestCase {
       }
     }
 
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(identity: bIdentity, direction: .in, kind: .single, appName: "test")
     // The announced destination must NOT be registered on this transport: a node ignores
@@ -162,7 +162,7 @@ final class AnnounceTests: XCTestCase {
       }
     }
 
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "pr")
     // Not registered on this transport. This test asserts the handler isn't called, and a
@@ -203,7 +203,7 @@ final class AnnounceTests: XCTestCase {
       }
     }
 
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "pr2")
     // The announced destination must NOT be registered on this transport: a node ignores

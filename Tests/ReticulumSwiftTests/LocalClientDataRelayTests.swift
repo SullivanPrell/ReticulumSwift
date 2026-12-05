@@ -60,7 +60,7 @@ final class LocalClientDataRelayTests: XCTestCase {
 
   // for_local_client: inbound mesh DATA → deliver to the local client.
   func testMeshDataDeliveredToLocalClientWhenTransportDisabled() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = false
     let serving = ServingIface(name: "Shared Instance[37428]")
     let mesh = MeshIface(name: "mesh")
@@ -89,7 +89,7 @@ final class LocalClientDataRelayTests: XCTestCase {
 
   // from_local_client: outbound client DATA → forward to the mesh.
   func testLocalClientDataForwardedToMeshWhenTransportDisabled() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = false
     let serving = ServingIface(name: "Shared Instance[37428]")
     let mesh = MeshIface(name: "mesh")
@@ -117,7 +117,7 @@ final class LocalClientDataRelayTests: XCTestCase {
 
   // Guard: a non-transport node must NOT relay mesh DATA for a non-local destination.
   func testNonTransportNodeDoesNotRelayMeshData() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = false
     let meshA = MeshIface(name: "meshA")
     let meshB = MeshIface(name: "meshB")

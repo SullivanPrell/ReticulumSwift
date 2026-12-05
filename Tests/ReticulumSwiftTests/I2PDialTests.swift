@@ -621,7 +621,7 @@ final class I2PInterfacePeerSpawnTests: XCTestCase {
   func testTransportRegistersADialedPeerWhenItComesUp() {
     let factory = MockSAMSocketFactory([sessionSocket(), streamSocket()])
     let iface = makeInterface(peers: [fakeB64Dest], factory: factory)
-    let transport = Transport()
+    let transport = Transport.unenforced()
 
     let peer = startOnTransport(iface, transport)
 
@@ -639,7 +639,7 @@ final class I2PInterfacePeerSpawnTests: XCTestCase {
     let stream = streamSocket()
     let factory = MockSAMSocketFactory([sessionSocket(), stream])
     let iface = makeInterface(peers: [fakeB64Dest], factory: factory)
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let peer = startOnTransport(iface, transport)
 
     let destination = try Destination(
@@ -674,7 +674,7 @@ final class I2PInterfacePeerSpawnTests: XCTestCase {
     let stream2 = streamSocket()
     let factory = MockSAMSocketFactory([sessionSocket(), stream1, sessionSocket(), stream2])
     let iface = makeInterface(peers: [fakeB64Dest], factory: factory)
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportIdentity = Identity()
     let peer = startOnTransport(iface, transport)
     XCTAssertEqual(tunnelSyntheses(on: stream1), 1)

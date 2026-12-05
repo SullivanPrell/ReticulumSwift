@@ -28,7 +28,7 @@ final class PathResponsivenessUpdateTests: XCTestCase {
   }
 
   func testUnresponsivePathUpdatedByNewAnnounce() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = CapturingInterface(name: "in")
     t.register(interface: iface)
 

@@ -40,7 +40,7 @@ final class AnnounceRetryTests: XCTestCase {
   }
 
   private func makeNode() -> (Transport, RecordingInterface, RecordingInterface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let inbound = RecordingInterface(name: "in")
     let outbound = RecordingInterface(name: "out")
@@ -132,7 +132,7 @@ final class AnnounceRetryTests: XCTestCase {
   /// An edge (non-transport) node never schedules a retry—it doesn't
   /// forward announces at all.
   func testNonTransportNodeSchedulesNoRetry() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = false
     let inbound = RecordingInterface(name: "in")
     let outbound = RecordingInterface(name: "out")

@@ -102,7 +102,7 @@ final class CrossCompatibilityTests: XCTestCase {
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["compat"])
     let announce = try Announce.make(for: dest, timestamp: 1_700_000_000)
-    let decoded = try Announce.validate(announce)
+    let decoded = try Announce.validate(announce, stamps: .unenforced)
 
     XCTAssertEqual(decoded.destinationHash, dest.hash)
     XCTAssertEqual(decoded.identity.hash, identity.hash)

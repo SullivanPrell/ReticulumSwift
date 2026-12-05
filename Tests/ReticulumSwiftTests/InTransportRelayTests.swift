@@ -62,7 +62,7 @@ final class InTransportRelayTests: XCTestCase {
 
   /// A transport node with a path to ``destinationHash`` on `toward`, 2 hops as Python counts.
   private func transportNode() -> (Transport, from: MeshIface, toward: MeshIface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let from = MeshIface(name: "meshA")
     let toward = MeshIface(name: "meshB")
@@ -75,7 +75,7 @@ final class InTransportRelayTests: XCTestCase {
 
   /// A shared instance with transport off, a local client and a mesh interface.
   private func sharedInstance() -> (Transport, client: ServingIface, mesh: MeshIface) {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = false
     let client = ServingIface(name: "Shared Instance[37428]")
     let mesh = MeshIface(name: "mesh")

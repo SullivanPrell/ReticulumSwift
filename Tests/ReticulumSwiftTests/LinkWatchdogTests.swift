@@ -19,7 +19,7 @@ final class LinkWatchdogTests: XCTestCase {
     let dstIdentity = Identity()
     let dst = try Destination(
       identity: dstIdentity, direction: .in, kind: .single, appName: "t", aspects: [])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.restore(identity: dstIdentity, forDestination: dst.hash)
     let link = try Link.initiate(destination: dst, transport: transport)
 
@@ -33,7 +33,7 @@ final class LinkWatchdogTests: XCTestCase {
     let dstIdentity = Identity()
     let dst = try Destination(
       identity: dstIdentity, direction: .in, kind: .single, appName: "t", aspects: [])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.restore(identity: dstIdentity, forDestination: dst.hash)
     let link = try Link.initiate(destination: dst, transport: transport)
 
@@ -45,7 +45,7 @@ final class LinkWatchdogTests: XCTestCase {
     let dstIdentity = Identity()
     let dst = try Destination(
       identity: dstIdentity, direction: .in, kind: .single, appName: "t", aspects: [])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.restore(identity: dstIdentity, forDestination: dst.hash)
 
     // Inject a path whose announce arrived at 3 hops. Python's table holds 4 for it
@@ -76,7 +76,7 @@ final class LinkWatchdogTests: XCTestCase {
     let dstIdentity = Identity()
     let dst = try Destination(
       identity: dstIdentity, direction: .in, kind: .single, appName: "t", aspects: [])
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.restore(identity: dstIdentity, forDestination: dst.hash)
     let link = try Link.initiate(destination: dst, transport: transport)
 

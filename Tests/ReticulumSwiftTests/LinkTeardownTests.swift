@@ -33,8 +33,8 @@ final class LinkTeardownTests: XCTestCase {
   }
 
   func makeLinkedPair() throws -> (aT: Transport, bT: Transport, aLink: Link, bLink: Link) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"
@@ -107,7 +107,7 @@ final class LinkTeardownTests: XCTestCase {
   }
 
   func testTeardownReasonTimeoutWhenEstablishmentExpires() throws {
-    let aT = Transport()
+    let aT = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"

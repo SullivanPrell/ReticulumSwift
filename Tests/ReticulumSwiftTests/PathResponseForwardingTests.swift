@@ -36,7 +36,7 @@ final class PathResponseForwardingTests: XCTestCase {
   }
 
   func testRegularAnnounceIsForwarded() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let in1 = RecordingInterface(name: "in1")
@@ -64,7 +64,7 @@ final class PathResponseForwardingTests: XCTestCase {
   }
 
   func testPathResponseAnnounceIsNOTForwarded() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let in1 = RecordingInterface(name: "in1")

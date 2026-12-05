@@ -57,7 +57,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Rate limiting disabled by default
 
   func testNoRateLimitWhenTargetIsNil() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = RateLimitedInterface(name: "unlimited", rateTarget: nil)
     t.register(interface: iface)
 
@@ -77,7 +77,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - First announce always allowed
 
   func testFirstAnnounceIsNeverBlocked() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = RateLimitedInterface(name: "rated", rateTarget: 10.0)
     t.register(interface: iface)
 
@@ -92,7 +92,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Violations accumulate
 
   func testRateViolationAccumulates() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     // Target: 10 seconds between announces. Grace: 0 violations allowed. Penalty: 0.
     let iface = RateLimitedInterface(name: "strict", rateTarget: 10.0, grace: 0, penalty: 0)
     t.register(interface: iface)
@@ -113,7 +113,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Grace allows some violations before blocking
 
   func testGraceAllowsViolationsBeforeBlocking() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     // Target: 10 seconds. Grace: 2 (first 2 violations pass, third blocks). Penalty: 0.
     let iface = RateLimitedInterface(name: "grace", rateTarget: 10.0, grace: 2, penalty: 0)
     t.register(interface: iface)
@@ -143,7 +143,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Block expires
 
   func testBlockExpiresAfterRateTargetPlusPenalty() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     // Target: 10 seconds. Grace: 0. Penalty: 5 seconds.
     let iface = RateLimitedInterface(name: "penalty", rateTarget: 10.0, grace: 0, penalty: 5.0)
     t.register(interface: iface)
@@ -171,7 +171,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Clean violation count on compliant announce
 
   func testViolationCountDecreasesOnCompliantAnnounce() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     // Target: 5 seconds. Grace: 3.
     let iface = RateLimitedInterface(name: "recover", rateTarget: 5.0, grace: 3, penalty: 0)
     t.register(interface: iface)
@@ -198,7 +198,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Timestamps capped at MAX_RATE_TIMESTAMPS
 
   func testTimestampListCappedAtMaxRateTimestamps() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = RateLimitedInterface(name: "cap", rateTarget: 0.001)  // fast target
     t.register(interface: iface)
 
@@ -217,7 +217,7 @@ final class AnnounceRateTableTests: XCTestCase {
   // MARK: - Integration: rate blocking applied in handleAnnounce
 
   func testHandleAnnounceRespectRateLimit() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let identity = Identity()
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
@@ -280,7 +280,7 @@ final class AnnounceRateTableTests: XCTestCase {
   }
 
   private func makeCachingTransport() -> Transport {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.cacheDirectory = FileManager.default.temporaryDirectory
       .appendingPathComponent("rate-blocked-\(UUID().uuidString)")
     return t
@@ -359,7 +359,7 @@ final class AnnounceRateTableTests: XCTestCase {
   /// `Transport.py:2606`, `:2650-2683`: a blocked announce isn't rebroadcast, but local
   /// clients still get it.
   func testRateBlockedAnnounceReachesLocalClientsButIsNotRelayed() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
     let iface = RateLimitedInterface(name: "tight", rateTarget: 60, grace: 0)
     let mesh = SpyInterface(name: "mesh")
@@ -380,7 +380,7 @@ final class AnnounceRateTableTests: XCTestCase {
 
   /// `Transport.py:2584`: a path response never goes through the rate table.
   func testPathResponseIsNotRateChecked() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let iface = RateLimitedInterface(name: "tight", rateTarget: 60, grace: 0)
     t.register(interface: iface)
     let dest = try Destination(

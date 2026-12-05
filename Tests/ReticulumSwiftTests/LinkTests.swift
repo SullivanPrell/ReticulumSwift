@@ -47,13 +47,13 @@ final class LinkTests: XCTestCase {
       aspects: ["delivery"]
     )
 
-    let responderTransport = Transport()
+    let responderTransport = Transport.unenforced()
     responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: responderDestination)
 
     // Initiator side: empty Transport that knows the responder via the
     // destination object directly (no announce machinery here).
-    let initiatorTransport = Transport()
+    let initiatorTransport = Transport.unenforced()
 
     let ifaceA = LoopbackInterface(name: "A")
     let ifaceB = LoopbackInterface(name: "B")
@@ -106,7 +106,7 @@ final class LinkTests: XCTestCase {
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "x"
     )
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let link = try Link.initiate(destination: destination, transport: transport)
 
     // Forge a proof packet with a random, valid-length signature.
@@ -166,11 +166,11 @@ final class LinkTests: XCTestCase {
       identity: responderIdentity, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"]
     )
-    let responderTransport = Transport()
+    let responderTransport = Transport.unenforced()
     responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: responderDestination)
 
-    let initiatorTransport = Transport()
+    let initiatorTransport = Transport.unenforced()
     let ifaceA = LoopbackInterface(name: "A")
     let ifaceB = LoopbackInterface(name: "B")
     ifaceA.paired = ifaceB

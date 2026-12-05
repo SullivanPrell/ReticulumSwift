@@ -69,8 +69,8 @@ final class PacketProveResendTests: XCTestCase {
   // MARK: - receivingInterface is set on delivered packets
 
   func testReceivingInterfaceSetOnDeliveredPacket() throws {
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -110,8 +110,8 @@ final class PacketProveResendTests: XCTestCase {
   // MARK: - Packet.prove sends proof back
 
   func testPacketProveWithProveAppStrategy() throws {
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
@@ -151,8 +151,8 @@ final class PacketProveResendTests: XCTestCase {
   // MARK: - Destination.proveForPacket is equivalent to Packet.prove
 
   func testDestinationProveForPacketDeliversProof() throws {
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,

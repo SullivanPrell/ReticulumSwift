@@ -45,7 +45,7 @@ final class PathResponseAnnounceTests: XCTestCase {
       appName: "test", aspects: ["prval"])
 
     let packet = try Announce.make(for: dest, isPathResponse: true)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertTrue(decoded.isPathResponse)
     XCTAssertEqual(decoded.destinationHash, dest.hash)
   }

@@ -93,8 +93,8 @@ final class ResourceProofCacheTests: XCTestCase {
     a: Transport, b: Transport, aLink: Link, bLink: Link, aI: LoopbackInterface,
     bI: LoopbackInterface
   ) {
-    let aT = Transport()
-    let bT = Transport()
+    let aT = Transport.unenforced()
+    let bT = Transport.unenforced()
     transports = [aT, bT]
     aT.transportEnabled = false
     bT.transportEnabled = false
@@ -254,7 +254,7 @@ final class ResourceProofCacheTests: XCTestCase {
   /// A non-transport node checks its cache only for a packet from, or toward, a local client
   /// (`Transport.py:1967-1975`, `:1997`).
   func testANonTransportNodeEntersTheTransportBlockOnlyForALocalClient() {
-    let t = Transport()
+    let t = Transport.unenforced()
     transports = [t]
     t.transportEnabled = false
     let mesh = LoopbackInterface(name: "mesh")
@@ -281,7 +281,7 @@ final class ResourceProofCacheTests: XCTestCase {
   }
 
   func testCacheRequestPacketReadsThePacketCacheNotTheAnnounceCache() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     transports = [t]
     t.cacheDirectory = try makeDirectory()
     // An interface to replay on, so only the lookup can make the request go unanswered.
@@ -301,7 +301,7 @@ final class ResourceProofCacheTests: XCTestCase {
   }
 
   func testCacheRequestPacketReplaysOnTheCachedPacketsInterface() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     transports = [t]
     t.cacheDirectory = try makeDirectory()
     let first = LoopbackInterface(name: "first")
@@ -329,7 +329,7 @@ final class ResourceProofCacheTests: XCTestCase {
   // MARK: - Cull
 
   func testTheJobsLoopCullsWeekOldPacketCacheEntries() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     transports = [t]
     let directory = try makeDirectory()
     t.cacheDirectory = directory

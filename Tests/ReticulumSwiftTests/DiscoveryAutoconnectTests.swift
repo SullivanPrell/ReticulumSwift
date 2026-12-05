@@ -97,11 +97,11 @@ final class DiscoveryAutoconnectTests: XCTestCase {
       modulation: nil, channel: nil, configEntry: nil,
       discoveryHash: Data(repeating: 0xCD, count: 32),
       discovered: now, lastHeard: now, heardCount: 1)
-    // An announce that meets the criteria, whose minimum is RNS 1.5.7 since 1.6.0
+    // An announce that meets the criteria, whose minimum is RNS 1.6.1 since 1.6.2
     // (`Discovery.py` `AUTOCONNECT_MIN_V`); DiscoveryAutoconnectCriteriaTests covers the
     // ones that don't.
     info.implName = "RNS"
-    info.version = "1.5.7"
+    info.version = "1.6.1"
     return info
   }
 

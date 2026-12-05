@@ -21,7 +21,7 @@ final class AnnounceValidationTests: XCTestCase {
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["validate"])
     let packet = try Announce.make(for: dest)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
 
     XCTAssertEqual(decoded.destinationHash, dest.hash)
     XCTAssertEqual(decoded.identity.publicKeyBytes, id.publicKeyBytes)
@@ -37,7 +37,7 @@ final class AnnounceValidationTests: XCTestCase {
       appName: "test", aspects: ["appdata"])
     let appData = Data("Nick: Alice".utf8)
     let packet = try Announce.make(for: dest, appData: appData)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
 
     XCTAssertEqual(decoded.appData, appData)
   }
@@ -56,7 +56,7 @@ final class AnnounceValidationTests: XCTestCase {
     let packet = try Announce.make(for: dest)
     XCTAssertEqual(packet.contextFlag, .set, "ratchet announce must have contextFlag set")
 
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertNotNil(decoded.ratchet, "decoded announce should carry ratchet")
     XCTAssertEqual(decoded.ratchet?.count, Constants.ratchetSize)
     try? FileManager.default.removeItem(at: tmp)
@@ -72,7 +72,7 @@ final class AnnounceValidationTests: XCTestCase {
     if !packet.data.isEmpty {
       packet.data[packet.data.index(before: packet.data.endIndex)] ^= 0xFF
     }
-    XCTAssertThrowsError(try Announce.validate(packet))
+    XCTAssertThrowsError(try Announce.validate(packet, stamps: .unenforced))
   }
 
   func testValidateRejectsWrongDestinationHash() throws {
@@ -89,7 +89,7 @@ final class AnnounceValidationTests: XCTestCase {
       destinationHash: Data(repeating: 0xFF, count: 16),
       context: packet.context, data: packet.data
     )
-    XCTAssertThrowsError(try Announce.validate(packet))
+    XCTAssertThrowsError(try Announce.validate(packet, stamps: .unenforced))
   }
 
   func testAnnouncePacketHashIs4Bytes() throws {
@@ -98,7 +98,7 @@ final class AnnounceValidationTests: XCTestCase {
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["phash"])
     let packet = try Announce.make(for: dest)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     // packetHash = truncatedHash(hashablePart)[:4]? Actually in Swift it's the 16-byte truncated hash
     // Python's announce_packet_hash is getTruncatedHash() = 16 bytes
     XCTAssertEqual(decoded.packetHash.count, Constants.truncatedHashLength)
@@ -110,7 +110,7 @@ final class AnnounceValidationTests: XCTestCase {
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["rand"])
     let packet = try Announce.make(for: dest)
-    let decoded = try Announce.validate(packet)
+    let decoded = try Announce.validate(packet, stamps: .unenforced)
     XCTAssertEqual(
       decoded.randomHash.count, Constants.randomHashLength, "random hash must be 10 bytes")
   }

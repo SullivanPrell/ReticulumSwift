@@ -64,7 +64,7 @@ final class RoamingPathExpiryTests: XCTestCase {
 
   /// Inject a real announce on an interface and check the path expiry stored.
   private func injectAndGetExpiry(mode: InterfaceMode) throws -> TimeInterval {
-    let transport = Transport()
+    let transport = Transport.unenforced()
 
     let iface = ModeInterface(name: "iface", mode: mode)
     transport.register(interface: iface)
@@ -121,7 +121,7 @@ final class RoamingPathExpiryTests: XCTestCase {
   // MARK: - Roaming paths swept correctly
 
   func testRoamingPathSweptAfterShortExpiry() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let hash = Data(repeating: 0xAB, count: 16)
 
     // Directly restore a path with roaming-short expiry already elapsed.
@@ -144,7 +144,7 @@ final class RoamingPathExpiryTests: XCTestCase {
   }
 
   func testNormalPathNotSweptAfterRoamingWindow() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "full")
     transport.register(interface: iface)
     let hash = Data(repeating: 0xCD, count: 16)
@@ -168,7 +168,7 @@ final class RoamingPathExpiryTests: XCTestCase {
   }
 
   func testAccessPointPathSweptAfterShortExpiry() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let hash = Data(repeating: 0xEF, count: 16)
 
     // AP path with expiry already elapsed.
@@ -190,7 +190,7 @@ final class RoamingPathExpiryTests: XCTestCase {
   }
 
   func testNormalPathNotSweptAfterApWindow() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let iface = LoopbackInterface(name: "full2")
     transport.register(interface: iface)
     let hash = Data(repeating: 0x12, count: 16)

@@ -42,7 +42,7 @@ final class AnnounceMultiPathTests: XCTestCase {
   /// Mirrors Python's `random_blobs`
   /// guard (`if not random_blob in random_blobs` is false → should_add=False).
   func testSameAnnounceKeepsFirstHeardPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let if1 = LoopbackInterface(name: "if1")
@@ -77,7 +77,7 @@ final class AnnounceMultiPathTests: XCTestCase {
   /// A genuinely different announce (fresh random blob) with fewer hops IS a
   /// legitimate re-announce and must optimize the path.
   func testFreshAnnounceWithFewerHopsOptimizesPath() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     t.transportEnabled = true
 
     let if1 = LoopbackInterface(name: "if1")

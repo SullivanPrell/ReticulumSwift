@@ -54,8 +54,8 @@ final class LinkSafeguardsTests: XCTestCase {
       appName: "test",
       aspects: []
     )
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let iA = LoopbackInterface(name: "A")
     let iB = LoopbackInterface(name: "B")
     iA.paired = iB
@@ -82,8 +82,8 @@ final class LinkSafeguardsTests: XCTestCase {
     let dstIdentity = Identity()
     let dst = try Destination(
       identity: dstIdentity, direction: .in, kind: .single, appName: "test", aspects: [])
-    let tA = Transport()
-    let tB = Transport()
+    let tA = Transport.unenforced()
+    let tB = Transport.unenforced()
     let iA = LoopbackInterface(name: "A")
     let iB = LoopbackInterface(name: "B")
     iA.paired = iB

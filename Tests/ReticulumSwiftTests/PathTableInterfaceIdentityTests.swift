@@ -76,7 +76,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
   ///
   /// Spec: "Two clients on one listening interface route independently."
   func testAPathLearnedViaTheSecondClientLeavesThroughTheSecondClient() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
 
     // Registered in this order, so a `first(where:)` on the shared name yields clientA.
     let clientA = RecordingInterface(name: "Client on hub", label: "A")
@@ -107,7 +107,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
   /// The same defect from the other side: the *first*-registered client isn't privileged, so
   /// learning via clientA must not start routing through clientB either.
   func testAPathLearnedViaTheFirstClientLeavesThroughTheFirstClient() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let clientA = RecordingInterface(name: "Client on hub", label: "A")
     let clientB = RecordingInterface(name: "Client on hub", label: "B")
     transport.register(interface: clientA)
@@ -128,7 +128,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
   /// `Interface.hash` is `fullHash(displayName)`, so anything keyed on the display string moves
   /// when the string moves. Routing must not notice: the reference routes on the object.
   func testARouteSurvivesADisplayNameChange() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let client = RenamableInterface(name: "Client on hub")
     transport.register(interface: client)
 
@@ -163,7 +163,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
 
   /// Spec: "Path display still names the interface" (`Reticulum.py:1532`).
   func testPathListingStillNamesTheInterface() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let client = RecordingInterface(name: "Client on hub", label: "only")
     transport.register(interface: client)
 
@@ -194,7 +194,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
   /// strings for a hairpin, matches the first branch, and sends the packet back out the
   /// interface it arrived on.
   func testARelayedLinkBetweenTwoClientsOfOneServerSteersToTheOtherClient() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.transportEnabled = true
     let clientA = RecordingInterface(name: "Client on hub", label: "A")
     let clientB = RecordingInterface(name: "Client on hub", label: "B")
@@ -350,7 +350,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
   /// A route through a client that's gone must stop resolving rather than silently falling
   /// back to a sibling that shares its name.
   func testARouteThroughADeregisteredClientDoesNotFallBackToItsSibling() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let clientA = RecordingInterface(name: "Client on hub", label: "A")
     let clientB = RecordingInterface(name: "Client on hub", label: "B")
     transport.register(interface: clientA)

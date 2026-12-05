@@ -25,7 +25,7 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     let packet = try Announce.make(for: dest)
 
     // Python: Identity.validate_announce(packet) → True if valid
-    let result = Identity.validateAnnounce(packet)
+    let result = (Identity.validateAnnounce(packet, stamps: .unenforced, isBlackholed: { _ in false }) == .valid)
     XCTAssertTrue(result, "valid announce should pass validation")
   }
 
@@ -37,7 +37,7 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     var packet = try Announce.make(for: dest)
     // Corrupt the signature
     packet.data[packet.data.index(before: packet.data.endIndex)] ^= 0xFF
-    let result = Identity.validateAnnounce(packet)
+    let result = (Identity.validateAnnounce(packet, stamps: .unenforced, isBlackholed: { _ in false }) == .valid)
     XCTAssertFalse(result, "corrupted announce should fail validation")
   }
 
@@ -48,7 +48,7 @@ final class IdentityValidateAnnounceTests: XCTestCase {
       destinationHash: Data(repeating: 0xAA, count: 16),
       data: Data("not an announce".utf8)
     )
-    let result = Identity.validateAnnounce(packet)
+    let result = (Identity.validateAnnounce(packet, stamps: .unenforced, isBlackholed: { _ in false }) == .valid)
     XCTAssertFalse(result, "non-announce packet should fail validation")
   }
 
@@ -69,7 +69,7 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     packet.packetType = .data
 
     XCTAssertFalse(
-      Identity.validateAnnounce(packet, onlyValidateSignature: true),
+      (Identity.validateAnnounce(packet, onlyValidateSignature: true, stamps: .unenforced, isBlackholed: { _ in false }) == .valid),
       "a DATA packet is not an announce, however announce-shaped its payload"
     )
   }
@@ -89,7 +89,7 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     let packet = try Announce.make(for: dest, ratchet: Data(repeating: 0x5A, count: 32))
     XCTAssertEqual(packet.contextFlag, .set, "fixture must actually carry a ratchet")
 
-    XCTAssertTrue(Identity.validateAnnounce(packet, onlyValidateSignature: true))
+    XCTAssertTrue((Identity.validateAnnounce(packet, onlyValidateSignature: true, stamps: .unenforced, isBlackholed: { _ in false }) == .valid))
   }
 
   func testValidateAnnounceOnlyValidateSignature() throws {
@@ -100,7 +100,7 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     let packet = try Announce.make(for: dest)
 
     // only_validate_signature=True: skip destination hash check
-    let result = Identity.validateAnnounce(packet, onlyValidateSignature: true)
+    let result = (Identity.validateAnnounce(packet, onlyValidateSignature: true, stamps: .unenforced, isBlackholed: { _ in false }) == .valid)
     XCTAssertTrue(result)
   }
 }

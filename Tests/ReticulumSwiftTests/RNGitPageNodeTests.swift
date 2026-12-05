@@ -52,7 +52,7 @@ final class RNGitPageNodeTests: XCTestCase {
 
   /// A link that has been opened but has come no further.
   private func makeLink() throws -> Link {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transports.append(transport)
     let destination = try Destination(
       identity: Identity(), direction: .out, kind: .single, appName: "test",

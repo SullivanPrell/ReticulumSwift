@@ -57,7 +57,7 @@ final class RatchetStoreParityTests: XCTestCase {
   }
 
   func testFileIsMsgpackRatchetAndReceived() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     let (destHash, ratchet) = try learnRatchet(on: transport, aspect: "shape")
 
@@ -105,11 +105,11 @@ final class RatchetStoreParityTests: XCTestCase {
   /// happily, and this assertion passed before the fix. It's the regression half of a pair
   /// whose parity half is `testReferenceWrittenFileIsRead`, and is meaningless without it.
   func testRoundTrip() throws {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     let (destHash, ratchet) = try learnRatchet(on: transport, aspect: "roundtrip")
 
-    let revived = Transport()
+    let revived = Transport.unenforced()
     revived.ratchetsDirectory = dir
     revived.loadKnownRatchets()
 
@@ -128,7 +128,7 @@ final class RatchetStoreParityTests: XCTestCase {
     ])
     try MsgPack.encode(entry).write(to: dir.appendingPathComponent(destHash.hexString))
 
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     transport.loadKnownRatchets()
 
@@ -153,10 +153,10 @@ final class RatchetStoreParityTests: XCTestCase {
       try MsgPack.encode(entry).write(to: dir.appendingPathComponent(destHash.hexString))
       return destHash
     }
-    let expired = try plant("expired", receivedAgo: Transport().ratchetExpiry + 60)
+    let expired = try plant("expired", receivedAgo: Transport.unenforced().ratchetExpiry + 60)
     let fresh = try plant("fresh", receivedAgo: 60)
 
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     transport.loadKnownRatchets()
 
@@ -178,7 +178,7 @@ final class RatchetStoreParityTests: XCTestCase {
     let file = dir.appendingPathComponent(Hashes.truncatedHash(Data("junk".utf8)).hexString)
     try Data(#"{"ratchet":"aabb","received":"2026-07-01T00:00:00Z"}"#.utf8).write(to: file)
 
-    let transport = Transport()
+    let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
     transport.loadKnownRatchets()
 

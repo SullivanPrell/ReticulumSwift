@@ -59,7 +59,7 @@ public final class InterfaceAnnouncer {
   public static let defaultStampValue: Int = 16
 
   /// Python: `InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS`.
-  public static let workblockExpandRounds: Int = 20
+  public static let workblockExpandRounds: Int = 0
 
   /// Python: `InterfaceAnnouncer.DISCOVERABLE_INTERFACE_TYPES`, matched against the
   /// *published* type name so a spawned TCP client is judged as the `TCPClientInterface` it

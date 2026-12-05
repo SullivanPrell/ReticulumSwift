@@ -103,7 +103,7 @@ final class LocalClientStateTests: XCTestCase {
   private func seedTables(in storage: URL, through interface: any Interface) throws
     -> SeededTables
   {
-    let writer = Transport()
+    let writer = Transport.unenforced()
     writer.cacheDirectory = StorageInventory.url(.cache, storage: storage)
     writer.register(interface: interface)
     let installed = try installPersistablePath(on: writer, through: interface, aspect: "owned")
@@ -262,7 +262,7 @@ final class LocalClientStateTests: XCTestCase {
   func testALocalClientRemembersARatchetWithoutPersistingIt() throws {
     for client in [false, true] {
       let directory = try makeDirectory("clientratchet")
-      let transport = Transport()
+      let transport = Transport.unenforced()
       transport.isConnectedToSharedInstance = client
       transport.ratchetsDirectory = directory
 
@@ -288,7 +288,7 @@ final class LocalClientStateTests: XCTestCase {
   func testALocalClientCachesNoAnnounce() throws {
     for client in [false, true] {
       let directory = try makeDirectory("clientcache")
-      let transport = Transport()
+      let transport = Transport.unenforced()
       transport.isConnectedToSharedInstance = client
       transport.cacheDirectory = directory
 
@@ -317,7 +317,7 @@ final class LocalClientStateTests: XCTestCase {
   func testALocalClientRemovesNoRatchetFile() throws {
     for client in [false, true] {
       let directory = try makeDirectory("clientratchetclean")
-      let transport = Transport()
+      let transport = Transport.unenforced()
       transport.isConnectedToSharedInstance = client
       transport.ratchetsDirectory = directory
       let expired = directory.appendingPathComponent(

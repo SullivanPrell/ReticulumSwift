@@ -5,6 +5,44 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Reference parity moves to RNS 1.6.2
+
+`Reticulum.rnsProtocolVersion` reads `1.6.2`, up from `1.6.1`.
+
+### Changed in RNS 1.6.2
+
+- **Behavior change: stamps are enforced.** `StampSettings.enforced` and `lrEnforced` default to
+  `true` (`Transport.py:192-193`, upstream e2b846b6). An announce or path request without a stamp
+  reaching the receiving interface's cost is dropped, and a link request whose key doesn't reach
+  the destination's link cost is refused. `Announce.validate(_:)` and
+  `Identity.validateAnnounce(_:)` take the same defaults, so they reject an unstamped announce
+  too, as Python's `Identity.validate_announce` does. `enforce_stamps = no` can't turn this off,
+  as in Python.
+- **Behavior change: every link request is stamped.** `StampSettings.alwaysStampLRs` defaults
+  to `true` (`Transport.py:197`, upstream 38e36d44), so a link to a destination that announced
+  no link cost grinds its key to `lr_cost`, 12.5 by default.
+- Stamps are made over the bare material. `Stamps.workblockExpandRounds` is 0, down from 3000
+  (`Stamps.py:46`, upstream 077f2eb1); every RNS-level caller already passed 0. Interface
+  discovery generates its stamp over the non-expanded workblock
+  (`InterfaceAnnouncer.workblockExpandRounds` is 0, down from 20) and still accepts a 20-round
+  stamp, now `InterfaceAnnounceHandler.workblockExpandRoundsLegacy`, until RNS 1.6.3
+  (`Discovery.py:78-79`, upstream bc848250). The handler's `workblockExpandRounds` is renamed.
+- Autoconnect dials only interfaces announced by RNS 1.6.1 or later, up from 1.5.7
+  (`Discovery.py:497`, upstream 5f8e3b3d).
+
+### Not ported from RNS 1.6.2
+
+- The batched link packet callback thread (upstream b2c2f590). Python replaced a thread per
+  inbound packet with one consumer thread and a 2048-packet queue that drops when full. This
+  port calls `onPacketReceived` synchronously and in order, so there is no thread to batch and
+  nothing to drop.
+- UV-K1 support in the Android `KISSInterface` (upstream 20bd15cd).
+
+Already in earlier releases: the resource advertisement registration order (upstream c40791e5,
+which this port already had), same-second announce deferral (bd1024ff, 1.32.0), the
+discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media input cap
+(840eb369, 1.31.0).
+
 ## [1.32.1]—resource retries and stamped announces follow Python
 
 ### Fixed

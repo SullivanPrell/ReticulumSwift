@@ -86,7 +86,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
   /// (`Transport.py:1838-1840`). The tag is what makes one request distinguishable from a
   /// replay of itself.
   func testATaglessPathRequestCountsAProtocolViolation() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-tagless")
     t.register(interface: hop)
 
@@ -101,7 +101,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
   /// No violation is counted (`Transport.py:1830`). The two lengths are one byte apart and
   /// upstream treats them differently, so the boundary is worth pinning.
   func testAPathRequestTooShortForADestinationHashIsSilent() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-short")
     t.register(interface: hop)
 
@@ -115,7 +115,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
   /// RNS 1.6.0 accepts only 32, 48 and 64 bytes and counts a violation for anything else
   /// (`Transport.py:2084-2086`). Before 1.6.0 upstream truncated the tag and carried on.
   func testAnExcessivePathRequestTagCountsAProtocolViolation() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-fat-tag")
     t.register(interface: hop)
 
@@ -130,7 +130,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
 
   /// A tag at exactly the hash length is ordinary traffic.
   func testAPathRequestWithATagAtTheCeilingIsSilent() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-exact-tag")
     t.register(interface: hop)
 
@@ -147,7 +147,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
   /// Counting at the top instead makes the path-request column describe arrivals
   /// rather than requests this node served, the same shape as the announce counter.
   func testATaglessPathRequestIsNotCountedAsReceived() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-tagless-count")
     t.register(interface: hop)
 
@@ -158,7 +158,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
 
   /// A duplicate tag returns at `Transport.py:1855`, also ahead of the counter.
   func testADuplicatePathRequestIsCountedOnce() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-dup-count")
     t.register(interface: hop)
 
@@ -173,7 +173,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
 
   /// The control: the counter still moves for a request this node serves.
   func testAServedPathRequestIsCountedAsReceived() throws {
-    let t = Transport()
+    let t = Transport.unenforced()
     let hop = RecordingHop(name: "pr-served-count")
     t.register(interface: hop)
 
@@ -193,7 +193,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
   }
 
   private func makeRelay(validated: Bool) -> Relay {
-    let t = Transport()
+    let t = Transport.unenforced()
     let towardInitiator = RecordingHop(name: "R<-A")
     let towardResponder = RecordingHop(name: "R->B")
     t.register(interface: towardInitiator)

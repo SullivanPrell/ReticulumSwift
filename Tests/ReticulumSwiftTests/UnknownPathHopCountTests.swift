@@ -20,7 +20,7 @@ final class UnknownPathHopCountTests: XCTestCase {
 
   /// A sink with a bitrate, so a known path's first-hop term isn't the 6 s default.
   private func transport(pathHops: UInt8?) throws -> (Transport, Destination) {
-    let transport = Transport()
+    let transport = Transport.unenforced()
     let sink = LinkParityTests.SinkInterface()
     sink.bitrate = 1200
     transport.register(interface: sink)
