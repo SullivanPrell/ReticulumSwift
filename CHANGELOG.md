@@ -13,6 +13,11 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ### Fixed
 
+- **`PacketReceipt` state is read and set under its lock.** `setTimeout(_:)` and the `timeout`
+  and `peerIdentity` setters wrote without `stateLock`, and the `status`, `proved`,
+  `concludedAt`, `proofPacket` and `rtt` getters read without it, while the `Transport` jobs
+  loop checked the receipt under the lock (ThreadSanitizer, `PacketReceipt.swift:147`). The
+  properties keep their names and access levels.
 - **A spawned interface is registered before its first read.** `TCPServerInterface` started
   reading an accepted connection before `onClientConnected` registered it with `Transport`, and
   `I2PInterfacePeer` started streaming before `onConnected`. A frame that arrived in between found

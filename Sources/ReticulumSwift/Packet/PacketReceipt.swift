@@ -44,11 +44,11 @@ public final class PacketReceipt {
   /// Time the packet was sent.
   public let sentAt: Date
   /// Time delivery concluded, or `nil` while it is outstanding.
-  public private(set) var concludedAt: Date?
+  public var concludedAt: Date? { stateLock.withLock { unsafeConcludedAt } }
   /// Current delivery state.
-  public private(set) var status: Status = .sent
+  public var status: Status { stateLock.withLock { unsafeStatus } }
   /// Whether a proof for the packet has arrived.
-  public private(set) var proved: Bool = false
+  public var proved: Bool { stateLock.withLock { unsafeProved } }
 
   /// The inbound proof `Packet` that concluded this receipt, when the proof arrived as
   /// a packet rather than as bare bytes.
@@ -58,22 +58,35 @@ public final class PacketReceipt {
   /// (Packet.py:427-431) and legitimately stays `None` otherwise. Its value to callers
   /// is the physical-layer metadata the receiving interface stamped on it—`rssi`,
   /// `snr`, `quality`—which `rnprobe` reports for a delivered probe.
-  public private(set) var proofPacket: Packet?
+  public var proofPacket: Packet? { stateLock.withLock { unsafeProofPacket } }
 
   /// Timeout interval in seconds.
   ///
   /// When `sentAt + timeout < now` the
   /// receipt transitions to `.failed` (or `.culled` when `timeout == -1`).
-  public var timeout: TimeInterval
+  public var timeout: TimeInterval {
+    get { stateLock.withLock { unsafeTimeout } }
+    set { stateLock.withLock { unsafeTimeout = newValue } }
+  }
 
   /// The identity whose public key validates the proof signature.
   ///
   /// For outbound packets this is the remote destination's identity
   /// (public key only), looked up from `Transport.knownIdentities`.
-  public var peerIdentity: Identity?
+  public var peerIdentity: Identity? {
+    get { stateLock.withLock { unsafePeerIdentity } }
+    set { stateLock.withLock { unsafePeerIdentity = newValue } }
+  }
 
-  /// Guards `status`, `proved`, `concludedAt`, and the two callbacks so that
-  /// the terminal-state transition is check-and-set atomic.
+  private var unsafeConcludedAt: Date?
+  private var unsafeStatus: Status = .sent
+  private var unsafeProved = false
+  private var unsafeProofPacket: Packet?
+  private var unsafeTimeout: TimeInterval
+  private var unsafePeerIdentity: Identity?
+
+  /// Guards every `unsafe` property, so the terminal-state transition is check-and-set atomic
+  /// and app threads read and set them while the jobs loop checks the receipt.
   ///
   /// Without this,
   /// `checkTimeout()` (jobs thread, under Transport.receiptsLock) races
@@ -102,7 +115,7 @@ public final class PacketReceipt {
       // drop the callback entirely.
       stateLock.lock()
       unsafeOnDelivery = newValue
-      let replay = (status == .delivered)
+      let replay = (unsafeStatus == .delivered)
       stateLock.unlock()
       if replay { newValue?(self) }
     }
@@ -129,16 +142,16 @@ public final class PacketReceipt {
     self.packetHash = testHash
     self.truncatedHash = testHash.prefix(Constants.truncatedHashLength)
     self.sentAt = Date()
-    self.peerIdentity = nil
-    self.timeout = 60
+    self.unsafePeerIdentity = nil
+    self.unsafeTimeout = 60
   }
 
   init(packetHash: Data, peerIdentity: Identity?, timeout: TimeInterval) {
     self.packetHash = packetHash
     self.truncatedHash = packetHash.prefix(Constants.truncatedHashLength)
     self.sentAt = Date()
-    self.peerIdentity = peerIdentity
-    self.timeout = timeout
+    self.unsafePeerIdentity = peerIdentity
+    self.unsafeTimeout = timeout
   }
 
   // MARK: - Timeout
@@ -152,12 +165,12 @@ public final class PacketReceipt {
   /// the Transport jobs loop. Matches Python's `PacketReceipt.check_timeout`.
   func checkTimeout() {
     stateLock.lock()
-    guard status == .sent, isTimedOut else {
+    guard unsafeStatus == .sent, sentAt.addingTimeInterval(unsafeTimeout) < Date() else {
       stateLock.unlock()
       return
     }
-    concludedAt = Date()
-    status = timeout < 0 ? .culled : .failed
+    unsafeConcludedAt = Date()
+    unsafeStatus = unsafeTimeout < 0 ? .culled : .failed
     let cb = unsafeOnTimeout
     unsafeOnTimeout = nil
     stateLock.unlock()
@@ -167,9 +180,9 @@ public final class PacketReceipt {
   func cull() {
     stateLock.lock()
     defer { stateLock.unlock() }
-    guard status == .sent else { return }
-    concludedAt = Date()
-    status = .culled
+    guard unsafeStatus == .sent else { return }
+    unsafeConcludedAt = Date()
+    unsafeStatus = .culled
   }
 
   // MARK: - Proof validation
@@ -233,16 +246,16 @@ public final class PacketReceipt {
   @discardableResult
   private func markDelivered(_ packet: Packet? = nil) -> Bool {
     stateLock.lock()
-    guard status == .sent else {
+    guard unsafeStatus == .sent else {
       stateLock.unlock()
       return false
     }
-    status = .delivered
-    proved = true
+    unsafeStatus = .delivered
+    unsafeProved = true
     // Assigned under the same lock as the terminal transition, so a reader that has
     // seen `.delivered` always receives the matching proof packet.
-    proofPacket = packet
-    concludedAt = Date()
+    unsafeProofPacket = packet
+    unsafeConcludedAt = Date()
     let cb = unsafeOnDelivery
     unsafeOnDelivery = nil
     stateLock.unlock()
