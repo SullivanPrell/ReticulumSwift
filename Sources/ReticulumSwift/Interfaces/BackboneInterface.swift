@@ -96,7 +96,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
   public var statsTypeName: String { "BackboneClientInterface" }
 
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = BackboneInterface.bitrateGuess
+  @Locked public var bitrate: Int = BackboneInterface.bitrateGuess
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -105,15 +105,15 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
   }
 
   /// Python: `HW_MTU = 1_048_576`.
-  public var hwMtu: Int? = BackboneInterface.hwMtuConstant
+  @Locked public var hwMtu: Int? = BackboneInterface.hwMtuConstant
 
   /// Python: `AUTOCONFIGURE_MTU = True`.
   public let autoconfigureMtu: Bool = true
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
 
   // MARK: - IFAC (Interface Access Code)
   //
@@ -122,11 +122,11 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
   // would silently discard the key and every outbound frame would go out
   // un-masked (dropped by IFAC-protected Python peers).
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.

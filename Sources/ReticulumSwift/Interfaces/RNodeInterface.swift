@@ -325,7 +325,7 @@ public final class RNodeInterface: Interface {
   /// Hardware MTU in bytes.
   public var hwMtu: Int? { Self.hwMtuValue }
   /// Interface bitrate in bits per second, recomputed from the radio parameters.
-  public var bitrate: Int = 0
+  @Locked public var bitrate: Int = 0
 
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and carrying traffic.
@@ -335,13 +335,13 @@ public final class RNodeInterface: Interface {
   }
 
   /// Called with each packet decoded from the radio.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each KISS payload before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, when IFAC is configured.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC token size in bytes when a network name / passphrase is configured but no explicit
   /// `ifac_size` is given.
   ///
@@ -352,7 +352,7 @@ public final class RNodeInterface: Interface {
   public static let defaultIfacSize: Int = 8
 
   /// IFAC token size in bytes.
-  public var ifacSize: Int = RNodeInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = RNodeInterface.defaultIfacSize
 
   // MARK:–Transport
 

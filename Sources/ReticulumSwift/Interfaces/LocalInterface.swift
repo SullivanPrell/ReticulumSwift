@@ -39,7 +39,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// TCP port the shared instance listens on.
   public let port: UInt16
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 1_000_000_000  // rnsd local = effectively unlimited
+  @Locked public var bitrate: Int = 1_000_000_000  // rnsd local = effectively unlimited
 
   /// `LocalClientInterface.HW_MTU = 262144` (`LocalInterface.py:71`).
   ///
@@ -47,7 +47,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// interface reported no hardware MTU at all, which disables link-MTU discovery for every
   /// link that crosses a Swift shared instance—stuck at the 500-byte default where the
   /// Python pair negotiates upward.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
 
   /// `AUTOCONFIGURE_MTU = True` (`LocalInterface.py:64`).
   ///
@@ -64,15 +64,15 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   }
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
   @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.

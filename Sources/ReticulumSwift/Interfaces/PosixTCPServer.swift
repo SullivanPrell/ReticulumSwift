@@ -41,7 +41,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   /// TCP port the server listens on.
   public let port: UInt16
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 1_000_000_000
+  @Locked public var bitrate: Int = 1_000_000_000
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -50,7 +50,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   }
 
   /// Hardware maximum transmission unit in bytes.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
   /// Whether the link maximum transmission unit is negotiated with the peer.
   public let autoconfigureMtu: Bool = true
 
@@ -66,15 +66,15 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   public var onClientDisconnected: ((any Interface) -> Void)?
 
   /// Unused: frames arrive on the interface of the connection that carried them.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Unused: frames arrive on the interface of the connection that carried them.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Lock-guarded—written from every connection's I/O while the UI
   /// and status reporting read from another thread.
@@ -348,7 +348,7 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   /// The client's port, as Python names the connection.
   public let name: String
   /// Interface bitrate in bits per second, copied from the server.
-  public var bitrate: Int
+  @Locked public var bitrate: Int
   private let onlineFlag = LockedFlag(true)
   /// Whether the client is still connected.
   public private(set) var isOnline: Bool {
@@ -357,7 +357,7 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   }
 
   /// Hardware maximum transmission unit in bytes (`LocalInterface.py:64`).
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
   /// Whether `optimise_mtu` sets `hwMtu` from the bitrate (`AUTOCONFIGURE_MTU`).
   public let autoconfigureMtu: Bool = true
 
@@ -369,15 +369,15 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   public var isRoutingEndpoint: Bool { true }
 
   /// Called with each packet decoded from the client.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each frame received before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, unused on a shared instance.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// IFAC key, unused on a shared instance.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC token size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   private let counters = InterfaceCounters()
   /// Unframed bytes received from the client (`LocalInterface.py:205`).

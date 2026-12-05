@@ -103,7 +103,7 @@ public final class AX25KISSInterface: Interface {
   /// Configured interface name.
   public let name: String
   /// Interface bitrate in bits per second.
-  public var bitrate: Int = AX25KISSInterface.bitrateGuess
+  @Locked public var bitrate: Int = AX25KISSInterface.bitrateGuess
   private let onlineFlag = LockedFlag(false)
   /// Whether the serial port is open and the TNC is configured.
   public private(set) var isOnline: Bool {
@@ -129,16 +129,16 @@ public final class AX25KISSInterface: Interface {
   public var hwMtu: Int? { AX25KISSInterface.hwMtuConstant }
 
   /// Called with each packet decoded from the port.
-  public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
   /// Called with each frame received before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
 
   /// Identity deriving the IFAC key, when IFAC is configured.
-  public var ifacIdentity: Identity? = nil
+  @Locked public var ifacIdentity: Identity? = nil
   /// IFAC key, when a network name or passphrase is configured.
-  public var ifacKey: Data? = nil
+  @Locked public var ifacKey: Data? = nil
   /// IFAC token size in bytes.
-  public var ifacSize: Int = AX25KISSInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = AX25KISSInterface.defaultIfacSize
 
   /// Whether this interface asks Transport to synthesize a tunnel.
   public var wantsTunnel: Bool = false
