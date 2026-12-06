@@ -154,7 +154,8 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
 
   private var connection: NWConnection?
   private let queue: DispatchQueue
-  private let decoder = HDLC.FrameDecoder()
+  /// The current connection's frame decoder, replaced with it under `stateLock`.
+  private var decoder = HDLC.FrameDecoder()
   private var reconnectAttempts: Int = 0
   /// True between scheduling a reconnect and it firing, so overlapping failure
   /// signals collapse to a single reconnect loop.
@@ -294,6 +295,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
     }
     let superseded = connection
     connection = conn
+    decoder = HDLC.FrameDecoder()
     stateLock.unlock()
     // A peer that sent FIN leaves the replaced connection in CLOSE_WAIT until it's cancelled.
     superseded?.cancel()
@@ -396,13 +398,21 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
   private func beginReceiveLoop() {
     stateLock.lock()
     let conn = connection
+    let decoder = self.decoder
     stateLock.unlock()
-    conn?.receive(minimumIncompleteLength: 1, maximumLength: 65536) {
+    guard let conn else { return }
+    receive(on: conn, decoder: decoder)
+  }
+
+  /// Reads `conn` until it ends, with its own decoder, so a superseded connection never feeds
+  /// the live one's decoder or starts a second receive on it.
+  private func receive(on conn: NWConnection, decoder: HDLC.FrameDecoder) {
+    conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) {
       [weak self] data, _, isComplete, error in
       guard let self, !self.isStopped else { return }
 
       if let data, !data.isEmpty {
-        let frames = self.decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
+        let frames = decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)
           if let h = self.rawInboundHandler {
@@ -415,7 +425,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
 
       if error != nil || isComplete {
         // A receive that completes on a replaced connection must not touch the live one.
-        guard let conn, self.isCurrent(conn) else { return }
+        guard self.isCurrent(conn) else { return }
         if let error {
           Reticulum.log("BackboneInterface \(self.name) receive error: \(error)", level: .warning)
         } else {
@@ -429,7 +439,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
         return
       }
 
-      self.beginReceiveLoop()
+      self.receive(on: conn, decoder: decoder)
     }
   }
 }
