@@ -276,13 +276,14 @@ public final class Destination: @unchecked Sendable {
   /// Returns the response bytes, or nil
   /// to send no response. `requestData` may be nil if the request
   /// carried no payload.
-  public typealias RequestHandler = @Sendable (
-    _ pathHash: Data,
-    _ requestData: Data?,
-    _ requestID: Data,
-    _ link: Link,
-    _ requestedAt: Double
-  ) -> Data?
+  public typealias RequestHandler =
+    @Sendable (
+      _ pathHash: Data,
+      _ requestData: Data?,
+      _ requestID: Data,
+      _ link: Link,
+      _ requestedAt: Double
+    ) -> Data?
 
   /// Native-value request handler.
   ///
@@ -290,13 +291,14 @@ public final class Destination: @unchecked Sendable {
   /// in the response array (Python-wire-compatible). Use for handlers that serve
   /// Python clients (for example, LXMF propagation node). `requestData` is the raw
   /// MsgPack.Value from the incoming request—no double-encoding round-trip.
-  public typealias NativeRequestHandler = @Sendable (
-    _ pathHash: Data,
-    _ requestData: MsgPack.Value,
-    _ requestID: Data,
-    _ link: Link,
-    _ requestedAt: Double
-  ) -> MsgPack.Value?
+  public typealias NativeRequestHandler =
+    @Sendable (
+      _ pathHash: Data,
+      _ requestData: MsgPack.Value,
+      _ requestID: Data,
+      _ link: Link,
+      _ requestedAt: Double
+    ) -> MsgPack.Value?
 
   /// What a response generator answers a request with.
   ///
@@ -317,13 +319,14 @@ public final class Destination: @unchecked Sendable {
   ///
   /// Python names this a response generator (`Destination.py:381`). It receives the
   /// request's native value, as ``NativeRequestHandler`` does.
-  public typealias ResponseGenerator = @Sendable (
-    _ pathHash: Data,
-    _ requestData: MsgPack.Value,
-    _ requestID: Data,
-    _ link: Link,
-    _ requestedAt: Double
-  ) -> RequestResponse?
+  public typealias ResponseGenerator =
+    @Sendable (
+      _ pathHash: Data,
+      _ requestData: MsgPack.Value,
+      _ requestID: Data,
+      _ link: Link,
+      _ requestedAt: Double
+    ) -> RequestResponse?
 
   /// A registered request handler together with its allow policy.
   public struct RequestHandlerEntry {

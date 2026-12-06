@@ -240,6 +240,7 @@ final class ChannelTests: XCTestCase {
   }
 
   /// A reader registers its message type while frames arrive (`RawChannelReader.init`).
+  ///
   /// Run under ThreadSanitizer.
   func testRegisterMessageTypeWhileFramesArrive() throws {
     let channel = Channel(outlet: MockChannelOutlet())

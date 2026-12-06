@@ -616,7 +616,8 @@ public final class Link: @unchecked Sendable {
   ///
   /// Higher-level layers (resources, requests, channels) hook
   /// here to dispatch on context.
-  @Locked public var onPacketReceived: (@Sendable (Data, Packet.PacketType, Packet.Context, Link) -> Void)?
+  @Locked public var onPacketReceived:
+    (@Sendable (Data, Packet.PacketType, Packet.Context, Link) -> Void)?
 
   // MARK: - PHY stats (mirrors Python Link.track_phy_stats / Link.rssi / Link.snr / Link.q)
 
@@ -780,7 +781,9 @@ public final class Link: @unchecked Sendable {
   }
 
   /// Mirrors Python's `Link.set_link_closed_callback(callback)`.
-  public func setLinkClosedCallback(_ callback: @escaping @Sendable (Link) -> Void) { onClosed = callback }
+  public func setLinkClosedCallback(_ callback: @escaping @Sendable (Link) -> Void) {
+    onClosed = callback
+  }
 
   /// Mirrors Python's `Link.set_packet_callback(callback)`.
   public func setPacketCallback(_ callback: @escaping @Sendable (Data, Link) -> Void) {
@@ -788,12 +791,15 @@ public final class Link: @unchecked Sendable {
   }
 
   /// Mirrors Python's `Link.set_resource_callback(callback)`.
-  public func setResourceCallback(_ callback: @escaping @Sendable (ResourceAdvertisement, Link) -> Bool) {
+  public func setResourceCallback(
+    _ callback: @escaping @Sendable (ResourceAdvertisement, Link) -> Bool
+  ) {
     onResourceAdvertised = callback
   }
 
   /// Mirrors Python's `Link.set_resource_started_callback(callback)`.
-  public func setResourceStartedCallback(_ callback: @escaping @Sendable (ResourceTransfer) -> Void) {
+  public func setResourceStartedCallback(_ callback: @escaping @Sendable (ResourceTransfer) -> Void)
+  {
     onResourceStarted = callback
   }
 
@@ -805,7 +811,8 @@ public final class Link: @unchecked Sendable {
   }
 
   /// Mirrors Python's `Link.set_remote_identified_callback(callback)`.
-  public func setRemoteIdentifiedCallback(_ callback: @escaping @Sendable (Link, Identity) -> Void) {
+  public func setRemoteIdentifiedCallback(_ callback: @escaping @Sendable (Link, Identity) -> Void)
+  {
     onRemoteIdentified = callback
   }
 

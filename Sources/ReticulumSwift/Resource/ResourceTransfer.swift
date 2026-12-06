@@ -364,7 +364,9 @@ public final class ResourceTransfer {
   /// Set the progress callback.
   ///
   /// Mirrors Python `Resource.progress_callback(callback)`.
-  public func setProgressCallback(_ callback: @escaping @Sendable (Double, ResourceTransfer) -> Void) {
+  public func setProgressCallback(
+    _ callback: @escaping @Sendable (Double, ResourceTransfer) -> Void
+  ) {
     onProgress = callback
   }
 

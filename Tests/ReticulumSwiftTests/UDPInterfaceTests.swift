@@ -61,7 +61,9 @@ final class UDPInterfaceTests: XCTestCase {
     XCTAssertEqual(got?.destinationHash, pkt.destinationHash)
   }
 
-  /// Transport sends while the owner restarts the interface. Run under ThreadSanitizer.
+  /// Transport sends while the owner restarts the interface.
+  ///
+  /// Run under ThreadSanitizer.
   func testSendWhileStartAndStopRun() throws {
     let port = try freeLoopbackPorts(1)[0]
     let udp = UDPInterface(name: "U", forwardHost: "127.0.0.1", forwardPort: port)

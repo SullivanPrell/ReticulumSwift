@@ -742,8 +742,10 @@ public final class WeaveInterface: Interface, @unchecked Sendable {
 
   // MARK: - Peer management
 
-  /// Guards `heldPeers` and `heldSpawned`: the WDCL receive thread adds peers while the jobs
-  /// thread expires them. Callbacks run outside it.
+  /// Guards `heldPeers` and `heldSpawned`.
+  ///
+  /// The WDCL receive thread adds peers while the jobs thread expires them. Callbacks run
+  /// outside it.
   private let peersLock = NSLock()
   private var heldPeers: [Data: WeaveEndpoint] = [:]
   private var heldSpawned: [Data: WeaveInterfacePeer] = [:]

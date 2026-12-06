@@ -42,7 +42,9 @@ public enum InterfaceTransportFactories {
     get { serialStorage.wrappedValue }
     set { serialStorage.wrappedValue = newValue }
   }
-  private static let serialStorage = Locked<(@Sendable (_ device: String) throws -> SerialPortTransport)?>(
+  private static let serialStorage = Locked<
+    (@Sendable (_ device: String) throws -> SerialPortTransport)?
+  >(
     wrappedValue: defaultSerialFactory)
 
   /// `RNodeInterface`: `/dev/tty…` resolves through the serial factory; `ble://…` needs a
@@ -51,7 +53,9 @@ public enum InterfaceTransportFactories {
     get { rnodeStorage.wrappedValue }
     set { rnodeStorage.wrappedValue = newValue }
   }
-  private static let rnodeStorage = Locked<(@Sendable (_ device: String) throws -> RNodeTransport)?>(
+  private static let rnodeStorage = Locked<
+    (@Sendable (_ device: String) throws -> RNodeTransport)?
+  >(
     wrappedValue: defaultRNodeFactory)
 
   /// `I2PInterface`: the embedded i2pd daemon.
@@ -62,9 +66,10 @@ public enum InterfaceTransportFactories {
     get { i2pDaemonStorage.wrappedValue }
     set { i2pDaemonStorage.wrappedValue = newValue }
   }
-  private static let i2pDaemonStorage = Locked<(@Sendable () throws -> I2PDaemonProtocol)?>(wrappedValue: {
-    I2PDaemon()
-  })
+  private static let i2pDaemonStorage = Locked<(@Sendable () throws -> I2PDaemonProtocol)?>(
+    wrappedValue: {
+      I2PDaemon()
+    })
 
   /// `PipeInterface`: the child process its block's `command` starts.
   ///

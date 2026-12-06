@@ -84,6 +84,7 @@ final class WeaveConcurrencyStressTests: XCTestCase {
     XCTAssertTrue(dev.endpoints.isEmpty)
   }
   /// The WDCL receive thread adds peers while the jobs thread runs `peerJobs`.
+  ///
   /// Run under ThreadSanitizer.
   func testPeerTableAddWhilePeerJobsRun() {
     let weave = WeaveInterface(name: "W", port: "/dev/null", transport: StubSerialPort())
@@ -101,7 +102,8 @@ final class WeaveConcurrencyStressTests: XCTestCase {
     XCTAssertEqual(weave.peerCount, 64)
   }
 
-  /// Two peers deliver at once; both share the parent's duplicate-suppression deque.
+  /// Two peers deliver at once, and both share the parent's duplicate-suppression deque.
+  ///
   /// Run under ThreadSanitizer.
   func testTwoPeersProcessIncomingAtOnce() {
     let weave = WeaveInterface(name: "W", port: "/dev/null", transport: StubSerialPort())
@@ -110,7 +112,8 @@ final class WeaveConcurrencyStressTests: XCTestCase {
     let peers = Array(weave.spawnedInterfaces.values)
     DispatchQueue.concurrentPerform(iterations: 2) { w in
       for i in 0..<2000 {
-        peers[w].processIncoming(data: Data([UInt8(w), UInt8(i & 0xFF), UInt8(i >> 8)]), endpointAddr: nil)
+        peers[w].processIncoming(
+          data: Data([UInt8(w), UInt8(i & 0xFF), UInt8(i >> 8)]), endpointAddr: nil)
       }
     }
     XCTAssertEqual(weave.mifDeque.count, WeaveInterface.multiIfDequeLen)

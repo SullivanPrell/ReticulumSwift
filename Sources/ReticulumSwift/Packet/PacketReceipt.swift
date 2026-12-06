@@ -291,12 +291,16 @@ public final class PacketReceipt: @unchecked Sendable {
   /// Sets the delivery callback.
   ///
   /// Mirrors Python `PacketReceipt.set_delivery_callback(callback)`.
-  public func setDeliveryCallback(_ cb: @escaping @Sendable (PacketReceipt) -> Void) { onDelivery = cb }
+  public func setDeliveryCallback(_ cb: @escaping @Sendable (PacketReceipt) -> Void) {
+    onDelivery = cb
+  }
 
   /// Sets the timeout callback.
   ///
   /// Mirrors Python `PacketReceipt.set_timeout_callback(callback)`.
-  public func setTimeoutCallback(_ cb: @escaping @Sendable (PacketReceipt) -> Void) { onTimeout = cb }
+  public func setTimeoutCallback(_ cb: @escaping @Sendable (PacketReceipt) -> Void) {
+    onTimeout = cb
+  }
 
   /// Returns the receipt status.
   ///

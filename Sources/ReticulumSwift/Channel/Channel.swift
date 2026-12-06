@@ -373,7 +373,8 @@ public final class Channel: @unchecked Sendable {
 
   /// Adds `callback` to the handler chain and returns a token for removing it.
   @discardableResult
-  public func addMessageHandler(_ callback: @escaping @Sendable (MessageBase) -> Bool) -> MessageHandlerToken
+  public func addMessageHandler(_ callback: @escaping @Sendable (MessageBase) -> Bool)
+    -> MessageHandlerToken
   {
     let token = MessageHandlerToken(callback: callback)
     lock.lock()
