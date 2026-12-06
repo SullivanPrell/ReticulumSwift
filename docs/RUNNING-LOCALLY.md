@@ -5,7 +5,7 @@ talks to other nodes—including Python ones.
 
 ## 1. Prerequisites
 
-- **Xcode 15+** (or the Swift 5.9+ toolchain) on macOS.
+- **Xcode 16+** (or the Swift 6.0+ toolchain) on macOS 15 or later.
 - Clone the repo. The repository commits the prebuilt i2pd binary (~90 MB) directly, so a
   normal clone is all you need:
   ```sh

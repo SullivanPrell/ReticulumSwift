@@ -1,4 +1,4 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 //===----------------------------------------------------------------------===//
 // Copyright (c) 2026 ReticulumSwift contributors.
 //
@@ -14,7 +14,7 @@ import PackageDescription
 // A separate package so the library gains no dependency, as swift-nio's `Benchmarks/` does.
 let package = Package(
   name: "benchmarks",
-  platforms: [.macOS(.v13)],
+  platforms: [.macOS(.v15)],
   dependencies: [
     .package(name: "ReticulumSwift", path: "../"),
     .package(url: "https://github.com/ordo-one/package-benchmark.git", from: "1.29.0"),
@@ -29,5 +29,6 @@ let package = Package(
       path: "Benchmarks/ReticulumBenchmarks",
       plugins: [.plugin(name: "BenchmarkPlugin", package: "package-benchmark")]
     )
-  ]
+  ],
+  swiftLanguageModes: [.v5]
 )
