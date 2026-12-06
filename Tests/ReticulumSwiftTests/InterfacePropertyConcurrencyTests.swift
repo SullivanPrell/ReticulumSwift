@@ -118,4 +118,28 @@ final class ClientRestartConcurrencyTests: XCTestCase {
     client.inboundHandler = { _, _ in received.fulfill() }
     wait(for: [received], timeout: 3)
   }
+
+  /// A TCP server starts and stops on different threads without a race.
+  ///
+  /// Two unguarded stops waited on one cancel semaphore that signals once.
+  func testTCPServerStartAndStopOnDifferentThreads() throws {
+    let port = try freeLoopbackPort()
+    let server = TCPServerInterface(name: "lifecycle", port: port, bindIP: "127.0.0.1")
+    let stopper = Thread { for _ in 0..<50 { server.stop() } }
+    stopper.start()
+    for _ in 0..<50 { try? server.start() }
+    while !stopper.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+    server.stop()
+  }
+
+  /// The shared-instance server binds, starts and stops on different threads without a race.
+  func testPosixServerStartAndStopOnDifferentThreads() throws {
+    let port = try freeLoopbackPort()
+    let server = PosixTCPServer(name: "lifecycle", port: port)
+    let stopper = Thread { for _ in 0..<50 { server.stop() } }
+    stopper.start()
+    for _ in 0..<50 { try? server.start() }
+    while !stopper.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+    server.stop()
+  }
 }

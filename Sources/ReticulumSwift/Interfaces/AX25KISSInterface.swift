@@ -73,7 +73,9 @@ public enum AX25KISSInterfaceError: Error {
 /// before KISS-framing and sending over a serial port.
 ///
 /// Wire-compatible with Python `RNS/Interfaces/AX25KISSInterface.py`.
-public final class AX25KISSInterface: Interface {
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings, and `lock` the flow-control queue.
+public final class AX25KISSInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -141,9 +143,9 @@ public final class AX25KISSInterface: Interface {
   @Locked public var ifacSize: Int = AX25KISSInterface.defaultIfacSize
 
   /// Whether this interface asks Transport to synthesize a tunnel.
-  public var wantsTunnel: Bool = false
+  @Locked public var wantsTunnel: Bool = false
   /// Tunnel this interface is an endpoint of, once one is synthesized.
-  public var tunnelID: Data? = nil
+  @Locked public var tunnelID: Data? = nil
 
   // MARK: - AX.25 configuration
 
@@ -167,20 +169,20 @@ public final class AX25KISSInterface: Interface {
   public let stopBits: Int
 
   /// Transmitter preamble in milliseconds.
-  public var preamble: Int = 350
+  @Locked public var preamble: Int = 350
   /// Transmitter tail in milliseconds.
-  public var txtail: Int = 20
+  @Locked public var txtail: Int = 20
   /// Persistence parameter for the TNC CSMA algorithm.
-  public var persistence: Int = 64
+  @Locked public var persistence: Int = 64
   /// Slot time in milliseconds for the TNC CSMA algorithm.
-  public var slottime: Int = 20
+  @Locked public var slottime: Int = 20
   /// Whether the TNC asserts flow control.
-  public var flowControl: Bool = false
+  @Locked public var flowControl: Bool = false
 
   // MARK: - Flow control state
 
   /// Whether the TNC has been configured and is ready to carry traffic.
-  public private(set) var interfaceReady: Bool = false
+  @Locked public private(set) var interfaceReady: Bool = false
   private var packetQueue: [Data] = []
   private let lock = NSLock()
 
@@ -264,7 +266,7 @@ public final class AX25KISSInterface: Interface {
   ///
   /// Python's reconnect loop hardcodes
   /// `time.sleep(5)` (`AX25KISSInterface.py:386`).
-  public var reconnectWait: TimeInterval = 5.0
+  @Locked public var reconnectWait: TimeInterval = 5.0
   private let reconnector = TransportReconnector()
 
   /// Opens the serial port and configures the TNC.

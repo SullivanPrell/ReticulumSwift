@@ -262,7 +262,10 @@ public enum KISS {
 /// it (USB-serial, CoreBluetooth Nordic UART, TCP, and so on) comes from the
 /// host application as an `RNodeTransport`. This file owns KISS framing and
 /// the full RNode configuration / telemetry command set.
-public final class RNodeInterface: Interface {
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings and radio state, and only the
+/// transport's byte handler feeds the KISS decoder.
+public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -363,21 +366,21 @@ public final class RNodeInterface: Interface {
   // MARK:–Configured radio parameters (the requested values)
 
   /// Requested center frequency in Hz.
-  public var frequency: UInt32 = 0
+  @Locked public var frequency: UInt32 = 0
   /// Requested bandwidth in Hz.
-  public var bandwidth: UInt32 = 0
+  @Locked public var bandwidth: UInt32 = 0
   /// Requested transmit power in dBm.
-  public var txPower: Int = 0
+  @Locked public var txPower: Int = 0
   /// Requested spreading factor.
-  public var sf: Int = 0  // spreading factor
+  @Locked public var sf: Int = 0  // spreading factor
   /// Requested coding rate.
-  public var cr: Int = 0  // coding rate
+  @Locked public var cr: Int = 0  // coding rate
   /// Requested radio state.
-  public var state: UInt8 = KISS.radioStateOff
+  @Locked public var state: UInt8 = KISS.radioStateOff
   /// Requested short-term airtime limit, as a fraction.
-  public var stAlock: Double? = nil
+  @Locked public var stAlock: Double? = nil
   /// Requested long-term airtime limit, as a fraction.
-  public var ltAlock: Double? = nil
+  @Locked public var ltAlock: Double? = nil
 
   // MARK:–Reported (echoed) radio parameters (what the device says it has)
 
@@ -415,7 +418,7 @@ public final class RNodeInterface: Interface {
   /// Microcontroller byte the device reports.
   @Locked public var mcu: UInt8? = nil
   /// Hardware error codes the device has reported.
-  public var hwErrors: [UInt8] = []
+  @Locked public var hwErrors: [UInt8] = []
 
   // MARK:–Telemetry
 
@@ -486,26 +489,26 @@ public final class RNodeInterface: Interface {
   /// validated bring-up (`:459`); defaulting it true was half of the missing online gate.
   @Locked public var interfaceReady: Bool = false
   /// Whether the device has asked the host to pause transmission.
-  public var flowControl: Bool = false
+  @Locked public var flowControl: Bool = false
   /// Frames held while flow control is asserted.
-  public var packetQueue: [Data] = []
+  @Locked public var packetQueue: [Data] = []
 
   // MARK:–Station identification (`id_callsign` / `id_interval`)
 
   /// Encoded callsign transmitted for station identification, or nil when not configured.
   ///
   /// Python: `self.id_callsign = id_callsign.encode("utf-8")` (`RNodeInterface.py:336`).
-  public var idCallsign: Data? = nil
+  @Locked public var idCallsign: Data? = nil
   /// Seconds after the first transmission at which the callsign goes out.
   ///
   /// Python: `self.id_interval` (`:337`). Set together with `idCallsign` or not at all—the
   /// reference treats a lone half of the pair as no configuration (`:333`, `:342-343`).
-  public var idInterval: TimeInterval? = nil
+  @Locked public var idInterval: TimeInterval? = nil
   /// When the first non-ID transmission since the last ID happened; nil right after an ID.
   ///
   /// Python: `self.first_tx` (`process_outgoing`, `:1018-1023`).
-  private(set) var firstTx: TimeInterval? = nil
-  private var idTimer: Timer? = nil
+  @Locked private(set) var firstTx: TimeInterval? = nil
+  @Locked private var idTimer: Timer? = nil
 
   /// Python's callsign length gate (`RNodeInterface.py:334`, `CALLSIGN_MAX_LEN`).
   public static let callsignMaxLength = 32
@@ -515,7 +518,7 @@ public final class RNodeInterface: Interface {
   /// Keeps a factory-created transport alive: `transport` is `weak` (an application usually
   /// owns its BLE controller), but a transport minted by `InterfaceTransportFactories` for a
   /// config block has no other owner, so the config path parks it here (`bugs/031`).
-  internal var ownedTransport: AnyObject? = nil
+  @Locked internal var ownedTransport: AnyObject? = nil
 
   /// Creates an interface driving `transport`.
   public init(name: String, transport: RNodeTransport, bitrate: Int = 0) {
@@ -533,20 +536,21 @@ public final class RNodeInterface: Interface {
   /// (`RNodeInterface.py:434-442`) and sleeps a fixed 0.2 s on serial (`:444`); this port's
   /// reads are event-driven, so one bounded poll serves every transport and exits the moment
   /// the response lands.
-  public var detectTimeout: TimeInterval = 5.0
+  @Locked public var detectTimeout: TimeInterval = 5.0
 
   /// Bound on the wait for the echoed radio parameters before `validateRadioState()` decides.
   ///
   /// Python sleeps a fixed 0.25–1.5 s by transport (`:662-664`) and compares once; polling to
   /// the same largest bound reaches the same decision without the fixed stall.
-  public var validateTimeout: TimeInterval = 1.5
+  @Locked public var validateTimeout: TimeInterval = 1.5
 
   /// Seconds between redial attempts after device loss; overridable for tests.
   ///
   /// Python's
   /// reconnect loop hardcodes `time.sleep(5)` (`RNodeInterface.py:1178`)—the class
   /// `reconnectWait` constant records the reference value, this carries the live one.
-  public var reconnectWaitOverride: TimeInterval = TimeInterval(RNodeInterface.reconnectWait)
+  @Locked public var reconnectWaitOverride: TimeInterval = TimeInterval(
+    RNodeInterface.reconnectWait)
   private let reconnector = TransportReconnector()
 
   /// Where the bring-up's bounded waits run.
@@ -567,7 +571,7 @@ public final class RNodeInterface: Interface {
   ///
   /// Python gates its retry loop on `detached` for the same reason: a stopped interface must
   /// not bring itself back up (`RNodeInterface.py:1174`).
-  private var stopped = false
+  @Locked private var stopped = false
 
   /// Opens the device, detects it and brings the radio up.
   public func start() throws {
@@ -974,9 +978,11 @@ public final class RNodeInterface: Interface {
   /// misbehaving/hostile RNode can't grow the list without limit.
   private static let maxHwErrors = 256
   private func handleError(_ code: UInt8) {
-    hwErrors.append(code)
-    if hwErrors.count > RNodeInterface.maxHwErrors {
-      hwErrors.removeFirst(hwErrors.count - RNodeInterface.maxHwErrors)
+    $hwErrors.withLock {
+      $0.append(code)
+      if $0.count > RNodeInterface.maxHwErrors {
+        $0.removeFirst($0.count - RNodeInterface.maxHwErrors)
+      }
     }
   }
 
@@ -1160,16 +1166,14 @@ public final class RNodeInterface: Interface {
 
   /// Holds `data` until flow control clears.
   public func queue(_ data: Data) {
-    packetQueue.append(data)
+    $packetQueue.withLock { $0.append(data) }
   }
 
   /// Sends as much of the queued traffic as flow control allows.
   public func processQueue() throws {
-    if packetQueue.isEmpty {
-      interfaceReady = true
-    } else {
-      let data = packetQueue.removeFirst()
-      interfaceReady = true
+    let next = $packetQueue.withLock { $0.isEmpty ? nil : $0.removeFirst() }
+    interfaceReady = true
+    if let data = next {
       // Wrap as KISS data frame and write
       try transport?.write(KISS.frameData(data))
     }
