@@ -361,4 +361,23 @@ final class PipeInterfaceTests: XCTestCase {
     }
   }
   #endif
+
+  /// A restart resets the decoder while a killed child's last read still feeds it, without a
+  /// race.
+  ///
+  /// Run under `--sanitize=thread`.
+  func testFeedWhileRestarting() throws {
+    let child = FakeChild()
+    let pipe = PipeInterface(name: "race", command: "cat", transport: child)
+    try pipe.start()
+    let deliver = try XCTUnwrap(child.readHandler)
+    let reader = Thread { for _ in 0..<500 { deliver(Data([0x7E, 0x01, 0x02, 0x7E])) } }
+    reader.start()
+    for _ in 0..<20 {
+      pipe.stop()
+      try pipe.start()
+    }
+    while !reader.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+    pipe.stop()
+  }
 }

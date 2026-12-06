@@ -28,7 +28,9 @@ public enum SerialInterfaceError: Error {
 ///
 /// The actual serial port I/O is delegated to a `SerialPortTransport` so
 /// the interface can be unit-tested without physical hardware.
-public final class SerialInterface: Interface {
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings.
+public final class SerialInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -96,9 +98,9 @@ public final class SerialInterface: Interface {
   @Locked public var ifacSize: Int = SerialInterface.defaultIfacSize
 
   /// Whether the interface asks Transport to establish a tunnel over it.
-  public var wantsTunnel: Bool = false
+  @Locked public var wantsTunnel: Bool = false
   /// Identifier of the transport tunnel established over this interface.
-  public var tunnelID: Data? = nil
+  @Locked public var tunnelID: Data? = nil
 
   // MARK: - Serial configuration
 
@@ -186,7 +188,7 @@ public final class SerialInterface: Interface {
   ///
   /// Python's reconnect loop hardcodes
   /// `time.sleep(5)` (`SerialInterface.py:210`).
-  public var reconnectWait: TimeInterval = 5.0
+  @Locked public var reconnectWait: TimeInterval = 5.0
   private let reconnector = TransportReconnector()
 
   /// Open the serial port and bring the interface online.

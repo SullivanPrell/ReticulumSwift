@@ -76,7 +76,9 @@ public protocol SerialPortTransport: AnyObject {
 /// sleep(5); try open`).
 ///
 /// One implementation so five interfaces can't drift.
-final class TransportReconnector {
+///
+/// `@unchecked Sendable`: `lock` guards the loop state.
+final class TransportReconnector: @unchecked Sendable {
   private let queue = DispatchQueue(label: "rns.transport.reconnect")
   private let lock = NSLock()
   private var generation = 0
@@ -87,7 +89,7 @@ final class TransportReconnector {
   ///
   /// Repeated calls while a loop is running are ignored, so
   /// overlapping failure signals collapse into one loop.
-  func begin(wait: TimeInterval, attempt: @escaping () -> Bool) {
+  func begin(wait: TimeInterval, attempt: @escaping @Sendable () -> Bool) {
     lock.lock()
     if running {
       lock.unlock()
@@ -111,7 +113,7 @@ final class TransportReconnector {
 
   private func schedule(
     wait: TimeInterval, generation expected: Int,
-    attempt: @escaping () -> Bool
+    attempt: @escaping @Sendable () -> Bool
   ) {
     queue.asyncAfter(deadline: .now() + wait) { [weak self] in
       guard let self else { return }

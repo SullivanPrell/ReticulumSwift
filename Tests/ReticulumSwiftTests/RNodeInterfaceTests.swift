@@ -820,6 +820,19 @@ final class RNodeProcessIncomingReadyTests: XCTestCase {
     // Queue should be drained
     XCTAssertEqual(iface.packetQueue.count, 0)
   }
+
+  /// `queue(_:)` and the dispatcher's `processQueue()` share the queue without losing a frame.
+  ///
+  /// Run under `--sanitize=thread`. Every queued frame is either written or still queued.
+  func testQueueWhileTheDispatcherDrains() throws {
+    let mock = MockRNodeTransport()
+    let iface = RNodeInterface(name: "test", transport: mock)
+    let producer = Thread { for i in 0..<500 { iface.queue(Data([UInt8(i & 0xFF)])) } }
+    producer.start()
+    for _ in 0..<500 { try iface.processQueue() }
+    while !producer.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+    XCTAssertEqual(mock.writtenData.count + iface.packetQueue.count, 500)
+  }
 }
 
 // MARK: - processIncoming: CMD_RADIO_LOCK

@@ -20,7 +20,12 @@ import Network
 /// registered with Transport as a distinct routing endpoint—matching Python's
 /// per-connection `TCPServerInterfaceClient` model. The server itself isn't a
 /// routing endpoint (`isRoutingEndpoint == false`); only the spawned clients are.
-public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
+///
+/// `@unchecked Sendable`: `lock` guards the listener and the client list, and `@Locked` the
+/// settings.
+public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
+  @unchecked Sendable
+{
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -82,11 +87,11 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
   /// Called by Transport when a new client connects.
   ///
   /// Transport registers the sub-interface.
-  public var onClientConnected: ((any Interface) -> Void)?
+  @Locked public var onClientConnected: ((any Interface) -> Void)?
   /// Called by Transport when a client disconnects.
   ///
   /// Transport deregisters the sub-interface.
-  public var onClientDisconnected: ((any Interface) -> Void)?
+  @Locked public var onClientDisconnected: ((any Interface) -> Void)?
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.
@@ -119,11 +124,13 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
     return spawned.count
   }
 
+  /// Guarded by `lock`.
   private var acceptSource: DispatchSourceRead?
+  /// Guarded by `lock`.
   private var acceptClosed: DispatchSemaphore?
 
   /// Called with each accepted descriptor once its options are set, for tests to read back.
-  var acceptedDescriptorHandlerForTesting: ((Int32) -> Void)?
+  @Locked var acceptedDescriptorHandlerForTesting: ((Int32) -> Void)?
   private let queue: DispatchQueue
   /// Serial queue that all spawned clients' inbound deliveries funnel through,
   /// so multiple client connections never invoke the (non-thread-safe) inbound
@@ -150,6 +157,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
   ///
   /// - Throws: ``RNSSocketOptions/ListenError`` naming the address and port it couldn't bind.
   public func start() throws {
+    lock.lock()
+    defer { lock.unlock() }
     guard acceptSource == nil else { return }
     let fd = try RNSSocketOptions.listeningSocket(bindIP: bindIP, port: port)
     let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
@@ -168,14 +177,16 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
 
   /// Closes the listening socket and every accepted client.
   public func stop() {
-    acceptSource?.cancel()
-    acceptClosed?.wait()
+    lock.lock()
+    let source = acceptSource
+    let closed = acceptClosed
     acceptSource = nil
     acceptClosed = nil
-    lock.lock()
     let all = spawned
     spawned.removeAll()
     lock.unlock()
+    source?.cancel()
+    closed?.wait()
     for c in all { c.cancel() }
     isOnline = false
   }
@@ -301,8 +312,11 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface {
 ///
 /// Mirrors Python's per-connection `TCPServerInterfaceClient` which is registered
 /// with Transport as an independent Interface.
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings, and the server sets `spawnedClient`
+/// before it registers the client.
 public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterface,
-  SpawnedInterface
+  SpawnedInterface, @unchecked Sendable
 {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
@@ -456,7 +470,9 @@ private enum InterfaceError: Error {
 
 // MARK: - SpawnedClient (shared between server and client interface)
 
-final class SpawnedClient {
+/// `@unchecked Sendable`: `ioLock` guards the channel, and only the read handler feeds the
+/// decoder.
+final class SpawnedClient: @unchecked Sendable {
   private let fd: Int32
   private let queue: DispatchQueue
   private let onFrame: (Data) -> Void
