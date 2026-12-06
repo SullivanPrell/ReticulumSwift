@@ -187,7 +187,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   /// Seconds without any inbound bytes before the tunnel is declared dead.
   ///
   /// Python: `I2P_READ_TIMEOUT`.
-  @Locked public var readTimeoutInterval: TimeInterval = TimeInterval(I2PInterfacePeer.i2pReadTimeout)
+  @Locked public var readTimeoutInterval: TimeInterval = TimeInterval(
+    I2PInterfacePeer.i2pReadTimeout)
   /// Watchdog cadence.
   ///
   /// Python's read_watchdog ticks every 1 s.
