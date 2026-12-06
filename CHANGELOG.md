@@ -42,6 +42,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ### Fixed
 
+- **An interface's handlers and settings are locked.** `inboundHandler`, `rawInboundHandler`,
+  `ifacIdentity`, `ifacKey`, `ifacSize`, `bitrate` and `hwMtu` were unlocked stored properties
+  on every interface, 132 declarations in 17 files. `Transport` and applications set them
+  while the interface's own threads read them for every frame (ThreadSanitizer,
+  `TCPServerInterface.swift:249`). They're now `@Locked`, and their names and types don't
+  change.
 - **`PacketReceipt` state is read and set under its lock.** `setTimeout(_:)` and the `timeout`
   and `peerIdentity` setters wrote without `stateLock`, and the `status`, `proved`,
   `concludedAt`, `proofPacket` and `rtt` getters read without it, while the `Transport` jobs
@@ -53,6 +59,16 @@ All notable changes to ReticulumSwift are documented here. This project follows
   no handler and was dropped, and the handler assignment raced the delivery thread. Python adds
   the interface to `Transport` before its read loop (`TCPInterface.py:665-669`,
   `I2PInterface.py:875`, `:933-936`). `PosixTCPServer` already did.
+- **A restarted TCP, Local or Backbone client decodes each connection on its own.** The three
+  clients shared one HDLC decoder across connections, and reset it on reconnect while a
+  superseded connection's last read could still be feeding it (ThreadSanitizer,
+  `HDLC.swift:95`). That read also restarted the receive loop on the new connection, which
+  left it with two loops. Each connection now has its own decoder and receive loop.
+  `LocalInterface` also ignores the end of a superseded connection's read. It used to take the
+  new connection offline and schedule a reconnect, which made `start()` throw `could not
+  connect` after a quick `stop()`. The TCP and Backbone clients already checked.
+  `TCPClientInterface` is `Sendable`, and `reconnectWait` and `maxReconnectTries` are
+  `@Locked`.
 - **`AutoInterface.stop()` no longer races its receive loops.** The loops read `discoverySocket`
   and `dataSocket` on their own threads while `stop()` closed them. Both are now `@Locked`.
 

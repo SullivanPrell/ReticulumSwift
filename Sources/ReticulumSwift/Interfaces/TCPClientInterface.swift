@@ -16,7 +16,9 @@ import Network
 ///
 /// Wire-compatible with `RNS.Interfaces.TCPInterface` running
 /// in HDLC mode (`kiss_framing=False`, the default).
-public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
+///
+/// `@unchecked Sendable`: `stateLock` guards the connection state and `@Locked` the settings.
+public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -36,7 +38,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
   /// TCP port the client connects to.
   public let port: UInt16
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 10_000_000
+  @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -46,20 +48,20 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
 
   // Python TCPClientInterface: HW_MTU = 262144, AUTOCONFIGURE_MTU = True
   /// Hardware maximum transmission unit in bytes.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
   /// Whether the link maximum transmission unit is negotiated with the peer.
   public let autoconfigureMtu: Bool = true
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Seconds `start()` waits for the initial connect.
   ///
@@ -69,12 +71,12 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
   /// Seconds between reconnection attempts.
   ///
   /// Python: `TCPClientInterface.RECONNECT_WAIT = 5`.
-  public var reconnectWait: TimeInterval = 5
+  @Locked public var reconnectWait: TimeInterval = 5
   /// Maximum reconnect attempts. nil = unlimited, matching Python's
   /// `RECONNECT_MAX_TRIES = None`.
   ///
   /// Config key: `max_reconnect_tries`.
-  public var maxReconnectTries: Int?
+  @Locked public var maxReconnectTries: Int?
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.
@@ -88,14 +90,14 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
 
   private var connection: NWConnection?
   private let queue: DispatchQueue
-  private let decoder = HDLC.FrameDecoder()
+  private var decoder = HDLC.FrameDecoder()
   private var reconnectTimer: DispatchSourceTimer?
   private var reconnectCount: Int = 0
   private var everConnected = false
   private var stopped = false
   private var dials = 0
-  /// Guards `connection`, `reconnectTimer`, `reconnectCount`, `stopped` and
-  /// `everConnected`, which are touched both from the caller thread (start/stop/send)
+  /// Guards `connection`, its `decoder`, `reconnectTimer`, `reconnectCount`, `stopped`,
+  /// `everConnected` and `dials`, which are touched both from the caller thread (start/stop/send)
   /// and from this interface's serial queue (connect/stateUpdate/receive).
   ///
   /// Mirrors the
@@ -228,12 +230,12 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
     // it in CLOSE_WAIT until something closes this half.
     let superseded = connection
     connection = conn
+    // Each connection gets a fresh frame decoder; carrying a half-decoded frame
+    // across a reconnect would corrupt the first packet of the new session.
+    decoder = HDLC.FrameDecoder()
     dials += 1
     stateLock.unlock()
     superseded?.cancel()
-    // Each connection gets a fresh frame decoder; carrying a half-decoded frame
-    // across a reconnect would corrupt the first packet of the new session.
-    decoder.reset()
 
     conn.stateUpdateHandler = { [weak self] state in
       guard let self else { return }
@@ -345,13 +347,22 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
   private func beginReceiveLoop() {
     stateLock.lock()
     let current = connection
+    let decoder = self.decoder
     stateLock.unlock()
     guard let current else { return }
+    receive(on: current, decoder: decoder)
+  }
+
+  /// Reads `current` until it ends.
+  ///
+  /// The loop keeps its own connection and decoder, so a superseded connection
+  /// never feeds the live one's decoder or starts a second receive on it.
+  private func receive(on current: NWConnection, decoder: HDLC.FrameDecoder) {
     current.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
       [weak self] data, _, isComplete, error in
       guard let self else { return }
       if let data, !data.isEmpty {
-        let frames = self.decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
+        let frames = decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)  // Python counts unframed payload bytes
           if let h = self.rawInboundHandler {
@@ -379,7 +390,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface {
         self.dropAndScheduleReconnect(current)
         return
       }
-      self.beginReceiveLoop()
+      self.receive(on: current, decoder: decoder)
     }
   }
 }

@@ -39,7 +39,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// TCP port the shared instance listens on.
   public let port: UInt16
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 1_000_000_000  // rnsd local = effectively unlimited
+  @Locked public var bitrate: Int = 1_000_000_000  // rnsd local = effectively unlimited
 
   /// `LocalClientInterface.HW_MTU = 262144` (`LocalInterface.py:71`).
   ///
@@ -47,7 +47,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// interface reported no hardware MTU at all, which disables link-MTU discovery for every
   /// link that crosses a Swift shared instance—stuck at the 500-byte default where the
   /// Python pair negotiates upward.
-  public var hwMtu: Int? = 262_144
+  @Locked public var hwMtu: Int? = 262_144
 
   /// `AUTOCONFIGURE_MTU = True` (`LocalInterface.py:64`).
   ///
@@ -64,15 +64,15 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   }
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
   @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.
@@ -120,7 +120,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
   private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
   private let queue: DispatchQueue
-  private let decoder = HDLC.FrameDecoder()
+  /// The current connection's frame decoder, replaced with it under `stateLock`.
+  private var decoder = HDLC.FrameDecoder()
   private var reconnectTimer: DispatchSourceTimer?
   private var reconnectCount: Int = 0
   private var stopped = false
@@ -260,6 +261,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     // attached client.
     let superseded = connection
     connection = conn
+    decoder = HDLC.FrameDecoder()
     stateLock.unlock()
     superseded?.cancel()
 
@@ -353,12 +355,20 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   private func beginReceiveLoop() {
     stateLock.lock()
     let conn = connection
+    let decoder = self.decoder
     stateLock.unlock()
-    conn?.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
+    guard let conn else { return }
+    receive(on: conn, decoder: decoder)
+  }
+
+  /// Reads `conn` until it ends, with its own decoder, so a superseded connection never feeds
+  /// the live one's decoder or starts a second receive on it.
+  private func receive(on conn: NWConnection, decoder: HDLC.FrameDecoder) {
+    conn.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
       [weak self] data, _, isComplete, error in
       guard let self else { return }
       if let data, !data.isEmpty {
-        let frames = self.decoder.feed(data)
+        let frames = decoder.feed(data)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)
           if let h = self.rawInboundHandler {
@@ -369,13 +379,18 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         }
       }
       if error != nil || isComplete {
+        // A superseded connection's receive ends after its replacement is live.
+        self.stateLock.lock()
+        let isCurrent = self.connection === conn
+        self.stateLock.unlock()
+        guard isCurrent else { return }
         self.isOnline = false
         if !self.isStopped {
           self.scheduleReconnect()
         }
         return
       }
-      self.beginReceiveLoop()
+      self.receive(on: conn, decoder: decoder)
     }
   }
 }

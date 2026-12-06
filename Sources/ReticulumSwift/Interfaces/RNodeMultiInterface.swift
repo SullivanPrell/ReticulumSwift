@@ -156,16 +156,16 @@ public final class RNodeSubInterface: Interface, SpawnedInterface {
     set { onlineFlag.value = newValue }
   }
   /// Sub-interface bitrate in bits per second.
-  public var bitrate: Int = 0
+  @Locked public var bitrate: Int = 0
 
   /// Called with each packet decoded from this radio.
-  public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
   /// Raw inbound handler—not used on sub-interfaces (parent multi handles raw delivery).
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
   /// Identity deriving the IFAC key, when IFAC is configured.
-  public var ifacIdentity: Identity? = nil
+  @Locked public var ifacIdentity: Identity? = nil
   /// IFAC key, when a network name or passphrase is configured.
-  public var ifacKey: Data? = nil
+  @Locked public var ifacKey: Data? = nil
   /// IFAC token size in bytes when a network name / passphrase is configured but no explicit
   /// `ifac_size` is given.
   ///
@@ -176,7 +176,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface {
   public static let defaultIfacSize: Int = 8
 
   /// IFAC token size in bytes.
-  public var ifacSize: Int = RNodeSubInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = RNodeSubInterface.defaultIfacSize
 
   /// Sends are routed through the parent `RNodeMultiInterface`, which owns the single
   /// physical transport all sub-interfaces share.
@@ -283,7 +283,7 @@ public final class RNodeMultiInterface: Interface {
   /// Hardware MTU in bytes.
   public var hwMtu: Int? { Self.hwMtuValue }
   /// Combined bitrate in bits per second across the sub-interfaces.
-  public var bitrate: Int = 0
+  @Locked public var bitrate: Int = 0
 
   private let onlineFlag = LockedFlag(false)
   /// Whether the device connection is up.
@@ -293,13 +293,13 @@ public final class RNodeMultiInterface: Interface {
   }
 
   /// Called with each packet decoded from any sub-interface.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each KISS payload before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, when IFAC is configured.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC token size in bytes when a network name / passphrase is configured but no explicit
   /// `ifac_size` is given.
   ///
@@ -310,7 +310,7 @@ public final class RNodeMultiInterface: Interface {
   public static let defaultIfacSize: Int = 8
 
   /// IFAC token size in bytes.
-  public var ifacSize: Int = RNodeMultiInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = RNodeMultiInterface.defaultIfacSize
 
   // MARK:–Sub-interfaces
 
