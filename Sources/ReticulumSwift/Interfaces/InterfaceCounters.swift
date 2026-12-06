@@ -94,6 +94,15 @@ public final class Locked<Value>: @unchecked Sendable {
       storage.withLock { $0 = box }
     }
   }
+
+  /// The storage itself, for ``withLock(_:)``.
+  public var projectedValue: Locked<Value> { self }
+
+  /// Runs `body` with the value under the lock, for a read-modify-write that a separate get
+  /// and set would split.
+  @inlinable public func withLock<Result: Sendable>(_ body: (inout Value) -> Result) -> Result {
+    storage.withLock { body(&$0.value) }
+  }
 }
 
 /// Thread-safe traffic counters for one interface.

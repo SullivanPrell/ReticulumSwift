@@ -83,7 +83,10 @@ public protocol PipeProcessTransport: AnyObject {
 /// One deliberate difference: `stop()` kills the child. Python's `PipeInterface` has no
 /// `detach()`, so a detached Python pipe leaves its child running and keeps delivering
 /// what the child writes.
-public final class PipeInterface: Interface {
+///
+/// `@unchecked Sendable`: `stateLock` guards the decoder and the respawn state, and `@Locked`
+/// the settings.
+public final class PipeInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -158,9 +161,9 @@ public final class PipeInterface: Interface {
   @Locked public var ifacSize: Int = PipeInterface.defaultIfacSize
 
   /// Whether the interface asks Transport to establish a tunnel over it.
-  public var wantsTunnel: Bool = false
+  @Locked public var wantsTunnel: Bool = false
   /// Identifier of the transport tunnel established over this interface.
-  public var tunnelID: Data? = nil
+  @Locked public var tunnelID: Data? = nil
 
   // MARK: - Pipe configuration
 
@@ -178,6 +181,7 @@ public final class PipeInterface: Interface {
   /// Serialises spawning, the child's termination and respawning, so a child that exits as it
   /// starts is handled after its spawn completes.
   private let lifecycle = DispatchQueue(label: "ReticulumSwift.PipeInterface.lifecycle")
+  /// Guards `stopped`, `generation` and `decoder`.
   private let stateLock = NSLock()
   private var stopped = false
   private var generation = 0
@@ -252,7 +256,7 @@ public final class PipeInterface: Interface {
       throw PipeInterfaceError.noEscapedCharacter
     }
     guard !arguments.isEmpty else { throw PipeInterfaceError.emptyCommand }
-    decoder.reset()
+    stateLock.withLock { decoder.reset() }
     try transport.spawn(arguments: arguments)
   }
 
@@ -330,7 +334,8 @@ public final class PipeInterface: Interface {
   ///
   /// Each complete, non-empty frame goes to `rawInboundHandler` (`PipeInterface.py:122-125`).
   public func feedBytes(_ data: Data) {
-    let frames = decoder.feed(data, hwMtu: hwMtu, ifacSize: ifacSize)
+    // A killed child's last read can still be feeding when a respawn resets the decoder.
+    let frames = stateLock.withLock { decoder.feed(data, hwMtu: hwMtu, ifacSize: ifacSize) }
     for frame in frames {
       counters.addRx(bytes: frame.count)
       rawInboundHandler?(frame, self)
@@ -346,11 +351,14 @@ public final class PipeInterface: Interface {
 ///
 /// The child's standard error stays the parent's, as `Popen` leaves it. A dedicated thread
 /// reads the child's standard output. `Process` exists only on macOS.
-public final class ProcessPipeTransport: PipeProcessTransport {
+///
+/// `@unchecked Sendable`: `lock` guards the child, `writeLock` its writes, and `@Locked` the
+/// handlers.
+public final class ProcessPipeTransport: PipeProcessTransport, @unchecked Sendable {
   /// Called with the bytes the child writes to its standard output.
-  public var readHandler: ((Data) -> Void)?
+  @Locked public var readHandler: ((Data) -> Void)?
   /// Called once the child's standard output closes, unless `kill()` ended the child first.
-  public var terminationHandler: (() -> Void)?
+  @Locked public var terminationHandler: (() -> Void)?
 
   private let lock = NSLock()
   private let writeLock = NSLock()

@@ -19,7 +19,9 @@ import Foundation
 /// This is a class (not a struct) so it can conform to `Interface` (which requires `AnyObject`)
 /// and be passed directly as `any Interface` to inbound handlers, enabling callers to downcast
 /// back to `RNodeSubInterface` for channel identification.
-public final class RNodeSubInterface: Interface, SpawnedInterface {
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings and radio state.
+public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -75,11 +77,11 @@ public final class RNodeSubInterface: Interface, SpawnedInterface {
   /// Requested coding rate.
   public let cr: Int
   /// Whether the device has asked the host to pause transmission on this radio.
-  public var flowControl: Bool = false
+  @Locked public var flowControl: Bool = false
   /// Requested short-term airtime limit, as a fraction.
-  public var stAlock: Double? = nil
+  @Locked public var stAlock: Double? = nil
   /// Requested long-term airtime limit, as a fraction.
-  public var ltAlock: Double? = nil
+  @Locked public var ltAlock: Double? = nil
 
   // MARK:–Reported (echoed) parameters (what the hardware says it set)
 
@@ -105,7 +107,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface {
   // MARK:–State
 
   /// Requested radio state.
-  public var state: UInt8 = KISS.radioStateOff
+  @Locked public var state: UInt8 = KISS.radioStateOff
 
   // MARK:–Telemetry
 
@@ -245,7 +247,10 @@ public final class RNodeSubInterface: Interface, SpawnedInterface {
 ///   that channel.
 /// - **Incoming telemetry**: `CMD_SEL_INT` updates `selectedIndex`; subsequent telemetry frames
 ///   (frequency, bandwidth, RSSI, SNR, and so on) are attributed to `subInterfaces[selectedIndex]`.
-public final class RNodeMultiInterface: Interface {
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings and device state, and only the
+/// transport's byte handler feeds the KISS decoder.
+public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -315,10 +320,10 @@ public final class RNodeMultiInterface: Interface {
   // MARK:–Sub-interfaces
 
   /// All configured sub-interfaces, in order of their vport index.
-  public private(set) var subInterfaces: [RNodeSubInterface]
+  public let subInterfaces: [RNodeSubInterface]
 
   /// Selected sub-interface index (updated by CMD_SEL_INT frames from hardware).
-  public private(set) var selectedIndex: Int = 0
+  @Locked public private(set) var selectedIndex: Int = 0
 
   // MARK:–Transport & decoder
 
@@ -331,7 +336,7 @@ public final class RNodeMultiInterface: Interface {
   ///
   /// Same
   /// pattern as `RNodeInterface.ownedTransport`.
-  internal var ownedTransport: AnyObject? = nil
+  @Locked internal var ownedTransport: AnyObject? = nil
   private let decoder = KISS.FrameDecoder()
 
   // MARK:–Hardware / firmware state (shared across all sub-interfaces)
@@ -350,7 +355,7 @@ public final class RNodeMultiInterface: Interface {
   @Locked public var mcu: UInt8? = nil
 
   /// Interface types reported by CMD_INTERFACES (from device detect response).
-  public private(set) var subInterfaceTypes: [String] = []
+  @Locked public private(set) var subInterfaceTypes: [String] = []
 
   // MARK:–Errors
 
@@ -390,11 +395,12 @@ public final class RNodeMultiInterface: Interface {
 
   /// Bound on the wait for the device's detect response—same gate as
   /// `RNodeInterface.detectTimeout`.
-  public var detectTimeout: TimeInterval = 5.0
+  @Locked public var detectTimeout: TimeInterval = 5.0
 
   /// Seconds between redial attempts after device loss; the class `reconnectWait` constant
   /// records the reference value, this carries the live one.
-  public var reconnectWaitOverride: TimeInterval = TimeInterval(RNodeMultiInterface.reconnectWait)
+  @Locked public var reconnectWaitOverride: TimeInterval = TimeInterval(
+    RNodeMultiInterface.reconnectWait)
   private let reconnector = TransportReconnector()
 
   /// Where the bring-up's bounded wait runs—never the caller's thread, for the reason
@@ -404,7 +410,7 @@ public final class RNodeMultiInterface: Interface {
   private let bringUpSettled = DispatchSemaphore(value: 0)
 
   /// Set by ``stop()``, cleared by ``start()``—Python's `detached` gate on the retry loop.
-  private var stopped = false
+  @Locked private var stopped = false
 
   /// Opens the device, detects it and brings every sub-interface radio up.
   public func start() throws {
@@ -613,8 +619,9 @@ public final class RNodeMultiInterface: Interface {
 
   /// Configure all sub-interfaces.
   public func initAllRadios() throws {
-    for i in subInterfaces.indices {
-      try initRadio(for: &subInterfaces[i])
+    for sub in subInterfaces {
+      var sub = sub
+      try initRadio(for: &sub)
     }
   }
 
@@ -829,14 +836,15 @@ public final class RNodeMultiInterface: Interface {
   private func processInterfacesPayload(_ payload: Data) {
     // Rebuild from scratch each CMD_INTERFACES frame—otherwise repeated
     // detect()/reconnect cycles accumulate stale entries without bound.
-    subInterfaceTypes.removeAll(keepingCapacity: true)
+    var types: [String] = []
     var i = payload.startIndex
     while i + 1 < payload.endIndex {
       // Python: command_buffer[0] is vport (ignored), command_buffer[1] is type
       let typeCode = payload[i + 1]
-      subInterfaceTypes.append(KISS.interfaceTypeToString(typeCode))
+      types.append(KISS.interfaceTypeToString(typeCode))
       i = i.advanced(by: 2)
     }
+    subInterfaceTypes = types
   }
 
   // MARK:–SNR quality (per sub-interface)

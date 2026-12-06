@@ -28,7 +28,10 @@ import Foundation
 /// as `incoming_connection` adds a `LocalClientInterface` to `Transport.interfaces` and
 /// `Transport.local_client_interfaces` (`LocalInterface.py:447-460`). The server itself sends
 /// nothing.
-public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
+///
+/// `@unchecked Sendable`: `lock` guards the listener and the client list, and `@Locked` the
+/// settings.
+public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -61,9 +64,9 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   public var isRoutingEndpoint: Bool { false }
 
   /// Called with each accepted connection's interface, before the server reads from it.
-  public var onClientConnected: ((any Interface) -> Void)?
+  @Locked public var onClientConnected: ((any Interface) -> Void)?
   /// Called with a connection's interface once the client hangs up.
-  public var onClientDisconnected: ((any Interface) -> Void)?
+  @Locked public var onClientDisconnected: ((any Interface) -> Void)?
 
   /// Unused: frames arrive on the interface of the connection that carried them.
   @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
@@ -91,6 +94,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   fileprivate func noteRx(bytes: Int) { counters.addRx(bytes: bytes) }
   fileprivate func noteTx(bytes: Int) { counters.addTx(bytes: bytes) }
 
+  /// Guarded by `lock`, with `acceptSource` and `acceptClosed`.
   private var listenFD: Int32 = -1
   private var acceptSource: DispatchSourceRead?
   /// Signalled once the accept source's cancel handler has closed the listening descriptor.
@@ -113,9 +117,9 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
     defer { lock.unlock() }
     return acceptedDescriptors.last
   }
-  var acceptedDescriptorHandlerForTesting: ((Int32) -> Void)?
+  @Locked var acceptedDescriptorHandlerForTesting: ((Int32) -> Void)?
   /// Called each time a client's connection reports that it ended.
-  var clientDetachedHandlerForTesting: (() -> Void)?
+  @Locked var clientDetachedHandlerForTesting: (() -> Void)?
 
   /// Python `LocalServerInterface.__str__` (`LocalInterface.py:496-498`) returns the literal
   /// `"Shared Instance["+str(bind_port)+"]"`.
@@ -169,6 +173,12 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   /// before `Transport.start` (`Reticulum.py:754`, then `:353`). Connections wait in the listen
   /// backlog until ``start()``. Does nothing when already bound.
   public func bind() throws {
+    lock.lock()
+    defer { lock.unlock() }
+    try bindLocked()
+  }
+
+  private func bindLocked() throws {
     guard listenFD < 0 else { return }
     let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
     guard fd >= 0 else {
@@ -211,7 +221,9 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
 
   /// Brings the interface online, binding first unless ``bind()`` already has.
   public func start() throws {
-    try bind()
+    lock.lock()
+    defer { lock.unlock() }
+    try bindLocked()
     guard acceptSource == nil else { return }
     let fd = listenFD
     isOnline = true
@@ -235,20 +247,23 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
   /// that runs inside the accept source's event handler, and the cancel handler can't run until
   /// it returns.
   public func stop() {
-    if let acceptSource {
-      acceptSource.cancel()
-      acceptClosed?.wait()
-    } else if listenFD >= 0 {
-      Darwin.close(listenFD)
-    }
+    lock.lock()
+    let source = acceptSource
+    let closed = acceptClosed
+    let fd = listenFD
     acceptSource = nil
     acceptClosed = nil
     listenFD = -1
-    isOnline = false
-    lock.lock()
     let all = clients
     clients.removeAll()
     lock.unlock()
+    if let source {
+      source.cancel()
+      closed?.wait()
+    } else if fd >= 0 {
+      Darwin.close(fd)
+    }
+    isOnline = false
     for client in all { client.stop() }
   }
 
@@ -336,8 +351,11 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface {
 /// named by the client's port, a child of the server, and counted as a local client by
 /// `Transport.is_local_client_interface`. It serves exactly one client, so `clientCount` is one
 /// while the connection is up.
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings, and the server sets `connection`
+/// before it registers the client.
 public final class LocalServerClientInterface: Interface, LocalClientServingInterface,
-  SpawnedInterface, MtuAutoconfiguringInterface
+  SpawnedInterface, MtuAutoconfiguringInterface, @unchecked Sendable
 {
   /// Per-interface mutable configuration.
   ///
@@ -449,7 +467,9 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
 
 // MARK: - Per-connection client
 
-private final class PosixClient {
+/// `@unchecked Sendable`: `ioLock` guards the channel, and only the read handler feeds the
+/// decoder.
+private final class PosixClient: @unchecked Sendable {
   private let fd: Int32
   private let queue: DispatchQueue
   private let onFrame: (Data) -> Void

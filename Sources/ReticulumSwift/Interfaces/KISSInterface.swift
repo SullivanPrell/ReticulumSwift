@@ -28,7 +28,9 @@ public enum KISSInterfaceError: Error {
 ///
 /// Like `SerialInterface`, the physical serial port is injected via
 /// `SerialPortTransport` so the interface is unit-testable without hardware.
-public final class KISSInterface: Interface {
+///
+/// `@unchecked Sendable`: `@Locked` guards the settings, and `lock` the flow-control queue.
+public final class KISSInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -96,9 +98,9 @@ public final class KISSInterface: Interface {
   @Locked public var ifacSize: Int = KISSInterface.defaultIfacSize
 
   /// Whether the interface asks Transport to establish a tunnel over it.
-  public var wantsTunnel: Bool = false
+  @Locked public var wantsTunnel: Bool = false
   /// Identifier of the transport tunnel established over this interface.
-  public var tunnelID: Data? = nil
+  @Locked public var tunnelID: Data? = nil
 
   // MARK: - Serial configuration
 
@@ -118,35 +120,35 @@ public final class KISSInterface: Interface {
   /// Preamble in milliseconds.
   ///
   /// Python default: `350`.
-  public var preamble: Int = 350
+  @Locked public var preamble: Int = 350
   /// TX tail in milliseconds.
   ///
   /// Python default: `20`.
-  public var txtail: Int = 20
+  @Locked public var txtail: Int = 20
   /// Persistence (0–255).
   ///
   /// Python default: `64`.
-  public var persistence: Int = 64
+  @Locked public var persistence: Int = 64
   /// Slot time in milliseconds.
   ///
   /// Python default: `20`.
-  public var slottime: Int = 20
+  @Locked public var slottime: Int = 20
   /// Whether to use hardware flow control (CMD_READY handshake).
-  public var flowControl: Bool = false
+  @Locked public var flowControl: Bool = false
 
   // MARK: - Beacon configuration
 
   /// Seconds between beacon transmissions (nil = disabled).
-  public var beaconInterval: TimeInterval? = nil
+  @Locked public var beaconInterval: TimeInterval? = nil
   /// Raw bytes sent as beacon payload.
-  public var beaconData: Data = Data()
+  @Locked public var beaconData: Data = Data()
 
   // MARK: - Flow control state
 
   /// True when the TNC is ready to accept the next frame.
   ///
   /// Set to false after sending when `flowControl = true`; restored on CMD_READY.
-  public private(set) var interfaceReady: Bool = false
+  @Locked public private(set) var interfaceReady: Bool = false
 
   // MARK: - Packet queue (used when flowControl=true and TNC is busy)
 
@@ -229,7 +231,7 @@ public final class KISSInterface: Interface {
   ///
   /// Python's reconnect loop hardcodes
   /// `time.sleep(5)` (`KISSInterface.py:373`).
-  public var reconnectWait: TimeInterval = 5.0
+  @Locked public var reconnectWait: TimeInterval = 5.0
   private let reconnector = TransportReconnector()
 
   /// Open the serial port, configure the KISS TNC, and bring the interface online.

@@ -11,6 +11,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
   token encryption, HDLC framing, MsgPack, `Transport` inbound delivery and the log-level gate.
   `make bench` runs it. The library gains no dependency.
 - Benchmarks for `Locked`, `LockedFlag` and `InterfaceCounters.addRx`.
+- `Locked.withLock(_:)`, reached through the wrapper's projected value (`$name.withLock`), for a
+  read-modify-write that separate get and set calls would split.
 
 ### Changed
 
@@ -86,6 +88,23 @@ All notable changes to ReticulumSwift are documented here. This project follows
   are `Sendable`. `Locked` holds its value in an `@unchecked Sendable` box, so complete
   concurrency checking no longer reports the accessors it flagged once `Locked` moved to
   `Mutex`.
+- **`RNodeInterface.queue(_:)` no longer loses a frame to the dispatcher.** It appended while
+  `processQueue()` removed from the same array on the transport's delivery thread
+  (ThreadSanitizer, `RNodeInterface.queue(_:)`). Both now hold the queue's lock, and so does the
+  `hwErrors` trim.
+- **The TCP and shared-instance servers start and stop under their lock.** Two `stop()` calls on
+  different threads waited on one cancel semaphore, which signals once, and the shared-instance
+  server closed its listening descriptor twice (ThreadSanitizer, `TCPServerInterface.swift:164`
+  and `PosixTCPServer.swift:215`).
+- **`PipeInterface` feeds and resets its decoder under `stateLock`.** A restart reset it while a
+  killed child's last read still fed it (ThreadSanitizer, `HDLC.FrameDecoder.feed`).
+- **The RNode, serial, KISS, AX.25 and pipe interfaces lock their settings.** The requested
+  radio parameters, flow control, station ID, timeouts, `wantsTunnel`, `tunnelID`, the KISS
+  timing values and `interfaceReady`, the servers' `onClientConnected` and
+  `onClientDisconnected`, and the pipe child's handlers are `@Locked`. Their names and types
+  don't change. `RNodeMultiInterface.subInterfaces` is a `let`.
+- Every interface class is `Sendable`, and complete concurrency checking reports nothing in
+  `Interfaces/`. `TransportReconnector`'s attempt closure is `@Sendable`.
 
 ## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
 
