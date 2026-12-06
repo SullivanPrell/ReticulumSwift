@@ -260,12 +260,12 @@ public enum Stamps {
   ) -> (privateKey: Data, publicKey: Data, value: Double)? {
     guard stampCost >= 0, stampCost <= Double(Transport.stampCostCap) else { return nil }
     let target = targetFromFP(costToFP(stampCost))
-    var seed = SHA256()
-    seed.update(data: material)
-    let base = seed
     let found = Mutex<Curve25519.KeyAgreement.PrivateKey?>(nil)
     // Every core, as Python grinds on Linux and Android (`Stamps.py:410-414`).
     DispatchQueue.concurrentPerform(iterations: ProcessInfo.processInfo.activeProcessorCount) { _ in
+      // Per worker: the macOS 15.0 SDK doesn't mark `SHA256` `Sendable`, so it can't be captured.
+      var base = SHA256()
+      base.update(data: material)
       while true {
         if found.withLock({ $0 != nil }) || isCancelled() { return }
         let key = Curve25519.KeyAgreement.PrivateKey()

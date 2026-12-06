@@ -3352,7 +3352,7 @@ public final class Transport: @unchecked Sendable {
     let key = ObjectIdentifier(interface)
     lock.lock()
     // Raw-bytes handler used by real interfaces—verifies IFAC, parses packet.
-    interface.rawInboundHandler = { [weak self] rawBytes, sourceInterface in
+    interface.rawInboundHandler = { @Sendable [weak self] rawBytes, sourceInterface in
       guard let self else { return }
       self.accountInbound(
         rawBytes.count, on: sourceInterface,
