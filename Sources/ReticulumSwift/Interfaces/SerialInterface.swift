@@ -58,7 +58,7 @@ public final class SerialInterface: Interface {
   /// Interface name as it appears in configuration and status output.
   public let name: String
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int
+  @Locked public var bitrate: Int
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -84,16 +84,16 @@ public final class SerialInterface: Interface {
   public var hwMtu: Int? { SerialInterface.hwMtuConstant }
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
 
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity? = nil
+  @Locked public var ifacIdentity: Identity? = nil
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data? = nil
+  @Locked public var ifacKey: Data? = nil
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = SerialInterface.defaultIfacSize
+  @Locked public var ifacSize: Int = SerialInterface.defaultIfacSize
 
   /// Whether the interface asks Transport to establish a tunnel over it.
   public var wantsTunnel: Bool = false

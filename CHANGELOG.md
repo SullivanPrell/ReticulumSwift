@@ -26,6 +26,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ### Fixed
 
+- **An interface's handlers and settings are locked.** `inboundHandler`, `rawInboundHandler`,
+  `ifacIdentity`, `ifacKey`, `ifacSize`, `bitrate` and `hwMtu` were unlocked stored properties
+  on every interface, 132 declarations in 17 files. `Transport` and applications set them
+  while the interface's own threads read them for every frame (ThreadSanitizer,
+  `TCPServerInterface.swift:249`). They're now `@Locked`, and their names and types don't
+  change.
 - **`PacketReceipt` state is read and set under its lock.** `setTimeout(_:)` and the `timeout`
   and `peerIdentity` setters wrote without `stateLock`, and the `status`, `proved`,
   `concludedAt`, `proofPacket` and `rtt` getters read without it, while the `Transport` jobs

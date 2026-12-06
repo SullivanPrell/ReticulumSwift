@@ -35,7 +35,7 @@ public final class UDPInterface: Interface {
   /// UDP port outbound packets are sent to, or `nil` when the interface only listens.
   public let forwardPort: UInt16?
   /// Nominal interface bitrate in bits per second.
-  public var bitrate: Int = 10_000_000
+  @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(false)
   /// Whether the interface is up and able to carry traffic.
   public private(set) var isOnline: Bool {
@@ -48,15 +48,15 @@ public final class UDPInterface: Interface {
   public let hwMtu: Int? = 1_064
 
   /// Called with each packet decoded from an inbound frame.
-  public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
-  public var ifacIdentity: Identity?
+  @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
-  public var ifacKey: Data?
+  @Locked public var ifacKey: Data?
   /// IFAC authentication field size in bytes.
-  public var ifacSize: Int = Constants.defaultIfacSize
+  @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.
