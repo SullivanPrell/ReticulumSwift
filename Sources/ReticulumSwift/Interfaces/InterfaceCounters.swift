@@ -9,6 +9,7 @@
 //===----------------------------------------------------------------------===//
 
 import Foundation
+import Synchronization
 
 /// Thread-safe cumulative traffic counters for an `Interface`.
 ///
@@ -37,11 +38,8 @@ import Foundation
 ///
 /// ## Cost
 ///
-/// One uncontended `NSLock` acquisition per packet—tens of nanoseconds
-/// against packet handling measured in microseconds, and far below the cost of
-/// the framing and crypto already on the same path. `NSLock` is the same
-/// primitive the interfaces already use for their peer tables, so this
-/// introduces no new synchronization mechanism.
+/// One uncontended `Mutex` acquisition per packet, far below the cost of the framing and
+/// crypto already on the same path.
 /// A `Bool` that's safe to read and write from different threads.
 ///
 /// Exists for `Interface.isOnline`, which every interface flips from its own
@@ -53,25 +51,16 @@ import Foundation
 /// Interfaces keep `isOnline` as a computed property over one of these, which
 /// means every existing `isOnline = ...` assignment keeps working unchanged—the
 /// setter is simply guarded now.
-public final class LockedFlag: @unchecked Sendable {
-  private let lock = NSLock()
-  private var unsafeValue: Bool
+public final class LockedFlag: Sendable {
+  private let storage: Atomic<Bool>
 
   /// Creates a flag holding `value`.
-  public init(_ value: Bool) { unsafeValue = value }
+  public init(_ value: Bool) { storage = Atomic(value) }
 
   /// Current value of the flag.
   public var value: Bool {
-    get {
-      lock.lock()
-      defer { lock.unlock() }
-      return unsafeValue
-    }
-    set {
-      lock.lock()
-      unsafeValue = newValue
-      lock.unlock()
-    }
+    get { storage.load(ordering: .acquiring) }
+    set { storage.store(newValue, ordering: .releasing) }
   }
 }
 
@@ -83,21 +72,20 @@ public final class LockedFlag: @unchecked Sendable {
 /// snapshot.
 @propertyWrapper
 public final class Locked<Value>: @unchecked Sendable {
-  private let lock = NSLock()
-  private var unsafeValue: Value
+  @usableFromInline let storage: Mutex<Value>
 
   /// Creates storage holding `wrappedValue`.
-  public init(wrappedValue: Value) { unsafeValue = wrappedValue }
+  public init(wrappedValue: Value) { storage = Mutex(wrappedValue) }
 
   /// Current value.
-  public var wrappedValue: Value {
-    get { lock.withLock { unsafeValue } }
-    set { lock.withLock { unsafeValue = newValue } }
+  @inlinable public var wrappedValue: Value {
+    get { storage.withLock { $0 } }
+    set { storage.withLock { $0 = newValue } }
   }
 }
 
 /// Thread-safe traffic counters for one interface.
-public final class InterfaceCounters: @unchecked Sendable {
+public final class InterfaceCounters: Sendable {
 
   /// A consistent view of all four counters, taken under a single lock
   /// acquisition.
@@ -107,20 +95,16 @@ public final class InterfaceCounters: @unchecked Sendable {
   /// always describe the same set of packets.
   public struct Snapshot: Sendable, Equatable {
     /// Bytes received at the time of the snapshot.
-    public let rxBytes: Int
+    public internal(set) var rxBytes: Int
     /// Bytes transmitted at the time of the snapshot.
-    public let txBytes: Int
+    public internal(set) var txBytes: Int
     /// Packets received at the time of the snapshot.
-    public let rxPackets: Int
+    public internal(set) var rxPackets: Int
     /// Packets transmitted at the time of the snapshot.
-    public let txPackets: Int
+    public internal(set) var txPackets: Int
   }
 
-  private let lock = NSLock()
-  private var unsafeRxBytes = 0
-  private var unsafeTxBytes = 0
-  private var unsafeRxPackets = 0
-  private var unsafeTxPackets = 0
+  private let totals = Mutex(Snapshot(rxBytes: 0, txBytes: 0, rxPackets: 0, txPackets: 0))
 
   /// Creates counters starting at zero.
   public init() {}
@@ -128,41 +112,19 @@ public final class InterfaceCounters: @unchecked Sendable {
   // MARK: - Reading
 
   /// Total bytes received.
-  public var rxBytes: Int {
-    lock.lock()
-    defer { lock.unlock() }
-    return unsafeRxBytes
-  }
+  public var rxBytes: Int { totals.withLock { $0.rxBytes } }
 
   /// Total bytes transmitted.
-  public var txBytes: Int {
-    lock.lock()
-    defer { lock.unlock() }
-    return unsafeTxBytes
-  }
+  public var txBytes: Int { totals.withLock { $0.txBytes } }
 
   /// Total packets received.
-  public var rxPackets: Int {
-    lock.lock()
-    defer { lock.unlock() }
-    return unsafeRxPackets
-  }
+  public var rxPackets: Int { totals.withLock { $0.rxPackets } }
 
   /// Total packets transmitted.
-  public var txPackets: Int {
-    lock.lock()
-    defer { lock.unlock() }
-    return unsafeTxPackets
-  }
+  public var txPackets: Int { totals.withLock { $0.txPackets } }
 
   /// Returns all four counters read together.
-  public func snapshot() -> Snapshot {
-    lock.lock()
-    defer { lock.unlock() }
-    return Snapshot(
-      rxBytes: unsafeRxBytes, txBytes: unsafeTxBytes,
-      rxPackets: unsafeRxPackets, txPackets: unsafeTxPackets)
-  }
+  public func snapshot() -> Snapshot { totals.withLock { $0 } }
 
   // MARK: - Writing
 
@@ -170,29 +132,24 @@ public final class InterfaceCounters: @unchecked Sendable {
   /// bytes that don't correspond to a whole packet (for example, counting raw
   /// stream bytes on an interface that tallies packets elsewhere).
   public func addRx(bytes: Int, packets: Int = 1) {
-    lock.lock()
-    unsafeRxBytes += bytes
-    unsafeRxPackets += packets
-    lock.unlock()
+    totals.withLock {
+      $0.rxBytes += bytes
+      $0.rxPackets += packets
+    }
   }
 
   /// Records outbound traffic.
   ///
   /// See `addRx(bytes:packets:)`.
   public func addTx(bytes: Int, packets: Int = 1) {
-    lock.lock()
-    unsafeTxBytes += bytes
-    unsafeTxPackets += packets
-    lock.unlock()
+    totals.withLock {
+      $0.txBytes += bytes
+      $0.txPackets += packets
+    }
   }
 
   /// Resets every counter to zero.
   public func reset() {
-    lock.lock()
-    unsafeRxBytes = 0
-    unsafeTxBytes = 0
-    unsafeRxPackets = 0
-    unsafeTxPackets = 0
-    lock.unlock()
+    totals.withLock { $0 = Snapshot(rxBytes: 0, txBytes: 0, rxPackets: 0, txPackets: 0) }
   }
 }

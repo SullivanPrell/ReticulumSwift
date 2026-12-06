@@ -10,9 +10,25 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - `Benchmarks/`, a separate package-benchmark package that times packet pack and unpack,
   token encryption, HDLC framing, MsgPack, `Transport` inbound delivery and the log-level gate.
   `make bench` runs it. The library gains no dependency.
+- Benchmarks for `Locked`, `LockedFlag` and `InterfaceCounters.addRx`.
 
 ### Changed
 
+- **Behavior change: the platform floor is iOS 18, macOS 15, tvOS 18 and watchOS 11**, up from
+  iOS 16, macOS 13, tvOS 16 and watchOS 9, and the package needs Swift 6.0 tools (Xcode 16).
+  Every target still builds in the Swift 5 language mode.
+- `Locked` uses `Mutex`, `LockedFlag` uses `Atomic<Bool>`, and `InterfaceCounters` keeps its
+  four totals in one `Mutex`, so `snapshot()` still reads them together. `Locked`'s accessors
+  are `@inlinable`. Median times per 1000 operations:
+
+  | Operation | Before | After |
+  | --- | --- | --- |
+  | `LockedFlag` read | 9.3 µs | 1.6 µs |
+  | `InterfaceCounters.addRx` | 9.3 µs | 8.3 µs |
+  | `Locked<Int>` read and write, from another module | 39 µs | 16 µs |
+
+  Part of the `Locked` gain comes from callers specializing the newly inlinable accessors.
+  `InterfaceCounters.Snapshot`'s fields are `public internal(set) var`.
 - Global mutable state is thread-safe. The 52 public and internal `static var`s that nothing
   guarded (the `Reticulum.stored*` configuration values, `Reticulum.shared`, `allowProbes`,
   `rpcKey`, `compactLogFmt`, `useImplicitProof`, `linkMtuDiscoveryEnabled`,

@@ -1,13 +1,13 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 import PackageDescription
 
 let package = Package(
     name: "ReticulumSwift",
     platforms: [
-        .iOS(.v16),
-        .macOS(.v13),
-        .tvOS(.v16),
-        .watchOS(.v9)
+        .iOS(.v18),
+        .macOS(.v15),
+        .tvOS(.v18),
+        .watchOS(.v11)
     ],
     products: [
         .library(name: "ReticulumSwift", targets: ["ReticulumSwift"]),
@@ -217,5 +217,7 @@ let package = Package(
             dependencies: ["ReticulumSwift"],
             path: "Tests/ReticulumSwiftTests"
         )
-    ]
+    ],
+    // Swift 6 mode waits for OPS-12 step 1.5.
+    swiftLanguageModes: [.v5]
 )

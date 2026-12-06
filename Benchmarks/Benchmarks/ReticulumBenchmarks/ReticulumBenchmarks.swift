@@ -118,6 +118,35 @@ let benchmarks: @Sendable () -> Void = {
     precondition(delivered == packets.count, "delivered \(delivered) of \(packets.count)")
   }
 
+  // The lock benchmarks run 1000 operations per iteration: one is too short to time alone.
+  Benchmark("Locked get+set (1000)") { benchmark in
+    let box = Locked(wrappedValue: 0)
+    benchmark.startMeasurement()
+    for _ in benchmark.scaledIterations {
+      for _ in 0..<1000 { box.wrappedValue = box.wrappedValue &+ 1 }
+    }
+    benchmark.stopMeasurement()
+    blackHole(box.wrappedValue)
+  }
+
+  Benchmark("LockedFlag get (1000)") { benchmark in
+    let flag = LockedFlag(true)
+    benchmark.startMeasurement()
+    for _ in benchmark.scaledIterations {
+      for _ in 0..<1000 { blackHole(flag.value) }
+    }
+  }
+
+  Benchmark("InterfaceCounters.addRx (1000)") { benchmark in
+    let counters = InterfaceCounters()
+    benchmark.startMeasurement()
+    for _ in benchmark.scaledIterations {
+      for _ in 0..<1000 { counters.addRx(bytes: 400) }
+    }
+    benchmark.stopMeasurement()
+    blackHole(counters.snapshot())
+  }
+
   Benchmark("Reticulum.log below level") { benchmark in
     Reticulum.globalLogLevel = .notice
     benchmark.startMeasurement()
