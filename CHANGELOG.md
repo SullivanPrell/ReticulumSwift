@@ -5,6 +5,15 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.34.1]—Builds with Swift 6.0
+
+### Fixed
+
+- 1.34.0 didn't compile with Swift 6.0 (Xcode 16.0), the oldest toolchain its tools version
+  accepts. `Stamps.generateStampedKey` captured a `SHA256` and kept a key in a `Mutex`, types the
+  macOS 15.0 SDK doesn't mark `Sendable`, and Swift 6.0 didn't infer `@Sendable` for `Transport`'s raw inbound
+  handler. CI now builds the library with the oldest Xcode on the runner image.
+
 ## [1.34.0]—Swift 6 language mode, Sendable callbacks and an iOS 18 floor
 
 ### Added
