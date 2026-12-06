@@ -26,7 +26,10 @@ import Darwin
 /// Default ports: discovery=29716, data=42671.
 /// Default multicast address: ff12:0:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx
 ///   where the x-groups are derived from sha256("reticulum").
-public final class AutoInterface: Interface {
+///
+/// `@unchecked Sendable`: `peersLock` guards the peer and address tables and the timers, and
+/// `@Locked` the sockets and settings.
+public final class AutoInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -107,11 +110,11 @@ public final class AutoInterface: Interface {
 
   /// IPv6 link-local address per interface name.
   ///
-  /// Guarded by `peersLock` once started; internal for tests.
+  /// Guarded by `peersLock`; internal for tests.
   var adoptedInterfaces: [String: String] = [:]
   /// All of this host's link-local addresses, to ignore its own beacons.
   ///
-  /// Guarded by `peersLock` once started; internal for tests.
+  /// Guarded by `peersLock`; internal for tests.
   var ownLinkLocalAddresses: Set<String> = []
   /// Peer table: link-local addr → (ifname, lastHeard, lastOutbound).
   private var peers: [String: (ifname: String, lastHeard: Date, lastOutbound: Date)] = [:]
@@ -132,6 +135,7 @@ public final class AutoInterface: Interface {
   @Locked private var discoverySocket: Int32 = -1
   @Locked private var dataSocket: Int32 = -1
   private let queue = DispatchQueue(label: "AutoInterface", attributes: .concurrent)
+  /// Guarded by `peersLock`.
   private var announceTimers: [DispatchSourceTimer] = []
   private var peerJobTimer: DispatchSourceTimer?
 
@@ -176,16 +180,20 @@ public final class AutoInterface: Interface {
 
   /// Brings the interface online.
   public func start() throws {
-    for (ifname, addr) in scanLinkLocalAddresses() {
+    let scanned = scanLinkLocalAddresses()
+    peersLock.lock()
+    for (ifname, addr) in scanned {
       adoptedInterfaces[ifname] = addr
       ownLinkLocalAddresses.insert(addr)
     }
-    guard !adoptedInterfaces.isEmpty else {
+    let ifnames = Array(adoptedInterfaces.keys)
+    peersLock.unlock()
+    guard !ifnames.isEmpty else {
       return  // No suitable IPv6 interfaces—stay offline but don't throw
     }
     try setupDataSocket()
-    try setupDiscoverySocket()
-    startBeaconLoops()
+    try setupDiscoverySocket(joining: ifnames)
+    startBeaconLoops(for: ifnames)
     startPeerJobLoop()
     startReceiveLoops()
     isOnline = true
@@ -194,10 +202,12 @@ public final class AutoInterface: Interface {
   /// Takes the interface offline and releases its resources.
   public func stop() {
     isOnline = false
-    for timer in announceTimers { timer.cancel() }
+    peersLock.lock()
+    let timers = announceTimers + [peerJobTimer].compactMap { $0 }
     announceTimers.removeAll()
-    peerJobTimer?.cancel()
     peerJobTimer = nil
+    peersLock.unlock()
+    for timer in timers { timer.cancel() }
     if discoverySocket >= 0 {
       Darwin.close(discoverySocket)
       discoverySocket = -1
@@ -315,7 +325,7 @@ public final class AutoInterface: Interface {
     dataSocket = s
   }
 
-  private func setupDiscoverySocket() throws {
+  private func setupDiscoverySocket(joining ifnames: [String]) throws {
     let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
     guard s >= 0 else { throw AutoInterfaceError.socketError("discovery socket") }
     var reuseVal: Int32 = 1
@@ -339,7 +349,7 @@ public final class AutoInterface: Interface {
     }
 
     // Join multicast group on each adopted interface.
-    for (ifname, _) in adoptedInterfaces {
+    for ifname in ifnames {
       joinMulticast(socket: s, mcastAddr: mcastAddress, ifname: ifname)
     }
     discoverySocket = s
@@ -354,15 +364,17 @@ public final class AutoInterface: Interface {
 
   // MARK: - Beacon sending
 
-  private func startBeaconLoops() {
-    for ifname in adoptedInterfaces.keys {
+  private func startBeaconLoops(for ifnames: [String]) {
+    for ifname in ifnames {
       let timer = DispatchSource.makeTimerSource(queue: queue)
       timer.schedule(deadline: .now(), repeating: AutoInterface.announceInterval)
       timer.setEventHandler { [weak self] in
         self?.sendBeacon(ifname: ifname)
       }
       timer.resume()
+      peersLock.lock()
       announceTimers.append(timer)
+      peersLock.unlock()
     }
   }
 
@@ -495,7 +507,9 @@ public final class AutoInterface: Interface {
       self?.peerJob()
     }
     timer.resume()
+    peersLock.lock()
     peerJobTimer = timer
+    peersLock.unlock()
   }
 
   private func peerJob() {

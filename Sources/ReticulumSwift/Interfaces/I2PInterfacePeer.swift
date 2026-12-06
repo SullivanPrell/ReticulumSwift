@@ -30,7 +30,9 @@ import Foundation
 /// Failures at any step retry after `retryInterval` (Python: RECONNECT_WAIT),
 /// and a watchdog sends idle keepalives / kills unresponsive tunnels exactly
 /// like Python's `read_watchdog`.
-public final class I2PInterfacePeer: Interface, SpawnedInterface {
+///
+/// `@unchecked Sendable`: `lock` guards the connection state and `@Locked` the settings.
+public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -115,9 +117,9 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
 
   /// Python wait_job: `self.wants_tunnel = True` before connecting, so
   /// Transport synthesizes a tunnel when the peer is registered.
-  public var wantsTunnel: Bool = false
+  @Locked public var wantsTunnel: Bool = false
   /// Identifier of the transport tunnel established over this interface.
-  public var tunnelID: Data?
+  @Locked public var tunnelID: Data?
 
   /// Lock-guarded—the existing `lock` serialized writers only, leaving a
   /// reader on another thread racing every increment.
@@ -145,11 +147,11 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
   /// Whether this side opened the connection.
   public let initiator: Bool
   /// Whether frames are delimited with KISS framing rather than HDLC.
-  public var kissFraming: Bool = false
+  @Locked public var kissFraming: Bool = false
   /// Whether traffic is carried inside an I2P tunnel.
-  public var i2pTunneled: Bool = true
+  @Locked public var i2pTunneled: Bool = true
   /// Current state of the I2P tunnel.
-  public private(set) var tunnelState: TunnelState = .initializing
+  @Locked public private(set) var tunnelState: TunnelState = .initializing
 
   /// Optional back-reference to parent interface.
   ///
@@ -162,39 +164,40 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
   // MARK: - Dial configuration (overridable; defaults mirror Python)
 
   /// SAM bridge TCP port of the local i2pd daemon.
-  public var samPort: Int = 7656
+  @Locked public var samPort: Int = 7656
   /// Creates one SAM connection.
   ///
   /// Defaults to `NWSAMSocket` on `samPort`;
   /// tests inject scripted sockets (RNodeTransport pattern).
-  public var socketFactory: (() -> SAMSocket)?
+  @Locked public var socketFactory: (() -> SAMSocket)?
   /// Seconds between dial attempts.
   ///
   /// Python: `RECONNECT_WAIT`.
-  public var retryInterval: TimeInterval = TimeInterval(I2PInterfacePeer.reconnectWait)
+  @Locked public var retryInterval: TimeInterval = TimeInterval(I2PInterfacePeer.reconnectWait)
   /// Max seconds to wait for one SAM reply line.
   ///
   /// SESSION CREATE on a cold
   /// i2pd only answers once the local destination's tunnels are built,
   /// which can take minutes—be generous.
-  public var handshakeTimeout: TimeInterval = 180
+  @Locked public var handshakeTimeout: TimeInterval = 180
   /// Idle seconds before keepalives flow.
   ///
   /// Python: `I2P_PROBE_AFTER`.
-  public var probeAfterInterval: TimeInterval = TimeInterval(I2PInterfacePeer.i2pProbeAfter)
+  @Locked public var probeAfterInterval: TimeInterval = TimeInterval(I2PInterfacePeer.i2pProbeAfter)
   /// Seconds without any inbound bytes before the tunnel is declared dead.
   ///
   /// Python: `I2P_READ_TIMEOUT`.
-  public var readTimeoutInterval: TimeInterval = TimeInterval(I2PInterfacePeer.i2pReadTimeout)
+  @Locked public var readTimeoutInterval: TimeInterval = TimeInterval(
+    I2PInterfacePeer.i2pReadTimeout)
   /// Watchdog cadence.
   ///
   /// Python's read_watchdog ticks every 1 s.
-  public var watchdogTick: TimeInterval = 1
+  @Locked public var watchdogTick: TimeInterval = 1
 
   /// Fired when the peer comes online (tunnel + stream established).
-  public var onConnected: ((I2PInterfacePeer) -> Void)?
+  @Locked public var onConnected: ((I2PInterfacePeer) -> Void)?
   /// Fired when an online peer loses its tunnel, and when `stop()` detaches the peer.
-  public var onDisconnected: ((I2PInterfacePeer) -> Void)?
+  @Locked public var onDisconnected: ((I2PInterfacePeer) -> Void)?
 
   /// Whether `stop()` has run, which ends redialing.
   ///
@@ -221,6 +224,10 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface {
   private let targetDestination: String
 
   // MARK: - HDLC decoder state (private)
+
+  // shortcut: unlocked, fed by the current stream's handler and reset by a dial after the
+  // previous stream is detached; a handler still running past `retryInterval` would race the
+  // reset. Give each stream its own decoder, as `TCPClientInterface` does, if that ever shows.
 
   private var inFrame = false
   private var escape = false

@@ -71,6 +71,21 @@ All notable changes to ReticulumSwift are documented here. This project follows
   `@Locked`.
 - **`AutoInterface.stop()` no longer races its receive loops.** The loops read `discoverySocket`
   and `dataSocket` on their own threads while `stop()` closed them. Both are now `@Locked`.
+- **`AutoInterface.start()` adopts addresses under `peersLock`.** It wrote the address table
+  and the timers without the lock while a peer-job tick from before a restart rewrote the
+  table under it (ThreadSanitizer, `AutoInterface.swift:180`).
+- **`NWSAMSocket` reads and clears its connection under its lock.** `write(_:)` read the
+  connection while `close()` cleared it on another thread (ThreadSanitizer,
+  `SAMSocket.swift:158`).
+- **`LocalInterface` and `I2PInterfacePeer` lock their remaining settings.** `LocalInterface`'s
+  `reconnectWait`, `maxReconnectTries` and `connectTimeout`, and `I2PInterfacePeer`'s dial
+  settings, `wantsTunnel`, `tunnelID`, `kissFraming`, `i2pTunneled`, `tunnelState`,
+  `socketFactory`, `onConnected` and `onDisconnected`, are `@Locked`. Their names and types
+  don't change.
+- `AutoInterface`, `BackboneInterface`, `LocalInterface`, `I2PInterfacePeer` and `NWSAMSocket`
+  are `Sendable`. `Locked` holds its value in an `@unchecked Sendable` box, so complete
+  concurrency checking no longer reports the accessors it flagged once `Locked` moved to
+  `Mutex`.
 
 ## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
 

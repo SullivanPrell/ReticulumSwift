@@ -734,4 +734,20 @@ final class NWSAMSocketConnectTests: XCTestCase {
     XCTAssertThrowsError(try socket.connect(timeout: 5))
     XCTAssertLessThan(Date().timeIntervalSince(began), 1, "a refused dial waited for the timeout")
   }
+
+  /// `write` and `close` run on different threads without a race.
+  ///
+  /// Run under `--sanitize=thread`: the peer's send path writes while its teardown closes.
+  func testWriteWhileClosing() throws {
+    let (listener, port) = try readyLoopbackListener { $0.start(queue: .global()) }
+    defer { listener.cancel() }
+    for _ in 0..<5 {
+      let socket = NWSAMSocket(port: port)
+      try socket.connect(timeout: 2)
+      let writer = Thread { for _ in 0..<200 { socket.write(Data("x".utf8)) } }
+      writer.start()
+      socket.close()
+      while !writer.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+    }
+  }
 }
