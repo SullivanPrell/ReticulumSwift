@@ -71,7 +71,7 @@ public final class DestinationAnnouncer {
 ///
 /// Mirrors Python `RNS.Discovery.BlackholeUpdater`. Requires a live Transport
 /// to perform network fetches; the `tick()` method is exported for unit tests.
-public final class BlackholeUpdater {
+public final class BlackholeUpdater: @unchecked Sendable {
 
   // MARK: - Constants (mirror Python)
   /// Seconds to wait before the first update.

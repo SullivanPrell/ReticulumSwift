@@ -105,7 +105,7 @@ extension Transport {
         // Python runs the handler on a thread of its own (`Transport.py:2508-2512`). This one
         // runs on the inbound path, and the dial can wait `initialConnectTimeout` for a peer
         // that never answers.
-        DispatchQueue.global(qos: .utility).async {
+        DispatchQueue.global(qos: .utility).async { [discovery] in
           discovery?.autoconnect(info)
           callback?(info)
         }

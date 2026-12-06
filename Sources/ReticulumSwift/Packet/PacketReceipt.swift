@@ -16,7 +16,7 @@ import Foundation
 /// Created automatically by `Transport.send(_:generateReceipt:)` for
 /// DATA packets addressed to SINGLE destinations. Matches Python's
 /// `RNS.PacketReceipt`.
-public final class PacketReceipt {
+public final class PacketReceipt: @unchecked Sendable {
 
   /// Delivery state of a sent packet.
   public enum Status: Sendable { case sent, delivered, failed, culled }

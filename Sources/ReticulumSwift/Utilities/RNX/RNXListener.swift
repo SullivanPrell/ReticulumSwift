@@ -31,7 +31,7 @@ import Foundation
 ///    hash, and an `Identity` can't be reconstructed from one. Registering with `.all`
 ///    and checking `link.remoteIdentity?.hash` here reproduces `ALLOW_LIST` exactly,
 ///    including the silent drop (no response at all) for an unidentified peer.
-public final class RNXListener {
+public final class RNXListener: @unchecked Sendable {
 
   /// A failure raised while starting the listener.
   public enum ListenerError: Error, Equatable {
@@ -54,27 +54,27 @@ public final class RNXListener {
 
   /// Python: `allowed_identity_hashes`—16-byte **identity** hashes, despite the
   /// "destination" wording in the error messages.
-  public private(set) var allowedIdentityHashes: Set<Data>
+  public let allowedIdentityHashes: Set<Data>
 
   /// Python: `allow_all`, set by `-n/--noauth`.
-  public private(set) var allowAll: Bool
+  public let allowAll: Bool
 
   /// Log sink.
   ///
   /// Defaults to `Reticulum.log`, which is what `RNS.log` maps to.
-  public var onLog: ((String, Reticulum.LogLevel) -> Void)?
+  @Locked public var onLog: ((String, Reticulum.LogLevel) -> Void)?
 
   /// Queue the (blocking) executor runs on.
   ///
   /// Mirrors Python's per-request daemon thread
   /// (Link.py:985-987). Inject a serial/synchronous queue in tests.
-  public var executionQueue: DispatchQueue
+  @Locked public var executionQueue: DispatchQueue
 
   private let transport: Transport
   private let executor: any RNXCommandExecutor
 
   /// Injected clock, so result timestamps are assertable.
-  var now: () -> TimeInterval = { Date().timeIntervalSince1970 }
+  @Locked var now: () -> TimeInterval = { Date().timeIntervalSince1970 }
 
   /// Creates a listener serving commands over `transport`.
   public init(

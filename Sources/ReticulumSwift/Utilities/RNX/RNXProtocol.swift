@@ -21,7 +21,7 @@ import Foundation
 
 /// Encodes a remote execution request.
 /// Python: request_data = [command, timeout, stdoutl, stderrl, stdin]
-public struct RNXRequest {
+public struct RNXRequest: Sendable {
 
   /// Shell command string to run on the remote host.
   public var command: String

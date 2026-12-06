@@ -10,12 +10,13 @@
 
 import CryptoKit
 import Foundation
+import Synchronization
 
 /// The stamping switches and costs Python keeps as `Transport` class attributes
 /// (`Transport.py:191-206`), set from the `[stamps]` config section.
 ///
 /// Every value defaults to RNS 1.6.2's.
-public struct StampSettings: Equatable {
+public struct StampSettings: Equatable, Sendable {
   /// Python: `STAMPS_ENABLED`, whether announces and path requests are checked for stamps.
   public var enabled = true
   /// Python: `STAMPS_ENFORCED`, whether an announce or path request without a sufficient stamp
@@ -255,34 +256,28 @@ public enum Stamps {
   ///
   /// - Returns: `nil` for a cost outside `0...stampCostCap`, or when `isCancelled` turns true.
   public static func generateStampedKey(
-    material: Data, stampCost: Double, isCancelled: () -> Bool = { false }
+    material: Data, stampCost: Double, isCancelled: @Sendable () -> Bool = { false }
   ) -> (privateKey: Data, publicKey: Data, value: Double)? {
     guard stampCost >= 0, stampCost <= Double(Transport.stampCostCap) else { return nil }
     let target = targetFromFP(costToFP(stampCost))
     var seed = SHA256()
     seed.update(data: material)
     let base = seed
-    let lock = NSLock()
-    var found: Curve25519.KeyAgreement.PrivateKey?
+    let found = Mutex<Curve25519.KeyAgreement.PrivateKey?>(nil)
     // Every core, as Python grinds on Linux and Android (`Stamps.py:410-414`).
     DispatchQueue.concurrentPerform(iterations: ProcessInfo.processInfo.activeProcessorCount) { _ in
       while true {
-        lock.lock()
-        let done = found != nil
-        lock.unlock()
-        if done || isCancelled() { return }
+        if found.withLock({ $0 != nil }) || isCancelled() { return }
         let key = Curve25519.KeyAgreement.PrivateKey()
         var hasher = base
         hasher.update(data: key.publicKey.rawRepresentation)
         if meets(hasher.finalize(), target) {
-          lock.lock()
-          if found == nil { found = key }
-          lock.unlock()
+          found.withLock { if $0 == nil { $0 = key } }
           return
         }
       }
     }
-    guard let key = found else { return nil }
+    guard let key = found.withLock({ $0 }) else { return nil }
     let publicKey = key.publicKey.rawRepresentation
     return (key.rawRepresentation, publicKey, stampValue(workblock: material, stamp: publicKey))
   }

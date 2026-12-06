@@ -201,7 +201,7 @@ public struct DiscoveryStamper: DiscoveryStampValidator, DiscoveryStampGenerator
 /// Decoded information about a remotely discovered interface.
 ///
 /// Mirrors the `info` dict Python's `InterfaceAnnounceHandler.received_announce` builds.
-public struct DiscoveredInterfaceInfo {
+public struct DiscoveredInterfaceInfo: Sendable {
   /// Interface type the announcing node published.
   public var type: String
   /// Whether the announcing node runs as a transport node.
@@ -834,7 +834,7 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
 /// Stores each discovered interface as a msgpack file (keyed by discovery_hash)
 /// in `storagePath/discovery/interfaces/`.
 /// Mirrors Python `RNS.Discovery.InterfaceDiscovery`.
-public final class InterfaceDiscovery {
+public final class InterfaceDiscovery: @unchecked Sendable {
 
   // MARK: - Constants
 
@@ -930,7 +930,7 @@ public final class InterfaceDiscovery {
   /// Injected because it needs the parsed config, which lives on `Reticulum` rather than on
   /// `Transport`. Left nil the re-enable clause is skipped—a node that never configured a
   /// bootstrap interface has nothing to bring back.
-  public var reenableBootstrapInterfaces: (() -> Void)?
+  @Locked public var reenableBootstrapInterfaces: (() -> Void)?
 
   /// Interfaces this object dialled and is watching.
   ///
@@ -949,7 +949,7 @@ public final class InterfaceDiscovery {
   /// The opportunistic top-up in the monitor job
   /// waits for it, so a node doesn't dial a random discovered peer before it has tried the
   /// ones it already knew about (`Discovery.py:655`).
-  public private(set) var initialAutoconnectRan = false
+  @Locked public private(set) var initialAutoconnectRan = false
 
   // MARK: - Init
 

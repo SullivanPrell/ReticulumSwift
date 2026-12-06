@@ -75,6 +75,6 @@ public struct RNXExecution: Equatable, Sendable {
 ///   (`Link.receive` → `Link.dispatchRequest`), where Python spawns a daemon thread per
 ///   REQUEST packet (Link.py:985-987). Never call this from a handler; ``RNXListener``
 ///   hands it to a background queue and delivers the response itself.
-public protocol RNXCommandExecutor: AnyObject {
+public protocol RNXCommandExecutor: AnyObject, Sendable {
   func execute(command: String, stdin: Data?, timeout: TimeInterval?) -> RNXExecution
 }

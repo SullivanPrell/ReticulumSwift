@@ -46,6 +46,7 @@ final class LinkConcurrencyStressTests: XCTestCase {
 
   private var aT: Transport!
   private var bT: Transport!
+  private var bDest: Destination!
 
   private func establishLink() throws -> (Link, Link) {
     aT = Transport.unenforced()
@@ -60,6 +61,7 @@ final class LinkConcurrencyStressTests: XCTestCase {
     }
     bT.ownerIdentity = bId
     bT.register(destination: bDest)
+    self.bDest = bDest
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")
     aI.paired = bI
@@ -171,5 +173,60 @@ final class LinkConcurrencyStressTests: XCTestCase {
     XCTAssertTrue(
       aLink.status == .closed || aLink.status == .failed || aLink.status == .stale,
       "link should be terminal after concurrent teardown/close")
+  }
+
+  /// An app replaces a link's and its destination's callbacks and settings while packets arrive.
+  ///
+  /// Run under `--sanitize=thread`: an unguarded property reports a data race.
+  func testCallbacksReplacedWhileTrafficArrives() throws {
+    let (aLink, bLink) = try establishLink()
+    let destination = try XCTUnwrap(bDest)
+    let until = Date().addingTimeInterval(0.5)
+    DispatchQueue.concurrentPerform(iterations: 2) { worker in
+      while Date() < until {
+        if worker == 0 {
+          try? aLink.send(Data(repeating: 0x42, count: 24))
+          usleep(200)
+        } else {
+          bLink.onDataReceived = { _, _ in }
+          bLink.onPacketReceived = { _, _, _, _ in }
+          bLink.trackPhyStats = true
+          bLink.resourceStrategy = .acceptNone
+          _ = (bLink.rssi, bLink.snr, bLink.quality)
+          destination.onPacketReceived = { _, _ in }
+          destination.proofStrategy = .proveNone
+        }
+      }
+    }
+    let delivered = expectation(description: "a packet reached the last handler")
+    delivered.assertForOverFulfill = false
+    bLink.onDataReceived = { _, _ in delivered.fulfill() }
+    try aLink.send(Data([0x01]))
+    wait(for: [delivered], timeout: 3)
+  }
+
+  /// An app replaces a transport's callbacks and settings while packets arrive.
+  ///
+  /// Kept apart from the link test, whose locked setters would order these writes before the
+  /// receive thread's reads.
+  func testTransportSettingsReplacedWhileTrafficArrives() throws {
+    _ = try establishLink()
+    let (sender, transport) = (try XCTUnwrap(aT), try XCTUnwrap(bT))
+    let packet = Packet(
+      destinationType: .single, packetType: .data,
+      destinationHash: try XCTUnwrap(bDest).hash, data: Data(repeating: 0x42, count: 24))
+    let until = Date().addingTimeInterval(0.5)
+    DispatchQueue.concurrentPerform(iterations: 2) { worker in
+      while Date() < until {
+        if worker == 0 {
+          _ = try? sender.send(packet, generateReceipt: false)
+          usleep(200)
+        } else {
+          transport.onPacketDelivered = { _, _, _ in }
+          transport.transportEnabled = true
+          transport.localHopsDelta = 0
+        }
+      }
+    }
   }
 }

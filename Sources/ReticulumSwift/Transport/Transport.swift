@@ -16,7 +16,7 @@ import Foundation
 /// path table populated from received announces. Announces are validated
 /// and forwarded; non-announce packets are delivered to any local
 /// destination matching the destination hash.
-public final class Transport {
+public final class Transport: @unchecked Sendable {
 
   // MARK: - Constants (mirrors Python Transport class attributes)
 
@@ -584,7 +584,7 @@ public final class Transport {
   ///
   /// Recorded unclamped; ``mediumPathTimeout()`` applies ``minimumBitrate`` at the point of
   /// use, as Python does.
-  public private(set) var lowestInterfaceBitrate: Int?
+  @Locked public private(set) var lowestInterfaceBitrate: Int?
   /// Destinations registered on this node, keyed by destination hash.
   public private(set) var registeredDestinations: [Data: Destination] = [:]
   /// Known routes, keyed by destination hash.
@@ -636,10 +636,10 @@ public final class Transport {
   ///
   /// Defaults to 30 days,
   /// matching `Identity.RATCHET_EXPIRY`.
-  public var ratchetExpiry: TimeInterval = 60 * 60 * 24 * 30
+  @Locked public var ratchetExpiry: TimeInterval = 60 * 60 * 24 * 30
 
   /// Stamping switches and costs, Python's `Transport` class attributes (RNS 1.6.0).
-  public var stamps = StampSettings()
+  @Locked public var stamps = StampSettings()
 
   /// Where this node's own destination stamps persist, Python's `<storagepath>/stamps`.
   ///
@@ -679,15 +679,15 @@ public final class Transport {
   /// `<storagepath>/ratchets/<hex>` layout.
   ///
   /// Set by `Reticulum.start`.
-  public var ratchetsDirectory: URL?
+  @Locked public var ratchetsDirectory: URL?
   /// RNS 1.6.0's known-destinations database, Python's `Identity.known_destinations_store`.
   ///
   /// `Reticulum.start` opens it for a shared or standalone instance. Nil keeps the legacy
   /// `known_destinations` file and per-destination ratchet files.
-  public var knownDestinationsStore: KnownDestinationsStore?
+  @Locked public var knownDestinationsStore: KnownDestinationsStore?
   /// The shared instance's database, where a local client looks up a ratchet it doesn't
   /// hold (`Identity.py:636-648`).
-  public var sharedKnownDestinationsDatabase: URL?
+  @Locked public var sharedKnownDestinationsDatabase: URL?
   /// Established links this node owns, keyed by link ID.
   public private(set) var links: [Data: Link] = [:]  // by link id
   /// Relayed link routes this node forwards, keyed by link ID.
@@ -697,7 +697,7 @@ public final class Transport {
   /// Mirrors Python's `Transport.tunnels` dict.
   public var tunnels: [Data: TunnelEntry] = [:]
   /// Whether `start()` has run and `stop()` has not.
-  public private(set) var isRunning: Bool = false
+  @Locked public private(set) var isRunning: Bool = false
 
   /// Unix timestamp of the `start()` call.
   ///
@@ -705,7 +705,7 @@ public final class Transport {
   /// Mirrors Python's `Transport.start_time`.
   /// `start()` is the only production writer; the setter is module-internal so the
   /// traffic sampler can be driven at fixed timestamps without running a jobs loop.
-  public internal(set) var startTime: TimeInterval = 0
+  @Locked public internal(set) var startTime: TimeInterval = 0
 
   /// An identity the host can attach to its transport.
   ///
@@ -717,7 +717,7 @@ public final class Transport {
   ///
   /// Once set, nothing can change it (mirrors Python's Transport.network_identity,
   /// which accepts a value only while still unset).
-  public private(set) var networkIdentity: Identity?
+  @Locked public private(set) var networkIdentity: Identity?
 
   /// Returns whether this node holds a network identity.
   ///
@@ -738,7 +738,7 @@ public final class Transport {
   ///
   /// When `false`, the node
   /// only originates and consumes announces (an edge node).
-  public var transportEnabled: Bool = true
+  @Locked public var transportEnabled: Bool = true
 
   /// When `true`, this node attaches as a *client* to an external shared
   /// instance (for example, an `rnsd` daemon over a `LocalInterface`), and that
@@ -752,7 +752,7 @@ public final class Transport {
   /// A local client also reads none of the transport tables and writes none of the state files
   /// in the shared storage directory, which belong to the shared instance. Set it before
   /// `Reticulum.start()`, which reads it.
-  public var isConnectedToSharedInstance: Bool = false
+  @Locked public var isConnectedToSharedInstance: Bool = false
 
   /// Whether start-up restores the path, tunnel and packet-hashlist tables.
   ///
@@ -760,7 +760,7 @@ public final class Transport {
   var restoresTransportTables: Bool { transportEnabled && !isConnectedToSharedInstance }
 
   /// Per-instance propagation limit; defaults to `pathfinderM`.
-  public var propagationLimit: UInt8 = UInt8(Transport.pathfinderM)
+  @Locked public var propagationLimit: UInt8 = UInt8(Transport.pathfinderM)
 
   /// Python's `HOP_LIMITER`: a packet arriving with this many hops or more is dropped before
   /// the packet filter (`Transport.py:207`, `2022`). `[filter] hop_limiter` sets it.
@@ -804,7 +804,7 @@ public final class Transport {
   /// here. `0` disables the feature (the default). Set to a random value in
   /// 2...7 at startup when the `local_hops_delta` config option is enabled.
   /// Mirrors Python's `Transport.local_hops_delta`.
-  public var localHopsDelta: UInt8 = 0
+  @Locked public var localHopsDelta: UInt8 = 0
 
   /// 16-byte random instance id.
   ///
@@ -1227,7 +1227,7 @@ public final class Transport {
   // `static_transport_identity` is set) this is a fresh ephemeral identity
   // generated at startup—see `internalIdentity` for the persistent one.
   /// Identity this transport signs and announces as.
-  public var transportIdentity: Identity?
+  @Locked public var transportIdentity: Identity?
 
   // The persistent on-disk transport identity. Equals `transportIdentity`
   // except when an ephemeral transport identity is in use, in which case this
@@ -1239,20 +1239,20 @@ public final class Transport {
 
   // MARK: - Management destinations
   /// Probe destination, present only while probes are enabled.
-  public private(set) var probeDestination: Destination?
+  @Locked public private(set) var probeDestination: Destination?
   /// Remote management destination, present only while remote management is enabled.
-  public private(set) var remoteManagementDestination: Destination?
+  @Locked public private(set) var remoteManagementDestination: Destination?
   /// Python's `Transport.blackhole_destination`, present only while `publish_blackhole` is on.
-  public private(set) var blackholeDestination: Destination?
+  @Locked public private(set) var blackholeDestination: Destination?
   /// Identities permitted to reach the remote management destination.
-  public var remoteManagementAllowed: [Identity] = []
+  @Locked public var remoteManagementAllowed: [Identity] = []
 
   /// Called for every valid announce this node receives.
-  public var onAnnounceReceived: ((Announce.Decoded, any Interface) -> Void)?
+  @Locked public var onAnnounceReceived: ((Announce.Decoded, any Interface) -> Void)?
   /// Called when a packet is delivered to a locally registered destination.
-  public var onPacketDelivered: ((Packet, Destination, any Interface) -> Void)?
+  @Locked public var onPacketDelivered: ((Packet, Destination, any Interface) -> Void)?
   /// Called when a link to a local destination reaches the established state.
-  public var onLinkEstablished: ((Link) -> Void)?
+  @Locked public var onLinkEstablished: ((Link) -> Void)?
 
   /// Fires when a path request lands on a locally registered
   /// destination.
@@ -1298,7 +1298,7 @@ public final class Transport {
   let lock = NSLock()
 
   // Background jobs timer—nil until `start()`.
-  private var jobsTimer: DispatchSourceTimer?
+  @Locked private var jobsTimer: DispatchSourceTimer?
   /// Last time the jobs loop invoked `cleanKnownDestinations`.
   ///
   /// Used to amortise the sweep at `knownDestinationsCleanInterval` cadence.
@@ -1306,9 +1306,9 @@ public final class Transport {
   /// Python's `kd_last_flush` (`Transport.py:356`).
   var lastKnownDestinationsFlush: Date = .distantPast
   /// Python's `last_mgmt_announce` (`Transport.py:265`).
-  var lastManagementAnnounce: TimeInterval = 0
+  @Locked var lastManagementAnnounce: TimeInterval = 0
   /// Python's `mgmt_destinations`, in its order (`Transport.py:371`, `:383-384`, `:515`).
-  private(set) var managementDestinations: [Destination] = []
+  @Locked private(set) var managementDestinations: [Destination] = []
   /// When the jobs loop last culled the packet cache.
   ///
   /// Python's `last_cache_clean` starts at 0.
@@ -1326,7 +1326,7 @@ public final class Transport {
   ///
   /// Read at `start()`. With no worker running, inbound runs to completion on the receiving
   /// thread, as it does in Python with `USE_INBOUND_QUEUE = False`.
-  public var usesInboundQueue = Transport.useInboundQueue
+  @Locked public var usesInboundQueue = Transport.useInboundQueue
 
   /// The queues the drain worker reads, or `nil` while no worker runs.
   private var inboundQueues: InboundQueues<InboundPacket>?

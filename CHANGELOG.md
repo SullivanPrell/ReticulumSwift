@@ -39,6 +39,13 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - `Destination.ProofStrategy`, `Destination.AllowPolicy`, `Packet.Context`,
   `StorageInventory.Entry`, `ArgparseHelp.Entry`, `ArgumentParser.OptionSpec` and
   `RNXExecution` conform to `Sendable`. `FileLogSink.defaultConsoleWriter` is `@Sendable`.
+- **`RNXCommandExecutor` requires `Sendable`.** `RNXListener` runs `execute` on its execution
+  queue, one call per request. `Stamps.generateStampedKey`'s `isCancelled` is `@Sendable`, because
+  every core calls it. In the Swift 5 language mode a conformer or closure that isn't `Sendable`
+  draws a warning.
+- `Link`, `Destination`, `PacketReceipt`, `Transport`, `KnownDestinationsStore`,
+  `InterfaceDiscovery`, `BlackholeUpdater`, `RPCServer` and `RNXListener` are `Sendable`, and
+  `StampSettings`, `DiscoveredInterfaceInfo` and `RNXRequest` too.
 
 ### Fixed
 
@@ -86,6 +93,18 @@ All notable changes to ReticulumSwift are documented here. This project follows
   are `Sendable`. `Locked` holds its value in an `@unchecked Sendable` box, so complete
   concurrency checking no longer reports the accessors it flagged once `Locked` moved to
   `Mutex`.
+- **`Link`, `Destination` and `Transport` lock what applications set while packets arrive.**
+  `Link`'s callbacks, `resourceStrategy`, `trackPhyStats` and PHY readings, and the RTT,
+  timestamps, MTU, peer key and remote identity its receive path writes, were read and written
+  on different threads (ThreadSanitizer, `Link.swift:2458`). So were `Destination`'s callbacks,
+  `proofStrategy`, app data, ratchet settings, stamp and group key, and `Transport`'s callbacks,
+  `transportEnabled`, `localHopsDelta`, stamp settings and the values `start()` sets
+  (ThreadSanitizer, `Transport.swift:6874`). They're `@Locked`, and their names and types
+  don't change.
+- **`RPCServer` starts and stops under a lock.** `stop()` on one thread cleared the accept
+  source while `start()` on another set it (ThreadSanitizer, `RPCServer.swift:116` and `:129`).
+- `InterfaceDiscovery.initialAutoconnectRan` and `reenableBootstrapInterfaces` are `@Locked`.
+  The startup reconnect pass sets the first on its own thread while the monitor job reads it.
 
 ## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
 

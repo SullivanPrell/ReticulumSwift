@@ -99,7 +99,7 @@ public enum RNIDApp {
   /// Exit codes returned by the `rnid` command-line tool.
   ///
   /// Mirrors the `R_*` module-level constants in `rnid.py`.
-  public enum Result: UInt8, Equatable, CaseIterable {
+  public enum Result: UInt8, Equatable, CaseIterable, Error {
     /// Success. Python: `R_OK = 0`.
     case ok = 0
     /// No signature file found. Python: `R_NO_SIG_FILE = 1`.
