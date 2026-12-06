@@ -113,6 +113,25 @@ final class AutoInterfaceTests: XCTestCase {
     }
   }
 
+  /// `start()` adopts addresses while a peer-job tick follows them, without a race.
+  ///
+  /// Run under `--sanitize=thread`: a tick from before a restart can still run on the queue
+  /// when `start()` writes the address table.
+  func testStartWhilePeerJobFollowsAddresses() throws {
+    for _ in 0..<5 {
+      let ports = try freeLoopbackPorts(2)
+      let iface = AutoInterface(
+        name: "restart", groupID: Data("restart-\(UUID())".utf8), discoveryPort: ports[0],
+        dataPort: ports[1])
+      let scanned = [(ifname: "en0", addr: "fe80::1")]
+      let tick = Thread { for _ in 0..<200 { iface.followLinkLocalAddresses(scanned) } }
+      tick.start()
+      try iface.start()
+      while !tick.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+      iface.stop()
+    }
+  }
+
   /// A changed link-local address is followed, so beacons keep authenticating.
   ///
   /// Python does this in `peer_jobs` (`AutoInterface.py:411-427`). Only interfaces already

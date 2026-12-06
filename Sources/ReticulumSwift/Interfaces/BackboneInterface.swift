@@ -18,7 +18,9 @@ import Network
 ///   - `HW_MTU = 1_048_576` (1 MB vs 262 KB for TCP)
 ///   - `BITRATE_GUESS = 100_000_000` (100 Mbps)
 ///   - Automatic reconnection after disconnect
-public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
+///
+/// `@unchecked Sendable`: `stateLock` guards the connection state and `@Locked` the settings.
+public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -266,7 +268,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
-  private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
+  @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   /// The connection currently in use, for tests that check the dropped one is cancelled.
   var currentConnectionForTesting: NWConnection? {
@@ -407,6 +409,8 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface {
   /// Reads `conn` until it ends, with its own decoder, so a superseded connection never feeds
   /// the live one's decoder or starts a second receive on it.
   private func receive(on conn: NWConnection, decoder: HDLC.FrameDecoder) {
+    // Only this connection's receive chain feeds the decoder, one callback at a time.
+    nonisolated(unsafe) let decoder = decoder
     conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) {
       [weak self] data, _, isComplete, error in
       guard let self, !self.isStopped else { return }

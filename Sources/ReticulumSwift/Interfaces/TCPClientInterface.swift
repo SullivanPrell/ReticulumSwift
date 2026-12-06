@@ -206,7 +206,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
-  private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
+  @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   // MARK: - Connect / reconnect
 
@@ -358,6 +358,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   /// The loop keeps its own connection and decoder, so a superseded connection
   /// never feeds the live one's decoder or starts a second receive on it.
   private func receive(on current: NWConnection, decoder: HDLC.FrameDecoder) {
+    // Only this connection's receive chain feeds the decoder, one callback at a time.
+    nonisolated(unsafe) let decoder = decoder
     current.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
       [weak self] data, _, isComplete, error in
       guard let self else { return }

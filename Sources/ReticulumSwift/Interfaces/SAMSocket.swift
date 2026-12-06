@@ -67,15 +67,17 @@ public protocol SAMSocket: AnyObject {
 /// The blocking handshake calls are intended to run
 /// on a peer's dedicated dial queue—mirroring Python's thread-per-peer
 /// `tunnel_job` model—while NWConnection callbacks run on an internal queue.
-public final class NWSAMSocket: SAMSocket {
+///
+/// `@unchecked Sendable`: `cond` guards the connection and stream state.
+public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
 
   private let host: String
   private let port: UInt16
   private let queue: DispatchQueue
-  private var conn: NWConnection?
 
   private let cond = NSCondition()
   // `cond` guards all state below.
+  private var conn: NWConnection?
   private var buffer = Data()
   private var ready = false
   private var failed = false
@@ -86,7 +88,7 @@ public final class NWSAMSocket: SAMSocket {
 
   /// The exact `NWProtocolTCP.Options` instance the last connect handed to Network.framework,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
-  private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
+  @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   /// Creates a socket addressed at the SAM bridge.
   public init(host: String = "127.0.0.1", port: UInt16) {
@@ -114,7 +116,9 @@ public final class NWSAMSocket: SAMSocket {
       to: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
       using: socketOptions.parameters
     )
+    cond.lock()
     conn = connection
+    cond.unlock()
 
     connection.stateUpdateHandler = { [weak self] state in
       guard let self else { return }
@@ -155,6 +159,9 @@ public final class NWSAMSocket: SAMSocket {
 
   /// Sends `data` to the bridge.
   public func write(_ data: Data) {
+    cond.lock()
+    let conn = self.conn
+    cond.unlock()
     conn?.send(
       content: data,
       completion: .contentProcessed { [weak self] error in
@@ -203,10 +210,11 @@ public final class NWSAMSocket: SAMSocket {
     cond.lock()
     locallyClosed = true
     closed = true
+    let conn = self.conn
+    self.conn = nil
     cond.broadcast()
     cond.unlock()
     conn?.cancel()
-    conn = nil
   }
 
   // MARK: - Internals

@@ -70,17 +70,29 @@ public final class LockedFlag: Sendable {
 /// replies arrive while the bring-up thread, `Transport` and apps read it. Each read and write
 /// is atomic on its own, as a Python attribute is under the GIL; there's no multi-field
 /// snapshot.
+///
+/// `Value` needn't be `Sendable`: a reference type or closure stored here must be safe to use
+/// from any thread on its own.
 @propertyWrapper
 public final class Locked<Value>: @unchecked Sendable {
-  @usableFromInline let storage: Mutex<Value>
+  /// Lets `Mutex` hand out a value that isn't `Sendable`.
+  @usableFromInline struct Box: @unchecked Sendable {
+    @usableFromInline var value: Value
+    @inlinable init(_ value: Value) { self.value = value }
+  }
+
+  @usableFromInline let storage: Mutex<Box>
 
   /// Creates storage holding `wrappedValue`.
-  public init(wrappedValue: Value) { storage = Mutex(wrappedValue) }
+  public init(wrappedValue: Value) { storage = Mutex(Box(wrappedValue)) }
 
   /// Current value.
   @inlinable public var wrappedValue: Value {
-    get { storage.withLock { $0 } }
-    set { storage.withLock { $0 = newValue } }
+    get { storage.withLock { $0 }.value }
+    set {
+      let box = Box(newValue)
+      storage.withLock { $0 = box }
+    }
   }
 }
 

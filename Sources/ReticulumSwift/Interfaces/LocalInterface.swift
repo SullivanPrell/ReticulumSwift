@@ -22,8 +22,10 @@ import Network
 /// transport.register(interface: local)
 /// try local.start()
 /// ```
+///
+/// `@unchecked Sendable`: `stateLock` guards the connection state and `@Locked` the settings.
 public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
-  SharedInstanceClientInterface
+  SharedInstanceClientInterface, @unchecked Sendable
 {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
@@ -87,15 +89,15 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// Seconds between reconnection attempts.
   ///
   /// Mirrors Python `LocalClientInterface.RECONNECT_WAIT = 8`.
-  public var reconnectWait: TimeInterval = 8
+  @Locked public var reconnectWait: TimeInterval = 8
   /// Maximum reconnect attempts. nil = unlimited (mirrors Python's `RECONNECT_MAX_TRIES = None`).
-  public var maxReconnectTries: Int?
+  @Locked public var maxReconnectTries: Int?
   /// Seconds `start()` waits for the initial connection before giving up.
   ///
   /// Python's `connect()` is a blocking `socket.connect()` with no explicit
   /// deadline of its own; the cap here plays the role of the OS connect timeout
   /// so a wedged shared instance can't hang a utility's startup forever.
-  public var connectTimeout: TimeInterval = 5
+  @Locked public var connectTimeout: TimeInterval = 5
 
   /// Raised by ``start()`` when the shared instance couldn't be reached.
   ///
@@ -118,16 +120,16 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
-  private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
+  @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
   private let queue: DispatchQueue
   /// The current connection's frame decoder, replaced with it under `stateLock`.
   private var decoder = HDLC.FrameDecoder()
   private var reconnectTimer: DispatchSourceTimer?
   private var reconnectCount: Int = 0
   private var stopped = false
-  /// Guards `stopped`, `connection`, and `reconnectTimer`, which are touched
-  /// both from the caller thread (start/stop/send) and the interface's serial
-  /// queue (connect/stateUpdate/scheduleReconnect/receive).
+  /// Guards `stopped`, `connection`, `decoder`, `reconnectCount` and `reconnectTimer`, which
+  /// are touched both from the caller thread (start/stop/send) and the interface's serial queue
+  /// (connect/stateUpdate/scheduleReconnect/receive).
   ///
   /// Without it, a
   /// reconnect scheduled on the queue can assign `connection` just after
@@ -228,8 +230,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   private func connect(signalling readySignal: DispatchSemaphore? = nil) {
     // Consumed by whichever state arrives first; cleared so that a later
     // failure on an already-established connection still schedules reconnects.
-    // Only ever touched from `queue`, which is serial.
-    var pendingReady = readySignal
+    // Touched on `queue`, which is serial, once the state handler below is installed.
+    nonisolated(unsafe) var pendingReady = readySignal
 
     let endpoint = NWEndpoint.hostPort(
       host: NWEndpoint.Host(host),
@@ -364,6 +366,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// Reads `conn` until it ends, with its own decoder, so a superseded connection never feeds
   /// the live one's decoder or starts a second receive on it.
   private func receive(on conn: NWConnection, decoder: HDLC.FrameDecoder) {
+    // Only this connection's receive chain feeds the decoder, one callback at a time.
+    nonisolated(unsafe) let decoder = decoder
     conn.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
       [weak self] data, _, isComplete, error in
       guard let self else { return }
