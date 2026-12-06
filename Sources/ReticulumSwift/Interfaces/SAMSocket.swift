@@ -35,7 +35,7 @@ public enum SAMSocketError: Error, Equatable {
 ///
 /// Follows the `RNodeTransport` pattern: `I2PInterfacePeer` speaks this
 /// protocol, production uses `NWSAMSocket`, tests inject scripted sockets.
-public protocol SAMSocket: AnyObject {
+public protocol SAMSocket: AnyObject, Sendable {
   /// Open the TCP connection to the SAM bridge. Blocks the calling thread
   /// until connected or throws. Never call from the socket's own queue.
   func connect(timeout: TimeInterval) throws
@@ -52,8 +52,8 @@ public protocol SAMSocket: AnyObject {
   /// `handler`. `onClose` fires once when the connection dies remotely or
   /// errors (not on local `close()`).
   func startStreaming(
-    _ handler: @escaping (Data) -> Void,
-    onClose: @escaping () -> Void)
+    _ handler: @escaping @Sendable (Data) -> Void,
+    onClose: @escaping @Sendable () -> Void)
 
   /// Close the connection. Suppresses `onClose`.
   func close()
@@ -83,8 +83,8 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
   private var failed = false
   private var closed = false
   private var locallyClosed = false
-  private var streamHandler: ((Data) -> Void)?
-  private var closeHandler: (() -> Void)?
+  private var streamHandler: (@Sendable (Data) -> Void)?
+  private var closeHandler: (@Sendable () -> Void)?
 
   /// The exact `NWProtocolTCP.Options` instance the last connect handed to Network.framework,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
@@ -188,8 +188,8 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
 
   /// Switches the socket to streaming mode, delivering every inbound chunk to `handler`.
   public func startStreaming(
-    _ handler: @escaping (Data) -> Void,
-    onClose: @escaping () -> Void
+    _ handler: @escaping @Sendable (Data) -> Void,
+    onClose: @escaping @Sendable () -> Void
   ) {
     cond.lock()
     streamHandler = handler

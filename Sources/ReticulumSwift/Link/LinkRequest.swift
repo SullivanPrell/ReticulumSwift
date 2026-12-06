@@ -30,7 +30,7 @@ import Foundation
 /// advertisement. In the Resource path Python uses
 /// `truncated_hash(packed_request)` (plaintext hash), so Swift uses the same
 /// for large payloads.
-public final class RequestReceipt {
+public final class RequestReceipt: @unchecked Sendable {
   /// Mirrors Python's RequestReceipt status constants.
   public enum Status: Equatable {
     case sent  // request packet/resource sent
@@ -161,9 +161,9 @@ public final class RequestReceipt {
 
   private var timeoutItem: DispatchWorkItem?
 
-  private var unsafeOnResponse: ((Data, RequestReceipt) -> Void)?
+  private var unsafeOnResponse: (@Sendable (Data, RequestReceipt) -> Void)?
   /// Called with the response payload when it arrives.
-  public var onResponse: ((Data, RequestReceipt) -> Void)? {
+  public var onResponse: (@Sendable (Data, RequestReceipt) -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -180,9 +180,9 @@ public final class RequestReceipt {
       if let d = replay { newValue?(d, self) }
     }
   }
-  private var unsafeOnFailed: ((String, RequestReceipt) -> Void)?
+  private var unsafeOnFailed: (@Sendable (String, RequestReceipt) -> Void)?
   /// Called with a reason when the request fails.
-  public var onFailed: ((String, RequestReceipt) -> Void)? {
+  public var onFailed: (@Sendable (String, RequestReceipt) -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -197,9 +197,9 @@ public final class RequestReceipt {
       if let r = replay { newValue?(r, self) }
     }
   }
-  private var unsafeOnProgress: ((Double, RequestReceipt) -> Void)?
+  private var unsafeOnProgress: (@Sendable (Double, RequestReceipt) -> Void)?
   /// Called as the response transfer progresses.
-  public var onProgress: ((Double, RequestReceipt) -> Void)? {
+  public var onProgress: (@Sendable (Double, RequestReceipt) -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -211,14 +211,14 @@ public final class RequestReceipt {
       stateLock.unlock()
     }
   }
-  private var unsafeOnConclude: (() -> Void)?
+  private var unsafeOnConclude: (@Sendable () -> Void)?
   /// Fires EXACTLY ONCE when the receipt concludes (ready OR failed), OUTSIDE
   /// `stateLock`.
   ///
   /// Link wires this to evict the receipt from `pendingRequests` so
   /// timed-out / failed requests are removed too (not only successful ones),
   /// bounding the dictionary. Wire-neutral: no packet is sent on conclusion.
-  var onConclude: (() -> Void)? {
+  var onConclude: (@Sendable () -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -467,9 +467,9 @@ extension Link {
   public func request(
     path: String,
     data: Data? = nil,
-    responseCallback: ((Data, RequestReceipt) -> Void)? = nil,
-    failedCallback: ((String, RequestReceipt) -> Void)? = nil,
-    progressCallback: ((Double, RequestReceipt) -> Void)? = nil,
+    responseCallback: (@Sendable (Data, RequestReceipt) -> Void)? = nil,
+    failedCallback: (@Sendable (String, RequestReceipt) -> Void)? = nil,
+    progressCallback: (@Sendable (Double, RequestReceipt) -> Void)? = nil,
     timeout: TimeInterval? = nil,
     maxResponseSize: Int? = nil
   ) throws -> RequestReceipt {
@@ -490,9 +490,9 @@ extension Link {
   public func request(
     path: String,
     nativeValue: MsgPack.Value,
-    responseCallback: ((Data, RequestReceipt) -> Void)? = nil,
-    failedCallback: ((String, RequestReceipt) -> Void)? = nil,
-    progressCallback: ((Double, RequestReceipt) -> Void)? = nil,
+    responseCallback: (@Sendable (Data, RequestReceipt) -> Void)? = nil,
+    failedCallback: (@Sendable (String, RequestReceipt) -> Void)? = nil,
+    progressCallback: (@Sendable (Double, RequestReceipt) -> Void)? = nil,
     timeout: TimeInterval? = nil,
     maxResponseSize: Int? = nil
   ) throws -> RequestReceipt {
@@ -507,9 +507,9 @@ extension Link {
   private func request(
     path: String,
     dataValue: MsgPack.Value,
-    responseCallback: ((Data, RequestReceipt) -> Void)?,
-    failedCallback: ((String, RequestReceipt) -> Void)?,
-    progressCallback: ((Double, RequestReceipt) -> Void)?,
+    responseCallback: (@Sendable (Data, RequestReceipt) -> Void)?,
+    failedCallback: (@Sendable (String, RequestReceipt) -> Void)?,
+    progressCallback: (@Sendable (Double, RequestReceipt) -> Void)?,
     timeout: TimeInterval?,
     maxResponseSize: Int?
   ) throws -> RequestReceipt {

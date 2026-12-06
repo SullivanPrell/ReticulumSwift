@@ -131,9 +131,9 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
   public var hwMtu: Int? { AX25KISSInterface.hwMtuConstant }
 
   /// Called with each packet decoded from the port.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
   /// Called with each frame received before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
 
   /// Identity deriving the IFAC key, when IFAC is configured.
   @Locked public var ifacIdentity: Identity? = nil

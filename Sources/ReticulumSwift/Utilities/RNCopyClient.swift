@@ -110,7 +110,7 @@ enum RNCopyResourceStatus {
 /// Python's silent mode gates the `time.sleep(0.1)` behind `if not silent`, producing a hot
 /// CPU spin. This implementation always sleeps and only suppresses output—a deliberate,
 /// documented divergence that changes nothing observable.
-final class RNCopyLinkOpener {
+final class RNCopyLinkOpener: @unchecked Sendable {
 
   enum Outcome {
     /// No path before the deadline. Python: "Path not found", exit 1.
@@ -190,7 +190,7 @@ final class RNCopyLinkOpener {
 /// `run()` blocks until the transfer concludes and returns a typed outcome; all terminal
 /// rendering happens in `Sources/rncp/main.swift` off the ``onStage``/``onProgress``
 /// closures.
-public final class RNCopySender {
+public final class RNCopySender: @unchecked Sendable {
 
   /// Stage of the send reported to `onStage`.
   public typealias Stage = RNCopyStage
@@ -251,12 +251,12 @@ public final class RNCopySender {
   }
 
   /// Called as the transfer moves between stages.
-  public var onStage: ((Stage) -> Void)?
+  @Locked public var onStage: ((Stage) -> Void)?
   /// Called with progress updates while the file transfers.
-  public var onProgress: ((Progress) -> Void)?
+  @Locked public var onProgress: ((Progress) -> Void)?
   /// Fires once per 0.1 s poll during a wait that has nothing else to show, so the CLI can
   /// advance the Braille spinner (`print("\b\b"+syms[i]+" ")`, rncp.py:663,692,727).
-  public var onTick: (() -> Void)?
+  @Locked public var onTick: (() -> Void)?
 
   /// The expanded local path, available after `run()` starts.
   ///
@@ -426,7 +426,7 @@ public final class RNCopySender {
 // MARK: - Fetcher
 
 /// The fetching half of `rncp`—Python's `fetch()` (rncp.py:359-614).
-public final class RNCopyFetcher {
+public final class RNCopyFetcher: @unchecked Sendable {
 
   /// Stage of the fetch reported to `onStage`.
   public typealias Stage = RNCopyStage
@@ -489,18 +489,18 @@ public final class RNCopyFetcher {
   }
 
   /// Called as the transfer moves between stages.
-  public var onStage: ((Stage) -> Void)?
+  @Locked public var onStage: ((Stage) -> Void)?
   /// Called with progress updates while the file transfers.
-  public var onProgress: ((Progress) -> Void)?
+  @Locked public var onProgress: ((Progress) -> Void)?
   /// Fires with the plain-`print` diagnostics Python emits from inside
   /// `fetch_resource_concluded` (rncp.py:491,501,511,520,524).
-  public var onNotice: ((String) -> Void)?
+  @Locked public var onNotice: ((String) -> Void)?
   /// Fires once per tick while the request has been answered but no resource has begun,
   /// so the CLI can render "Waiting for transfer to start <spinner>" (rncp.py:593).
-  public var onWaiting: (() -> Void)?
+  @Locked public var onWaiting: (() -> Void)?
   /// Fires once per 0.1 s poll during a wait that has nothing else to show, so the CLI can
   /// advance the Braille spinner (rncp.py:408,437,538).
-  public var onTick: (() -> Void)?
+  @Locked public var onTick: (() -> Void)?
 
   private let transport: Transport
   private let fileSystem: RNCopyFileSystem

@@ -57,8 +57,8 @@ open class MessageBase {
 
 /// Opaque handle for removing a registered message handler.
 public final class MessageHandlerToken {
-  let callback: (MessageBase) -> Bool
-  init(callback: @escaping (MessageBase) -> Bool) {
+  let callback: @Sendable (MessageBase) -> Bool
+  init(callback: @escaping @Sendable (MessageBase) -> Bool) {
     self.callback = callback
   }
 }
@@ -89,7 +89,7 @@ public final class ChannelPacketHandle {
   private var unsafeState: State = .sent
 
   let raw: Data
-  private var deliveredCallback: ((ChannelPacketHandle) -> Void)?
+  private var deliveredCallback: (@Sendable (ChannelPacketHandle) -> Void)?
   private var timeoutWork: DispatchWorkItem?
   private let lock = NSLock()
 
@@ -109,7 +109,7 @@ public final class ChannelPacketHandle {
   }
 
   /// See `setTimeoutWork`—same reasoning.
-  func setDeliveredCallback(_ callback: ((ChannelPacketHandle) -> Void)?) {
+  func setDeliveredCallback(_ callback: (@Sendable (ChannelPacketHandle) -> Void)?) {
     lock.lock()
     deliveredCallback = callback
     lock.unlock()
@@ -154,11 +154,11 @@ public protocol ChannelOutlet: AnyObject {
   func setPacketTimeoutCallback(
     _ handle: ChannelPacketHandle,
     timeout: TimeInterval?,
-    callback: ((ChannelPacketHandle) -> Void)?
+    callback: (@Sendable (ChannelPacketHandle) -> Void)?
   )
   func setPacketDeliveredCallback(
     _ handle: ChannelPacketHandle,
-    callback: ((ChannelPacketHandle) -> Void)?
+    callback: (@Sendable (ChannelPacketHandle) -> Void)?
   )
   func getPacketID(_ handle: ChannelPacketHandle) -> ObjectIdentifier?
 }
@@ -225,7 +225,7 @@ final class Envelope {
 
 /// Reliable, ordered, typed message stream over a Link.
 /// Wire-compatible with Python's RNS.Channel.
-public final class Channel {
+public final class Channel: @unchecked Sendable {
 
   // Window constants (mirror Python Channel.py). The three that seed an instance's
   // adaptive window carry a `default` prefix, because Python's class attribute and
@@ -373,7 +373,7 @@ public final class Channel {
 
   /// Adds `callback` to the handler chain and returns a token for removing it.
   @discardableResult
-  public func addMessageHandler(_ callback: @escaping (MessageBase) -> Bool) -> MessageHandlerToken
+  public func addMessageHandler(_ callback: @escaping @Sendable (MessageBase) -> Bool) -> MessageHandlerToken
   {
     let token = MessageHandlerToken(callback: callback)
     lock.lock()
@@ -515,13 +515,16 @@ public final class Channel {
 
       // Unpack BEFORE taking the lock. `unpack` is fallible (unknown msgtype,
       // short frame, decompression failure—all remotely triggerable) and
-      // only reads the registry-stable `messageFactories` while mutating the
+      // reads only a snapshot of `messageFactories` while mutating the
       // envelope's own local state. Decoding outside the lock guarantees a
       // malformed or unknown frame can NEVER unwind to the catch with the
       // Channel's non-recursive lock still held—previously that leaked the
       // lock permanently, deadlocking every subsequent send/receive/shutdown
       // (a single unknown-msgtype packet from a peer was enough).
-      _ = try envelope.unpack(messageFactories: messageFactories)
+      lock.lock()
+      let factories = messageFactories
+      lock.unlock()
+      _ = try envelope.unpack(messageFactories: factories)
 
       lock.lock()
       // Drop stale sequences (before the current RX window).
@@ -858,7 +861,7 @@ public final class LinkChannelOutlet: ChannelOutlet {
   public func setPacketTimeoutCallback(
     _ handle: ChannelPacketHandle,
     timeout: TimeInterval?,
-    callback: ((ChannelPacketHandle) -> Void)?
+    callback: (@Sendable (ChannelPacketHandle) -> Void)?
   ) {
     guard let timeout, let callback else {
       handle.setTimeoutWork(nil)
@@ -875,7 +878,7 @@ public final class LinkChannelOutlet: ChannelOutlet {
   /// Schedules `callback` to run when the packet is acknowledged.
   public func setPacketDeliveredCallback(
     _ handle: ChannelPacketHandle,
-    callback: ((ChannelPacketHandle) -> Void)?
+    callback: (@Sendable (ChannelPacketHandle) -> Void)?
   ) {
     handle.setDeliveredCallback(callback)
   }

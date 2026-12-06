@@ -75,9 +75,9 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   public let fixedMtu: Bool = true
 
   /// Called with each packet decoded from an inbound frame.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.

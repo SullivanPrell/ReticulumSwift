@@ -64,14 +64,14 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   public var isRoutingEndpoint: Bool { false }
 
   /// Called with each accepted connection's interface, before the server reads from it.
-  @Locked public var onClientConnected: ((any Interface) -> Void)?
+  @Locked public var onClientConnected: (@Sendable (any Interface) -> Void)?
   /// Called with a connection's interface once the client hangs up.
-  @Locked public var onClientDisconnected: ((any Interface) -> Void)?
+  @Locked public var onClientDisconnected: (@Sendable (any Interface) -> Void)?
 
   /// Unused: frames arrive on the interface of the connection that carried them.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Unused: frames arrive on the interface of the connection that carried them.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
   @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
@@ -117,9 +117,9 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     defer { lock.unlock() }
     return acceptedDescriptors.last
   }
-  @Locked var acceptedDescriptorHandlerForTesting: ((Int32) -> Void)?
+  @Locked var acceptedDescriptorHandlerForTesting: (@Sendable (Int32) -> Void)?
   /// Called each time a client's connection reports that it ended.
-  @Locked var clientDetachedHandlerForTesting: (() -> Void)?
+  @Locked var clientDetachedHandlerForTesting: (@Sendable () -> Void)?
 
   /// Python `LocalServerInterface.__str__` (`LocalInterface.py:496-498`) returns the literal
   /// `"Shared Instance["+str(bind_port)+"]"`.
@@ -387,9 +387,9 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   public var isRoutingEndpoint: Bool { true }
 
   /// Called with each packet decoded from the client.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each frame received before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, unused on a shared instance.
   @Locked public var ifacIdentity: Identity?
   /// IFAC key, unused on a shared instance.
@@ -472,8 +472,8 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
 private final class PosixClient: @unchecked Sendable {
   private let fd: Int32
   private let queue: DispatchQueue
-  private let onFrame: (Data) -> Void
-  private let onClose: (PosixClient) -> Void
+  private let onFrame: @Sendable (Data) -> Void
+  private let onClose: @Sendable (PosixClient) -> Void
   private let decoder = HDLC.FrameDecoder()
   /// Written by the read handler and by `close()`, read by `write(_:)` on the sender's thread.
   private let ioLock = NSLock()
@@ -493,8 +493,8 @@ private final class PosixClient: @unchecked Sendable {
 
   init(
     fd: Int32, queue: DispatchQueue,
-    onFrame: @escaping (Data) -> Void,
-    onClose: @escaping (PosixClient) -> Void
+    onFrame: @escaping @Sendable (Data) -> Void,
+    onClose: @escaping @Sendable (PosixClient) -> Void
   ) {
     self.fd = fd
     self.queue = queue

@@ -137,16 +137,16 @@ public struct WeaveLogFrame {
 
 /// Represents one remote endpoint (an RNS interface peer) discovered via a Weave switch.
 /// Python: `WeaveEndpoint`
-public final class WeaveEndpoint {
+public final class WeaveEndpoint: @unchecked Sendable {
   /// Maximum number of packets held in the receive queue. Python: `QUEUE_LEN = 1024`
   public static let queueLen: Int = 1024
 
   /// Weave address of the endpoint.
   public let endpointAddr: Data
   /// Time an advertisement for this endpoint was last seen.
-  public var lastSeen: Date
+  @Locked public var lastSeen: Date
   /// Switch the endpoint was last reachable through.
-  public var viaSwitchID: Data?
+  @Locked public var viaSwitchID: Data?
 
   /// Creates an endpoint first seen now.
   public init(endpointAddr: Data) {
@@ -165,7 +165,7 @@ public final class WeaveEndpoint {
 /// frames to a `WeaveDevice` state machine.
 ///
 /// Python: the `WDCL` class (the serial + framing side of it).
-public final class WDCLTransport {
+public final class WDCLTransport: @unchecked Sendable {
 
   // MARK: - Class constants
 
@@ -305,7 +305,7 @@ public final class WDCLTransport {
 ///
 /// Handles discovery, handshake, endpoint tracking, and frame dispatch.
 /// Python: `WeaveDevice`
-public final class WeaveDevice {
+public final class WeaveDevice: @unchecked Sendable {
 
   // MARK: - Class constants (wire sizes)
 
@@ -329,11 +329,11 @@ public final class WeaveDevice {
   // MARK: - WDCL state
 
   /// The remote Weave device's switch_id (discovered during handshake).
-  public internal(set) var switchID: Data? = nil
+  @Locked public internal(set) var switchID: Data? = nil
   /// The host's own endpoint_id as reported by the device after connection.
-  public internal(set) var endpointID: Data? = nil
+  @Locked public internal(set) var endpointID: Data? = nil
   /// True once the WDCL `ET_PROTO_WDCL_CONNECTION` event is received.
-  public internal(set) var wdclConnected: Bool = false
+  @Locked public internal(set) var wdclConnected: Bool = false
 
   // MARK: - Endpoint registry
 
@@ -370,11 +370,11 @@ public final class WeaveDevice {
   // MARK: - Stats
 
   /// Processor load the device reports, as a fraction.
-  public private(set) var cpuLoad: Double = 0.0
+  @Locked public private(set) var cpuLoad: Double = 0.0
   /// Total memory in bytes the device reports.
-  public private(set) var memTotal: Int = 0
+  @Locked public private(set) var memTotal: Int = 0
   /// Free memory in bytes the device reports.
-  public private(set) var memFree: Int = 0
+  @Locked public private(set) var memFree: Int = 0
   /// Memory in bytes currently in use on the device.
   public var memUsed: Int { max(0, memTotal - memFree) }
 
@@ -628,7 +628,7 @@ public final class WeaveDevice {
 /// one `WeaveInterfacePeer` per discovered endpoint.
 ///
 /// Python: `WeaveInterface`
-public final class WeaveInterface: Interface {
+public final class WeaveInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -682,9 +682,9 @@ public final class WeaveInterface: Interface {
   /// Hardware MTU in bytes.
   public var hwMtu: Int? { WeaveInterface.hwMtuValue }
   /// Called with each packet decoded from the device.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
   /// Called with each frame received before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
 
   /// Identity deriving the IFAC key, when IFAC is configured.
   @Locked public var ifacIdentity: Identity? = nil
@@ -742,11 +742,17 @@ public final class WeaveInterface: Interface {
 
   // MARK: - Peer management
 
+  /// Guards `heldPeers` and `heldSpawned`: the WDCL receive thread adds peers while the jobs
+  /// thread expires them. Callbacks run outside it.
+  private let peersLock = NSLock()
+  private var heldPeers: [Data: WeaveEndpoint] = [:]
+  private var heldSpawned: [Data: WeaveInterfacePeer] = [:]
+
   /// Live endpoint → last-seen record.
-  public private(set) var peers: [Data: WeaveEndpoint] = [:]
+  public var peers: [Data: WeaveEndpoint] { peersLock.withLock { heldPeers } }
 
   /// Endpoint → spawned peer interface.
-  public private(set) var spawnedInterfaces: [Data: WeaveInterfacePeer] = [:]
+  public var spawnedInterfaces: [Data: WeaveInterfacePeer] { peersLock.withLock { heldSpawned } }
 
   // MARK: - Duplicate-packet suppression
 
@@ -754,17 +760,19 @@ public final class WeaveInterface: Interface {
   internal var mifDeque: [Data] = []
   /// packet_hash → time-of-first-seen (for TTL check).
   internal var mifDequeTimes: [Data: Date] = [:]
+  /// Guards `mifDeque` and `mifDequeTimes`, which every peer shares.
+  internal let mifLock = NSLock()
 
   // MARK: - Injection points for Transport integration / tests
 
   /// Called when a new `WeaveInterfacePeer` is spawned.
   ///
   /// Register with Transport here.
-  public var onPeerAdded: ((WeaveInterfacePeer) -> Void)? = nil
+  @Locked public var onPeerAdded: (@Sendable (WeaveInterfacePeer) -> Void)? = nil
   /// Called when a peer is timed out and removed.
   ///
   /// De-register from Transport here.
-  public var onPeerRemoved: ((WeaveInterfacePeer) -> Void)? = nil
+  @Locked public var onPeerRemoved: (@Sendable (WeaveInterfacePeer) -> Void)? = nil
 
   // MARK: - Init
 
@@ -808,8 +816,10 @@ public final class WeaveInterface: Interface {
   /// Called by `WeaveDevice.endpointAlive()`.
   /// Python: `WeaveInterface.add_peer(endpoint_addr)`
   public func addPeer(endpointAddr: Data) {
-    guard peers[endpointAddr] == nil else {
-      refreshPeer(endpointAddr: endpointAddr)
+    peersLock.lock()
+    if heldPeers[endpointAddr] != nil {
+      heldPeers[endpointAddr]?.lastSeen = Date()
+      peersLock.unlock()
       return
     }
     let peer = WeaveInterfacePeer(owner: self, endpointAddr: endpointAddr)
@@ -820,15 +830,16 @@ public final class WeaveInterface: Interface {
     peer.gravity = gravity
     // `spawned_interface.hop_limiter = self.hop_limiter` (`WeaveInterface.py:978`).
     peer.interfaceState.hopLimiter = interfaceState.hopLimiter
-    spawnedInterfaces[endpointAddr] = peer
-    peers[endpointAddr] = WeaveEndpoint(endpointAddr: endpointAddr)
+    heldSpawned[endpointAddr] = peer
+    heldPeers[endpointAddr] = WeaveEndpoint(endpointAddr: endpointAddr)
+    peersLock.unlock()
     onPeerAdded?(peer)
   }
 
   /// Update the last-seen timestamp for `endpointAddr`.
   /// Python: `WeaveInterface.refresh_peer(endpoint_addr)`
   public func refreshPeer(endpointAddr: Data) {
-    peers[endpointAddr]?.lastSeen = Date()
+    peersLock.withLock { heldPeers[endpointAddr]?.lastSeen = Date() }
   }
 
   /// Update the via-switch route for a peer.
@@ -853,7 +864,7 @@ public final class WeaveInterface: Interface {
 
   /// Number of active peer interfaces.
   /// Python: `WeaveInterface.peer_count`
-  public var peerCount: Int { spawnedInterfaces.count }
+  public var peerCount: Int { peersLock.withLock { heldSpawned.count } }
 
   // MARK: - Internal helpers (used by WeaveInterfacePeer)
 
@@ -865,8 +876,10 @@ public final class WeaveInterface: Interface {
 
   /// Remove a peer's table entries (called from `WeaveInterfacePeer.teardown()`).
   internal func removePeerEntry(endpointAddr: Data) {
-    spawnedInterfaces.removeValue(forKey: endpointAddr)
-    peers.removeValue(forKey: endpointAddr)
+    peersLock.withLock {
+      heldSpawned[endpointAddr] = nil
+      heldPeers[endpointAddr] = nil
+    }
   }
 
   // MARK: - Peer timeout job
@@ -877,18 +890,16 @@ public final class WeaveInterface: Interface {
   /// Python: `WeaveInterface.peer_jobs()`
   public func peerJobs() {
     let now = Date()
-    var expired = [Data]()
-    for (addr, endpoint) in peers
-    where now.timeIntervalSince(endpoint.lastSeen) > WeaveInterface.peeringTimeout {
-      expired.append(addr)
-    }
-    for addr in expired {
-      if let spawned = spawnedInterfaces[addr] {
-        onPeerRemoved?(spawned)
-        spawnedInterfaces.removeValue(forKey: addr)
+    let removed: [WeaveInterfacePeer] = peersLock.withLock {
+      let expired = heldPeers.filter {
+        now.timeIntervalSince($0.value.lastSeen) > WeaveInterface.peeringTimeout
+      }.keys
+      return expired.compactMap { addr in
+        heldPeers[addr] = nil
+        return heldSpawned.removeValue(forKey: addr)
       }
-      peers.removeValue(forKey: addr)
     }
+    for spawned in removed { onPeerRemoved?(spawned) }
 
     // Prune the device's endpoint registry on the same timeout and `now`,
     // so it stays in lock-step with the peer table instead of growing
@@ -908,7 +919,7 @@ public final class WeaveInterface: Interface {
 /// forwarded to `rawInboundHandler`.
 ///
 /// Python: `WeaveInterfacePeer`
-public final class WeaveInterfacePeer: Interface, SpawnedInterface {
+public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -947,9 +958,9 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
   /// Hardware MTU in bytes, inherited from the owning interface.
   public var hwMtu: Int? { owner?.hwMtu }
   /// Called with each packet decoded from this peer.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
   /// Called with each frame received before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
 
   /// Identity deriving the IFAC key, inherited from the owning interface.
   @Locked public var ifacIdentity: Identity? = nil
@@ -968,7 +979,7 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
   /// The remote endpoint's 8-byte address.
   public let endpointAddr: Data
   /// Optional switch_id through which this endpoint is reachable.
-  public var viaSwitchID: Data? = nil
+  @Locked public var viaSwitchID: Data? = nil
 
   /// Python `WeaveInterfacePeer.__str__` (`WeaveInterface.py:1022-1023`):
   /// `f"WeaveInterfacePeer[{RNS.hexrep(self.endpoint_addr)}]"`. `RNS.hexrep` delimits with
@@ -996,8 +1007,6 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
   public weak var owner: WeaveInterface?
   /// Interface that spawned this peer.
   public var spawningInterface: (any Interface)? { owner }
-
-  private let lock = NSLock()
 
   // MARK: - Init
 
@@ -1030,7 +1039,7 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
 
     // Time-windowed duplicate detection
     let dataHash = Hashes.fullHash(data)
-    lock.lock()
+    owner.mifLock.lock()
     let now = Date()
     var isDuplicate = false
     if let firstSeen = owner.mifDequeTimes[dataHash],
@@ -1046,7 +1055,7 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface {
         owner.mifDequeTimes.removeValue(forKey: removed)
       }
     }
-    lock.unlock()
+    owner.mifLock.unlock()
     guard !isDuplicate else { return }
 
     owner.refreshPeer(endpointAddr: self.endpointAddr)

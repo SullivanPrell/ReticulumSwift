@@ -145,7 +145,7 @@ public final class RNXClient {
   public func sendCommand(
     _ request: RNXRequest,
     timeout: TimeInterval,
-    progressCallback: ((Double, RequestReceipt) -> Void)? = nil
+    progressCallback: (@Sendable (Double, RequestReceipt) -> Void)? = nil
   ) throws -> RequestReceipt {
     guard let link else { throw ClientError.linkNotActive }
     return try link.request(

@@ -107,7 +107,7 @@ struct RNGitPageRequest {
 /// is answered by a handler built over the owner's store and statistics, and what the handler
 /// counted is written back into the owner before the answer goes out. The links, their temporary
 /// directories, and the thanks the pages count are the page node's own.
-public final class RNGitPageNode {
+public final class RNGitPageNode: @unchecked Sendable {
 
   /// The application name the pages are served under.
   public static let appName = "nomadnetwork"

@@ -15,7 +15,7 @@ import Foundation
 /// The node holds the one store, the one set of statistics and the one set of temporary
 /// directories that every handler reads and writes, so a handler is handed them for the length of
 /// a request and what it changed is read back out of it before the answer goes out.
-public final class RNGitNode {
+public final class RNGitNode: @unchecked Sendable {
 
   /// What a node that cannot run `git` says before it stops.
   public static let noGit = "The \"git\" command is not available. Aborting server startup."
@@ -30,7 +30,7 @@ public final class RNGitNode {
   public let identity: Identity
 
   /// What the configuration spells out.
-  public private(set) var settings: RNGitNodeSettings
+  public let settings: RNGitNodeSettings
 
   /// The configuration as it was read, which the pages read their own section of.
   public let configuration: RNGitConfigSection
@@ -73,7 +73,7 @@ public final class RNGitNode {
   var schedule: RNGitNodeRuntime.Schedule { lock.withLock { heldSchedule } }
 
   /// The destination the node serves on, or `nil` before one is attached.
-  public private(set) var destination: Destination?
+  @Locked public private(set) var destination: Destination?
 
   let runner: RNGitCommandRunner
   private let clock: @Sendable () -> Date

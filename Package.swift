@@ -81,6 +81,7 @@ let package = Package(
                 .target(name: "CI2PD", condition: .when(platforms: [.macOS, .iOS])),
             ],
             path: "Sources/ReticulumSwift",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             // CI2PD embeds full i2pd (C++) + Boost + OpenSSL — needs C++ runtime.
             linkerSettings: [
                 .linkedLibrary("c++"),
@@ -218,6 +219,6 @@ let package = Package(
             path: "Tests/ReticulumSwiftTests"
         )
     ],
-    // Swift 6 mode waits for OPS-12 step 1.5.
+    // The executables and tests move to Swift 6 in OPS-12 steps 1.5b and 1.7.
     swiftLanguageModes: [.v5]
 )

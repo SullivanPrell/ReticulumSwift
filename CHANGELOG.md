@@ -48,9 +48,35 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - `Link`, `Destination`, `PacketReceipt`, `Transport`, `KnownDestinationsStore`,
   `InterfaceDiscovery`, `BlackholeUpdater`, `RPCServer` and `RNXListener` are `Sendable`, and
   `StampSettings`, `DiscoveredInterfaceInfo` and `RNXRequest` too.
+- **Behavior change: the library builds in the Swift 6 language mode, and its public callback
+  types are `@Sendable`.** Every closure property and escaping closure parameter outside
+  `Utilities/` is `@Sendable`, as are `Reticulum.logHandler`, `FileLogSink.consoleWriter` and
+  `FileLogSink.handler`. `Interface` and `SAMSocket` require `Sendable`. A caller in the Swift 5
+  language mode gets a warning for a closure or conformer that isn't `Sendable`, and a caller in
+  the Swift 6 mode gets an error. The executables and tests still build in the Swift 5 mode.
+- `Reticulum`, `Channel`, `RawChannelReader`, `RequestReceipt`, `FileLogSink`, `RNGitNode`,
+  `RNGitPageNode`, `RemoteStatusQuery`, `RNCopyListener`, `RNCopySender`, `RNCopyFetcher`,
+  `RNGitLinkTransport`, `InterfaceState`, `SerialRNodeTransport`, every interface, the Weave
+  types, `MsgPack.Value` and `ResourceAdvertisement` are `Sendable`. `Reticulum.config` and
+  `rpcServer` are `@Locked`, and `RNGitNode.settings` is a `let`.
 
 ### Fixed
 
+- **`Channel` reads its message-type registry under its lock.** `receive(_:)` read
+  `messageFactories` unlocked while `registerMessageType(_:)` wrote it, so a stream reader created
+  while frames arrived raced the receive thread (ThreadSanitizer, `Channel.swift:524`).
+  `RawChannelReader.close()` takes its handler token under the reader's lock, and
+  `onDataAvailable` and `isClosed` are `@Locked`.
+- **`UDPInterface.stop()` can't close the socket under a send.** `send(_:)` read the descriptor
+  while `start()` and `stop()` wrote it (ThreadSanitizer, `UDPInterface.swift:167`), and could pass
+  `sendto` a descriptor `stop()` had closed and the system had reused. One lock now guards the
+  socket, and `send` holds it across `sendto`.
+- **`WeaveInterface` locks its peer table.** `addPeer` on the WDCL receive thread wrote `peers` and
+  `spawnedInterfaces` while `peerJobs` on the jobs thread iterated them (ThreadSanitizer,
+  `WeaveInterface.swift:824` and `:881`). `onPeerAdded` and `onPeerRemoved` run outside the lock,
+  and `onPeerRemoved` now runs after the peer leaves the table. The duplicate-suppression deque the
+  peers share is guarded by one lock on the parent, not one per peer (`WeaveInterface.swift:1051`).
+  The device's switch and endpoint IDs and stats, and each peer's `viaSwitchID`, are `@Locked`.
 - **An interface's handlers and settings are locked.** `inboundHandler`, `rawInboundHandler`,
   `ifacIdentity`, `ifacKey`, `ifacSize`, `bitrate` and `hwMtu` were unlocked stored properties
   on every interface, 132 declarations in 17 files. `Transport` and applications set them

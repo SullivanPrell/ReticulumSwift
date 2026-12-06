@@ -20,7 +20,7 @@ import Foundation
 /// SAM bridge and registers with Transport as its own routing endpoint—the
 /// parent interface itself never transmits (Python: `process_outgoing:
 /// pass`). Packets are HDLC-framed (same as BackboneInterface/TCPInterface).
-public final class I2PInterface: Interface {
+public final class I2PInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -50,7 +50,7 @@ public final class I2PInterface: Interface {
   /// Nominal interface bitrate in bits per second.
   @Locked public var bitrate: Int = I2PInterface.bitrateGuess
   /// Whether the interface is up and able to carry traffic.
-  public var isOnline: Bool = false
+  @Locked public var isOnline: Bool = false
 
   // MARK: - Traffic counters
   //
@@ -98,9 +98,9 @@ public final class I2PInterface: Interface {
 
   // Inbound handlers set by Transport
   /// Called with each packet decoded from an inbound frame.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
 
   /// The parent interface never routes packets itself—its dialed peers
   /// are the routing endpoints (mirrors Python, where the parent's
@@ -135,15 +135,15 @@ public final class I2PInterface: Interface {
   public let peers: [String]
 
   /// Overrides the SAM socket factory on every spawned peer (tests).
-  public var samSocketFactory: (() -> SAMSocket)?
+  @Locked public var samSocketFactory: (@Sendable () -> SAMSocket)?
 
   /// Called when a dialed peer comes online.
   ///
   /// Transport wires this to
   /// `register(interface:)`—mirroring `TCPServerInterface.onClientConnected`.
-  public var onPeerConnected: ((any Interface) -> Void)?
+  public var onPeerConnected: (@Sendable (any Interface) -> Void)?
   /// Called when a dialed peer drops offline; Transport deregisters it.
-  public var onPeerDisconnected: ((any Interface) -> Void)?
+  public var onPeerDisconnected: (@Sendable (any Interface) -> Void)?
 
   /// Outbound peers spawned from `peers` (Python keeps these in Transport
   /// only; kept here so stop()/restart and the UI can reach them).

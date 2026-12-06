@@ -61,6 +61,28 @@ final class UDPInterfaceTests: XCTestCase {
     XCTAssertEqual(got?.destinationHash, pkt.destinationHash)
   }
 
+  /// Transport sends while the owner restarts the interface. Run under ThreadSanitizer.
+  func testSendWhileStartAndStopRun() throws {
+    let port = try freeLoopbackPorts(1)[0]
+    let udp = UDPInterface(name: "U", forwardHost: "127.0.0.1", forwardPort: port)
+    let pkt = Packet(
+      destinationType: .single, packetType: .data,
+      destinationHash: Data(repeating: 0xCC, count: Constants.truncatedHashLength),
+      data: Data("x".utf8))
+    let stopped = LockedFlag(false)
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async {
+      while !stopped.value { try? udp.send(pkt) }
+      done.signal()
+    }
+    for _ in 0..<300 {
+      try udp.start()
+      udp.stop()
+    }
+    stopped.value = true
+    XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+  }
+
   /// The manual's `forward_ip = 255.255.255.255` block.
   ///
   /// Python sends with `SO_BROADCAST` (`UDPInterface.py:121`); a socket without it gets

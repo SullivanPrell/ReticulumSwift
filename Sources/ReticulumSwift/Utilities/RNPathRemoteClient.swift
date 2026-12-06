@@ -26,7 +26,7 @@ public final class RNPathRemoteClient {
   // MARK: - Purpose
 
   /// Which of the two remote destinations to link to.
-  public enum Purpose: Equatable {
+  public enum Purpose: Equatable, Sendable {
     /// `rnstransport.remote.management`—requires `link.identify()`.
     case management
     /// `rnstransport.info.blackhole`—an ALLOW_ALL handler, so no identify is sent.
@@ -43,7 +43,7 @@ public final class RNPathRemoteClient {
   // MARK: - Errors
 
   /// A failure raised while talking to a remote transport node.
-  public enum RemoteError: Error, Equatable, CustomStringConvertible {
+  public enum RemoteError: Error, Equatable, CustomStringConvertible, Sendable {
     /// rnpath.py:56—the `-W` deadline elapsed waiting for a path to the remote.
     case pathRequestTimedOut
     /// rnpath.py:66—`Link.TIMEOUT`.
@@ -292,7 +292,7 @@ public final class RNPathRemoteClient {
   // MARK: - Small thread-safe boxes
 
   /// Link callbacks arrive on Transport's thread; the CLI thread reads the result.
-  private final class LinkOutcome {
+  private final class LinkOutcome: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: RemoteError?
     private var settled = false
@@ -312,7 +312,7 @@ public final class RNPathRemoteClient {
     }
   }
 
-  private final class ResponseBox {
+  private final class ResponseBox: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: Data?
 

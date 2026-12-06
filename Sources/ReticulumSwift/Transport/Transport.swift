@@ -1248,11 +1248,11 @@ public final class Transport: @unchecked Sendable {
   @Locked public var remoteManagementAllowed: [Identity] = []
 
   /// Called for every valid announce this node receives.
-  @Locked public var onAnnounceReceived: ((Announce.Decoded, any Interface) -> Void)?
+  @Locked public var onAnnounceReceived: (@Sendable (Announce.Decoded, any Interface) -> Void)?
   /// Called when a packet is delivered to a locally registered destination.
-  @Locked public var onPacketDelivered: ((Packet, Destination, any Interface) -> Void)?
+  @Locked public var onPacketDelivered: (@Sendable (Packet, Destination, any Interface) -> Void)?
   /// Called when a link to a local destination reaches the established state.
-  @Locked public var onLinkEstablished: ((Link) -> Void)?
+  @Locked public var onLinkEstablished: (@Sendable (Link) -> Void)?
 
   /// Fires when a path request lands on a locally registered
   /// destination.
@@ -1260,7 +1260,7 @@ public final class Transport: @unchecked Sendable {
   /// The host should respond by emitting a fresh signed
   /// announce for that destination on the supplied interface (Transport
   /// doesn't own destination identities, so it can't sign on its own).
-  public var onPathRequested: ((Data, any Interface) -> Void)?
+  public var onPathRequested: (@Sendable (Data, any Interface) -> Void)?
 
   /// Externally registered announce handlers (mirrors Python's
   /// `Transport.announce_handlers`).

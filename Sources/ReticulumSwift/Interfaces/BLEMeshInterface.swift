@@ -60,7 +60,7 @@ import Foundation
 /// there is no cross-implementation wire format to match here—only Swift
 /// nodes (iOS/macOS) can use it, and any two such nodes already agree, since
 /// they share the same `HDLC` + `Packet` wire format.
-public final class BLEMeshInterface: Interface {
+public final class BLEMeshInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -105,9 +105,9 @@ public final class BLEMeshInterface: Interface {
   public let fixedMtu: Bool = true
 
   /// Called with each packet decoded from an inbound frame.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
 
   /// Lock-guarded: `send` runs on the caller's thread while `handlePeerData`
   /// runs on CoreBluetooth's queue and the UI polls from main.

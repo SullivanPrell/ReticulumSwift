@@ -104,9 +104,9 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   public let hwMtu: Int? = I2PInterface.hwMtu
 
   /// Called with each packet decoded from an inbound frame.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
 
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
   @Locked public var ifacIdentity: Identity?
@@ -169,7 +169,7 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   ///
   /// Defaults to `NWSAMSocket` on `samPort`;
   /// tests inject scripted sockets (RNodeTransport pattern).
-  @Locked public var socketFactory: (() -> SAMSocket)?
+  @Locked public var socketFactory: (@Sendable () -> SAMSocket)?
   /// Seconds between dial attempts.
   ///
   /// Python: `RECONNECT_WAIT`.
@@ -195,9 +195,9 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   @Locked public var watchdogTick: TimeInterval = 1
 
   /// Fired when the peer comes online (tunnel + stream established).
-  @Locked public var onConnected: ((I2PInterfacePeer) -> Void)?
+  @Locked public var onConnected: (@Sendable (I2PInterfacePeer) -> Void)?
   /// Fired when an online peer loses its tunnel, and when `stop()` detaches the peer.
-  @Locked public var onDisconnected: ((I2PInterfacePeer) -> Void)?
+  @Locked public var onDisconnected: (@Sendable (I2PInterfacePeer) -> Void)?
 
   /// Whether `stop()` has run, which ends redialing.
   ///

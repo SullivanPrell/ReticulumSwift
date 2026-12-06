@@ -56,10 +56,10 @@ public enum PipeInterfaceError: Error, Equatable, CustomStringConvertible {
 /// `ProcessPipeTransport` is the real one, on macOS. Tests supply their own.
 public protocol PipeProcessTransport: AnyObject {
   /// Called with the bytes the child writes to its standard output.
-  var readHandler: ((Data) -> Void)? { get set }
+  var readHandler: (@Sendable (Data) -> Void)? { get set }
 
   /// Called once the child's standard output closes, unless `kill()` ended the child first.
-  var terminationHandler: (() -> Void)? { get set }
+  var terminationHandler: (@Sendable () -> Void)? { get set }
 
   /// Starts `arguments[0]` with the remaining words as its arguments.
   func spawn(arguments: [String]) throws
@@ -149,9 +149,9 @@ public final class PipeInterface: Interface, @unchecked Sendable {
   public var hwMtu: Int? { PipeInterface.hwMtuConstant }
 
   /// Called with each packet decoded from an inbound frame.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
 
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
   @Locked public var ifacIdentity: Identity? = nil
@@ -356,9 +356,9 @@ public final class PipeInterface: Interface, @unchecked Sendable {
 /// handlers.
 public final class ProcessPipeTransport: PipeProcessTransport, @unchecked Sendable {
   /// Called with the bytes the child writes to its standard output.
-  @Locked public var readHandler: ((Data) -> Void)?
+  @Locked public var readHandler: (@Sendable (Data) -> Void)?
   /// Called once the child's standard output closes, unless `kill()` ended the child first.
-  @Locked public var terminationHandler: (() -> Void)?
+  @Locked public var terminationHandler: (@Sendable () -> Void)?
 
   private let lock = NSLock()
   private let writeLock = NSLock()

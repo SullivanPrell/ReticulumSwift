@@ -25,7 +25,7 @@ import Foundation
 /// 2. Python serialises the whole destination dispatch under a single global lock, and its
 ///    failure path re-enters `log()` three times. A non-recursive lock held across the
 ///    dispatch would deadlock there, so ``FileLogSink`` uses an `NSRecursiveLock`.
-public final class FileLogSink {
+public final class FileLogSink: @unchecked Sendable {
 
   // MARK: - Formatting
 
@@ -88,7 +88,7 @@ public final class FileLogSink {
   /// `-s/--service` is absent (`rnsd.py:47`). Kept out of the library's own default sink so
   /// embedders such as RetiOS, which install their own handler, are unaffected.
   public static func installStdoutHandler(
-    writer: @escaping (String) -> Void = FileLogSink.defaultConsoleWriter
+    writer: @escaping @Sendable (String) -> Void = FileLogSink.defaultConsoleWriter
   ) {
     Reticulum.logHandler = { message, level in
       writer(formatLogLine(message, level: level))
@@ -123,7 +123,7 @@ public final class FileLogSink {
   /// Where fallback output goes.
   ///
   /// Injectable so tests can capture it.
-  public var consoleWriter: (String) -> Void
+  @Locked public var consoleWriter: @Sendable (String) -> Void
 
   private let fileManager: FileManager
   /// Python holds `logging_lock` across the whole dispatch, and its failure path re-enters
@@ -135,7 +135,7 @@ public final class FileLogSink {
     fileURL: URL,
     maxSize: Int = RNSDApp.logMaxSize,
     fileManager: FileManager = .default,
-    consoleWriter: @escaping (String) -> Void = FileLogSink.defaultConsoleWriter
+    consoleWriter: @escaping @Sendable (String) -> Void = FileLogSink.defaultConsoleWriter
   ) {
     self.fileURL = fileURL
     self.rotatedFileURL = URL(fileURLWithPath: fileURL.path + RNSDApp.rotatedLogSuffix)
@@ -145,7 +145,7 @@ public final class FileLogSink {
   }
 
   /// The `(message, level)` closure to hand to ``Reticulum/logHandler``.
-  public var handler: (String, Reticulum.LogLevel) -> Void {
+  public var handler: @Sendable (String, Reticulum.LogLevel) -> Void {
     { [weak self] message, level in
       self?.emit(message, level: level)
     }

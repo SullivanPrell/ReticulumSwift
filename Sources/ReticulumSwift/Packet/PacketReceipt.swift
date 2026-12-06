@@ -100,9 +100,9 @@ public final class PacketReceipt: @unchecked Sendable {
   /// If the proof already
   /// arrived before this callback was set (synchronous loopback), it
   /// is replayed immediately on assignment.
-  private var unsafeOnDelivery: ((PacketReceipt) -> Void)?
+  private var unsafeOnDelivery: (@Sendable (PacketReceipt) -> Void)?
   /// Called when the packet is proved delivered.
-  public var onDelivery: ((PacketReceipt) -> Void)? {
+  public var onDelivery: (@Sendable (PacketReceipt) -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -120,9 +120,9 @@ public final class PacketReceipt: @unchecked Sendable {
       if replay { newValue?(self) }
     }
   }
-  private var unsafeOnTimeout: ((PacketReceipt) -> Void)?
+  private var unsafeOnTimeout: (@Sendable (PacketReceipt) -> Void)?
   /// Called when no proof arrives before the timeout.
-  public var onTimeout: ((PacketReceipt) -> Void)? {
+  public var onTimeout: (@Sendable (PacketReceipt) -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -291,12 +291,12 @@ public final class PacketReceipt: @unchecked Sendable {
   /// Sets the delivery callback.
   ///
   /// Mirrors Python `PacketReceipt.set_delivery_callback(callback)`.
-  public func setDeliveryCallback(_ cb: @escaping (PacketReceipt) -> Void) { onDelivery = cb }
+  public func setDeliveryCallback(_ cb: @escaping @Sendable (PacketReceipt) -> Void) { onDelivery = cb }
 
   /// Sets the timeout callback.
   ///
   /// Mirrors Python `PacketReceipt.set_timeout_callback(callback)`.
-  public func setTimeoutCallback(_ cb: @escaping (PacketReceipt) -> Void) { onTimeout = cb }
+  public func setTimeoutCallback(_ cb: @escaping @Sendable (PacketReceipt) -> Void) { onTimeout = cb }
 
   /// Returns the receipt status.
   ///

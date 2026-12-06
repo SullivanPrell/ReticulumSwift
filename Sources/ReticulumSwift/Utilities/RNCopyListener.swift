@@ -118,7 +118,7 @@ extension RNCopyApp {
 ///   `.all` and the identity gate runs inside ``serveFetchRequest(requested:link:)``,
 ///   returning `nil` (= no response) on denial. Behaviourally and on the wire this is
 ///   identical to `ALLOW_LIST`.
-public final class RNCopyListener {
+public final class RNCopyListener: @unchecked Sendable {
 
   // MARK: - Configuration
 
@@ -185,7 +185,7 @@ public final class RNCopyListener {
   public let destination: Destination
 
   /// The configuration the listener serves under.
-  public var configuration: Configuration
+  @Locked public var configuration: Configuration
 
   private let transport: Transport
   private let fileSystem: RNCopyFileSystem
@@ -207,13 +207,13 @@ public final class RNCopyListener {
   // MARK: - Observable events (for tests and embedders)
 
   /// Fires with the full path each time a received file lands on disk.
-  public var onSavedFile: ((String) -> Void)?
+  @Locked public var onSavedFile: (@Sendable (String) -> Void)?
   /// `(resourceHash, senderIdentity)` when an inbound transfer starts.
-  public var onTransferStarted: ((Data, Identity?) -> Void)?
+  @Locked public var onTransferStarted: (@Sendable (Data, Identity?) -> Void)?
   /// `(completed, resourceHash, linkID)` when an inbound transfer ends.
-  public var onTransferConcluded: ((Bool, Data, Data) -> Void)?
+  @Locked public var onTransferConcluded: (@Sendable (Bool, Data, Data) -> Void)?
   /// Fires when a sender that isn't on the allow-list has its link torn down.
-  public var onSenderRejected: ((Identity) -> Void)?
+  @Locked public var onSenderRejected: (@Sendable (Identity) -> Void)?
 
   // MARK: - Init
 

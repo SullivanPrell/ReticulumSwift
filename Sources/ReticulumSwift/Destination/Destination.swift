@@ -87,7 +87,7 @@ public final class Destination: @unchecked Sendable {
 
   /// Callable that produces app data for each announce (mirrors Python's
   /// `Destination.set_default_app_data` with a callable argument).
-  @Locked public var defaultAppDataProvider: (() -> Data?)?
+  @Locked public var defaultAppDataProvider: (@Sendable () -> Data?)?
 
   /// Returns the effective app data for an outgoing announce:
   /// `defaultAppDataProvider()` if set, otherwise `defaultAppData`.
@@ -227,18 +227,18 @@ public final class Destination: @unchecked Sendable {
   /// Called when a Link is established to this destination.
   ///
   /// Mirrors Python's `Destination.set_link_established_callback`.
-  @Locked public var onLinkEstablished: ((Link) -> Void)?
+  @Locked public var onLinkEstablished: (@Sendable (Link) -> Void)?
 
   /// Called when a DATA packet is delivered to this destination (no link).
   ///
   /// Mirrors Python's `Destination.set_packet_callback`.
-  @Locked public var onPacketReceived: ((Data, Packet) -> Void)?
+  @Locked public var onPacketReceived: (@Sendable (Data, Packet) -> Void)?
 
   /// Called when this destination is asked to generate a proof.
   ///
   /// Return `true` to allow the proof, `false` to refuse.
   /// Mirrors Python's `set_proof_strategy` / `PROVE_APP`.
-  @Locked public var onProofRequested: ((Packet) -> Bool)?
+  @Locked public var onProofRequested: (@Sendable (Packet) -> Bool)?
 
   // MARK: - Proof strategy
 
@@ -276,7 +276,7 @@ public final class Destination: @unchecked Sendable {
   /// Returns the response bytes, or nil
   /// to send no response. `requestData` may be nil if the request
   /// carried no payload.
-  public typealias RequestHandler = (
+  public typealias RequestHandler = @Sendable (
     _ pathHash: Data,
     _ requestData: Data?,
     _ requestID: Data,
@@ -290,7 +290,7 @@ public final class Destination: @unchecked Sendable {
   /// in the response array (Python-wire-compatible). Use for handlers that serve
   /// Python clients (for example, LXMF propagation node). `requestData` is the raw
   /// MsgPack.Value from the incoming request—no double-encoding round-trip.
-  public typealias NativeRequestHandler = (
+  public typealias NativeRequestHandler = @Sendable (
     _ pathHash: Data,
     _ requestData: MsgPack.Value,
     _ requestID: Data,
@@ -317,7 +317,7 @@ public final class Destination: @unchecked Sendable {
   ///
   /// Python names this a response generator (`Destination.py:381`). It receives the
   /// request's native value, as ``NativeRequestHandler`` does.
-  public typealias ResponseGenerator = (
+  public typealias ResponseGenerator = @Sendable (
     _ pathHash: Data,
     _ requestData: MsgPack.Value,
     _ requestID: Data,
@@ -683,7 +683,7 @@ public final class Destination: @unchecked Sendable {
   /// Set a callable that produces app data for each announce.
   ///
   /// Mirrors Python's `Destination.set_default_app_data(app_data)` when passed a callable.
-  public func setDefaultAppData(provider: @escaping () -> Data?) {
+  public func setDefaultAppData(provider: @escaping @Sendable () -> Data?) {
     defaultAppData = nil
     defaultAppDataProvider = provider
   }
@@ -722,17 +722,17 @@ public final class Destination: @unchecked Sendable {
   // MARK: - Callback setters (mirrors Python Destination.set_*_callback)
 
   /// Mirrors Python's `Destination.set_link_established_callback(callback)`.
-  public func setLinkEstablishedCallback(_ callback: @escaping (Link) -> Void) {
+  public func setLinkEstablishedCallback(_ callback: @escaping @Sendable (Link) -> Void) {
     onLinkEstablished = callback
   }
 
   /// Mirrors Python's `Destination.set_packet_callback(callback)`.
-  public func setPacketCallback(_ callback: @escaping (Data, Packet) -> Void) {
+  public func setPacketCallback(_ callback: @escaping @Sendable (Data, Packet) -> Void) {
     onPacketReceived = callback
   }
 
   /// Mirrors Python's `Destination.set_proof_requested_callback(callback)`.
-  public func setProofRequestedCallback(_ callback: @escaping (Packet) -> Bool) {
+  public func setProofRequestedCallback(_ callback: @escaping @Sendable (Packet) -> Bool) {
     onProofRequested = callback
   }
 
