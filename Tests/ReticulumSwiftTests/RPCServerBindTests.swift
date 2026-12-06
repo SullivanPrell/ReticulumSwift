@@ -252,4 +252,16 @@ final class RPCServerBindTests: XCTestCase {
       off-host by construction (Reticulum.py:359, :366)
       """)
   }
+
+  /// The server starts and stops on different threads without a race.
+  ///
+  /// Run under `--sanitize=thread`: unguarded `start()` and `stop()` report a data race.
+  func testStartAndStopOnDifferentThreads() throws {
+    let server = RPCServer(port: freePort(), authkey: Data(repeating: 0x06, count: 32))
+    let stopper = Thread { for _ in 0..<50 { server.stop() } }
+    stopper.start()
+    for _ in 0..<50 { try? server.start() }
+    while !stopper.isFinished { Thread.sleep(forTimeInterval: 0.005) }
+    server.stop()
+  }
 }

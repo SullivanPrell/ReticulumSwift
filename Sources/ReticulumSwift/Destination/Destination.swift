@@ -17,7 +17,7 @@ import Foundation
 ///   * Name hash:        `SHA256(name_without_identity)[:10]` (80 bits)
 ///   * Destination hash: `SHA256(name_hash || identity_hash)[:16]` (128 bits)
 ///     For PLAIN destinations, only the name hash is used.
-public final class Destination {
+public final class Destination: @unchecked Sendable {
   /// Destination type, which decides how packets to it are addressed and encrypted.
   public enum Kind: UInt8, Sendable {
     case single = 0x00
@@ -83,11 +83,11 @@ public final class Destination {
   /// Optional default app data attached to outgoing announces.
   ///
   /// When set, overrides any `appData` passed to `Transport.announce`.
-  public var defaultAppData: Data?
+  @Locked public var defaultAppData: Data?
 
   /// Callable that produces app data for each announce (mirrors Python's
   /// `Destination.set_default_app_data` with a callable argument).
-  public var defaultAppDataProvider: (() -> Data?)?
+  @Locked public var defaultAppDataProvider: (() -> Data?)?
 
   /// Returns the effective app data for an outgoing announce:
   /// `defaultAppDataProvider()` if set, otherwise `defaultAppData`.
@@ -98,7 +98,7 @@ public final class Destination {
   /// Whether this destination accepts incoming link requests.
   ///
   /// Mirrors Python's `Destination.accepts_links()`.
-  public var acceptsLinks: Bool = true
+  @Locked public var acceptsLinks: Bool = true
 
   /// Getter/setter for `acceptsLinks`.
   ///
@@ -119,19 +119,19 @@ public final class Destination {
   /// While set, `Announce.make`
   /// lazily calls `identity.rotateRatchetIfNeeded()` and embeds
   /// the active ratchet pub in outgoing announces.
-  public private(set) var ratchetsEnabled: Bool = false
+  @Locked public private(set) var ratchetsEnabled: Bool = false
 
   /// Path to the destination-scoped ratchet sidecar file.
   ///
   /// The actual
   /// file (`Identity` ratchet privates); Identity writes that one, and this
   /// is just where it lives for *this* destination.
-  public private(set) var ratchetsPath: URL?
+  @Locked public private(set) var ratchetsPath: URL?
 
   /// When true, `decrypt(_:)` refuses to fall back to the static
   /// identity key, matching `Destination.enforce_ratchets()` in
   /// Python.
-  public private(set) var ratchetsEnforced: Bool = false
+  @Locked public private(set) var ratchetsEnforced: Bool = false
 
   /// 10-byte ID (`SHA256(ratchet_pub)[:10]`) of the most recent
   /// ratchet that successfully decrypted an inbound packet on this
@@ -139,7 +139,7 @@ public final class Destination {
   ///
   /// Mirrors
   /// Python's `Destination.latest_ratchet_id`.
-  public private(set) var latestRatchetID: Data?
+  @Locked public private(set) var latestRatchetID: Data?
 
   /// Mirrors Python's `Destination.set_ratchet_interval`.
   ///
@@ -227,18 +227,18 @@ public final class Destination {
   /// Called when a Link is established to this destination.
   ///
   /// Mirrors Python's `Destination.set_link_established_callback`.
-  public var onLinkEstablished: ((Link) -> Void)?
+  @Locked public var onLinkEstablished: ((Link) -> Void)?
 
   /// Called when a DATA packet is delivered to this destination (no link).
   ///
   /// Mirrors Python's `Destination.set_packet_callback`.
-  public var onPacketReceived: ((Data, Packet) -> Void)?
+  @Locked public var onPacketReceived: ((Data, Packet) -> Void)?
 
   /// Called when this destination is asked to generate a proof.
   ///
   /// Return `true` to allow the proof, `false` to refuse.
   /// Mirrors Python's `set_proof_strategy` / `PROVE_APP`.
-  public var onProofRequested: ((Packet) -> Bool)?
+  @Locked public var onProofRequested: ((Packet) -> Bool)?
 
   // MARK: - Proof strategy
 
@@ -248,7 +248,7 @@ public final class Destination {
   /// Proof strategy for inbound DATA packets.
   ///
   /// Default is `.proveNone`, matching Python's `PROVE_NONE` default.
-  public var proofStrategy: ProofStrategy = .proveNone
+  @Locked public var proofStrategy: ProofStrategy = .proveNone
 
   /// Whether the proof strategy proves `packet`: always for `.proveAll`, and for `.proveApp`
   /// when ``onProofRequested`` returns `true` (`Transport.py:2600-2605`, `Link.py:961-967`).
@@ -362,7 +362,7 @@ public final class Destination {
   ///
   /// Set it via `setMaxRequestSize(_:)`.
   /// Mirrors Python's RNS 1.4.1 `Destination.max_request_size`.
-  public private(set) var maxRequestSize: Int?
+  @Locked public private(set) var maxRequestSize: Int?
 
   /// Sets the maximum accepted request size for registered request handlers.
   ///
@@ -545,15 +545,15 @@ public final class Destination {
   /// The stamp this destination's announces carry, once loaded or generated.
   ///
   /// Mirrors Python's `Destination.stamp`.
-  public var stamp: Data?
+  @Locked public var stamp: Data?
   /// Value of `stamp`.
   ///
   /// Mirrors Python's `Destination.stamp_value`.
-  public var stampValue: Double?
+  @Locked public var stampValue: Double?
   /// Python: `_target_value`, nil until `setValue(_:)`.
-  private var targetValueSetting: Double?
+  @Locked private var targetValueSetting: Double?
   /// Python: `_link_cost`, nil until `setLinkCost(_:)`.
-  private var linkCostSetting: Double?
+  @Locked private var linkCostSetting: Double?
   /// Python: `stamp_generation_lock`.
   let stampLock = NSLock()
   /// Emission second of the last announce built.
@@ -791,7 +791,7 @@ public final class Destination {
   ///
   /// Nil until `createKeys()` or
   /// `loadGroupKey(_:)` is called.
-  public private(set) var groupKeyBytes: Data?
+  @Locked public private(set) var groupKeyBytes: Data?
 
   // MARK: - Python-compatible attribute getters
 

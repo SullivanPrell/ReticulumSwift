@@ -33,7 +33,7 @@ import Foundation
 ///
 /// Once active, both sides hold a 32-byte HKDF-derived key (salt = link_id)
 /// and use it through the same Token construction as `Identity.encrypt`.
-public final class Link {
+public final class Link: @unchecked Sendable {
 
   /// Lifecycle state of a link.
   public enum Status: Sendable {
@@ -83,7 +83,7 @@ public final class Link {
   ///
   /// Set once link is active.
   /// Mirrors Python's `Link.establishment_rate`.
-  public private(set) var establishmentRate: Double?
+  @Locked public private(set) var establishmentRate: Double?
 
   // MARK: - Watchdog constants (mirrors Python Link class attributes)
 
@@ -318,7 +318,7 @@ public final class Link {
   public var sigPubBytes: Data { sigPrv.publicKey.rawRepresentation }
 
   /// Key agreement key of the far end.
-  public private(set) var peerPub: Curve25519.KeyAgreement.PublicKey?
+  @Locked public private(set) var peerPub: Curve25519.KeyAgreement.PublicKey?
   /// Key agreement key of the far end, as wire bytes.
   public private(set) var peerPubBytes: Data?
   /// Signing key of the far end.
@@ -351,7 +351,7 @@ public final class Link {
     }
   }
   /// Measured round-trip time in seconds.
-  public private(set) var rtt: TimeInterval?
+  @Locked public private(set) var rtt: TimeInterval?
 
   /// Cipher mode used for this link.
   ///
@@ -367,7 +367,7 @@ public final class Link {
   /// it in the proof; the initiator adopts the confirmed value. When neither
   /// side signals a higher value (for example, interfaces with no HW MTU), it stays
   /// at 500 and `mdu` equals `Constants.linkMdu`—identical to prior behavior.
-  public internal(set) var establishedMtu: Int = Constants.mtu
+  @Locked public internal(set) var establishedMtu: Int = Constants.mtu
 
   /// The interface this link's request or proof arrived on, Python's `attached_interface`.
   ///
@@ -386,9 +386,9 @@ public final class Link {
   }
 
   /// Time the link request was sent.
-  public var requestTime: Date?
+  @Locked public var requestTime: Date?
   /// Time the link reached `.active`.
-  public var establishedAt: Date?
+  @Locked public var establishedAt: Date?
 
   /// Hop count to the link's far end, available on both initiator and
   /// responder.
@@ -480,13 +480,13 @@ public final class Link {
   /// Fires when the link transitions to `.active`.
   ///
   /// If the link is already active when the callback is set (synchronous loopback), it replays.
-  public var onEstablished: ((Link) -> Void)? {
+  @Locked public var onEstablished: ((Link) -> Void)? {
     didSet { if status == .active { onEstablished?(self) } }
   }
   /// Fires when the link closes, however it was torn down.
-  public var onClosed: ((Link) -> Void)?
+  @Locked public var onClosed: ((Link) -> Void)?
   /// Fires with each data payload received on the link.
-  public var onDataReceived: ((Data, Link) -> Void)?
+  @Locked public var onDataReceived: ((Data, Link) -> Void)?
   /// Called when the link times out (establishment or stale).
   ///
   /// Guarded by `stateLock` for the same reason as `establishmentTimeout`—the
@@ -509,7 +509,7 @@ public final class Link {
   /// Called when the remote peer reveals their identity via `identify`.
   ///
   /// Mirrors Python's `LinkCallbacks.remote_identified`.
-  public var onRemoteIdentified: ((Link, Identity) -> Void)? {
+  @Locked public var onRemoteIdentified: ((Link, Identity) -> Void)? {
     didSet {
       // An initiator learns the identity from the proof, which isn't an identify (`Link.py:1077-1078`).
       if role == .responder, let id = remoteIdentity { onRemoteIdentified?(self, id) }
@@ -518,7 +518,7 @@ public final class Link {
 
   /// The remote peer's identity: the destination's once an initiator's proof validates, or the
   /// identity a peer revealed through `identify()` on the responder side.
-  public private(set) var remoteIdentity: Identity?
+  @Locked public private(set) var remoteIdentity: Identity?
 
   /// Adaptive keepalive interval based on measured RTT.
   /// Mirrors Python's `Link.__update_keepalive`:
@@ -546,7 +546,7 @@ public final class Link {
   /// this link.
   ///
   /// Mirrors Python `Link.last_data`.
-  public private(set) var lastData: Date?
+  @Locked public private(set) var lastData: Date?
 
   /// Expected in-flight data rate in bits per second, updated after each
   /// completed Resource transfer.
@@ -600,23 +600,23 @@ public final class Link {
   ///
   /// Used by the keepalive watchdog. `nil` until the first
   /// inbound packet arrives.
-  public private(set) var lastInbound: Date?
+  @Locked public private(set) var lastInbound: Date?
   /// Wall-clock of the most recent outbound encrypted packet.
-  public private(set) var lastOutbound: Date?
+  @Locked public private(set) var lastOutbound: Date?
   /// Wall-clock of the most recent keepalive sent (initiator only).
-  public private(set) var lastKeepalive: Date?
+  @Locked public private(set) var lastKeepalive: Date?
   /// Full SHA-256 hash (32 bytes) of the last received link DATA packet (context == .none).
   ///
   /// Set in `receive(_:from:)` just before `onDataReceived` fires so callers can
   /// compute a `prove_packet` acknowledgment (mirrors Python `Link.prove_packet`).
   /// Python uses the FULL hash (Identity.full_hash, 32 bytes) for proof matching.
-  public private(set) var lastReceivedDataPacketHash: Data?
+  @Locked public private(set) var lastReceivedDataPacketHash: Data?
   /// Fires for every decrypted inbound packet, with its packetType and
   /// context.
   ///
   /// Higher-level layers (resources, requests, channels) hook
   /// here to dispatch on context.
-  public var onPacketReceived: ((Data, Packet.PacketType, Packet.Context, Link) -> Void)?
+  @Locked public var onPacketReceived: ((Data, Packet.PacketType, Packet.Context, Link) -> Void)?
 
   // MARK: - PHY stats (mirrors Python Link.track_phy_stats / Link.rssi / Link.snr / Link.q)
 
@@ -624,20 +624,20 @@ public final class Link {
   ///
   /// When true, RSSI/SNR/quality are pulled from
   /// the receiving interface on each inbound packet.
-  public var trackPhyStats: Bool = false
+  @Locked public var trackPhyStats: Bool = false
   /// Last received signal strength indicator (dBm).
   ///
   /// Updated from the receiving interface
   /// when `trackPhyStats` is true. Mirrors Python `Link.rssi`.
-  public private(set) var rssi: Float?
+  @Locked public private(set) var rssi: Float?
   /// Last received signal-to-noise ratio (dB).
   ///
   /// Mirrors Python `Link.snr`.
-  public private(set) var snr: Float?
+  @Locked public private(set) var snr: Float?
   /// Link quality 0–100 derived from SNR.
   ///
   /// Mirrors Python `Link.q`.
-  public private(set) var quality: Float?
+  @Locked public private(set) var quality: Float?
 
   /// Enable or disable physical layer statistics tracking.
   ///
@@ -754,23 +754,23 @@ public final class Link {
   }
 
   /// Controls how incoming (non-request, non-response) resources are handled.
-  public var resourceStrategy: ResourceStrategy = .acceptNone
+  @Locked public var resourceStrategy: ResourceStrategy = .acceptNone
 
   /// Called when a resource advertisement arrives and `resourceStrategy == .acceptApp`.
   ///
   /// Return `true` to accept (start receiving), `false` to reject.
-  public var onResourceAdvertised: ((ResourceAdvertisement, Link) -> Bool)?
+  @Locked public var onResourceAdvertised: ((ResourceAdvertisement, Link) -> Bool)?
 
   /// Called when an incoming resource transfer starts (ADV accepted, receiving begins).
   ///
   /// Mirrors Python's `Link.set_resource_started_callback`.
-  public var onResourceStarted: ((ResourceTransfer) -> Void)?
+  @Locked public var onResourceStarted: ((ResourceTransfer) -> Void)?
 
   /// Called when an incoming resource transfer completes (whether accepted via
   /// `acceptAll` or `acceptApp`).
   ///
   /// The first argument is the reassembled payload.
-  public var onResourceConcluded: ((Data, ResourceAdvertisement, Link) -> Void)?
+  @Locked public var onResourceConcluded: ((Data, ResourceAdvertisement, Link) -> Void)?
 
   // MARK: - Python-style setter methods (mirrors Python Link.set_*_callback / set_resource_strategy)
 

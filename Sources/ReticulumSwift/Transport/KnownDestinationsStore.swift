@@ -17,7 +17,7 @@ import SQLite3
 /// The transport's in-memory tables stay authoritative. This only persists them, so a Python
 /// node pointed at the same storage directory reads the same rows, and a local client of
 /// either reads the shared instance's table from it.
-public final class KnownDestinationsStore {
+public final class KnownDestinationsStore: @unchecked Sendable {
 
   /// One `known_destinations` row: Python's entry list `[last_heard, packet_hash, public_key,
   /// app_data, used, stamp, stamp_value, lr_cost]` (`Storage.py:425-430`).

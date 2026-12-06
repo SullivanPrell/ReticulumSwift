@@ -25,7 +25,7 @@ import Foundation
 /// 4-byte big-endian signed-int length—Python `send_bytes` / `recv_bytes`.
 ///
 /// Protocol: each connection is one-shot—one call, one response, close.
-public final class RPCServer {
+public final class RPCServer: @unchecked Sendable {
   private let port: UInt16
   private let authkey: Data
   /// Reads the listening descriptor; its cancel handler closes the descriptor.
@@ -33,6 +33,8 @@ public final class RPCServer {
   /// Signalled once the accept source's cancel handler has closed the descriptor.
   private var acceptClosed: DispatchSemaphore?
   private var listenFD: Int32 = -1
+  /// Guards `acceptSource`, `acceptClosed` and `listenFD` across `start()` and `stop()`.
+  private let lock = NSLock()
   // Serial (not .concurrent): RPC call handlers touch the Transport,
   // whose accessors are individually synchronized but not mutually atomic.
   // Serializing calls keeps RPC handlers from racing each other; each is
@@ -46,7 +48,7 @@ public final class RPCServer {
   private static let ioTimeoutSeconds = 10
 
   /// The listening descriptor, for tests that read its options back with `getsockopt`.
-  var listeningDescriptorForTesting: Int32 { listenFD }
+  var listeningDescriptorForTesting: Int32 { lock.withLock { listenFD } }
 
   /// Live transport reference—set by `Reticulum.startRPC` after creation.
   ///
@@ -82,6 +84,8 @@ public final class RPCServer {
   /// - Throws: `RPCError.listenerFailed` carrying the `POSIXError` when the socket can't be
   ///   bound or listened on, where Python raises the `OSError`.
   public func start() throws {
+    lock.lock()
+    defer { lock.unlock() }
     let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
     guard fd >= 0 else { throw RPCError.listenerFailed(Self.currentPOSIXError()) }
     var one: Int32 = 1
@@ -126,6 +130,8 @@ public final class RPCServer {
   /// `Listener` and leaves the release to process exit (`Reticulum.py:366`; the only other
   /// references to it are `:302` and `:1368`), so this is a Swift-only concern.
   public func stop() {
+    lock.lock()
+    defer { lock.unlock() }
     guard let source = acceptSource else { return }
     source.cancel()
     acceptClosed?.wait()

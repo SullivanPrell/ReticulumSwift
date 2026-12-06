@@ -15,13 +15,6 @@ import Foundation
 //
 // Python reference: RNS/Utilities/rnid.py
 
-// MARK: - Result as an Error
-
-/// Lets ``RNIDApp/Result`` be the failure type of a `Swift.Result`, so the resolver and the
-/// operation layer can propagate Python's `exit(R_*)` codes without a parallel error enum.
-/// Declared here rather than in `RNIDApp.swift` to keep that file untouched.
-extension RNIDApp.Result: Error {}
-
 // MARK: - Output format
 
 extension RNIDApp {
