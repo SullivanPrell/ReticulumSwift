@@ -260,7 +260,8 @@ public enum Stamps {
   ) -> (privateKey: Data, publicKey: Data, value: Double)? {
     guard stampCost >= 0, stampCost <= Double(Transport.stampCostCap) else { return nil }
     let target = targetFromFP(costToFP(stampCost))
-    let found = Mutex<Curve25519.KeyAgreement.PrivateKey?>(nil)
+    // Raw bytes: the macOS 15.0 SDK doesn't mark the key types `Sendable`.
+    let found = Mutex<(privateKey: Data, publicKey: Data)?>(nil)
     // Every core, as Python grinds on Linux and Android (`Stamps.py:410-414`).
     DispatchQueue.concurrentPerform(iterations: ProcessInfo.processInfo.activeProcessorCount) { _ in
       // Per worker: the macOS 15.0 SDK doesn't mark `SHA256` `Sendable`, so it can't be captured.
@@ -269,17 +270,18 @@ public enum Stamps {
       while true {
         if found.withLock({ $0 != nil }) || isCancelled() { return }
         let key = Curve25519.KeyAgreement.PrivateKey()
+        let publicKey = key.publicKey.rawRepresentation
         var hasher = base
-        hasher.update(data: key.publicKey.rawRepresentation)
+        hasher.update(data: publicKey)
         if meets(hasher.finalize(), target) {
-          found.withLock { if $0 == nil { $0 = key } }
+          let pair = (privateKey: key.rawRepresentation, publicKey: publicKey)
+          found.withLock { if $0 == nil { $0 = pair } }
           return
         }
       }
     }
     guard let key = found.withLock({ $0 }) else { return nil }
-    let publicKey = key.publicKey.rawRepresentation
-    return (key.rawRepresentation, publicKey, stampValue(workblock: material, stamp: publicKey))
+    return (key.privateKey, key.publicKey, stampValue(workblock: material, stamp: key.publicKey))
   }
 
   // MARK: - Persistence
