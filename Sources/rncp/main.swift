@@ -36,10 +36,10 @@ func emit(_ text: String, terminator: String = "\n") {
 }
 
 /// One spinner cell, advanced modulo 7 exactly as Python does.
-final class Spinner {
-  private var index = 0
+final class Spinner: @unchecked Sendable {
+  @Locked private var index = 0
   var frame: Character { RNCopyApp.spinnerFrames[index] }
-  func advance() { index = (index + 1) % RNCopyApp.spinnerFrames.count }
+  func advance() { $index.withLock { $0 = ($0 + 1) % RNCopyApp.spinnerFrames.count } }
   /// Python: `print(("\b\b"+syms[i]+" "), end="")`—two backspaces, frame, space.
   func tick() {
     emit("\u{8}\u{8}\(frame) ", terminator: "")
@@ -218,13 +218,13 @@ func resolveSaveDirectory(_ value: String) -> String {
 /// It's
 /// also an upstream bug: `resource` isn't a module global, so it raises NameError. The
 /// intended behaviour is implemented here.
-final class InterruptTarget {
-  var cancel: (() -> Void)?
+final class InterruptTarget: @unchecked Sendable {
+  @Locked var cancel: (@Sendable () -> Void)?
 }
 let interruptTarget = InterruptTarget()
 signal(SIGINT, SIG_IGN)
 let interruptSource = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
-interruptSource.setEventHandler {
+interruptSource.setEventHandler { @Sendable in
   emit("")
   interruptTarget.cancel?()
   exit(RNCopyApp.Result.ok.code)

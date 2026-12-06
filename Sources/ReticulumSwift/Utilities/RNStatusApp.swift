@@ -351,7 +351,7 @@ public enum RNStatusApp {
   /// The cases appear in the order Python tests them. Four are aliases the `--help`
   /// text leaves out: `bitrate` for `rate`, `announces` for `anns`, and both
   /// `gravity` and its `g` short form.
-  public enum Sort: String, Equatable, CaseIterable {
+  public enum Sort: String, Equatable, CaseIterable, Sendable {
     case rate, bitrate
     case rx, tx, frx, ftx, rxs, txs, frxs, ftxs
     case traffic

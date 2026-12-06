@@ -120,7 +120,7 @@ func fail(_ message: String, _ code: RNStatusApp.Result) -> Never {
 }
 
 // Python: `except KeyboardInterrupt: print(""); exit()`—exit code 0.
-signal(SIGINT) { _ in
+signal(SIGINT) { @Sendable _ in
   FileHandle.standardOutput.write(Data("\n".utf8))
   exit(RNStatusApp.Result.ok.rawValue)
 }
@@ -266,6 +266,7 @@ if let remoteHex {
     timeout: remoteTimeout)
 }
 
+@MainActor
 func snapshot() -> Snapshot? {
   if let remoteQuery {
     do {
@@ -337,6 +338,7 @@ func snapshot() -> Snapshot? {
 
 // MARK: - Render
 
+@MainActor
 func renderOnce() -> (text: String, code: RNStatusApp.Result) {
   guard let snapshot = snapshot(), let decoded = RNStatusStats(snapshot.stats) else {
     // Python: rnstatus.py:677-685. The remote form prints the -R argument's bytes

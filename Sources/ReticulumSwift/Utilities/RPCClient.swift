@@ -35,7 +35,7 @@ import Glibc
 ///
 /// Calls are blocking, which is what a command-line utility wants. Don't call this from
 /// a UI thread.
-public final class RPCClient {
+public final class RPCClient: Sendable {
 
   // MARK: - Configuration
 

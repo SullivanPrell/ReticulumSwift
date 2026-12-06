@@ -13,7 +13,7 @@ import Foundation
 // MARK: - Options
 
 /// Everything `main()` hands to `program_setup` (rnpath.py:101-104), one field per argument.
-public struct RNPathOptions: Equatable {
+public struct RNPathOptions: Equatable, Sendable {
 
   /// `--config`—a Reticulum *config directory*, not a config file.
   public var configDirectory: URL?

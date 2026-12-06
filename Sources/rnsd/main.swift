@@ -175,7 +175,7 @@ let persistTimer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
 persistTimer.schedule(
   deadline: .now() + Reticulum.graciousPersistInterval,
   repeating: Reticulum.graciousPersistInterval)
-persistTimer.setEventHandler {
+persistTimer.setEventHandler { @Sendable in
   DaemonBootstrap.persistState(of: connection.reticulum)
 }
 persistTimer.resume()
@@ -189,6 +189,7 @@ persistTimer.resume()
 let shutdownLock = NSLock()
 var shutdownRan = false
 
+@MainActor
 func performShutdown() {
   shutdownLock.lock()
   if shutdownRan {

@@ -97,6 +97,7 @@ let package = Package(
             name: "rnsd",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnsd",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -107,6 +108,7 @@ let package = Package(
             name: "rnstatus",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnstatus",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -117,6 +119,7 @@ let package = Package(
             name: "rnpath",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnpath",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -127,6 +130,7 @@ let package = Package(
             name: "rnprobe",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnprobe",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -137,6 +141,7 @@ let package = Package(
             name: "rncp",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rncp",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -147,6 +152,7 @@ let package = Package(
             name: "rnid",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnid",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -157,6 +163,7 @@ let package = Package(
             name: "rnx",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnx",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -167,6 +174,7 @@ let package = Package(
             name: "rnir",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnir",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -177,6 +185,7 @@ let package = Package(
             name: "rnpkg",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rnpkg",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -187,6 +196,7 @@ let package = Package(
             name: "rngcs",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rngcs",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -197,6 +207,7 @@ let package = Package(
             name: "git-remote-rns",
             dependencies: ["ReticulumSwift"],
             path: "Sources/git-remote-rns",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -207,6 +218,7 @@ let package = Package(
             name: "rngit",
             dependencies: ["ReticulumSwift"],
             path: "Sources/rngit",
+            swiftSettings: [.swiftLanguageMode(.v6)],
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
@@ -219,6 +231,6 @@ let package = Package(
             path: "Tests/ReticulumSwiftTests"
         )
     ],
-    // The executables and tests move to Swift 6 in OPS-12 steps 1.5b and 1.7.
+    // The test target moves to Swift 6 in OPS-12 step 1.7.
     swiftLanguageModes: [.v5]
 )

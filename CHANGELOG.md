@@ -5,6 +5,17 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- The twelve executables build in the Swift 6 language mode. A handler written in `main.swift`
+  takes main-actor isolation unless it's `@Sendable`, and traps when it runs on another
+  thread, so the Ctrl-C handlers of `rnpath`, `rncp`, `rnstatus` and `rnid` and `rnsd`'s
+  persistence timer are `@Sendable`. `rncp`'s spinner and interrupt target and `rnx`'s session
+  keep their state under a lock.
+- `InstanceConnection`, `RPCClient`, `ReticulumConfig`, `ArgumentParser`, `ParsedArguments`,
+  `RNCopyDiskFileSystem` and the `rnsd`, `rnpath` and `rnstatus` option types are `Sendable`.
+  `InstanceConnection.role` and `rpc` are constants; nothing set them after `init`.
+
 ## [1.34.1]—Builds with Swift 6.0
 
 ### Fixed

@@ -320,7 +320,7 @@ func runRNID() -> Int32 {
 }
 
 // Python: the whole of main() is wrapped in `except KeyboardInterrupt: print(""); exit(255)`.
-signal(SIGINT) { _ in
+signal(SIGINT) { @Sendable _ in
   print("")
   exit(Int32(RNIDApp.Result.interrupted.rawValue))
 }
