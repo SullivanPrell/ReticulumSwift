@@ -52,10 +52,10 @@ public typealias BLEMeshPeerID = String
 ///                     since CoreBluetooth centrals can only see peripherals.
 public protocol BLEMeshTransport: AnyObject {
   /// Invoked when a peer becomes reachable for sending, in either BLE role.
-  var peerConnected: ((BLEMeshPeerID) -> Void)? { get set }
+  var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)? { get set }
   /// Invoked when a previously reachable peer disconnects, drops out of
   /// range, or is otherwise lost.
-  var peerDisconnected: ((BLEMeshPeerID) -> Void)? { get set }
+  var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)? { get set }
   /// Invoked for every chunk of raw bytes received from a peer.
   ///
   /// Chunks may be fragments of a larger HDLC-framed message—BLE GATT
@@ -63,7 +63,7 @@ public protocol BLEMeshTransport: AnyObject {
   /// than a Reticulum packet), so `BLEMeshInterface` performs reassembly.
   /// The transport's only job is to ferry bytes in the order they arrived,
   /// per peer.
-  var peerDataHandler: ((BLEMeshPeerID, Data) -> Void)? { get set }
+  var peerDataHandler: (@Sendable (BLEMeshPeerID, Data) -> Void)? { get set }
 
   /// Peers reachable for sending.
   var connectedPeers: [BLEMeshPeerID] { get }

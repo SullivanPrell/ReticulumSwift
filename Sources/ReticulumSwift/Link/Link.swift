@@ -480,21 +480,21 @@ public final class Link: @unchecked Sendable {
   /// Fires when the link transitions to `.active`.
   ///
   /// If the link is already active when the callback is set (synchronous loopback), it replays.
-  @Locked public var onEstablished: ((Link) -> Void)? {
+  @Locked public var onEstablished: (@Sendable (Link) -> Void)? {
     didSet { if status == .active { onEstablished?(self) } }
   }
   /// Fires when the link closes, however it was torn down.
-  @Locked public var onClosed: ((Link) -> Void)?
+  @Locked public var onClosed: (@Sendable (Link) -> Void)?
   /// Fires with each data payload received on the link.
-  @Locked public var onDataReceived: ((Data, Link) -> Void)?
+  @Locked public var onDataReceived: (@Sendable (Data, Link) -> Void)?
   /// Called when the link times out (establishment or stale).
   ///
   /// Guarded by `stateLock` for the same reason as `establishmentTimeout`—the
   /// watchdog takes and clears this callback while the caller that just
   /// created the link is still installing it.
-  private var unsafeOnTimeout: ((Link) -> Void)?
+  private var unsafeOnTimeout: (@Sendable (Link) -> Void)?
   /// Fires when the link times out, during establishment or once stale.
-  public var onTimeout: ((Link) -> Void)? {
+  public var onTimeout: (@Sendable (Link) -> Void)? {
     get {
       stateLock.lock()
       defer { stateLock.unlock() }
@@ -509,7 +509,7 @@ public final class Link: @unchecked Sendable {
   /// Called when the remote peer reveals their identity via `identify`.
   ///
   /// Mirrors Python's `LinkCallbacks.remote_identified`.
-  @Locked public var onRemoteIdentified: ((Link, Identity) -> Void)? {
+  @Locked public var onRemoteIdentified: (@Sendable (Link, Identity) -> Void)? {
     didSet {
       // An initiator learns the identity from the proof, which isn't an identify (`Link.py:1077-1078`).
       if role == .responder, let id = remoteIdentity { onRemoteIdentified?(self, id) }
@@ -616,7 +616,8 @@ public final class Link: @unchecked Sendable {
   ///
   /// Higher-level layers (resources, requests, channels) hook
   /// here to dispatch on context.
-  @Locked public var onPacketReceived: ((Data, Packet.PacketType, Packet.Context, Link) -> Void)?
+  @Locked public var onPacketReceived:
+    (@Sendable (Data, Packet.PacketType, Packet.Context, Link) -> Void)?
 
   // MARK: - PHY stats (mirrors Python Link.track_phy_stats / Link.rssi / Link.snr / Link.q)
 
@@ -759,53 +760,59 @@ public final class Link: @unchecked Sendable {
   /// Called when a resource advertisement arrives and `resourceStrategy == .acceptApp`.
   ///
   /// Return `true` to accept (start receiving), `false` to reject.
-  @Locked public var onResourceAdvertised: ((ResourceAdvertisement, Link) -> Bool)?
+  @Locked public var onResourceAdvertised: (@Sendable (ResourceAdvertisement, Link) -> Bool)?
 
   /// Called when an incoming resource transfer starts (ADV accepted, receiving begins).
   ///
   /// Mirrors Python's `Link.set_resource_started_callback`.
-  @Locked public var onResourceStarted: ((ResourceTransfer) -> Void)?
+  @Locked public var onResourceStarted: (@Sendable (ResourceTransfer) -> Void)?
 
   /// Called when an incoming resource transfer completes (whether accepted via
   /// `acceptAll` or `acceptApp`).
   ///
   /// The first argument is the reassembled payload.
-  @Locked public var onResourceConcluded: ((Data, ResourceAdvertisement, Link) -> Void)?
+  @Locked public var onResourceConcluded: (@Sendable (Data, ResourceAdvertisement, Link) -> Void)?
 
   // MARK: - Python-style setter methods (mirrors Python Link.set_*_callback / set_resource_strategy)
 
   /// Mirrors Python's `Link.set_link_established_callback(callback)`.
-  public func setLinkEstablishedCallback(_ callback: @escaping (Link) -> Void) {
+  public func setLinkEstablishedCallback(_ callback: @escaping @Sendable (Link) -> Void) {
     onEstablished = callback
   }
 
   /// Mirrors Python's `Link.set_link_closed_callback(callback)`.
-  public func setLinkClosedCallback(_ callback: @escaping (Link) -> Void) { onClosed = callback }
+  public func setLinkClosedCallback(_ callback: @escaping @Sendable (Link) -> Void) {
+    onClosed = callback
+  }
 
   /// Mirrors Python's `Link.set_packet_callback(callback)`.
-  public func setPacketCallback(_ callback: @escaping (Data, Link) -> Void) {
+  public func setPacketCallback(_ callback: @escaping @Sendable (Data, Link) -> Void) {
     onDataReceived = callback
   }
 
   /// Mirrors Python's `Link.set_resource_callback(callback)`.
-  public func setResourceCallback(_ callback: @escaping (ResourceAdvertisement, Link) -> Bool) {
+  public func setResourceCallback(
+    _ callback: @escaping @Sendable (ResourceAdvertisement, Link) -> Bool
+  ) {
     onResourceAdvertised = callback
   }
 
   /// Mirrors Python's `Link.set_resource_started_callback(callback)`.
-  public func setResourceStartedCallback(_ callback: @escaping (ResourceTransfer) -> Void) {
+  public func setResourceStartedCallback(_ callback: @escaping @Sendable (ResourceTransfer) -> Void)
+  {
     onResourceStarted = callback
   }
 
   /// Mirrors Python's `Link.set_resource_concluded_callback(callback)`.
   public func setResourceConcludedCallback(
-    _ callback: @escaping (Data, ResourceAdvertisement, Link) -> Void
+    _ callback: @escaping @Sendable (Data, ResourceAdvertisement, Link) -> Void
   ) {
     onResourceConcluded = callback
   }
 
   /// Mirrors Python's `Link.set_remote_identified_callback(callback)`.
-  public func setRemoteIdentifiedCallback(_ callback: @escaping (Link, Identity) -> Void) {
+  public func setRemoteIdentifiedCallback(_ callback: @escaping @Sendable (Link, Identity) -> Void)
+  {
     onRemoteIdentified = callback
   }
 

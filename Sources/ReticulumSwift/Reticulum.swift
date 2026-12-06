@@ -14,7 +14,7 @@ import Foundation
 ///
 /// Owns the Transport, persistent identity storage,
 /// and lifecycle of the registered interfaces.
-public final class Reticulum {
+public final class Reticulum: @unchecked Sendable {
   /// This library's own release version—the tag published to
   /// `github.com/SullivanPrell/ReticulumSwift` and pinned by consumers (RetiOS).
   ///
@@ -184,11 +184,11 @@ public final class Reticulum {
   ///
   /// When non-nil, all log messages are routed here
   /// instead of `print`. Allows apps to integrate with os.Logger or a custom sink.
-  public static var logHandler: ((String, LogLevel) -> Void)? {
+  public static var logHandler: (@Sendable (String, LogLevel) -> Void)? {
     get { logLock.withLock { unsafeLogHandler } }
     set { logLock.withLock { unsafeLogHandler = newValue } }
   }
-  nonisolated(unsafe) private static var unsafeLogHandler: ((String, LogLevel) -> Void)?
+  nonisolated(unsafe) private static var unsafeLogHandler: (@Sendable (String, LogLevel) -> Void)?
 
   /// Whether an interface that gives up for good exits the process.
   ///
@@ -203,11 +203,11 @@ public final class Reticulum {
   /// Exits the process with status 255.
   ///
   /// Python's `RNS.panic()` is `os._exit(255)` (`__init__.py:355`). Tests replace it.
-  static var panic: () -> Void {
+  static var panic: @Sendable () -> Void {
     get { logLock.withLock { unsafePanic } }
     set { logLock.withLock { unsafePanic = newValue } }
   }
-  nonisolated(unsafe) private static var unsafePanic: () -> Void = { exit(255) }
+  nonisolated(unsafe) private static var unsafePanic: @Sendable () -> Void = { exit(255) }
 
   /// Logs that an interface gave up for good, then panics when the config asks.
   ///
@@ -1107,10 +1107,10 @@ public final class Reticulum {
   /// Transport instance owning routing, paths and the interface list.
   public let transport: Transport
   /// RPC server serving the shared instance, once `start()` has brought one up.
-  public private(set) var rpcServer: RPCServer?
+  @Locked public private(set) var rpcServer: RPCServer?
 
   /// Parsed config file, if one was loaded.
-  public private(set) var config: ReticulumConfig?
+  @Locked public private(set) var config: ReticulumConfig?
 
   /// Identity returned by `loadOrCreateIdentity`.
   ///

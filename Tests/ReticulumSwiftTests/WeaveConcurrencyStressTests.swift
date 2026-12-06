@@ -83,4 +83,51 @@ final class WeaveConcurrencyStressTests: XCTestCase {
     dev.pruneEndpoints(olderThan: 0, now: Date(timeIntervalSinceNow: 3600))
     XCTAssertTrue(dev.endpoints.isEmpty)
   }
+  /// The WDCL receive thread adds peers while the jobs thread runs `peerJobs`.
+  ///
+  /// Run under ThreadSanitizer.
+  func testPeerTableAddWhilePeerJobsRun() {
+    let weave = WeaveInterface(name: "W", port: "/dev/null", transport: StubSerialPort())
+    let stopped = LockedFlag(false)
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async {
+      while !stopped.value { weave.peerJobs() }
+      done.signal()
+    }
+    for i in 0..<2000 {
+      weave.addPeer(endpointAddr: Data([UInt8(i % 64)]) + Data(repeating: 0, count: 7))
+    }
+    stopped.value = true
+    XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+    XCTAssertEqual(weave.peerCount, 64)
+  }
+
+  /// Two peers deliver at once, and both share the parent's duplicate-suppression deque.
+  ///
+  /// Run under ThreadSanitizer.
+  func testTwoPeersProcessIncomingAtOnce() {
+    let weave = WeaveInterface(name: "W", port: "/dev/null", transport: StubSerialPort())
+    weave.addPeer(endpointAddr: Data(repeating: 1, count: 8))
+    weave.addPeer(endpointAddr: Data(repeating: 2, count: 8))
+    let peers = Array(weave.spawnedInterfaces.values)
+    DispatchQueue.concurrentPerform(iterations: 2) { w in
+      for i in 0..<2000 {
+        peers[w].processIncoming(
+          data: Data([UInt8(w), UInt8(i & 0xFF), UInt8(i >> 8)]), endpointAddr: nil)
+      }
+    }
+    XCTAssertEqual(weave.mifDeque.count, WeaveInterface.multiIfDequeLen)
+  }
+
+  private final class StubSerialPort: SerialPortTransport {
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var isOpen = false
+    func open(
+      port: String, baudRate: Int, dataBits: Int,
+      parity: SerialParity, stopBits: Int
+    ) throws { isOpen = true }
+    func close() { isOpen = false }
+    @discardableResult func write(_ data: Data) throws -> Int { data.count }
+    func setReadCallback(_ callback: @escaping (Data) -> Void) {}
+  }
 }

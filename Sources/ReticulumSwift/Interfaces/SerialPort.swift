@@ -46,7 +46,7 @@ public protocol SerialPortTransport: AnyObject {
   /// that can't report loss leaves its interface Up over a dead descriptor forever, which
   /// is the defect this seam closes. Python's equivalent is the blocking read loop raising
   /// into `reconnect_port` (`SerialInterface.py:196-221`).
-  var onTransportError: ((Error) -> Void)? { get set }
+  var onTransportError: (@Sendable (Error) -> Void)? { get set }
 
   /// Open the port with the given parameters.
   func open(
@@ -64,7 +64,7 @@ public protocol SerialPortTransport: AnyObject {
   func write(_ data: Data) throws -> Int
 
   /// Register a callback that's invoked whenever bytes arrive on the port.
-  func setReadCallback(_ callback: @escaping (Data) -> Void)
+  func setReadCallback(_ callback: @escaping @Sendable (Data) -> Void)
 }
 
 // MARK: - TransportReconnector

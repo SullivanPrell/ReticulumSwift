@@ -206,11 +206,11 @@ public final class ResourceTransfer {
   }
 
   /// Called when the transfer completes.
-  public var onComplete: ((ResourceTransfer) -> Void)?
+  public var onComplete: (@Sendable (ResourceTransfer) -> Void)?
   /// Called with the failing status when the transfer fails.
-  public var onFailed: ((ResourceTransfer, Status) -> Void)?
+  public var onFailed: (@Sendable (ResourceTransfer, Status) -> Void)?
   /// Receiver-side: fires with the reassembled plaintext once verified.
-  public var onPayloadReceived: ((Data, ResourceTransfer) -> Void)?
+  public var onPayloadReceived: (@Sendable (Data, ResourceTransfer) -> Void)?
 
   // MARK: - Accessor properties (mirrors Python Resource getter methods)
 
@@ -340,7 +340,7 @@ public final class ResourceTransfer {
   ///
   /// Mirrors Python's `progress_callback` (Resource.py:889-893 receiver,
   /// 1079-1081 sender).
-  public var onProgress: ((Double, ResourceTransfer) -> Void)?
+  public var onProgress: (@Sendable (Double, ResourceTransfer) -> Void)?
 
   /// Fire `onProgress` with the current value.
   ///
@@ -357,14 +357,16 @@ public final class ResourceTransfer {
   /// Set the completion callback.
   ///
   /// Mirrors Python `Resource.set_callback(callback)`.
-  public func setCallback(_ callback: @escaping (ResourceTransfer) -> Void) {
+  public func setCallback(_ callback: @escaping @Sendable (ResourceTransfer) -> Void) {
     onComplete = callback
   }
 
   /// Set the progress callback.
   ///
   /// Mirrors Python `Resource.progress_callback(callback)`.
-  public func setProgressCallback(_ callback: @escaping (Double, ResourceTransfer) -> Void) {
+  public func setProgressCallback(
+    _ callback: @escaping @Sendable (Double, ResourceTransfer) -> Void
+  ) {
     onProgress = callback
   }
 
@@ -372,7 +374,7 @@ public final class ResourceTransfer {
   /// before calling the public callbacks.
   ///
   /// Set by Link.receive().
-  var onAssembledInternal: ((Data, ResourceTransfer) -> Void)?
+  var onAssembledInternal: (@Sendable (Data, ResourceTransfer) -> Void)?
 
   private var unsafeReceivedMetadata: Data?
   /// Set on the receiver side after successful assembly when the sender included metadata.
@@ -506,7 +508,7 @@ public final class ResourceTransfer {
   public var senderGraceTime: TimeInterval = senderGraceTimeDefault
 
   /// The time source for every timestamp the transfer and its watchdog compare.
-  var clock: () -> Date = Date.init
+  var clock: @Sendable () -> Date = Date.init
 
   private(set) var retriesLeft: Int = 16
   private(set) var lastActivity: Date = Date()
@@ -1305,7 +1307,7 @@ public final class ResourceTransfer {
   ///     also what `accept` does.
   internal func receiveAdvertisement(
     _ data: Data,
-    started: ((ResourceTransfer) -> Void)? = nil
+    started: (@Sendable (ResourceTransfer) -> Void)? = nil
   ) {
     guard let adv = try? ResourceAdvertisement.unpack(data) else {
       fail("unparseable advertisement")

@@ -161,9 +161,9 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   @Locked public var bitrate: Int = 0
 
   /// Called with each packet decoded from this radio.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
   /// Raw inbound handler—not used on sub-interfaces (parent multi handles raw delivery).
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)? = nil
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
   /// Identity deriving the IFAC key, when IFAC is configured.
   @Locked public var ifacIdentity: Identity? = nil
   /// IFAC key, when a network name or passphrase is configured.
@@ -298,9 +298,9 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   }
 
   /// Called with each packet decoded from any sub-interface.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each KISS payload before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, when IFAC is configured.
   @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.

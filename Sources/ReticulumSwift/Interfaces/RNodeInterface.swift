@@ -338,9 +338,9 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   }
 
   /// Called with each packet decoded from the radio.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each KISS payload before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, when IFAC is configured.
   @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.
@@ -1231,14 +1231,14 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 /// Adapter the host implements to bridge a real serial-style transport
 /// (USB serial, BLE NUS, TCP) into the RNode interface.
 public protocol RNodeTransport: AnyObject {
-  var byteHandler: ((Data) -> Void)? { get set }
+  var byteHandler: (@Sendable (Data) -> Void)? { get set }
 
   /// Invoked when the device fails underneath the transport—a read reporting the device
   /// gone or a failed write. Required (no defaulted no-op): a conformer that can't report
   /// loss leaves the interface Up over a dead device forever, which is the defect this seam
   /// closes. Python's equivalent is the read loop raising into `reconnect_port`
   /// (`RNodeInterface.py:1155-1187`).
-  var onTransportError: ((Error) -> Void)? { get set }
+  var onTransportError: (@Sendable (Error) -> Void)? { get set }
 
   func open() throws
 

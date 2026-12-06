@@ -31,7 +31,7 @@ import Foundation
 /// **Thread safety.** Reads happen on Transport's outbound path; writes happen from the config
 /// path and the spawn path (both before registration) and from per-packet ingress accounting.
 /// Access is serialised with an `os_unfair_lock`, allocated once so the lock has a stable address.
-public final class InterfaceState {
+public final class InterfaceState: @unchecked Sendable {
 
   // MARK: - Python class-constant defaults for the ic_* family
   //

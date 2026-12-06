@@ -443,9 +443,9 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
   public let requiredValue: Double
   private let stampValidator: DiscoveryStampValidator
   /// Hop count to a destination, as `RNS.Transport.hops_to` returns it.
-  private let hopsTo: (Data) -> Int
+  private let hopsTo: @Sendable (Data) -> Int
   /// Called with each accepted interface announce.
-  public var callback: ((DiscoveredInterfaceInfo) -> Void)?
+  public var callback: (@Sendable (DiscoveredInterfaceInfo) -> Void)?
 
   // MARK: - Init
 
@@ -457,8 +457,8 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
   public init(
     requiredValue: Double = defaultRequiredValue,
     stampValidator: DiscoveryStampValidator,
-    hopsTo: @escaping (Data) -> Int = { _ in Transport.pathfinderM },
-    callback: ((DiscoveredInterfaceInfo) -> Void)? = nil
+    hopsTo: @escaping @Sendable (Data) -> Int = { _ in Transport.pathfinderM },
+    callback: (@Sendable (DiscoveredInterfaceInfo) -> Void)? = nil
   ) {
     self.requiredValue = requiredValue
     self.stampValidator = stampValidator
@@ -911,7 +911,7 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   ///
   /// Hold this weakly at the call site—`Transport.isBlackholed` is the
   /// intended implementation and `Transport` may outlive nothing here.
-  public var isBlackholed: ((Data) -> Bool)?
+  public var isBlackholed: (@Sendable (Data) -> Bool)?
 
   // MARK: - Autoconnect collaborators
 
@@ -930,7 +930,7 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   /// Injected because it needs the parsed config, which lives on `Reticulum` rather than on
   /// `Transport`. Left nil the re-enable clause is skipped—a node that never configured a
   /// bootstrap interface has nothing to bring back.
-  @Locked public var reenableBootstrapInterfaces: (() -> Void)?
+  @Locked public var reenableBootstrapInterfaces: (@Sendable () -> Void)?
 
   /// Interfaces this object dialled and is watching.
   ///

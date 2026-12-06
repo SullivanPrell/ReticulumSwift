@@ -14,7 +14,7 @@ import Foundation
 ///
 /// A response that carries metadata is a file, and its bytes are written under the transport's
 /// own directory so they outlive the request.
-public final class RNGitLinkTransport: RNGitClientTransport {
+public final class RNGitLinkTransport: RNGitClientTransport, @unchecked Sendable {
 
   /// How long a path is waited for, before the slowest interface's own timeout is taken.
   public static let pathTimeout: TimeInterval = 15
@@ -129,29 +129,32 @@ public final class RNGitLinkTransport: RNGitClientTransport {
     guard let link else { return RNGitClientResponse(result: .none) }
 
     let waiting = DispatchSemaphore(value: 0)
-    var payload: Data?
-    var metadata: MsgPack.Value?
+    let answer = Locked<(payload: Data?, metadata: MsgPack.Value?)>(wrappedValue: (nil, nil))
+    // The link's receive thread calls this one report at a time while this thread waits.
+    nonisolated(unsafe) let progress = progress
+    let onProgress: @Sendable (Double, RequestReceipt) -> Void = { fraction, receipt in
+      progress?(
+        RNGitTransferProgress(
+          fraction: fraction, size: receipt.responseSize,
+          transferSize: receipt.responseTransferSize))
+    }
 
     let receipt = try? link.request(
       path: path.rawValue, nativeValue: fields,
       responseCallback: { response, receipt in
-        payload = response
-        metadata = receipt.metadata
+        answer.wrappedValue = (response, receipt.metadata)
         waiting.signal()
       },
       failedCallback: { _, _ in waiting.signal() },
-      progressCallback: progress.map { report in
-        { fraction, receipt in
-          report(
-            RNGitTransferProgress(
-              fraction: fraction, size: receipt.responseSize,
-              transferSize: receipt.responseTransferSize))
-        }
-      },
+      progressCallback: progress == nil ? nil : onProgress,
       timeout: timeout)
     guard receipt != nil else { return RNGitClientResponse(result: .none) }
 
-    guard waiting.wait(timeout: .now() + timeout) == .success, let payload else {
+    guard waiting.wait(timeout: .now() + timeout) == .success else {
+      return RNGitClientResponse(result: .none)
+    }
+    let (payload, metadata) = answer.wrappedValue
+    guard let payload else {
       return RNGitClientResponse(result: .none)
     }
 

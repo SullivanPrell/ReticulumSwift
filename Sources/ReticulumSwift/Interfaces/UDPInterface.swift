@@ -19,7 +19,7 @@ import Foundation
 /// Provide a `listenPort` to receive datagrams, and a
 /// `forwardHost`/`forwardPort` to address outbound traffic. Either
 /// direction is optional, but at least one must be configured.
-public final class UDPInterface: Interface {
+public final class UDPInterface: Interface, @unchecked Sendable {
   /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
   /// control, the `ic_*` tunables).
   ///
@@ -48,9 +48,9 @@ public final class UDPInterface: Interface {
   public let hwMtu: Int? = 1_064
 
   /// Called with each packet decoded from an inbound frame.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
   @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
@@ -76,6 +76,9 @@ public final class UDPInterface: Interface {
   /// is why this is BSD.
   private var socketFD: Int32 = -1
   private var readSource: DispatchSourceRead?
+  /// Guards `socketFD` and `readSource`; `send` holds it across `sendto` so `stop` can't
+  /// close the descriptor, and the system reuse it, mid-send.
+  private let socketLock = NSLock()
   private let queue: DispatchQueue
   /// Touched only on `queue`.
   private var receiveBuffer = [UInt8](repeating: 0, count: 65_535)
@@ -144,15 +147,17 @@ public final class UDPInterface: Interface {
       // The source owns a listening socket: closing it here can't race a read.
       source.setCancelHandler { close(s) }
       source.resume()
-      readSource = source
+      socketLock.withLock { readSource = source }
     }
-    socketFD = s
+    socketLock.withLock { socketFD = s }
     isOnline = true
   }
 
   /// Takes the interface offline and releases its resources.
   public func stop() {
     isOnline = false
+    socketLock.lock()
+    defer { socketLock.unlock() }
     if let readSource {
       readSource.cancel()
     } else if socketFD >= 0 {
@@ -164,11 +169,15 @@ public final class UDPInterface: Interface {
 
   /// Transmits `packet` on the interface.
   public func send(_ packet: Packet) throws {
-    guard socketFD >= 0, let forwardHost, let forwardPort,
+    guard let forwardHost, let forwardPort,
       var destination = Self.ipv4Address(forwardHost, port: forwardPort)
     else { return }
     let raw = try packet.pack()
-    let sent = wrapIfac(raw).withUnsafeBytes { bytes in
+    let frame = wrapIfac(raw)
+    socketLock.lock()
+    defer { socketLock.unlock() }
+    guard socketFD >= 0 else { return }
+    let sent = frame.withUnsafeBytes { bytes in
       withUnsafePointer(to: &destination) {
         $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
           sendto(

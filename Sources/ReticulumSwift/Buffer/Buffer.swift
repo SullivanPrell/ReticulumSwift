@@ -122,7 +122,7 @@ public final class StreamDataMessage: MessageBase {
 ///
 /// Call `read(count:)` to consume bytes or subscribe via `onDataAvailable`.
 /// Wire-compatible with Python's RNS.Buffer.RawChannelReader.
-public final class RawChannelReader {
+public final class RawChannelReader: @unchecked Sendable {
   /// Stream this reader consumes.
   public let streamID: UInt16
   private let channel: Channel
@@ -131,7 +131,7 @@ public final class RawChannelReader {
   private let lock = NSLock()
   private var handlerToken: MessageHandlerToken?
   /// Called with the number of readable bytes whenever more data arrives.
-  public var onDataAvailable: ((Int) -> Void)?
+  @Locked public var onDataAvailable: (@Sendable (Int) -> Void)?
 
   /// Creates a reader consuming a stream on `channel`.
   public init(streamID: UInt16, channel: Channel) {
@@ -198,7 +198,7 @@ public final class RawChannelReader {
   public var seekable: Bool { false }
 
   /// Whether `close()` has been called.
-  public private(set) var isClosed: Bool = false
+  @Locked public private(set) var isClosed: Bool = false
 
   /// Moves up to `buf.count` buffered bytes into `buf` and returns how many it moved.
   ///
@@ -212,14 +212,13 @@ public final class RawChannelReader {
 
   /// Stops consuming the stream and releases its buffer.
   public func close() {
-    if let token = handlerToken {
-      channel.removeMessageHandler(token)
-      handlerToken = nil
-    }
     lock.lock()
+    let token = handlerToken
+    handlerToken = nil
     onDataAvailable = nil
     isClosed = true
     lock.unlock()
+    if let token { channel.removeMessageHandler(token) }
   }
 
   deinit { close() }
@@ -327,7 +326,7 @@ public enum Buffer {
   public static func createReader(
     streamID: UInt16,
     channel: Channel,
-    onDataAvailable: ((Int) -> Void)? = nil
+    onDataAvailable: (@Sendable (Int) -> Void)? = nil
   ) -> RawChannelReader {
     let reader = RawChannelReader(streamID: streamID, channel: channel)
     reader.onDataAvailable = onDataAvailable
@@ -344,7 +343,7 @@ public enum Buffer {
     receiveStreamID: UInt16,
     sendStreamID: UInt16,
     channel: Channel,
-    onDataAvailable: ((Int) -> Void)? = nil
+    onDataAvailable: (@Sendable (Int) -> Void)? = nil
   ) -> (RawChannelReader, RawChannelWriter) {
     let reader = RawChannelReader(streamID: receiveStreamID, channel: channel)
     reader.onDataAvailable = onDataAvailable

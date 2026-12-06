@@ -72,7 +72,7 @@ extension Transport {
     storagePath: String,
     requiredValue: Double = Reticulum.requiredDiscoveryValue(),
     stampValidator: DiscoveryStampValidator,
-    callback: ((DiscoveredInterfaceInfo) -> Void)? = nil
+    callback: (@Sendable (DiscoveredInterfaceInfo) -> Void)? = nil
   ) {
     guard discoveryHandler == nil else { return }  // idempotent
     // `Discovery.py:522-523` (RNS 1.6.1).

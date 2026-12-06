@@ -80,18 +80,18 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
 
   // Unused for the server itself (clients use their own handlers).
   /// Called with each packet decoded from a connected client.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each frame received before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
 
   /// Called by Transport when a new client connects.
   ///
   /// Transport registers the sub-interface.
-  @Locked public var onClientConnected: ((any Interface) -> Void)?
+  @Locked public var onClientConnected: (@Sendable (any Interface) -> Void)?
   /// Called by Transport when a client disconnects.
   ///
   /// Transport deregisters the sub-interface.
-  @Locked public var onClientDisconnected: ((any Interface) -> Void)?
+  @Locked public var onClientDisconnected: (@Sendable (any Interface) -> Void)?
 
   /// Lock-guarded—written from this interface's I/O queue while the UI
   /// and status reporting read from another thread.
@@ -130,7 +130,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   private var acceptClosed: DispatchSemaphore?
 
   /// Called with each accepted descriptor once its options are set, for tests to read back.
-  @Locked var acceptedDescriptorHandlerForTesting: ((Int32) -> Void)?
+  @Locked var acceptedDescriptorHandlerForTesting: (@Sendable (Int32) -> Void)?
   private let queue: DispatchQueue
   /// Serial queue that all spawned clients' inbound deliveries funnel through,
   /// so multiple client connections never invoke the (non-thread-safe) inbound
@@ -352,9 +352,9 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   public var isRoutingEndpoint: Bool { true }
 
   /// Called with each packet decoded from the client.
-  @Locked public var inboundHandler: ((Packet, any Interface) -> Void)?
+  @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each frame received before packet decoding.
-  @Locked public var rawInboundHandler: ((Data, any Interface) -> Void)?
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   /// Identity deriving the IFAC key, inherited from the server.
   @Locked public var ifacIdentity: Identity?
   /// IFAC key, inherited from the server.
@@ -475,8 +475,8 @@ private enum InterfaceError: Error {
 final class SpawnedClient: @unchecked Sendable {
   private let fd: Int32
   private let queue: DispatchQueue
-  private let onFrame: (Data) -> Void
-  private let onClose: (SpawnedClient) -> Void
+  private let onFrame: @Sendable (Data) -> Void
+  private let onClose: @Sendable (SpawnedClient) -> Void
   private let decoder = HDLC.FrameDecoder()
   /// Received-frame length bounds (Python TCPInterface HW_MTU + ifac_size).
   private let hwMtu: Int?
@@ -488,8 +488,8 @@ final class SpawnedClient: @unchecked Sendable {
   init(
     fd: Int32, queue: DispatchQueue,
     hwMtu: Int? = 262_144, ifacSize: Int = 0,
-    onFrame: @escaping (Data) -> Void,
-    onClose: @escaping (SpawnedClient) -> Void
+    onFrame: @escaping @Sendable (Data) -> Void,
+    onClose: @escaping @Sendable (SpawnedClient) -> Void
   ) {
     self.fd = fd
     self.queue = queue

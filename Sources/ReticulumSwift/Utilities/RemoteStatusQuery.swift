@@ -22,12 +22,12 @@ import Foundation
 ///
 /// The `transport` reference is deliberately **strong**: `Link.transport` is weak, so
 /// something has to keep the stack alive or every send after the first refresh fails.
-public final class RemoteStatusQuery {
+public final class RemoteStatusQuery: @unchecked Sendable {
 
   // MARK: - Errors
 
   /// A failure raised while querying a remote instance for status.
-  public enum QueryError: Error, Equatable {
+  public enum QueryError: Error, Equatable, Sendable {
     /// No path to the management destination within the timeout. Python: exit 12.
     case noPath
     /// `RNS.Identity.recall(destination_hash)` returned nothing, so the outbound
@@ -65,7 +65,7 @@ public final class RemoteStatusQuery {
   public private(set) var link: Link?
   private var destination: Destination?
   /// Python: the `first_remote_req` global—controls the "Sending request…" banner only.
-  public private(set) var isFirstRequest: Bool = true
+  @Locked public private(set) var isFirstRequest: Bool = true
 
   private let lock = NSLock()
 
@@ -126,8 +126,8 @@ public final class RemoteStatusQuery {
   /// Python does when `remote_link.status == ACTIVE`.
   public func request(
     includeLinkStats: Bool,
-    progress: ((String) -> Void)? = nil,
-    completion: @escaping (Swift.Result<(MsgPack.Value, Int?), QueryError>) -> Void
+    progress: (@Sendable (String) -> Void)? = nil,
+    completion: @escaping @Sendable (Swift.Result<(MsgPack.Value, Int?), QueryError>) -> Void
   ) {
 
     // Python: `if not remote_destination: remote_destination = RNS.Destination(...)`.
@@ -193,7 +193,7 @@ public final class RemoteStatusQuery {
   private func send(
     on link: Link,
     includeLinkStats: Bool,
-    completion: @escaping (Swift.Result<(MsgPack.Value, Int?), QueryError>) -> Void
+    completion: @escaping @Sendable (Swift.Result<(MsgPack.Value, Int?), QueryError>) -> Void
   ) {
     // Python: `link.request("/status", data=[include_lstats], …)`. The payload is a
     // NATIVE msgpack array holding one boolean—the `data: Data?` overload would wrap
@@ -236,20 +236,19 @@ public final class RemoteStatusQuery {
   /// Python busy-waits on `request_concluded`.
   public func requestBlocking(
     includeLinkStats: Bool,
-    progress: ((String) -> Void)? = nil
+    progress: (@Sendable (String) -> Void)? = nil
   ) throws -> (MsgPack.Value, Int?) {
     let semaphore = DispatchSemaphore(value: 0)
-    var outcome: Swift.Result<(MsgPack.Value, Int?), QueryError>?
-    var signalled = false
-    let guardLock = NSLock()
+    // nil until the first result; onClosed can fire after a delivered response.
+    let first = Locked<Swift.Result<(MsgPack.Value, Int?), QueryError>?>(wrappedValue: nil)
 
     request(includeLinkStats: includeLinkStats, progress: progress) { result in
-      guardLock.lock()
-      defer { guardLock.unlock() }
-      guard !signalled else { return }  // onClosed can fire after a delivered response
-      signalled = true
-      outcome = result
-      semaphore.signal()
+      let isFirst = first.withLock { stored in
+        guard stored == nil else { return false }
+        stored = result
+        return true
+      }
+      if isFirst { semaphore.signal() }
     }
 
     // Guard against a responder that never answers: Python relies on the link
@@ -257,7 +256,7 @@ public final class RemoteStatusQuery {
     if semaphore.wait(timeout: .now() + timeout + Link.establishmentTimeoutPerHop) == .timedOut {
       throw QueryError.linkTimedOut
     }
-    switch outcome {
+    switch first.wrappedValue {
     case .success(let value): return value
     case .failure(let error): throw error
     case .none: throw QueryError.requestFailed

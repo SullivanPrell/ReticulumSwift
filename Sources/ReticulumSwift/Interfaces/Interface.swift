@@ -98,7 +98,7 @@ public struct DiscoveryRadioParameters: Equatable, Sendable {
 }
 
 /// The behaviour every Reticulum interface offers to Transport.
-public protocol Interface: AnyObject {
+public protocol Interface: AnyObject, Sendable {
   var name: String { get }
 
   /// Interface capacity in bits per second.
@@ -364,12 +364,12 @@ public protocol Interface: AnyObject {
 
   /// Set by Transport when the interface is registered. The interface
   /// invokes this for every successfully decoded inbound packet.
-  var inboundHandler: ((Packet, any Interface) -> Void)? { get set }
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? { get set }
 
   /// Set by Transport when IFAC is needed. When non-nil the interface
   /// delivers raw frame bytes here instead of parsing a Packet itself.
   /// Transport verifies the IFAC code and parses the packet internally.
-  var rawInboundHandler: ((Data, any Interface) -> Void)? { get set }
+  var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? { get set }
 
   // MARK: - IFAC properties (optional—nil means no IFAC on this interface)
 
@@ -790,7 +790,7 @@ extension Interface {
   public var quality: Float? { nil }
 
   // IFAC defaults—no IFAC enabled (no-op storage for types that don't override)
-  public var rawInboundHandler: ((Data, any Interface) -> Void)? {
+  public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? {
     get { nil }
     set {}
   }

@@ -239,6 +239,21 @@ final class ChannelTests: XCTestCase {
     XCTAssertEqual(delivered, 0xAB, "channel must remain usable after malformed frames")
   }
 
+  /// A reader registers its message type while frames arrive (`RawChannelReader.init`).
+  ///
+  /// Run under ThreadSanitizer.
+  func testRegisterMessageTypeWhileFramesArrive() throws {
+    let channel = Channel(outlet: MockChannelOutlet())
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async {
+      // Unregistered msgtype 0x0099: receive reads the registry and drops the frame.
+      for _ in 0..<2000 { channel.receive(Data([0x00, 0x99, 0x00, 0x00, 0x00, 0x01, 0x42])) }
+      done.signal()
+    }
+    for _ in 0..<2000 { try channel.registerMessageType(PingMessage.self) }
+    XCTAssertEqual(done.wait(timeout: .now() + 10), .success)
+  }
+
   func testSystemReservedTypeCannotBeRegisteredByUser() throws {
     let outlet = MockChannelOutlet()
     let channel = Channel(outlet: outlet)

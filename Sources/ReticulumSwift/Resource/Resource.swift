@@ -331,7 +331,7 @@ public final class Resource {
 ///
 /// Encoded as a msgpack map with
 /// keys `t, d, n, h, r, o, i, l, q, f, m` in that insertion order.
-public struct ResourceAdvertisement: Equatable {
+public struct ResourceAdvertisement: Equatable, Sendable {
   /// Bytes per map hash entry (matches Python MAPHASH_LEN = 4).
   public static let mapHashLength = 4
 

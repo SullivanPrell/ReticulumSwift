@@ -38,42 +38,47 @@ public enum InterfaceTransportFactories {
   /// own `start()`, so constructing an interface never touches hardware—absent hardware
   /// fails at bring-up with the cause, exactly as the reference's open failure does, while
   /// invalid *configuration* fails at construction (`RNodeInterface.py:346` vs `:354-360`).
-  public static var serial: ((_ device: String) throws -> SerialPortTransport)? {
+  public static var serial: (@Sendable (_ device: String) throws -> SerialPortTransport)? {
     get { serialStorage.wrappedValue }
     set { serialStorage.wrappedValue = newValue }
   }
-  private static let serialStorage = Locked<((_ device: String) throws -> SerialPortTransport)?>(
+  private static let serialStorage = Locked<
+    (@Sendable (_ device: String) throws -> SerialPortTransport)?
+  >(
     wrappedValue: defaultSerialFactory)
 
   /// `RNodeInterface`: `/dev/tty…` resolves through the serial factory; `ble://…` needs a
   /// BLE-backed factory the application registers (CoreBluetooth is an app-side concern).
-  public static var rnode: ((_ device: String) throws -> RNodeTransport)? {
+  public static var rnode: (@Sendable (_ device: String) throws -> RNodeTransport)? {
     get { rnodeStorage.wrappedValue }
     set { rnodeStorage.wrappedValue = newValue }
   }
-  private static let rnodeStorage = Locked<((_ device: String) throws -> RNodeTransport)?>(
+  private static let rnodeStorage = Locked<
+    (@Sendable (_ device: String) throws -> RNodeTransport)?
+  >(
     wrappedValue: defaultRNodeFactory)
 
   /// `I2PInterface`: the embedded i2pd daemon.
   ///
   /// Available on every Apple platform, because the
   /// CI2PD xcframework ships in this package.
-  public static var i2pDaemon: (() throws -> I2PDaemonProtocol)? {
+  public static var i2pDaemon: (@Sendable () throws -> I2PDaemonProtocol)? {
     get { i2pDaemonStorage.wrappedValue }
     set { i2pDaemonStorage.wrappedValue = newValue }
   }
-  private static let i2pDaemonStorage = Locked<(() throws -> I2PDaemonProtocol)?>(wrappedValue: {
-    I2PDaemon()
-  })
+  private static let i2pDaemonStorage = Locked<(@Sendable () throws -> I2PDaemonProtocol)?>(
+    wrappedValue: {
+      I2PDaemon()
+    })
 
   /// `PipeInterface`: the child process its block's `command` starts.
   ///
   /// macOS only, because `Process` doesn't exist on iOS, tvOS or watchOS.
-  public static var pipe: (() throws -> PipeProcessTransport)? {
+  public static var pipe: (@Sendable () throws -> PipeProcessTransport)? {
     get { pipeStorage.wrappedValue }
     set { pipeStorage.wrappedValue = newValue }
   }
-  private static let pipeStorage = Locked<(() throws -> PipeProcessTransport)?>(
+  private static let pipeStorage = Locked<(@Sendable () throws -> PipeProcessTransport)?>(
     wrappedValue: defaultPipeFactory)
 
   /// What construction throws when a family has no registered factory, or the registered one
@@ -98,7 +103,7 @@ public enum InterfaceTransportFactories {
 
   /// POSIX serial on macOS; nothing elsewhere—iOS and its relatives have no serial devices,
   /// and the honest answer there is a thrown error, not a stub that opens nothing.
-  static var defaultSerialFactory: ((String) throws -> SerialPortTransport)? {
+  static var defaultSerialFactory: (@Sendable (String) throws -> SerialPortTransport)? {
     #if os(macOS)
     return { _ in POSIXSerialPort() }
     #else
@@ -107,7 +112,7 @@ public enum InterfaceTransportFactories {
   }
 
   /// A `Foundation.Process` child on macOS; nothing elsewhere.
-  static var defaultPipeFactory: (() throws -> PipeProcessTransport)? {
+  static var defaultPipeFactory: (@Sendable () throws -> PipeProcessTransport)? {
     #if os(macOS)
     return { ProcessPipeTransport() }
     #else
@@ -118,7 +123,7 @@ public enum InterfaceTransportFactories {
   /// `/dev/…` → the serial factory wrapped in the KISS-framing adapter an RNode speaks.
   /// `ble://…` is refused with the registration hint, on every platform—BLE lives in the
   /// application layer.
-  static var defaultRNodeFactory: ((String) throws -> RNodeTransport)? {
+  static var defaultRNodeFactory: (@Sendable (String) throws -> RNodeTransport)? {
     { device in
       if device.hasPrefix("ble://") {
         throw FactoryError.unavailable(
@@ -212,19 +217,19 @@ public enum InterfaceConstructionError: Error, LocalizedError, Equatable {
 /// RNode framing (KISS escaping and command bytes) is the interface's business; this adapter
 /// only moves bytes, matching what the reference's `self.serial` does for its
 /// `RNodeInterface`.
-public final class SerialRNodeTransport: RNodeTransport {
+public final class SerialRNodeTransport: RNodeTransport, @unchecked Sendable {
   /// Serial device path the RNode is attached to.
   public let device: String
   private let serial: SerialPortTransport
   /// RNode serial runs at 115200 8N1 (`RNodeInterface.py:139`: `speed = 115200`).
-  public var baudRate: Int = 115_200
+  @Locked public var baudRate: Int = 115_200
 
   /// Called with each batch of bytes read from the device.
-  public var byteHandler: ((Data) -> Void)?
+  @Locked public var byteHandler: (@Sendable (Data) -> Void)?
 
   /// Forwarded straight to the serial port—this adapter adds no failure modes of its own,
   /// so the interface hears exactly what the device layer reports.
-  public var onTransportError: ((Error) -> Void)? {
+  public var onTransportError: (@Sendable (Error) -> Void)? {
     get { serial.onTransportError }
     set { serial.onTransportError = newValue }
   }
@@ -294,12 +299,12 @@ public final class POSIXSerialPort: SerialPortTransport {
   private var fd: Int32 = -1
   private var readSource: DispatchSourceRead?
   private let queue = DispatchQueue(label: "rns.serial.read")
-  private var readCallback: ((Data) -> Void)?
+  private var readCallback: (@Sendable (Data) -> Void)?
   private let lock = NSLock()
-  private var errorCallback: ((Error) -> Void)?
+  private var errorCallback: (@Sendable (Error) -> Void)?
 
   /// Called when the port fails outside a read or write call.
-  public var onTransportError: ((Error) -> Void)? {
+  public var onTransportError: (@Sendable (Error) -> Void)? {
     get {
       lock.lock()
       defer { lock.unlock() }
@@ -459,7 +464,7 @@ public final class POSIXSerialPort: SerialPortTransport {
   }
 
   /// Sets the callback invoked with each batch of bytes read.
-  public func setReadCallback(_ callback: @escaping (Data) -> Void) {
+  public func setReadCallback(_ callback: @escaping @Sendable (Data) -> Void) {
     lock.lock()
     readCallback = callback
     lock.unlock()

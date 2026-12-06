@@ -20,7 +20,7 @@ import Foundation
 public enum MsgPack {
 
   /// A decoded MessagePack value.
-  public indirect enum Value: Equatable {
+  public indirect enum Value: Equatable, Sendable {
     case `nil`
     case bool(Bool)
     case int(Int64)
