@@ -111,7 +111,7 @@ final class RNPathAppConstantsTests: XCTestCase {
     // wire-compatible with—and is deliberately NOT what --version reports.
     XCTAssertEqual(RNPathApp.versionString, "rnpath \(Reticulum.version)")
     XCTAssertNotEqual(Reticulum.rnsProtocolVersion, Reticulum.version)
-    XCTAssertEqual(Reticulum.version, "1.33.0")
+    XCTAssertEqual(Reticulum.version, "1.34.0")
   }
 }
 

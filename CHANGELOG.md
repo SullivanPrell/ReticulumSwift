@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.34.0]—Swift 6 language mode, Sendable callbacks and an iOS 18 floor
+
 ### Added
 
 - `Benchmarks/`, a separate package-benchmark package that times packet pack and unpack,
