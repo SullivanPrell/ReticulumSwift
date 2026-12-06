@@ -38,23 +38,43 @@ public enum InterfaceTransportFactories {
   /// own `start()`, so constructing an interface never touches hardware—absent hardware
   /// fails at bring-up with the cause, exactly as the reference's open failure does, while
   /// invalid *configuration* fails at construction (`RNodeInterface.py:346` vs `:354-360`).
-  public static var serial: ((_ device: String) throws -> SerialPortTransport)? =
-    defaultSerialFactory
+  public static var serial: ((_ device: String) throws -> SerialPortTransport)? {
+    get { serialStorage.wrappedValue }
+    set { serialStorage.wrappedValue = newValue }
+  }
+  private static let serialStorage = Locked<((_ device: String) throws -> SerialPortTransport)?>(
+    wrappedValue: defaultSerialFactory)
 
   /// `RNodeInterface`: `/dev/tty…` resolves through the serial factory; `ble://…` needs a
   /// BLE-backed factory the application registers (CoreBluetooth is an app-side concern).
-  public static var rnode: ((_ device: String) throws -> RNodeTransport)? = defaultRNodeFactory
+  public static var rnode: ((_ device: String) throws -> RNodeTransport)? {
+    get { rnodeStorage.wrappedValue }
+    set { rnodeStorage.wrappedValue = newValue }
+  }
+  private static let rnodeStorage = Locked<((_ device: String) throws -> RNodeTransport)?>(
+    wrappedValue: defaultRNodeFactory)
 
   /// `I2PInterface`: the embedded i2pd daemon.
   ///
   /// Available on every Apple platform, because the
   /// CI2PD xcframework ships in this package.
-  public static var i2pDaemon: (() throws -> I2PDaemonProtocol)? = { I2PDaemon() }
+  public static var i2pDaemon: (() throws -> I2PDaemonProtocol)? {
+    get { i2pDaemonStorage.wrappedValue }
+    set { i2pDaemonStorage.wrappedValue = newValue }
+  }
+  private static let i2pDaemonStorage = Locked<(() throws -> I2PDaemonProtocol)?>(wrappedValue: {
+    I2PDaemon()
+  })
 
   /// `PipeInterface`: the child process its block's `command` starts.
   ///
   /// macOS only, because `Process` doesn't exist on iOS, tvOS or watchOS.
-  public static var pipe: (() throws -> PipeProcessTransport)? = defaultPipeFactory
+  public static var pipe: (() throws -> PipeProcessTransport)? {
+    get { pipeStorage.wrappedValue }
+    set { pipeStorage.wrappedValue = newValue }
+  }
+  private static let pipeStorage = Locked<(() throws -> PipeProcessTransport)?>(
+    wrappedValue: defaultPipeFactory)
 
   /// What construction throws when a family has no registered factory, or the registered one
   /// can't serve the device string.
