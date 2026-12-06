@@ -6,6 +6,24 @@ on:
   pull_request:
 
 jobs:
+  # Package.swift declares tools 6.0, so the oldest Xcode the image carries must build the
+  # library. The other jobs use newer toolchains, which accept code Swift 6.0 rejects.
+  build-minimum:
+    name: Build (oldest Xcode)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select oldest Xcode
+        run: |
+          oldest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | head -1)
+          echo "Selecting: $oldest"
+          sudo xcode-select -s "$oldest/Contents/Developer"
+      - name: Show toolchain
+        run: swift --version
+      - name: Build
+        run: swift build --target ReticulumSwift
+
   build-test:
     name: Build & test (macOS)
     runs-on: macos-15
