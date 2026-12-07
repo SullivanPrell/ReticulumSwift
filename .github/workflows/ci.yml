@@ -37,8 +37,9 @@ jobs:
       - name: Show toolchain
         run: swift --version
 
+      # `make build` treats warnings as errors in the library and executables.
       - name: Build
-        run: swift build
+        run: make build
 
       # Writing to a pipe, the test binary buffers 16 KiB of output at a time, so a
       # run that stops answering names no test and loses its last buffer. `script`

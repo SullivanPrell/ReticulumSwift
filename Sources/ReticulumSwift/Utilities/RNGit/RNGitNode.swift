@@ -378,7 +378,7 @@ public final class RNGitNode: @unchecked Sendable {
   /// Announces the destination the node serves on.
   public func announce() {
     Reticulum.log("Announcing repositories destination", level: .verbose)
-    try? destination?.announce()
+    _ = try? destination?.announce()
     let now = clock().timeIntervalSince1970
     lock.withLock { heldSchedule.announce = now }
   }

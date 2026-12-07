@@ -352,26 +352,26 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
   /// Sets the transmitter preamble to `p` milliseconds.
   public func setPreamble(_ p: Int) {
     let v = max(0, min(255, p / 10))
-    try? transport.write(Data([KISS.fend, KISS.cmdTxDelay, UInt8(v), KISS.fend]))
+    _ = try? transport.write(Data([KISS.fend, KISS.cmdTxDelay, UInt8(v), KISS.fend]))
   }
   /// Sets the transmitter tail to `t` milliseconds.
   public func setTxTail(_ t: Int) {
     let v = max(0, min(255, t / 10))
-    try? transport.write(Data([KISS.fend, KISS.cmdTxTail, UInt8(v), KISS.fend]))
+    _ = try? transport.write(Data([KISS.fend, KISS.cmdTxTail, UInt8(v), KISS.fend]))
   }
   /// Sets the CSMA persistence parameter to `p`.
   public func setPersistence(_ p: Int) {
     let v = UInt8(max(0, min(255, p)))
-    try? transport.write(Data([KISS.fend, KISS.cmdP, v, KISS.fend]))
+    _ = try? transport.write(Data([KISS.fend, KISS.cmdP, v, KISS.fend]))
   }
   /// Sets the CSMA slot time to `s` milliseconds.
   public func setSlotTime(_ s: Int) {
     let v = max(0, min(255, s / 10))
-    try? transport.write(Data([KISS.fend, KISS.cmdSlotTime, UInt8(v), KISS.fend]))
+    _ = try? transport.write(Data([KISS.fend, KISS.cmdSlotTime, UInt8(v), KISS.fend]))
   }
   /// Turns TNC flow control on or off.
   public func setFlowControl(_ enabled: Bool) {
-    try? transport.write(Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend]))
+    _ = try? transport.write(Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend]))
   }
 
   // MARK: - Outgoing

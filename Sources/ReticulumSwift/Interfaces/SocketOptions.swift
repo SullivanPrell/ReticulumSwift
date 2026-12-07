@@ -169,7 +169,7 @@ enum RNSSocketOptions {
         NI_NUMERICHOST) == 0
     else { throw NWError.posix(.EADDRNOTAVAIL) }
     parameters.requiredLocalEndpoint = .hostPort(
-      host: NWEndpoint.Host(String(cString: host)), port: port)
+      host: NWEndpoint.Host(String(cChars: host)), port: port)
     return try NWListener(using: parameters)
   }
 
@@ -270,5 +270,12 @@ extension NWEndpoint.Port {
   /// once, here.
   static func orAny(_ rawValue: UInt16) -> NWEndpoint.Port {
     NWEndpoint.Port(rawValue: rawValue) ?? .any
+  }
+}
+
+extension String {
+  /// Decodes a C character buffer up to its first NUL, or all of it when it has none.
+  init(cChars buffer: [CChar]) {
+    self.init(decoding: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
   }
 }

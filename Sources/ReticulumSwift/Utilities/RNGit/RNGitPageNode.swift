@@ -419,7 +419,7 @@ public final class RNGitPageNode: @unchecked Sendable {
   public func announce() {
     Reticulum.log("Announcing page node destination", level: .verbose)
     lock.withLock { lastAnnounce = clock().timeIntervalSince1970 }
-    try? destination.announce()
+    _ = try? destination.announce()
   }
 
   /// Runs whatever is due at `now`: an announce once the owner's interval has passed, and a

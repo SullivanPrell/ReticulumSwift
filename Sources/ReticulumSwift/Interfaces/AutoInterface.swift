@@ -260,7 +260,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
           sa, socklen_t(MemoryLayout<sockaddr_in6>.size),
           &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
       }
-      var addr = String(cString: host)
+      var addr = String(cChars: host)
 
       // Only link-local addresses (fe80::) are wanted.
       guard addr.lowercased().hasPrefix("fe80:") else { continue }
@@ -494,7 +494,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
         _ = getnameinfo(sa, length, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
       }
     }
-    let addr = String(cString: host)
+    let addr = String(cChars: host)
     return addr.firstIndex(of: "%").map { String(addr[..<$0]) } ?? addr
   }
 
@@ -543,7 +543,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     guard idx > 0 else { return nil }
     var buf = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
     guard if_indextoname(idx, &buf) != nil else { return nil }
-    return String(cString: buf)
+    return String(cChars: buf)
   }
 }
 

@@ -212,7 +212,7 @@ extension Transport {
       context: .cacheRequest,
       data: packetHash
     )
-    try? send(pkt, generateReceipt: false)
+    _ = try? send(pkt, generateReceipt: false)
   }
 
   /// `Transport.inbound(packet.raw, packet.receiving_interface, ifac_handled=True)`

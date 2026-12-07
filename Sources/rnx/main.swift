@@ -461,7 +461,7 @@ func runListener(_ options: Options) -> Never {
     "rnx listening for commands on "
       + RNSUtilities.prettyhexrep(listener.destination.hash))
 
-  if !options.noAnnounce { try? listener.announce() }
+  if !options.noAnnounce { _ = try? listener.announce() }
 
   // Python: `while True: time.sleep(1)`—no periodic re-announce, no clean shutdown.
   while true {

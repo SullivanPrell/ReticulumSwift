@@ -323,7 +323,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     var value = preamble / 10
     value = max(0, min(255, value))
     let cmd = Data([KISS.fend, KISS.cmdTxDelay, UInt8(value), KISS.fend])
-    try? transport.write(cmd)
+    _ = try? transport.write(cmd)
   }
 
   /// Sets the transmit tail after each frame, in units of 10 ms.
@@ -333,7 +333,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     var value = txtail / 10
     value = max(0, min(255, value))
     let cmd = Data([KISS.fend, KISS.cmdTxTail, UInt8(value), KISS.fend])
-    try? transport.write(cmd)
+    _ = try? transport.write(cmd)
   }
 
   /// Sets the CSMA persistence parameter.
@@ -342,7 +342,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   public func setPersistence(_ persistence: Int) {
     let value = UInt8(max(0, min(255, persistence)))
     let cmd = Data([KISS.fend, KISS.cmdP, value, KISS.fend])
-    try? transport.write(cmd)
+    _ = try? transport.write(cmd)
   }
 
   /// Sets the CSMA slot time, in units of 10 ms.
@@ -352,7 +352,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     var value = slottime / 10
     value = max(0, min(255, value))
     let cmd = Data([KISS.fend, KISS.cmdSlotTime, UInt8(value), KISS.fend])
-    try? transport.write(cmd)
+    _ = try? transport.write(cmd)
   }
 
   /// Enables or disables hardware flow control on the TNC.
@@ -360,7 +360,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   /// Python: `setFlowControl(_)`—`FEND CMD_READY 0x01 FEND`
   public func setFlowControl(_ enabled: Bool) {
     let cmd = Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend])
-    try? transport.write(cmd)
+    _ = try? transport.write(cmd)
   }
 
   // MARK: - Outgoing
