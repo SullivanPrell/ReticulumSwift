@@ -202,7 +202,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     // Python's LocalServerInterface also binds to 127.0.0.1, so this binding blocks it.
     unsafe Darwin.inet_aton("127.0.0.1", &addr.sin_addr)
 
-    let bindRC = withUnsafePointer(to: &addr) {
+    let bindRC = unsafe withUnsafePointer(to: &addr) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         unsafe Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
       }
@@ -281,7 +281,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   private func acceptOne(on listenFD: Int32) {
     var clientAddr = sockaddr_in()
     var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-    let clientFD = withUnsafeMutablePointer(to: &clientAddr) {
+    let clientFD = unsafe withUnsafeMutablePointer(to: &clientAddr) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         unsafe Darwin.accept(listenFD, $0, &addrLen)
       }

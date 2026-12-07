@@ -8,6 +8,8 @@ SWIFT_SRC            = Sources Tests Benchmarks/Benchmarks
 
 ifeq ($(WARNINGS_AS_ERRORS),true)
 SWIFT_FLAGS += -Xswiftc -warnings-as-errors
+# Swift 6.2 wants `unsafe` on `withUnsafePointer` calls that 6.3 calls unnecessary.
+SWIFT_FLAGS += -Xswiftc -Wwarning -Xswiftc UnnecessaryUnsafe
 endif
 
 .DEFAULT_GOAL := build

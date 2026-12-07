@@ -313,7 +313,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     addr.sin6_family = UInt8(AF_INET6)
     addr.sin6_port = dataPort.bigEndian
     addr.sin6_addr = in6addr_any
-    let bound = withUnsafePointer(to: &addr) {
+    let bound = unsafe withUnsafePointer(to: &addr) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
         unsafe bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
       }
@@ -338,7 +338,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     addr6.sin6_family = UInt8(AF_INET6)
     addr6.sin6_port = discoveryPort.bigEndian
     addr6.sin6_addr = in6addr_any
-    let bound = withUnsafePointer(to: &addr6) {
+    let bound = unsafe withUnsafePointer(to: &addr6) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
         unsafe bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
       }
@@ -395,7 +395,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     guard unsafe inet_pton(AF_INET6, mcastAddress, &dst.sin6_addr) == 1 else { return }
 
     unsafe token.withUnsafeBytes { ptr in
-      _ = withUnsafePointer(to: &dst) {
+      _ = unsafe withUnsafePointer(to: &dst) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
           unsafe sendto(
             s, ptr.baseAddress, ptr.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
@@ -422,7 +422,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     var src = sockaddr_in6()
     var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
     while isOnline, discoverySocket >= 0 {
-      let n = withUnsafeMutablePointer(to: &src) {
+      let n = unsafe withUnsafeMutablePointer(to: &src) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
           unsafe recvfrom(discoverySocket, &buf, buf.count, 0, sa, &srcLen)
         }
@@ -443,7 +443,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     var src = sockaddr_in6()
     var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
     while isOnline, dataSocket >= 0 {
-      let n = withUnsafeMutablePointer(to: &src) {
+      let n = unsafe withUnsafeMutablePointer(to: &src) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
           unsafe recvfrom(dataSocket, &buf, buf.count, 0, sa, &srcLen)
         }
@@ -491,7 +491,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   /// The numeric source address with its `%scope` suffix removed, the form peers are keyed by.
   private static func descopedAddress(of src: inout sockaddr_in6, length: socklen_t) -> String {
     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-    withUnsafePointer(to: &src) {
+    unsafe withUnsafePointer(to: &src) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
         _ = unsafe getnameinfo(sa, length, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
       }

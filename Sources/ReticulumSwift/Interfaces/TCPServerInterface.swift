@@ -210,7 +210,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   private func acceptOne(on listenFD: Int32) {
     var address = sockaddr_storage()
     var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
-    let fd = withUnsafeMutablePointer(to: &address) {
+    let fd = unsafe withUnsafeMutablePointer(to: &address) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         unsafe Darwin.accept(listenFD, $0, &length)
       }
@@ -294,7 +294,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
     let length = socklen_t(address.ss_len)
     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
     var service = [CChar](repeating: 0, count: Int(NI_MAXSERV))
-    let resolved = withUnsafePointer(to: &address) {
+    let resolved = unsafe withUnsafePointer(to: &address) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         unsafe getnameinfo(
           $0, length, &host, socklen_t(host.count), &service,

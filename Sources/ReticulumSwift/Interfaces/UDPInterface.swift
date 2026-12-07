@@ -132,7 +132,7 @@ public final class UDPInterface: Interface, @unchecked Sendable {
         close(s)
         throw UDPInterfaceError.unresolvable(bindIP)
       }
-      let bound = withUnsafePointer(to: &address) {
+      let bound = unsafe withUnsafePointer(to: &address) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
           unsafe bind(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
         }
@@ -178,7 +178,7 @@ public final class UDPInterface: Interface, @unchecked Sendable {
     defer { socketLock.unlock() }
     guard socketFD >= 0 else { return }
     let sent = unsafe frame.withUnsafeBytes { bytes in
-      withUnsafePointer(to: &destination) {
+      unsafe withUnsafePointer(to: &destination) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
           unsafe sendto(
             socketFD, bytes.baseAddress, bytes.count, 0, $0,

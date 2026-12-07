@@ -31,7 +31,8 @@ public enum HDLC {
       guard unsafe src.contains(where: { $0 == esc || $0 == flag }) else { return unsafe Data(src) }
       var out = [UInt8]()
       out.reserveCapacity(src.count + src.count / 8)
-      for unsafe byte in unsafe src {
+      for index in 0..<src.count {
+        let byte = unsafe src[index]
         if byte == esc || byte == flag {
           out.append(esc)
           out.append(byte ^ escMask)
@@ -50,7 +51,8 @@ public enum HDLC {
       var out = [UInt8]()
       out.reserveCapacity(src.count)
       var pendingEscape = false
-      for unsafe byte in unsafe src {
+      for index in 0..<src.count {
+        let byte = unsafe src[index]
         if pendingEscape {
           out.append(byte ^ escMask)
           pendingEscape = false

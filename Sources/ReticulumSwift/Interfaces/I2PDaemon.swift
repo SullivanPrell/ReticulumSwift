@@ -220,7 +220,8 @@ public final class I2PDaemon: I2PDaemonProtocol {
     let cStrings = unsafe args.map { unsafe strdup($0) }
     var argv = unsafe cStrings.map { unsafe UnsafeMutablePointer<CChar>(mutating: $0) }
     unsafe C_InitI2P(Int32(argv.count), &argv, "reticulum")
-    for unsafe pointer in unsafe cStrings { unsafe free(pointer) }
+    let count = unsafe cStrings.count
+    for index in 0..<count { unsafe free(cStrings[index]) }
 
     C_StartI2P()
     C_StartClientServices()

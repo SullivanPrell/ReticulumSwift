@@ -97,7 +97,7 @@ public final class RPCServer: @unchecked Sendable {
     addr.sin_family = sa_family_t(AF_INET)
     addr.sin_port = port.bigEndian
     unsafe Darwin.inet_aton("127.0.0.1", &addr.sin_addr)
-    let bound = withUnsafePointer(to: &addr) {
+    let bound = unsafe withUnsafePointer(to: &addr) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         unsafe Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
       }
@@ -145,7 +145,7 @@ public final class RPCServer: @unchecked Sendable {
   private func acceptOne(from listener: Int32) {
     var peer = sockaddr_in()
     var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-    let fd = withUnsafeMutablePointer(to: &peer) {
+    let fd = unsafe withUnsafeMutablePointer(to: &peer) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
         unsafe Darwin.accept(listener, $0, &length)
       }
@@ -657,7 +657,7 @@ private struct RPCSocket {
     var buffer = [UInt8](repeating: 0, count: count)
     var offset = 0
     while offset < count {
-      let received = buffer.withUnsafeMutableBytes { bytes -> Int in
+      let received = unsafe buffer.withUnsafeMutableBytes { bytes -> Int in
         guard let base = bytes.baseAddress else { return 0 }
         return unsafe Darwin.read(fd, base + offset, count - offset)
       }
