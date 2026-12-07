@@ -16,12 +16,12 @@ import XCTest
 /// announce (`Transport.py:985`, `:1748-1749`, `:2692-2696`).
 final class RNS161RebroadcastDedupTests: XCTestCase {
 
-  final class Port: Interface {
+  final class Port: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var sharedMedium: Bool
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     init(name: String, sharedMedium: Bool = false) {
       self.name = name

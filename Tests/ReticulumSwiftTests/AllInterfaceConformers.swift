@@ -145,9 +145,9 @@ enum InterfaceConformers {
 /// A do-nothing `BLEMeshTransport`. Declared here under its own name because
 /// `BLEMeshInterfaceTests`' equivalent is file-private and therefore not reusable.
 final class RegistryBLEMeshTransport: BLEMeshTransport {
-  var peerConnected: ((BLEMeshPeerID) -> Void)?
-  var peerDisconnected: ((BLEMeshPeerID) -> Void)?
-  var peerDataHandler: ((BLEMeshPeerID, Data) -> Void)?
+  var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)?
+  var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)?
+  var peerDataHandler: (@Sendable (BLEMeshPeerID, Data) -> Void)?
   var connectedPeers: [BLEMeshPeerID] = []
   func start() throws {}
   func stop() {}

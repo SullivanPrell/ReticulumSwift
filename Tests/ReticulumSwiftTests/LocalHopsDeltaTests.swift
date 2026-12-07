@@ -22,11 +22,11 @@ import XCTest
 final class LocalHopsDeltaTests: XCTestCase {
 
   // Records the last packet handed to it, so the test can inspect the mangled hops.
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -38,12 +38,12 @@ final class LocalHopsDeltaTests: XCTestCase {
   // interface a directly connected local client's traffic arrives on. This—not
   // LocalInterface (the client side)—is what Python treats as a
   // local-client interface (see TransportUtilityTests).
-  final class ServingInterface: Interface, LocalClientServingInterface {
+  final class ServingInterface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}

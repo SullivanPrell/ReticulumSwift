@@ -23,9 +23,9 @@ final class InterfacePropertyConcurrencyTests: XCTestCase {
     let server = TCPServerInterface(name: "props", port: port, bindIP: "127.0.0.1")
     let client = TCPClientInterface(name: "props-client", host: "127.0.0.1", port: port)
     let connected = expectation(description: "client spawned")
-    var spawned: (any Interface)?
+    let spawned = Locked<(any Interface)?>(wrappedValue: nil)
     server.onClientConnected = { iface in
-      spawned = iface
+      spawned.wrappedValue = iface
       iface.inboundHandler = { _, _ in }
       connected.fulfill()
     }
@@ -36,7 +36,7 @@ final class InterfacePropertyConcurrencyTests: XCTestCase {
       server.stop()
     }
     wait(for: [connected], timeout: 3)
-    let peer = try XCTUnwrap(spawned)
+    let peer = try XCTUnwrap(spawned.wrappedValue)
 
     let packet = Packet(
       destinationType: .plain, packetType: .data,

@@ -11,6 +11,7 @@
 import Darwin
 import Foundation
 import Network
+import ReticulumSwift
 import XCTest
 
 /// What a connect attempt to a loopback port found waiting there.
@@ -164,7 +165,7 @@ func freeLoopbackPorts(
 func readyLoopbackListener(
   using parameters: NWParameters = .tcp,
   attempts: Int = 8,
-  onConnection: @escaping (NWConnection) -> Void,
+  onConnection: @escaping @Sendable (NWConnection) -> Void,
   file: StaticString = #filePath,
   line: UInt = #line
 ) throws -> (listener: NWListener, port: UInt16) {
@@ -174,14 +175,11 @@ func readyLoopbackListener(
       let listener = try? NWListener(using: parameters, on: nwPort)
     else { continue }
     let settled = DispatchSemaphore(value: 0)
-    let lock = NSLock()
-    var ready = false
+    let ready = Locked(wrappedValue: false)
     listener.stateUpdateHandler = { state in
       switch state {
       case .ready:
-        lock.lock()
-        ready = true
-        lock.unlock()
+        ready.wrappedValue = true
         settled.signal()
       case .failed, .waiting: settled.signal()
       default: break
@@ -190,10 +188,7 @@ func readyLoopbackListener(
     listener.newConnectionHandler = onConnection
     listener.start(queue: .global())
     _ = settled.wait(timeout: .now() + 2)
-    lock.lock()
-    let isReady = ready
-    lock.unlock()
-    if isReady { return (listener, port) }
+    if ready.wrappedValue { return (listener, port) }
     listener.cancel()
   }
   throw XCTSkip(

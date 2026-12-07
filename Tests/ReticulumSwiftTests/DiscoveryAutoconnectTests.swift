@@ -22,11 +22,11 @@ final class DiscoveryAutoconnectTests: XCTestCase {
   /// An interface whose online state the test drives. `BackboneInterface.isOnline` is
   /// `private(set)`, set by its own connection machinery, so the monitor tests stand a double
   /// in for a dialled peer rather than pretending to connect one.
-  final class MonitoredInterface: Interface {
+  final class MonitoredInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 5_000_000
     var isOnline: Bool
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let interfaceState = InterfaceState()
     init(name: String, online: Bool = false) {
       self.name = name
@@ -370,25 +370,25 @@ final class DiscoveryAutoconnectTests: XCTestCase {
   /// come back—otherwise a node that lost its peers has no way to find new ones
   /// (`Discovery.py:650-654`).
   func testLosingEveryPeerReenablesTheBootstrapInterfaces() {
-    var reenabled = 0
-    discovery.reenableBootstrapInterfaces = { reenabled += 1 }
+    let reenabled = Locked(wrappedValue: 0)
+    discovery.reenableBootstrapInterfaces = { reenabled.wrappedValue += 1 }
 
     let peer = monitored()
     discovery.monitorTick()
-    XCTAssertEqual(reenabled, 1)
+    XCTAssertEqual(reenabled.wrappedValue, 1)
 
     // And not while a peer is up, which is what makes the clause conditional rather than a
     // re-enable on every pass.
     peer.isOnline = true
     discovery.monitorTick()
-    XCTAssertEqual(reenabled, 1)
+    XCTAssertEqual(reenabled.wrappedValue, 1)
   }
 
   /// A bootstrap interface that's still attached is the node's remaining route, so the
   /// re-enable holds off rather than duplicating it (`Discovery.py:651`).
   func testTheReenableWaitsWhileABootstrapInterfaceIsStillAttached() {
-    var reenabled = 0
-    discovery.reenableBootstrapInterfaces = { reenabled += 1 }
+    let reenabled = Locked(wrappedValue: 0)
+    discovery.reenableBootstrapInterfaces = { reenabled.wrappedValue += 1 }
 
     let bootstrap = MonitoredInterface(name: "bootstrap")
     bootstrap.bootstrapOnly = true
@@ -397,7 +397,7 @@ final class DiscoveryAutoconnectTests: XCTestCase {
     _ = monitored()
     discovery.monitorTick()
 
-    XCTAssertEqual(reenabled, 0)
+    XCTAssertEqual(reenabled.wrappedValue, 0)
   }
 
   // MARK: - Reconnect on startup

@@ -16,11 +16,11 @@ import XCTest
 /// Python: "if context != PATH_RESPONSE: forward to other interfaces"
 final class PathResponseForwardingTests: XCTestCase {
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     weak var paired: RecordingInterface?
 

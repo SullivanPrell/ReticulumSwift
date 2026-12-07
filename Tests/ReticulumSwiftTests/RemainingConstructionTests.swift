@@ -29,7 +29,7 @@ import XCTest
 final class RemainingConstructionTests: XCTestCase {
 
   private final class StubSerialPort: SerialPortTransport {
-    var onTransportError: ((Error) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
     var isOpen = false
     func open(
       port: String, baudRate: Int, dataBits: Int,
@@ -41,16 +41,16 @@ final class RemainingConstructionTests: XCTestCase {
   }
 
   private final class StubRNodeTransport: RNodeTransport {
-    var onTransportError: ((Error) -> Void)?
-    var byteHandler: ((Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
     func open() throws {}
     func close() {}
     func write(_ data: Data) throws {}
   }
 
-  private var savedSerial: ((String) throws -> SerialPortTransport)?
-  private var savedRNode: ((String) throws -> RNodeTransport)?
-  private var savedPipe: (() throws -> PipeProcessTransport)?
+  private var savedSerial: (@Sendable (String) throws -> SerialPortTransport)?
+  private var savedRNode: (@Sendable (String) throws -> RNodeTransport)?
+  private var savedPipe: (@Sendable () throws -> PipeProcessTransport)?
   private var tempDir: URL!
 
   override func setUp() {
@@ -361,15 +361,15 @@ final class RemainingConstructionTests: XCTestCase {
     let savedHandler = Reticulum.logHandler
     defer { Reticulum.logHandler = savedHandler }
     let lock = NSLock()
-    var errors: [String] = []
+    let errors = Locked<[String]>(wrappedValue: [])
     Reticulum.logHandler = { message, level in
-      if level == .error { lock.withLock { errors.append(message) } }
+      if level == .error { lock.withLock { errors.wrappedValue.append(message) } }
     }
     let stack = makeStack()
     XCTAssertNoThrow(try stack.synthesizeInterfaces(from: pipeBlock()))
     XCTAssertTrue(stack.transport.interfaces.isEmpty)
     XCTAssertTrue(
-      lock.withLock { errors }.contains {
+      lock.withLock { errors.wrappedValue }.contains {
         $0.hasPrefix("Unsupported interface type 'PipeInterface' for interface 'Pipes'")
       })
   }

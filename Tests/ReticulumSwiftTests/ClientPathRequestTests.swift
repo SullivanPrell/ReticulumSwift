@@ -23,11 +23,11 @@ final class ClientPathRequestTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  private final class RequestInterface: Interface {
+  private final class RequestInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var mode: InterfaceMode = .full
     var ingressControl: Bool = true

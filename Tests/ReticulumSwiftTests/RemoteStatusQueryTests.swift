@@ -128,12 +128,12 @@ final class RemoteStatusQueryTests: XCTestCase {
 
   // MARK: - End-to-end over a loopback link
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -193,7 +193,7 @@ final class RemoteStatusQueryTests: XCTestCase {
     let fixture = try makeIdentifiedLink()
 
     let responded = expectation(description: "response")
-    var payload: Data?
+    let payload = Locked<Data?>(wrappedValue: nil)
     // Python: link.request("/status", data=[include_lstats], …)—a NATIVE array
     // holding one boolean. The `data: Data?` overload would wrap it as msgpack BIN and
     // the responder's `isinstance(data, list)` check would fail.
@@ -201,12 +201,12 @@ final class RemoteStatusQueryTests: XCTestCase {
       path: RNStatusApp.statusRequestPath,
       nativeValue: .array([.bool(true)]))
     receipt.onResponse = { data, _ in
-      payload = data
+      payload.wrappedValue = data
       responded.fulfill()
     }
     wait(for: [responded], timeout: 2.0)
 
-    let decoded = try XCTUnwrap(payload.flatMap { try? MsgPack.decode($0) })
+    let decoded = try XCTUnwrap(payload.wrappedValue.flatMap { try? MsgPack.decode($0) })
     let parts = try XCTUnwrap(decoded.asArray)
     XCTAssertEqual(parts.count, 2)  // stats + link count
     // Slot 0 must be the full interface_stats MAP, not a summary array.
@@ -218,7 +218,9 @@ final class RemoteStatusQueryTests: XCTestCase {
     XCTAssertNotNil(parts[1].asInt)
 
     // And the decoder the CLI uses accepts it.
-    guard case .success(let (_, linkCount)) = RemoteStatusQuery.decode(try XCTUnwrap(payload))
+    guard
+      case .success(let (_, linkCount)) = RemoteStatusQuery.decode(
+        try XCTUnwrap(payload.wrappedValue))
     else {
       return XCTFail("expected success")
     }
@@ -233,19 +235,21 @@ final class RemoteStatusQueryTests: XCTestCase {
   func testStatusRequestWithoutLinkStatsOmitsTheSecondSlot() throws {
     let fixture = try makeIdentifiedLink()
     let responded = expectation(description: "response")
-    var payload: Data?
+    let payload = Locked<Data?>(wrappedValue: nil)
     let receipt = try fixture.link.request(
       path: RNStatusApp.statusRequestPath,
       nativeValue: .array([.bool(false)]))
     receipt.onResponse = { data, _ in
-      payload = data
+      payload.wrappedValue = data
       responded.fulfill()
     }
     wait(for: [responded], timeout: 2.0)
 
-    let parts = try XCTUnwrap(payload.flatMap { try? MsgPack.decode($0) }?.asArray)
+    let parts = try XCTUnwrap(payload.wrappedValue.flatMap { try? MsgPack.decode($0) }?.asArray)
     XCTAssertEqual(parts.count, 1)
-    guard case .success(let (_, linkCount)) = RemoteStatusQuery.decode(try XCTUnwrap(payload))
+    guard
+      case .success(let (_, linkCount)) = RemoteStatusQuery.decode(
+        try XCTUnwrap(payload.wrappedValue))
     else {
       return XCTFail("expected success")
     }
@@ -288,33 +292,33 @@ final class RemoteStatusQueryTests: XCTestCase {
     XCTAssertEqual(pathHash.count, Constants.truncatedHashLength)
 
     let fixture = try makeIdentifiedLink()
-    var received: MsgPack.Value?
+    let received = Locked<MsgPack.Value?>(wrappedValue: nil)
     let handled = expectation(description: "handler")
     let mgmt = try XCTUnwrap(fixture.serverTransport.remoteManagementDestination)
     mgmt.registerNativeRequestHandler(path: "/probe", allow: .all) { hash, data, _, _, _ in
       XCTAssertEqual(hash, Hashes.truncatedHash(Data("/probe".utf8)))
-      received = data
+      received.wrappedValue = data
       handled.fulfill()
       return .nil
     }
     _ = try fixture.link.request(path: "/probe", nativeValue: .array([.bool(true)]))
     wait(for: [handled], timeout: 2.0)
-    XCTAssertEqual(received, .array([.bool(true)]))
+    XCTAssertEqual(received.wrappedValue, .array([.bool(true)]))
 
     // The bytes overload is what this must NOT do.
     let bytesHandled = expectation(description: "bytes handler")
-    var bytesReceived: MsgPack.Value?
+    let bytesReceived = Locked<MsgPack.Value?>(wrappedValue: nil)
     mgmt.registerNativeRequestHandler(path: "/probe2", allow: .all) { _, data, _, _, _ in
-      bytesReceived = data
+      bytesReceived.wrappedValue = data
       bytesHandled.fulfill()
       return .nil
     }
     _ = try fixture.link.request(path: "/probe2", data: MsgPack.encode(.array([.bool(true)])))
     wait(for: [bytesHandled], timeout: 2.0)
-    if case .bytes = bytesReceived {
+    if case .bytes = bytesReceived.wrappedValue {
     } else {
       XCTFail(
-        "the data: overload should wrap the payload as msgpack BIN, got \(String(describing: bytesReceived))"
+        "the data: overload should wrap the payload as msgpack BIN, got \(String(describing: bytesReceived.wrappedValue))"
       )
     }
   }

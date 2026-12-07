@@ -146,11 +146,13 @@ final class RNS137EphemeralTransportIdentityTests: XCTestCase {
 
   /// Starts a node, then builds its one interface block the way `rnsd` does after `start()`.
   private func startNode(_ configText: String) throws -> Node {
-    var warnings: [String] = []
+    let warnings = Locked<[String]>(wrappedValue: [])
     let saved = Reticulum.logHandler
     let savedLatch = Reticulum.storedDiscoveryEnabled
     Reticulum.storedDiscoveryEnabled = false
-    Reticulum.logHandler = { message, level in if level == .warning { warnings.append(message) } }
+    Reticulum.logHandler = { message, level in
+      if level == .warning { warnings.wrappedValue.append(message) }
+    }
     defer {
       Reticulum.logHandler = saved
       Reticulum.storedDiscoveryEnabled = savedLatch
@@ -164,7 +166,7 @@ final class RNS137EphemeralTransportIdentityTests: XCTestCase {
     return Node(
       persistent: r.transport.internalIdentity?.hash == r.transport.transportIdentity?.hash,
       discoverable: iface.discoverable, discoveryEnabled: Reticulum.discoveryEnabled(),
-      warnings: warnings)
+      warnings: warnings.wrappedValue)
   }
 
   private func warned(_ node: Node) -> Bool {

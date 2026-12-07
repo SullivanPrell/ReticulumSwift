@@ -21,13 +21,13 @@ final class LocalClientHopCountTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     var mode: InterfaceMode = .full
     var recursivePrs: Bool = false
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -36,12 +36,12 @@ final class LocalClientHopCountTests: XCTestCase {
   }
 
   /// Stands in for `LocalServerClientInterface`.
-  final class ServingIface: Interface, LocalClientServingInterface {
+  final class ServingIface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

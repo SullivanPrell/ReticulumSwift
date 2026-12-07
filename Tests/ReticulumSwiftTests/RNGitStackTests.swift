@@ -22,7 +22,7 @@ final class RNGitStackTests: XCTestCase {
   private var directories: [URL] = []
   private var stacks: [Reticulum] = []
   private var instances: [InstanceConnection] = []
-  private var savedHandler: ((String, Reticulum.LogLevel) -> Void)?
+  private var savedHandler: (@Sendable (String, Reticulum.LogLevel) -> Void)?
   private var savedLevel = Reticulum.globalLogLevel
 
   override func setUp() {

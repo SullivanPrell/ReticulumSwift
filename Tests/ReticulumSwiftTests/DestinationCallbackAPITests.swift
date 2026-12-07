@@ -101,10 +101,10 @@ final class DestinationCallbackAPITests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: [])
-    var counter = 0
+    let counter = Locked(wrappedValue: 0)
     dest.setDefaultAppData(provider: {
-      counter += 1
-      return Data("dynamic\(counter)".utf8)
+      counter.wrappedValue += 1
+      return Data("dynamic\(counter.wrappedValue)".utf8)
     })
     XCTAssertNil(dest.defaultAppData)
     let result1 = dest.effectiveAppData
@@ -134,10 +134,10 @@ final class DestinationCallbackAPITests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: [])
-    var fired = false
-    dest.setLinkEstablishedCallback { _ in fired = true }
+    let fired = Locked(wrappedValue: false)
+    dest.setLinkEstablishedCallback { _ in fired.wrappedValue = true }
     XCTAssertNotNil(dest.onLinkEstablished)
-    _ = fired
+    _ = fired.wrappedValue
   }
 
   func testSetPacketCallback() throws {

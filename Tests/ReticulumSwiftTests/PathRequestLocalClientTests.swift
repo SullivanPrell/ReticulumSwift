@@ -20,12 +20,12 @@ import XCTest
 final class PathRequestLocalClientTests: XCTestCase {
 
   /// A recording mesh interface (routing endpoint, default mode .full).
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var mode: InterfaceMode = .full
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -35,12 +35,12 @@ final class PathRequestLocalClientTests: XCTestCase {
 
   /// Stands in for `LocalServerClientInterface`: the shared instance's interface for one
   /// locally connected client.
-  final class ServingIface: Interface, LocalClientServingInterface {
+  final class ServingIface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

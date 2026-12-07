@@ -16,11 +16,11 @@ import XCTest
 /// to path requests for locally registered destinations.
 final class PathRequestResponderTests: XCTestCase {
 
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var mode: InterfaceMode = .full
     init(name: String) { self.name = name }

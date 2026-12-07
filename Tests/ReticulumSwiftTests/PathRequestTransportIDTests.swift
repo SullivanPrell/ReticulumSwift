@@ -21,12 +21,12 @@ import XCTest
 ///   propagate path request on all *other* interfaces (excluding egress-limited ones)
 final class PathRequestTransportIDTests: XCTestCase {
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
     weak var paired: RecordingInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     var mode: InterfaceMode = .full
     var egressControl: Bool = false

@@ -15,12 +15,12 @@ import XCTest
 final class MultiHopLinkTests: XCTestCase {
 
   /// Loopback interface paired in-memory to one peer.
-  final class HopInterface: Interface {
+  final class HopInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: HopInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -118,15 +118,15 @@ final class MultiHopLinkTests: XCTestCase {
     // Encrypted user data round-trips through the relay.
     let bLink = try XCTUnwrap(bTransport.links[aLink.linkID!])
     let received = expectation(description: "responder got data")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     bLink.onDataReceived = { data, _ in
-      got = data
+      got.wrappedValue = data
       received.fulfill()
     }
 
     try aLink.send(Data("over three hops".utf8))
     wait(for: [received], timeout: 1.0)
-    XCTAssertEqual(got, Data("over three hops".utf8))
+    XCTAssertEqual(got.wrappedValue, Data("over three hops".utf8))
 
     // Teardown propagates back.
     let closed = expectation(description: "responder side closed")

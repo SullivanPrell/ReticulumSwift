@@ -245,8 +245,10 @@ final class RPCClientTests: XCTestCase {
   /// RNS 1.6.0's client getters log a failed call before returning their fallback, rendering
   /// the error as Python's `OSError` prints (`Reticulum.py:1616`, `:1876`, `:1904`).
   func testAFailedGetterLogsPythonsError() {
-    var errors: [String] = []
-    Reticulum.logHandler = { message, level in if level == .error { errors.append(message) } }
+    let errors = Locked<[String]>(wrappedValue: [])
+    Reticulum.logHandler = { message, level in
+      if level == .error { errors.wrappedValue.append(message) }
+    }
     defer { Reticulum.logHandler = nil }
     let client = RPCClient(host: "127.0.0.1", port: 1, authkey: authkey, timeout: 1)
     let refused = "[Errno \(ECONNREFUSED)] Connection refused"
@@ -257,7 +259,7 @@ final class RPCClientTests: XCTestCase {
     _ = try? client.linkCount()
 
     XCTAssertEqual(
-      errors,
+      errors.wrappedValue,
       [
         "Shared instance RPC failed while getting interface stats: \(refused)",
         "Shared instance RPC failed while getting path table: \(refused)",
@@ -328,11 +330,11 @@ final class RPCClientTests: XCTestCase {
   }
 }
 
-private final class SlowInterface: Interface {
+private final class SlowInterface: Interface, @unchecked Sendable {
   var name: String = "lora"
   var bitrate: Int = 1200
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   func start() throws {}
   func stop() {}
   func send(_ packet: Packet) throws {}

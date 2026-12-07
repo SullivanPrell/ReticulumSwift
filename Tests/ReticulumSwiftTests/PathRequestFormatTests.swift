@@ -17,11 +17,11 @@ import XCTest
 /// From RNS 1.6.0 every request is `destHash + transport_id + tag` (`Transport.py:3700-3703`).
 final class PathRequestFormatTests: XCTestCase {
 
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name: String = "capture"
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var captured: [Packet] = []
 
     func start() throws {}

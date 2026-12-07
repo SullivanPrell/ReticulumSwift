@@ -16,23 +16,23 @@ import XCTest
 /// `:1181-1229`, `Interface.py:71`).
 final class RNS161PathTableTests: XCTestCase {
 
-  final class Hop: Interface {
+  final class Hop: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}
   }
 
-  final class LocalClients: Interface, LocalClientServingInterface {
+  final class LocalClients: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name = "local-clients"
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}

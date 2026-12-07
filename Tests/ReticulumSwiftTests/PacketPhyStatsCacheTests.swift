@@ -207,7 +207,7 @@ final class PacketPhyStatsCacheTests: XCTestCase {
   }
 }
 
-private final class PhyStatsLoopback: Interface {
+private final class PhyStatsLoopback: Interface, @unchecked Sendable {
   var name: String = "PhyStatsLoopback"
   var isOnline: Bool = false
   var rxBytes: Int = 0
@@ -215,7 +215,7 @@ private final class PhyStatsLoopback: Interface {
   var rxPackets: Int = 0
   var txPackets: Int = 0
   var bitrate: Int = 100_000
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
   func start() throws { isOnline = true }
   func stop() { isOnline = false }

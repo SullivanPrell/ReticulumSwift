@@ -20,11 +20,11 @@ import XCTest
 /// re-forwarded on every arrival—an announce storm on shared media.
 final class AnnounceForwardDedupTests: XCTestCase {
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

@@ -167,11 +167,11 @@ final class ResourceMTUSegmentationTests: XCTestCase {
 }
 
 /// Loopback that hands each packet to its paired interface on the other transport.
-private final class MTULoopbackIface: Interface {
+private final class MTULoopbackIface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   weak var paired: MTULoopbackIface?
 
   init(name: String) { self.name = name }

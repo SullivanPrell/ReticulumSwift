@@ -321,11 +321,11 @@ final class WireGoldenBytesTests: XCTestCase {
     func timedOut() {}
     func setPacketTimeoutCallback(
       _ h: ChannelPacketHandle, timeout: TimeInterval?,
-      callback: ((ChannelPacketHandle) -> Void)?
+      callback: (@Sendable (ChannelPacketHandle) -> Void)?
     ) {}
     func setPacketDeliveredCallback(
       _ h: ChannelPacketHandle,
-      callback: ((ChannelPacketHandle) -> Void)?
+      callback: (@Sendable (ChannelPacketHandle) -> Void)?
     ) {}
     func getPacketID(_ h: ChannelPacketHandle) -> ObjectIdentifier? { ObjectIdentifier(h) }
   }

@@ -19,12 +19,12 @@ import XCTest
 /// separate advertisement round-trip.
 final class ResourceMultiSegmentTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -45,12 +45,12 @@ final class ResourceMultiSegmentTests: XCTestCase {
   /// bytes).
   ///
   /// Ordered delivery on one queue still models a single link faithfully.
-  final class AsyncLoopbackInterface: Interface {
+  final class AsyncLoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: AsyncLoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let queue: DispatchQueue
     init(name: String, queue: DispatchQueue) {
       self.name = name
@@ -131,15 +131,15 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
     let payload = Data(repeating: 0xAA, count: 1000)
     let received = expectation(description: "received")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     rx.onPayloadReceived = { d, _ in
-      got = d
+      got.wrappedValue = d
       received.fulfill()
     }
 
     try tx.send(payload: payload)
     wait(for: [received], timeout: 2.0)
-    XCTAssertEqual(got, payload)
+    XCTAssertEqual(got.wrappedValue, payload)
     XCTAssertEqual(tx.advertisement?.segmentIndex, 1)
     XCTAssertEqual(tx.advertisement?.totalSegments, 1)
   }
@@ -159,9 +159,9 @@ final class ResourceMultiSegmentTests: XCTestCase {
     let payload = Data((0..<300).map { UInt8($0 % 251) })
     let received = expectation(description: "received")
     let complete = expectation(description: "complete")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     rx.onPayloadReceived = { d, _ in
-      got = d
+      got.wrappedValue = d
       received.fulfill()
     }
     tx.onComplete = { _ in complete.fulfill() }
@@ -171,7 +171,7 @@ final class ResourceMultiSegmentTests: XCTestCase {
     try tx.send(payload: payload)
 
     wait(for: [received, complete], timeout: 2.0)
-    XCTAssertEqual(got, payload)
+    XCTAssertEqual(got.wrappedValue, payload)
   }
 
   // MARK: - Two-segment transfer
@@ -190,9 +190,9 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
     let received = expectation(description: "received")
     let complete = expectation(description: "complete")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     rx.onPayloadReceived = { d, _ in
-      got = d
+      got.wrappedValue = d
       received.fulfill()
     }
     tx.onComplete = { _ in complete.fulfill() }
@@ -200,7 +200,7 @@ final class ResourceMultiSegmentTests: XCTestCase {
     try tx.send(payload: payload)
     wait(for: [received, complete], timeout: 2.0)
 
-    XCTAssertEqual(got, payload, "full two-segment payload must match original")
+    XCTAssertEqual(got.wrappedValue, payload, "full two-segment payload must match original")
   }
 
   // MARK: - Advertisement fields for multi-segment
@@ -251,15 +251,15 @@ final class ResourceMultiSegmentTests: XCTestCase {
     tx.testSegmentSizeOverride = segSize
 
     let received = expectation(description: "received")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     rx.onPayloadReceived = { d, _ in
-      got = d
+      got.wrappedValue = d
       received.fulfill()
     }
 
     try tx.send(payload: payload)
     wait(for: [received], timeout: 5.0)
-    XCTAssertEqual(got, payload)
+    XCTAssertEqual(got.wrappedValue, payload)
   }
 
   // MARK: - Multi-segment with metadata
@@ -274,11 +274,11 @@ final class ResourceMultiSegmentTests: XCTestCase {
     let payload = Data((0..<600).map { UInt8($0 % 251) })
 
     let received = expectation(description: "received")
-    var gotPayload: Data?
-    var gotMeta: Data?
+    let gotPayload = Locked<Data?>(wrappedValue: nil)
+    let gotMeta = Locked<Data?>(wrappedValue: nil)
     rx.onPayloadReceived = { d, t in
-      gotPayload = d
-      gotMeta = t.receivedMetadata
+      gotPayload.wrappedValue = d
+      gotMeta.wrappedValue = t.receivedMetadata
       received.fulfill()
     }
 
@@ -286,8 +286,8 @@ final class ResourceMultiSegmentTests: XCTestCase {
     try tx.send(payload: payload, metadata: meta)
 
     wait(for: [received], timeout: 2.0)
-    XCTAssertEqual(gotPayload, payload)
-    XCTAssertEqual(gotMeta, meta)
+    XCTAssertEqual(gotPayload.wrappedValue, payload)
+    XCTAssertEqual(gotMeta.wrappedValue, meta)
   }
 
   // MARK: - Large multi-segment via the real Link accept path (regression)
@@ -329,16 +329,16 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
     // Drive the receiver through the Link accept path, not bindAsReceiver().
     bLink.resourceStrategy = .acceptAll
-    var startedTransfer: ResourceTransfer?
-    bLink.onResourceStarted = { rt in startedTransfer = rt }
-    var gotPayload: Data?
-    var concludedSegmentIndex: UInt64?
-    var concludedTotalSegments: UInt64?
+    let startedTransfer = Locked<ResourceTransfer?>(wrappedValue: nil)
+    bLink.onResourceStarted = { rt in startedTransfer.wrappedValue = rt }
+    let gotPayload = Locked<Data?>(wrappedValue: nil)
+    let concludedSegmentIndex = Locked<UInt64?>(wrappedValue: nil)
+    let concludedTotalSegments = Locked<UInt64?>(wrappedValue: nil)
     let concluded = expectation(description: "concluded")
     bLink.onResourceConcluded = { p, adv, _ in
-      gotPayload = p
-      concludedSegmentIndex = adv.segmentIndex
-      concludedTotalSegments = adv.totalSegments
+      gotPayload.wrappedValue = p
+      concludedSegmentIndex.wrappedValue = adv.segmentIndex
+      concludedTotalSegments.wrappedValue = adv.totalSegments
       concluded.fulfill()
     }
 
@@ -350,13 +350,14 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
     wait(for: [concluded], timeout: 30.0)
 
-    XCTAssertEqual(gotPayload, payload, "the full multi-segment payload must match the original")
-    XCTAssertEqual(concludedTotalSegments, 2)
     XCTAssertEqual(
-      concludedSegmentIndex, concludedTotalSegments,
+      gotPayload.wrappedValue, payload, "the full multi-segment payload must match the original")
+    XCTAssertEqual(concludedTotalSegments.wrappedValue, 2)
+    XCTAssertEqual(
+      concludedSegmentIndex.wrappedValue, concludedTotalSegments.wrappedValue,
       "the concluding advertisement must be the LAST segment so a listener can match it by hash")
     XCTAssertEqual(
-      startedTransfer?.receivedMetadata, meta,
+      startedTransfer.wrappedValue?.receivedMetadata, meta,
       "segment-1 metadata must survive to the completed transfer")
   }
 
@@ -379,7 +380,7 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bLink.resourceStrategy = .acceptAll
 
     let lock = NSLock()
-    var observed: [Double] = []
+    let observed = Locked<[Double]>(wrappedValue: [])
     let concluded = expectation(description: "concluded")
     bLink.onResourceConcluded = { _, _, _ in concluded.fulfill() }
 
@@ -387,14 +388,14 @@ final class ResourceMultiSegmentTests: XCTestCase {
     tx.testSegmentSizeOverride = 300
     tx.onProgress = { p, _ in
       lock.lock()
-      observed.append(p)
+      observed.wrappedValue.append(p)
       lock.unlock()
     }
     try tx.send(payload: Data(repeating: 0xD4, count: 900), autoCompress: false)
     wait(for: [concluded], timeout: 20.0)
 
     lock.lock()
-    let progress = observed
+    let progress = observed.wrappedValue
     lock.unlock()
     XCTAssertFalse(progress.isEmpty, "sender reported no progress at all")
     XCTAssertEqual(
@@ -432,28 +433,28 @@ final class ResourceMultiSegmentTests: XCTestCase {
     }
 
     let responded = expectation(description: "response delivered")
-    var received: Data?
-    var failure: String?
+    let received = Locked<Data?>(wrappedValue: nil)
+    let failure = Locked<String?>(wrappedValue: nil)
     _ = try bLink.request(
       path: "/big",
       data: Data([0x01]),
       responseCallback: { data, _ in
-        received = data
+        received.wrappedValue = data
         responded.fulfill()
       },
       failedCallback: { reason, _ in
-        failure = reason
+        failure.wrappedValue = reason
         responded.fulfill()
       },
       timeout: 30
     )
     wait(for: [responded], timeout: 30.0)
 
-    XCTAssertNil(failure, "split response failed: \(failure ?? "")")
+    XCTAssertNil(failure.wrappedValue, "split response failed: \(failure.wrappedValue ?? "")")
     XCTAssertEqual(
-      received?.count, responseBody.count,
+      received.wrappedValue?.count, responseBody.count,
       "only the last segment was delivered — the rest was dropped")
-    XCTAssertEqual(received, responseBody)
+    XCTAssertEqual(received.wrappedValue, responseBody)
   }
 
   /// A receiver parked between segments stays registered on the link, and the
@@ -533,12 +534,12 @@ final class ResourceMultiSegmentTests: XCTestCase {
     return (aLink, bLink, gate)
   }
 
-  final class GatedLoopbackInterface: Interface {
+  final class GatedLoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: GatedLoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let gate: ProofGate
     /// Only the b→a side drops proofs; a→b must keep flowing.
     let gatesOutbound: Bool
@@ -589,22 +590,23 @@ final class ResourceMultiSegmentTests: XCTestCase {
     let tx = ResourceTransfer(link: aLink)
     tx.testSegmentSizeOverride = 300
     let payload = Data((0..<700).map { UInt8($0 % 251) })
-    var got: Data?
-    var onDisk: Data?
-    var path: URL?
+    let got = Locked<Data?>(wrappedValue: nil)
+    let onDisk = Locked<Data?>(wrappedValue: nil)
+    let path = Locked<URL?>(wrappedValue: nil)
     let received = expectation(description: "received")
     rx.onPayloadReceived = { d, t in
-      got = d
-      path = t.storagePath
-      onDisk = path.flatMap { try? Data(contentsOf: $0) }
+      got.wrappedValue = d
+      path.wrappedValue = t.storagePath
+      onDisk.wrappedValue = path.wrappedValue.flatMap { try? Data(contentsOf: $0) }
       received.fulfill()
     }
     try tx.send(payload: payload, autoCompress: false)
     wait(for: [received], timeout: 2.0)
 
-    XCTAssertEqual(got, payload)
-    XCTAssertEqual(onDisk, payload, "the storage file must hold every segment during the callback")
-    XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(path).path))
+    XCTAssertEqual(got.wrappedValue, payload)
+    XCTAssertEqual(
+      onDisk.wrappedValue, payload, "the storage file must hold every segment during the callback")
+    XCTAssertFalse(FileManager.default.fileExists(atPath: try XCTUnwrap(path.wrappedValue).path))
     XCTAssertNil(rx.storagePath)
   }
 

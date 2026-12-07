@@ -18,12 +18,12 @@ import XCTest
 /// `:2046-2051`, `:2076-2093`).
 final class RNS161TrafficAccountingTests: XCTestCase {
 
-  final class Port: Interface {
+  final class Port: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
-    var rawInboundHandler: ((Data, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+    var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

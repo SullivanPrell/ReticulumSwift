@@ -213,11 +213,11 @@ final class InterfaceModeTests: XCTestCase {
 
   // MARK: - Helpers
 
-  final class ModeTestInterface: Interface {
+  final class ModeTestInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var createdAt: Date
     var ingressControl: Bool
     var egressControl: Bool

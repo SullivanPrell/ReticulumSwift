@@ -22,11 +22,11 @@ import XCTest
 /// (`Reticulum.py:1766-1784`); these tests pin both arms.
 final class MediumPathTimeoutWiringTests: XCTestCase {
 
-  private final class Iface: Interface {
+  private final class Iface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String, bitrate: Int) {
       self.name = name
       self.bitrate = bitrate

@@ -21,8 +21,8 @@ import XCTest
 /// the interface has that value (`Discovery.py:236-238`), where it wrote a nil before.
 final class IFACNoneValueTests: XCTestCase {
 
-  private var warnings: [String] = []
-  private var savedHandler: ((String, Reticulum.LogLevel) -> Void)?
+  private let warnings = Locked<[String]>(wrappedValue: [])
+  private var savedHandler: (@Sendable (String, Reticulum.LogLevel) -> Void)?
   private var savedLevel: Reticulum.LogLevel = .notice
 
   override func setUp() {
@@ -32,8 +32,8 @@ final class IFACNoneValueTests: XCTestCase {
     Reticulum.globalLogLevel = .notice
     // No node is running, so transport reads as off: opt in, or `discoverable` is dropped.
     Reticulum.storedStaticTransportIdentity = true
-    Reticulum.logHandler = { [weak self] message, level in
-      if level == .warning { self?.warnings.append(message) }
+    Reticulum.logHandler = { [warnings] message, level in
+      if level == .warning { warnings.withLock { $0.append(message) } }
     }
   }
 
@@ -56,14 +56,14 @@ final class IFACNoneValueTests: XCTestCase {
 
   func testNoneIsNotANetworkNameOrPassphrase() {
     for (nameKey, keyKey) in [("networkname", "passphrase"), ("network_name", "pass_phrase")] {
-      warnings = []
+      warnings.wrappedValue = []
       let iface = TCPServerInterface(name: "hub", port: 4965)
       apply([nameKey: "None", keyKey: "None"], to: iface)
       XCTAssertNil(iface.ifacNetname, nameKey)
       XCTAssertNil(iface.ifacNetkey, keyKey)
       XCTAssertNil(iface.ifacKey, "no IFAC key from \(nameKey)/\(keyKey) of None")
       XCTAssertEqual(
-        warnings,
+        warnings.wrappedValue,
         [
           "Ambiguous IFAC network name \"None\", this value is ignored and an IFAC network name "
             + "has NOT been set",
@@ -91,7 +91,7 @@ final class IFACNoneValueTests: XCTestCase {
     XCTAssertTrue(iface.discoverable)
     XCTAssertFalse(iface.discoveryPublishIfac)
     XCTAssertEqual(
-      warnings,
+      warnings.wrappedValue,
       [
         "IFAC publishing was enabled for discoverable interface \(iface.displayName), but "
           + "neither IFAC netname nor passphrase is configured",
@@ -109,7 +109,7 @@ final class IFACNoneValueTests: XCTestCase {
     let iface = TCPServerInterface(name: "hub", port: 4965)
     apply(["discoverable": "yes", "publish_ifac": "yes", "network_name": "segment"], to: iface)
     XCTAssertTrue(iface.discoveryPublishIfac)
-    XCTAssertTrue(warnings.isEmpty, warnings.joined(separator: "\n"))
+    XCTAssertTrue(warnings.wrappedValue.isEmpty, warnings.wrappedValue.joined(separator: "\n"))
   }
 
   // MARK: - The announce

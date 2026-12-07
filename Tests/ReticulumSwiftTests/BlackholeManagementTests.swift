@@ -203,11 +203,11 @@ final class BlackholeManagementTests: XCTestCase {
       identity: identity, direction: .in, kind: .single,
       appName: "bh", aspects: ["filter"])
 
-    final class TestIface: Interface {
+    final class TestIface: Interface, @unchecked Sendable {
       var name = "bh-iface"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}

@@ -36,12 +36,12 @@ final class TransportTrafficCounterTests: XCTestCase {
     t.ownerIdentity = identity
     t.register(destination: dest)
 
-    final class TestInterface: Interface {
+    final class TestInterface: Interface, @unchecked Sendable {
       var name = "rx-test"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
-      var rawInboundHandler: ((Data, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+      var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}
@@ -71,11 +71,11 @@ final class TransportTrafficCounterTests: XCTestCase {
 
   func testGetInterfaceStatsIncludesAggregateBytes() throws {
     let t = Transport()
-    final class TestInterface: Interface {
+    final class TestInterface: Interface, @unchecked Sendable {
       var name = "stats-test"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}
@@ -92,11 +92,11 @@ final class TransportTrafficCounterTests: XCTestCase {
 
   func testInterfaceStatsIncludesAnnounceFrequency() throws {
     let t = Transport()
-    final class TestInterface: Interface {
+    final class TestInterface: Interface, @unchecked Sendable {
       var name = "freq-stats"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}

@@ -27,11 +27,11 @@ import XCTest
 /// every other.
 final class SharedInstanceSpawnedClientTests: XCTestCase {
 
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}
@@ -105,12 +105,12 @@ final class SharedInstanceSpawnedClientTests: XCTestCase {
   /// Counts the frames addressed to `hash` that reach `iface`, then hands them on.
   private func countArrivals(at iface: LocalInterface, for hash: Data) -> () -> Int {
     let lock = NSLock()
-    var count = 0
+    let count = Locked(wrappedValue: 0)
     let original = iface.rawInboundHandler
     iface.rawInboundHandler = { data, source in
       if let packet = try? Packet.unpack(data), packet.destinationHash == hash {
         lock.lock()
-        count += 1
+        count.wrappedValue += 1
         lock.unlock()
       }
       original?(data, source)
@@ -118,7 +118,7 @@ final class SharedInstanceSpawnedClientTests: XCTestCase {
     return {
       lock.lock()
       defer { lock.unlock() }
-      return count
+      return count.wrappedValue
     }
   }
 

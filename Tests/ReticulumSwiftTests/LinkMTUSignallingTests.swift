@@ -30,12 +30,12 @@ final class LinkMTUSignallingTests: XCTestCase {
 
   // MARK: - Helpers
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
 
     init(name: String) { self.name = name }
@@ -119,13 +119,13 @@ final class LinkMTUSignallingTests: XCTestCase {
   /// (`Transport.py:2944-2962`): a 1 MB Backbone request on a 262 144-byte TCP server link
   /// settles at 262 144, and an interface with no HW MTU keeps the base 500.
   func testResponderClampsRequestedMtuToReceivingInterface() throws {
-    final class MtuInterface: Interface {
+    final class MtuInterface: Interface, @unchecked Sendable {
       var name = "mtu"
       var bitrate = 10_000_000
       var isOnline = true
       var hwMtu: Int?
       var autoconfigureMtu = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var sent: [Packet] = []
       init(hwMtu: Int?) { self.hwMtu = hwMtu }
       func start() throws {}
@@ -245,13 +245,13 @@ final class LinkMTUSignallingTests: XCTestCase {
   ///
   /// Mirrors Python: Transport.next_hop_interface_hw_mtu → Link.signalling_bytes.
   func testInitiatorSignalsHwMtuWhenPathKnown() throws {
-    final class HighMtuInterface: Interface {
+    final class HighMtuInterface: Interface, @unchecked Sendable {
       var name: String = "highMtu"
       var bitrate: Int = 10_000_000
       var isOnline: Bool = true
       var hwMtu: Int? = 262_144
       var autoconfigureMtu: Bool = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var sent: [Packet] = []
       func start() throws { isOnline = true }
       func stop() { isOnline = false }

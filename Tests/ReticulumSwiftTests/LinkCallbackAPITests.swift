@@ -24,12 +24,12 @@ import XCTest
 ///   - `Link.set_resource_strategy()`
 final class LinkCallbackAPITests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -139,10 +139,10 @@ final class LinkCallbackAPITests: XCTestCase {
     bLink.setResourceStrategy(.acceptAll)
 
     let hashLock = NSLock()
-    var observedHash: Data?
+    let observedHash = Locked<Data?>(wrappedValue: nil)
     bLink.setResourceStartedCallback { transfer in
       hashLock.lock()
-      observedHash = transfer.resourceHash
+      observedHash.wrappedValue = transfer.resourceHash
       hashLock.unlock()
       started.fulfill()
     }
@@ -152,7 +152,7 @@ final class LinkCallbackAPITests: XCTestCase {
     wait(for: [started], timeout: 2.0)
 
     hashLock.lock()
-    let observed = observedHash
+    let observed = observedHash.wrappedValue
     hashLock.unlock()
     let hash = try XCTUnwrap(observed)
     XCTAssertFalse(

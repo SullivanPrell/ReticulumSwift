@@ -28,11 +28,11 @@ final class AnnounceCapTests: XCTestCase {
     super.tearDown()
   }
 
-  final class BandwidthInterface: Interface {
+  final class BandwidthInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String, bitrate: Int) {
       self.name = name

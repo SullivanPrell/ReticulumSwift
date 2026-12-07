@@ -16,13 +16,13 @@ import XCTest
 /// request handler deregistration—parity with Python Link/Transport/Destination.
 final class LinkEstablishmentRateTests: XCTestCase {
 
-  final class Loopback: Interface {
+  final class Loopback: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var hwMtu: Int? = 500  // keeps the request's MTU signalling (`Transport.py:2952`)
     weak var paired: Loopback?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }

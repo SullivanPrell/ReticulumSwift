@@ -25,11 +25,11 @@ final class LinkStampTests: XCTestCase {
   static let sig = Data(hex: "29acbae141bccaf0b22e1a94d34d0bc7361e526d0bfe12c89794bc9322966dd7")!
   static let value = 4.6640625
 
-  final class Hop: Interface {
+  final class Hop: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var packets: [Packet] = []
     init(name: String) { self.name = name }

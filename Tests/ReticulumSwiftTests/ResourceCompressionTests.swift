@@ -77,18 +77,19 @@ final class ResourceCompressionTests: XCTestCase {
     let compressible = Data(repeating: 0xEE, count: 2000)
 
     let done = expectation(description: "transfer-complete")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in done.fulfill() }
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { data, _ in received = data }
+    receiver.onPayloadReceived = { data, _ in received.wrappedValue = data }
 
     try sender.send(payload: compressible)
     wait(for: [done], timeout: 3.0)
 
-    XCTAssertEqual(received, compressible, "round-trip must preserve data even when compressed")
+    XCTAssertEqual(
+      received.wrappedValue, compressible, "round-trip must preserve data even when compressed")
   }
 
   // MARK: - Helpers
@@ -126,12 +127,12 @@ final class ResourceCompressionTests: XCTestCase {
     return (aLink, bLink)
   }
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }

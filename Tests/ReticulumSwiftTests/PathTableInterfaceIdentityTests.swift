@@ -34,12 +34,12 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
   ///
   /// Two of these share one `name`, exactly as Python's
   /// spawned `"Client on <server>"` interfaces do.
-  private final class RecordingInterface: Interface {
+  private final class RecordingInterface: Interface, @unchecked Sendable {
     let name: String
     let label: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     /// Announces are relayed to sibling interfaces, so total sends are noise.
     ///
@@ -145,11 +145,11 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
       "the route must still resolve after the published name changed")
   }
 
-  private final class RenamableInterface: Interface {
+  private final class RenamableInterface: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var displayNameOverride: String?
     private(set) var sent: [Packet] = []
     var dataSent: [Packet] { sent.filter { $0.packetType == .data } }

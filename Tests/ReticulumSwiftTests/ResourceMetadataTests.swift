@@ -18,12 +18,12 @@ final class ResourceMetadataTests: XCTestCase {
   var aT: Transport!
   var bT: Transport!
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -89,8 +89,8 @@ final class ResourceMetadataTests: XCTestCase {
     let metadata = Data("metadata bytes".utf8)
 
     let done = expectation(description: "complete")
-    var receivedPayload: Data?
-    var receivedMetadata: Data?
+    let receivedPayload = Locked<Data?>(wrappedValue: nil)
+    let receivedMetadata = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in done.fulfill() }
@@ -98,15 +98,15 @@ final class ResourceMetadataTests: XCTestCase {
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
     receiver.onPayloadReceived = { data, rt in
-      receivedPayload = data
-      receivedMetadata = rt.receivedMetadata
+      receivedPayload.wrappedValue = data
+      receivedMetadata.wrappedValue = rt.receivedMetadata
     }
 
     try sender.send(payload: payload, metadata: metadata)
     wait(for: [done], timeout: 3.0)
 
-    XCTAssertEqual(receivedPayload, payload)
-    XCTAssertEqual(receivedMetadata, metadata, "metadata should survive round-trip")
+    XCTAssertEqual(receivedPayload.wrappedValue, payload)
+    XCTAssertEqual(receivedMetadata.wrappedValue, metadata, "metadata should survive round-trip")
   }
 
   func testNoMetadataRoundTrip() throws {
@@ -114,18 +114,19 @@ final class ResourceMetadataTests: XCTestCase {
     let payload = Data("just payload".utf8)
 
     let done = expectation(description: "complete")
-    var receivedMetadata: Data? = Data("not nil".utf8)  // non-nil to detect if it changes
+    // Non-nil, to detect a change.
+    let receivedMetadata = Locked<Data?>(wrappedValue: Data("not nil".utf8))
 
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in done.fulfill() }
 
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { _, rt in receivedMetadata = rt.receivedMetadata }
+    receiver.onPayloadReceived = { _, rt in receivedMetadata.wrappedValue = rt.receivedMetadata }
 
     try sender.send(payload: payload)  // no metadata
     wait(for: [done], timeout: 3.0)
 
-    XCTAssertNil(receivedMetadata, "no metadata should result in nil receivedMetadata")
+    XCTAssertNil(receivedMetadata.wrappedValue, "no metadata should result in nil receivedMetadata")
   }
 }

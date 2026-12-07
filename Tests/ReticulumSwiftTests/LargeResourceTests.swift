@@ -18,12 +18,12 @@ final class LargeResourceTests: XCTestCase {
   var aT: Transport!
   var bT: Transport!
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -66,7 +66,7 @@ final class LargeResourceTests: XCTestCase {
     let payload = Data(repeating: 0xAA, count: 250)
 
     let done = expectation(description: "complete")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: aLink)
     sender.testSegmentSizeOverride = 100  // force multi-segment at 100 bytes
@@ -74,12 +74,12 @@ final class LargeResourceTests: XCTestCase {
 
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { data, _ in received = data }
+    receiver.onPayloadReceived = { data, _ in received.wrappedValue = data }
 
     try sender.send(payload: payload)
     wait(for: [done], timeout: 5.0)
 
-    XCTAssertEqual(received, payload, "multi-segment transfer must preserve data")
+    XCTAssertEqual(received.wrappedValue, payload, "multi-segment transfer must preserve data")
   }
 
   func testSingleSegmentForSmallPayload() throws {
@@ -87,17 +87,17 @@ final class LargeResourceTests: XCTestCase {
     let payload = Data(repeating: 0xBB, count: 50)
 
     let done = expectation(description: "complete")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in done.fulfill() }
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { data, _ in received = data }
+    receiver.onPayloadReceived = { data, _ in received.wrappedValue = data }
 
     try sender.send(payload: payload)
     wait(for: [done], timeout: 3.0)
-    XCTAssertEqual(received, payload)
+    XCTAssertEqual(received.wrappedValue, payload)
   }
 
   func testProgressReportingDuringTransfer() throws {
@@ -189,13 +189,13 @@ final class LargeResourceTests: XCTestCase {
     payload = Data(payload.prefix(13_000))
 
     let done = expectation(description: "complete")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in done.fulfill() }
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { data, _ in received = data }
+    receiver.onPayloadReceived = { data, _ in received.wrappedValue = data }
 
     // 80-byte parts => >162 parts, spanning hashmap segments 0, 1 and 2. Set on the link,
     // not passed to the sender: the receiver derives its own part count from the link
@@ -210,6 +210,7 @@ final class LargeResourceTests: XCTestCase {
       sender.partCount, 2 * ResourceAdvertisement.hashmapMaxLength,
       "test must exceed two hashmap segments to exercise HMU")
     XCTAssertEqual(sender.status, .complete)
-    XCTAssertEqual(received, payload, "large multi-hashmap-segment transfer must preserve data")
+    XCTAssertEqual(
+      received.wrappedValue, payload, "large multi-hashmap-segment transfer must preserve data")
   }
 }

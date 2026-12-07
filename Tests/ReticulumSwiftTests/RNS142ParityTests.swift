@@ -35,11 +35,11 @@ final class RNS142ParityTests: XCTestCase {
   /// Mock interface with a settable `isOnline`, so an interface can be taken
   /// down without being deregistered—which is the state Python 1.4.2's new
   /// guard exists for.
-  final class ToggleableInterface: Interface {
+  final class ToggleableInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var mode: InterfaceMode = .full
     var recursivePrs: Bool = false

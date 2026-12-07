@@ -19,11 +19,11 @@ import XCTest
 /// (`Transport.py:2631-2638`), so sending it at once would lose its app data.
 final class AnnounceTimebaseTests: XCTestCase {
 
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name = "capture"
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var packets: [Packet] = []
     var sent: [Packet] {

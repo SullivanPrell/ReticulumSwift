@@ -33,12 +33,12 @@ final class AnnounceModeForwardingTests: XCTestCase {
 
   // MARK: - Helpers
 
-  final class ModeInterface: Interface {
+  final class ModeInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var mode: InterfaceMode
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
 
     init(name: String, mode: InterfaceMode = .full) {

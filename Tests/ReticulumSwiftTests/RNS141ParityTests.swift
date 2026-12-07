@@ -22,7 +22,7 @@ final class RNS141ParityTests: XCTestCase {
   // MARK: - Helpers
 
   /// Minimal in-memory interface with real storage for the 1.4.1 properties.
-  private final class StubInterface: Interface {
+  private final class StubInterface: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
@@ -31,8 +31,8 @@ final class RNS141ParityTests: XCTestCase {
     var announcesToInternal: Bool? = nil
     var announcesFromInternal: Bool = true
     var recursivePrs: Bool = false
-    var inboundHandler: ((Packet, any Interface) -> Void)?
-    var rawInboundHandler: ((Data, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+    var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
     var ifacIdentity: Identity?
     var ifacKey: Data?
     var ifacSize: Int = 0
@@ -55,11 +55,11 @@ final class RNS141ParityTests: XCTestCase {
 
   /// A `StubInterface` that also hands what it sends to a paired peer, so a
   /// link can actually complete its handshake.
-  private final class LoopInterface: Interface {
+  private final class LoopInterface: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     weak var paired: LoopInterface?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -426,11 +426,11 @@ final class RNS141ParityTests: XCTestCase {
       "a subsiding burst must clear on IC_DEQUE_MIN_SAMPLE, not on the egress floor")
   }
 
-  private final class BurstTestInterface: Interface {
+  private final class BurstTestInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var createdAt: Date
     init(name: String, createdAt: Date) {
       self.name = name
@@ -496,14 +496,15 @@ final class RNS141ParityTests: XCTestCase {
     aT.register(interface: aI)
     bT.register(interface: bI)
 
-    var established = false
-    aT.onLinkEstablished = { _ in established = true }
+    let established = Locked(wrappedValue: false)
+    aT.onLinkEstablished = { _ in established.wrappedValue = true }
     let aLink = try Link.initiate(destination: bDest, transport: aT)
 
     XCTAssertEqual(
       aLink.expectedHops, Transport.pathfinderM,
       "test premise: no path entry, so hops_to answers PATHFINDER_M and the hops disagree")
-    XCTAssertFalse(established, "a proof whose hops disagree must not establish the link")
+    XCTAssertFalse(
+      established.wrappedValue, "a proof whose hops disagree must not establish the link")
     XCTAssertEqual(aLink.status, .pending)
     XCTAssertNil(aLink.rebalanced)
     _ = (aT, bT)
@@ -525,12 +526,12 @@ final class RNS141ParityTests: XCTestCase {
     aT.register(interface: aI)
     bT.register(interface: bI)
 
-    var hopsAtCallback: Int?
-    aT.onLinkEstablished = { link in hopsAtCallback = link.expectedHops }
+    let hopsAtCallback = Locked<Int?>(wrappedValue: nil)
+    aT.onLinkEstablished = { link in hopsAtCallback.wrappedValue = link.expectedHops }
     let aLink = try Link.initiate(destination: bDest, transport: aT)
     let bLink = try XCTUnwrap(bT.links[aLink.linkID!])
     retainedForRebalance = [aT, bT]
-    return (aLink, bLink, hopsAtCallback)
+    return (aLink, bLink, hopsAtCallback.wrappedValue)
   }
 
   private var retainedForRebalance: [Transport] = []
@@ -579,14 +580,14 @@ final class RNS141ParityTests: XCTestCase {
     let r = RequestReceipt(
       requestID: Data(repeating: 1, count: 16),
       path: "/x", requestSize: 10, maxResponseSize: 16)
-    var failure: String?
-    r.onFailed = { reason, _ in failure = reason }
+    let failure = Locked<String?>(wrappedValue: nil)
+    r.onFailed = { reason, _ in failure.wrappedValue = reason }
     r.markDelivered()
     r.responseRejected()
     guard case .failed = r.status else {
       return XCTFail("an over-size response must fail the receipt, not deliver it")
     }
-    XCTAssertNotNil(failure, "Python's response_rejected() runs the failed callback")
+    XCTAssertNotNil(failure.wrappedValue, "Python's response_rejected() runs the failed callback")
   }
 
   // RNS 1.5.5 widened the guard to SENT: RequestReceiptStatusTests.
@@ -605,9 +606,9 @@ final class RNS141ParityTests: XCTestCase {
     let ch = Channel(outlet: MockChannelOutlet())
     try ch.registerMessageType(PingMessage.self)
 
-    var delivered = 0
+    let delivered = Locked(wrappedValue: 0)
     ch.addMessageHandler { _ in
-      delivered += 1
+      delivered.wrappedValue += 1
       return true
     }
 
@@ -620,13 +621,13 @@ final class RNS141ParityTests: XCTestCase {
     // advances nextRxSequence to windowMaxLimit+1: if the frame had been
     // buffered it would now become contiguous and deliver too.
     ch.receive(Self.frame(seq: UInt16(Channel.windowMaxLimit + 1), value: 0x01))
-    XCTAssertEqual(delivered, 0, "an out-of-window frame delivers nothing on arrival")
+    XCTAssertEqual(delivered.wrappedValue, 0, "an out-of-window frame delivers nothing on arrival")
 
     for s in 0...Channel.windowMaxLimit {
       ch.receive(Self.frame(seq: UInt16(s), value: 0x02))
     }
     XCTAssertEqual(
-      delivered, Channel.windowMaxLimit + 1,
+      delivered.wrappedValue, Channel.windowMaxLimit + 1,
       "the far-future frame must have been dropped; if it were buffered it would deliver here too")
   }
 

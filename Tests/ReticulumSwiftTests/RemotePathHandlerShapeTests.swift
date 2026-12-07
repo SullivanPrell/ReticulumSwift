@@ -58,11 +58,11 @@ final class RemotePathHandlerShapeTests: XCTestCase {
 
   /// An interface that declares an announce-rate target, so that
   /// `isAnnounceRateBlocked` seeds a rate-table entry instead of short-circuiting.
-  final class RateTargetInterface: Interface {
+  final class RateTargetInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var announceRateTarget: TimeInterval?
 
     init(name: String, rateTarget: TimeInterval) {

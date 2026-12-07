@@ -32,12 +32,12 @@ final class LinkWatchdogKeepaliveTests: XCTestCase {
   /// Loopback that delivers each packet asynchronously after `delay`, so
   /// link establishment completes AFTER the watchdog's first 0.1 s tick
   /// (as on any real network) instead of synchronously inside initiate().
-  final class DelayedLoopbackInterface: Interface {
+  final class DelayedLoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: DelayedLoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let delay: TimeInterval
     init(name: String, delay: TimeInterval) {
       self.name = name

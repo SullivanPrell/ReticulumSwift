@@ -320,8 +320,10 @@ final class KnownDestinationsStoreTests: XCTestCase {
   /// logs the failed call and answers `{}` (`Reticulum.py:2077-2085`), so the load succeeds
   /// with nothing (`Identity.py:271-276`).
   func testALocalClientWithoutADatabaseOrRPCLogsPythonsError() throws {
-    var errors: [String] = []
-    Reticulum.logHandler = { message, level in if level == .error { errors.append(message) } }
+    let errors = Locked<[String]>(wrappedValue: [])
+    Reticulum.logHandler = { message, level in
+      if level == .error { errors.wrappedValue.append(message) }
+    }
     defer { Reticulum.logHandler = nil }
     // Port 1 is never bound; the default control port is a developer's own rnsd.
     let config = dir.appendingPathComponent("config")
@@ -334,7 +336,7 @@ final class KnownDestinationsStoreTests: XCTestCase {
     defer { client.stop() }
 
     XCTAssertEqual(
-      errors.filter { $0.contains("known destinations") },
+      errors.wrappedValue.filter { $0.contains("known destinations") },
       [
         "Shared instance RPC failed while getting known destinations: [Errno \(ECONNREFUSED)] "
           + "Connection refused"

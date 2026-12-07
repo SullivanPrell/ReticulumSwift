@@ -48,11 +48,11 @@ final class PacketProveResendTests: XCTestCase {
     return r
   }
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     weak var paired: RecordingInterface?
     init(name: String) { self.name = name }
@@ -85,10 +85,10 @@ final class PacketProveResendTests: XCTestCase {
     tA.register(interface: ifA)
     tB.register(interface: ifB)
 
-    var receivedPacket: Packet?
+    let receivedPacket = Locked<Packet?>(wrappedValue: nil)
     let received = XCTestExpectation(description: "packet received")
     bDest.onPacketReceived = { _, pkt in
-      receivedPacket = pkt
+      receivedPacket.wrappedValue = pkt
       received.fulfill()
     }
 
@@ -102,9 +102,9 @@ final class PacketProveResendTests: XCTestCase {
     wait(for: [received], timeout: 1.0)
 
     XCTAssertNotNil(
-      receivedPacket?.receivingInterface,
+      receivedPacket.wrappedValue?.receivingInterface,
       "Transport must stamp receivingInterface on delivered packets")
-    XCTAssertEqual(receivedPacket?.receivingInterface?.name, "B")
+    XCTAssertEqual(receivedPacket.wrappedValue?.receivingInterface?.name, "B")
   }
 
   // MARK: - Packet.prove sends proof back

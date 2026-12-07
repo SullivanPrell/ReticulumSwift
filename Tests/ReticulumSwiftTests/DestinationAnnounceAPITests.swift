@@ -24,11 +24,11 @@ import XCTest
 ///   - Returns a receipt (or nil) when broadcasting on all interfaces
 final class DestinationAnnounceAPITests: XCTestCase {
 
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

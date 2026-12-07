@@ -39,12 +39,12 @@ final class ResourceProofCacheTests: XCTestCase {
   )!
   static var proofData: Data { proofRaw.suffix(64) }
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     /// Returns true for a packet the link loses.
     var drops: ((Packet) -> Bool)?
     private let lock = NSLock()

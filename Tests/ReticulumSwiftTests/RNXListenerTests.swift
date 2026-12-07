@@ -13,7 +13,7 @@ import XCTest
 @testable import ReticulumSwift
 
 /// Records what it was asked to run and hands back a canned outcome.
-final class MockRNXCommandExecutor: RNXCommandExecutor {
+final class MockRNXCommandExecutor: RNXCommandExecutor, @unchecked Sendable {
   private let lock = NSLock()
   private var unsafeCalls: [(command: String, stdin: Data?, timeout: TimeInterval?)] = []
   var calls: [(command: String, stdin: Data?, timeout: TimeInterval?)] {

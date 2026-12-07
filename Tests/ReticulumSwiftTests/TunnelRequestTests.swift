@@ -25,13 +25,13 @@ import XCTest
 final class TunnelRequestTests: XCTestCase {
 
   /// The one thing `synthesizeTunnel` puts on the wire, so a test can watch for it.
-  private final class TunnelWatchingInterface: Interface {
+  private final class TunnelWatchingInterface: Interface, @unchecked Sendable {
     let interfaceState = InterfaceState()
     let name: String
     var bitrate: Int = 10_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
-    var rawInboundHandler: ((Data, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+    var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
     var ifacIdentity: Identity?
     var ifacKey: Data?
     var ifacSize: Int = 0

@@ -27,7 +27,7 @@ final class SerialReconnectTests: XCTestCase {
 
   private final class FlappableSerialPort: SerialPortTransport {
     var isOpen = false
-    var onTransportError: ((Error) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
     var failWrites = false
     var failNextOpens = 0
     private(set) var openCount = 0
@@ -227,8 +227,8 @@ final class SerialReconnectTests: XCTestCase {
   // MARK: - RNode: recovery re-runs the whole bring-up
 
   private final class FlappableRNodeTransport: RNodeTransport {
-    var byteHandler: ((Data) -> Void)?
-    var onTransportError: ((Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
     private(set) var openCount = 0
     private(set) var detectResponses = 0
     weak var echoSource: RNodeInterface?

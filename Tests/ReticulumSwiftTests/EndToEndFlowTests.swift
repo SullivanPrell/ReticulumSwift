@@ -18,12 +18,12 @@ import XCTest
 /// multi-hop link establishment to data exchange with proof delivery.
 final class EndToEndFlowTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -188,25 +188,25 @@ final class EndToEndFlowTests: XCTestCase {
 
     // Send data A → B
     let dataReceived = expectation(description: "B receives data")
-    var receivedPayload: Data?
+    let receivedPayload = Locked<Data?>(wrappedValue: nil)
     bLink.onDataReceived = { data, _ in
-      receivedPayload = data
+      receivedPayload.wrappedValue = data
       dataReceived.fulfill()
     }
     try aLink.send(Data("Hello via relay!".utf8))
     wait(for: [dataReceived], timeout: 1.0)
-    XCTAssertEqual(receivedPayload, Data("Hello via relay!".utf8))
+    XCTAssertEqual(receivedPayload.wrappedValue, Data("Hello via relay!".utf8))
 
     // Send data B → A
     let aDataReceived = expectation(description: "A receives data")
-    var aReceivedPayload: Data?
+    let aReceivedPayload = Locked<Data?>(wrappedValue: nil)
     aLink.onDataReceived = { data, _ in
-      aReceivedPayload = data
+      aReceivedPayload.wrappedValue = data
       aDataReceived.fulfill()
     }
     try bLink.send(Data("Reply from B!".utf8))
     wait(for: [aDataReceived], timeout: 1.0)
-    XCTAssertEqual(aReceivedPayload, Data("Reply from B!".utf8))
+    XCTAssertEqual(aReceivedPayload.wrappedValue, Data("Reply from B!".utf8))
 
     _ = (aT, rT, bT)
   }

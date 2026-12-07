@@ -30,17 +30,17 @@ final class IPv6TransportTests: XCTestCase {
     let client = TCPClientInterface(name: "ygg-client", host: "::1", port: port)
 
     let received = expectation(description: "server receives a packet over IPv6")
-    var got: Packet?
+    let got = Locked<Packet?>(wrappedValue: nil)
 
     // Transport normally wires *and retains* the spawned per-connection
     // sub-interface (it's only weakly referenced internally). This test does both:
     // retain it and install an inbound handler ourselves. `Interface` is a
     // class-constrained protocol, so the test can set the property on the value.
-    var serverClient: (any Interface)?
+    let serverClient = Locked<(any Interface)?>(wrappedValue: nil)
     server.onClientConnected = { iface in
-      serverClient = iface
+      serverClient.wrappedValue = iface
       iface.inboundHandler = { pkt, _ in
-        got = pkt
+        got.wrappedValue = pkt
         received.fulfill()
       }
     }
@@ -68,9 +68,10 @@ final class IPv6TransportTests: XCTestCase {
     try client.send(pkt)
 
     wait(for: [received], timeout: 3.0)
-    XCTAssertNotNil(serverClient, "server must have spawned a per-connection sub-interface")
-    XCTAssertEqual(got?.data, Data("yggdrasil-over-ipv6".utf8))
-    XCTAssertEqual(got?.destinationHash, pkt.destinationHash)
+    XCTAssertNotNil(
+      serverClient.wrappedValue, "server must have spawned a per-connection sub-interface")
+    XCTAssertEqual(got.wrappedValue?.data, Data("yggdrasil-over-ipv6".utf8))
+    XCTAssertEqual(got.wrappedValue?.destinationHash, pkt.destinationHash)
   }
 
   /// A bare Yggdrasil global address literal (`0200::/7`) must be accepted and

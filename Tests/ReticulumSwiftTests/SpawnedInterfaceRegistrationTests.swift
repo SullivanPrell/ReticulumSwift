@@ -26,9 +26,9 @@ final class SpawnedInterfaceRegistrationTests: XCTestCase {
     let client = TCPClientInterface(name: "spawn-order-client", host: "127.0.0.1", port: port)
 
     let received = expectation(description: "first frame delivered")
-    var spawned: (any Interface)?
+    let spawned = Locked<(any Interface)?>(wrappedValue: nil)
     server.onClientConnected = { iface in
-      spawned = iface
+      spawned.wrappedValue = iface
       // Registration that takes a while: a read started before it has no handler.
       Thread.sleep(forTimeInterval: 0.3)
       iface.inboundHandler = { _, _ in received.fulfill() }
@@ -50,6 +50,6 @@ final class SpawnedInterfaceRegistrationTests: XCTestCase {
         destinationHash: Data(repeating: 0x42, count: 16), data: Data("first".utf8)))
 
     wait(for: [received], timeout: 2)
-    XCTAssertNotNil(spawned)
+    XCTAssertNotNil(spawned.wrappedValue)
   }
 }

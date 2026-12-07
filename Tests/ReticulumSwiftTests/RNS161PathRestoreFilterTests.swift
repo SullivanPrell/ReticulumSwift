@@ -17,11 +17,11 @@ import XCTest
 /// (`Transport.py:4878-4885`).
 final class RNS161PathRestoreFilterTests: XCTestCase {
 
-  final class Mesh: Interface {
+  final class Mesh: Interface, @unchecked Sendable {
     var name = "mesh"
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}

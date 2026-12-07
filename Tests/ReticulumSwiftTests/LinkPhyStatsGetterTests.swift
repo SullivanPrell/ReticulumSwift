@@ -17,14 +17,14 @@ import XCTest
 /// Mirrors Python's `Link.track_phy_stats()`, `Link.get_rssi()`, `Link.get_snr()`, `Link.get_q()`.
 final class LinkPhyStatsGetterTests: XCTestCase {
 
-  final class FakeInterface: Interface {
+  final class FakeInterface: Interface, @unchecked Sendable {
     var name: String = "fake"
     var bitrate: Int = 0
     var isOnline: Bool = true
     var rssi: Float? = nil
     var snr: Float? = nil
     var quality: Float? = nil
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}

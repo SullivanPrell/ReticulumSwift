@@ -135,11 +135,11 @@ final class InterfaceFreqTrackingTests: XCTestCase {
 
   func testTransportRecordsIncomingAnnounce() throws {
     let t = Transport()
-    final class TestInterface: Interface {
+    final class TestInterface: Interface, @unchecked Sendable {
       var name = "freq-test"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}
@@ -163,11 +163,11 @@ final class InterfaceFreqTrackingTests: XCTestCase {
 
   func testTransportRecordsOutgoingAnnounce() throws {
     let t = Transport()
-    final class TestInterface: Interface {
+    final class TestInterface: Interface, @unchecked Sendable {
       var name = "freq-test2"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}

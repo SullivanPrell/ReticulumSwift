@@ -47,12 +47,12 @@ final class RoamingPathExpiryTests: XCTestCase {
 
   // MARK: - Roaming interface → short expiry
 
-  final class ModeInterface: Interface {
+  final class ModeInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var mode: InterfaceMode
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String, mode: InterfaceMode = .full) {
       self.name = name
       self.mode = mode

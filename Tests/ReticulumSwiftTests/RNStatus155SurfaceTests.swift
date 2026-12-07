@@ -291,12 +291,12 @@ final class RNStatus155SurfaceTests: XCTestCase {
   // MARK: - The log line
 
   func testTheDiscoveredLogNamesTheImplementation() {
-    var lines: [String] = []
+    let lines = Locked<[String]>(wrappedValue: [])
     let savedHandler = Reticulum.logHandler
     let savedLevel = Reticulum.globalLogLevel
     Reticulum.globalLogLevel = .debug
     Reticulum.logHandler = { message, level in
-      if level == .debug, message.hasPrefix("Discovered ") { lines.append(message) }
+      if level == .debug, message.hasPrefix("Discovered ") { lines.wrappedValue.append(message) }
     }
     defer {
       Reticulum.logHandler = savedHandler
@@ -312,7 +312,7 @@ final class RNStatus155SurfaceTests: XCTestCase {
 
     // Python: `Discovery.py:594-600`, with `RNS.prettycost(value)` from 1.6.0 (`:599`).
     XCTAssertEqual(
-      lines,
+      lines.wrappedValue,
       [
         "Discovered BackboneInterface (RNS 1.5.5) 2 hops away with stamp value 21.000: my-backbone",
         "Discovered RNodeInterface (unknown implementation) 1 hop away with stamp value 18.000: "

@@ -18,12 +18,12 @@ final class ResourceLinkDropTests: XCTestCase {
   var aT: Transport!
   var bT: Transport!
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var dropPackets = false  // Set to drop all further packets
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }

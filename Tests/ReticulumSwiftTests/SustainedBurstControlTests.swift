@@ -260,11 +260,11 @@ final class SustainedBurstControlTests: XCTestCase {
 
   // MARK: - Helper
 
-  private final class TestInterface: Interface {
+  private final class TestInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var createdAt: Date
     init(name: String, createdAt: Date) {
       self.name = name

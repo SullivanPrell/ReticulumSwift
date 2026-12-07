@@ -66,33 +66,27 @@ final class AutoInterfaceTests: XCTestCase {
     let (discoveryPort, dataPort) = (ports[0], ports[1])
     let iface = AutoInterface(
       name: "ingress", groupID: group, discoveryPort: discoveryPort, dataPort: dataPort)
-    let lock = NSLock()
-    var frames: [Data] = []
+    let frames = Locked<[Data]>(wrappedValue: [])
     // Set before `start()`, as `Transport.register(interface:)` runs before the interface starts.
-    iface.rawInboundHandler = { data, _ in
-      lock.lock()
-      frames.append(data)
-      lock.unlock()
-    }
+    iface.rawInboundHandler = { data, _ in frames.withLock { $0.append(data) } }
     try iface.start()
     defer { iface.stop() }
     try XCTSkipUnless(iface.isOnline, "no IPv6 link-local interface on this host")
-    func received() -> [Data] {
-      lock.lock()
-      defer { lock.unlock() }
-      return frames
-    }
 
     Self.udpSend(Data("stranger".utf8), toPort: dataPort)  // ::1 never beaconed
     Thread.sleep(forTimeInterval: 0.3)
-    XCTAssertEqual(received(), [], "accepted data from a host that never beaconed")
+    XCTAssertEqual(frames.wrappedValue, [], "accepted data from a host that never beaconed")
 
-    Self.udpSend(Hashes.fullHash(group + Data("::1".utf8)), toPort: discoveryPort)
-    Thread.sleep(forTimeInterval: 0.3)
-    Self.udpSend(Data("peer".utf8), toPort: dataPort)
-    let deadline = Date().addingTimeInterval(2)
-    while received().isEmpty, Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
-    XCTAssertEqual(received(), [Data("peer".utf8)])
+    // A loaded host can read the data before the beacon, so send both until the data arrives.
+    let deadline = Date().addingTimeInterval(5)
+    while frames.wrappedValue.isEmpty, Date() < deadline {
+      Self.udpSend(Hashes.fullHash(group + Data("::1".utf8)), toPort: discoveryPort)
+      Thread.sleep(forTimeInterval: 0.1)
+      Self.udpSend(Data("peer".utf8), toPort: dataPort)
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTAssertFalse(frames.wrappedValue.isEmpty, "no data arrived after the beacon")
+    XCTAssertEqual(Set(frames.wrappedValue), [Data("peer".utf8)])
   }
 
   /// `stop()` closes the sockets while the receive loops read them, without a race.

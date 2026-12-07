@@ -44,7 +44,7 @@ final class ShutdownTeardownTests: XCTestCase {
   /// broadcast on `isOnline`—a close emitted after the interface was stopped never reaches
   /// `send(_:)` at all, so its absence there is indistinguishable from a close that was never
   /// emitted. The sequence is the only thing that distinguishes those.
-  private final class PairedInterface: Interface {
+  private final class PairedInterface: Interface, @unchecked Sendable {
     enum Event: Equatable {
       case sent(Packet.Context)
       case stopped
@@ -54,7 +54,7 @@ final class ShutdownTeardownTests: XCTestCase {
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     weak var paired: PairedInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var log: [Event] = []
 
     var stopCount: Int { log.filter { $0 == .stopped }.count }
@@ -100,15 +100,15 @@ final class ShutdownTeardownTests: XCTestCase {
     rnsB.transport.register(destination: bDest)
 
     let established = expectation(description: "responder side sees the link")
-    var responderLink: Link?
+    let responderLink = Locked<Link?>(wrappedValue: nil)
     rnsB.transport.onLinkEstablished = { link in
-      responderLink = link
+      responderLink.wrappedValue = link
       established.fulfill()
     }
     let initiatorLink = try Link.initiate(destination: bDest, transport: rnsA.transport)
     wait(for: [established], timeout: 2.0)
 
-    let peerLink = try XCTUnwrap(responderLink)
+    let peerLink = try XCTUnwrap(responderLink.wrappedValue)
     XCTAssertEqual(peerLink.status, .active)
     XCTAssertEqual(initiatorLink.status, .active)
 

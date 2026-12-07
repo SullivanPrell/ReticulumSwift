@@ -21,11 +21,11 @@ import XCTest
 final class LinkMTUNegotiationTests: XCTestCase {
 
   /// Loopback interface with a configurable hardware MTU.
-  final class MTULoopback: Interface {
+  final class MTULoopback: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     weak var paired: MTULoopback?
     let hwMtu: Int?
     let fixedMtu: Bool

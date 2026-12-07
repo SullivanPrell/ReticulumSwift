@@ -32,8 +32,8 @@ final class RNodeOnlineGateTests: XCTestCase {
   /// Echo values are configurable so a
   /// mismatch can be staged; defaults echo whatever the interface was configured with.
   private final class EchoingRNodeTransport: RNodeTransport {
-    var onTransportError: ((Error) -> Void)?
-    var byteHandler: ((Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
     private(set) var opened = false
     private(set) var closed = false
     @Locked private(set) var writes: [Data] = []
@@ -78,8 +78,8 @@ final class RNodeOnlineGateTests: XCTestCase {
 
   /// Accepts everything, answers nothing—an absent or dead device.
   private final class SilentRNodeTransport: RNodeTransport {
-    var onTransportError: ((Error) -> Void)?
-    var byteHandler: ((Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
     private(set) var closed = false
     @Locked private(set) var writes: [Data] = []
     func open() throws {}
@@ -235,8 +235,8 @@ final class RNodeOnlineGateTests: XCTestCase {
   // MARK: - RNodeMultiInterface, same gate
 
   private final class EchoingMultiTransport: RNodeTransport {
-    var onTransportError: ((Error) -> Void)?
-    var byteHandler: ((Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
     private(set) var closed = false
     @Locked private(set) var writes: [Data] = []
     /// When false the transport accepts writes and answers nothing, as an absent device does.

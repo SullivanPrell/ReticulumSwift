@@ -25,12 +25,12 @@ import XCTest
 /// (`:2121-2160`) doesn't consult it.
 final class InTransportRelayTests: XCTestCase {
 
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var mode: InterfaceMode = .full
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -38,12 +38,12 @@ final class InTransportRelayTests: XCTestCase {
     func send(_ packet: Packet) throws { sent.append(packet) }
   }
 
-  final class ServingIface: Interface, LocalClientServingInterface {
+  final class ServingIface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

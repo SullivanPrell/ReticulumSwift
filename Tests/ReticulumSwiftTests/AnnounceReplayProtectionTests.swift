@@ -21,11 +21,11 @@ import XCTest
 /// 10-byte random blob so a replay can't forge or move a path.
 final class AnnounceReplayProtectionTests: XCTestCase {
 
-  final class NamedInterface: Interface {
+  final class NamedInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}

@@ -26,11 +26,11 @@ import XCTest
 /// The assertions read `PathEntry.hops`: the wire count of the announce the table kept.
 final class PathFreshnessGateTests: XCTestCase {
 
-  final class NamedInterface: Interface {
+  final class NamedInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}

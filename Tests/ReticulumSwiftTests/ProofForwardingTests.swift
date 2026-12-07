@@ -20,12 +20,12 @@ import XCTest
 /// Topology: Sender (A) <-> Relay (R) <-> Destination (B)
 final class ProofForwardingTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sentPackets: [Packet] = []
 
     init(name: String) { self.name = name }

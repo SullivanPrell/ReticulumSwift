@@ -153,15 +153,15 @@ final class InstanceConnectionTests: XCTestCase {
     -> (InstanceConnection, [String])
   {
     let lock = NSLock()
-    var lines: [String] = []
+    let lines = Locked<[String]>(wrappedValue: [])
     let saved = Reticulum.logHandler
     Reticulum.logHandler = { message, level in
       guard level == .error else { return }
-      lock.withLock { lines.append(message) }
+      lock.withLock { lines.wrappedValue.append(message) }
     }
     defer { Reticulum.logHandler = saved }
     let connection = try body()
-    return (connection, lock.withLock { lines })
+    return (connection, lock.withLock { lines.wrappedValue })
   }
 
   /// Python's third branch: the bind fails, so does the connect, and the stack runs

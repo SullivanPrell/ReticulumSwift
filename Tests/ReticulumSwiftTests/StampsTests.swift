@@ -140,18 +140,18 @@ final class StampsTests: XCTestCase {
     let cores = ProcessInfo.processInfo.activeProcessorCount
     try XCTSkipIf(cores < 2, "needs two cores")
     let lock = NSLock()
-    var threads = Set<UInt>()
+    let threads = Locked(wrappedValue: Set<UInt>())
     let deadline = Date().addingTimeInterval(5)
     let found = Stamps.generateStampedKey(
       material: Data("cores".utf8), stampCost: 40,
       isCancelled: {
         lock.lock()
         defer { lock.unlock() }
-        threads.insert(UInt(bitPattern: pthread_self()))
-        return threads.count >= 2 || Date() > deadline
+        threads.wrappedValue.insert(UInt(bitPattern: pthread_self()))
+        return threads.wrappedValue.count >= 2 || Date() > deadline
       })
     XCTAssertNil(found)
-    XCTAssertGreaterThanOrEqual(threads.count, 2)
+    XCTAssertGreaterThanOrEqual(threads.wrappedValue.count, 2)
   }
 
   func testDestinationStampPersistence() throws {

@@ -15,11 +15,11 @@ import XCTest
 final class TransportInterfaceRegistryTests: XCTestCase {
 
   // Minimal stub interface for registry tests.
-  private final class StubIface: Interface {
+  private final class StubIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)? = nil
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
     init(_ name: String = "stub") { self.name = name }
     func start() throws {}
     func stop() {}

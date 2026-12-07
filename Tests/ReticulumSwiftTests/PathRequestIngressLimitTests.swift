@@ -31,11 +31,11 @@ final class PathRequestIngressLimitTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  private final class PRInterface: Interface {
+  private final class PRInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var mode: InterfaceMode = .full
     var recursivePrs: Bool = false

@@ -18,12 +18,12 @@ import XCTest
 /// Resource.get_progress(), get_transfer_size(), get_data_size(), and so on
 final class ResourceAccessorTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -75,19 +75,19 @@ final class ResourceAccessorTests: XCTestCase {
 
     let payload = Data(repeating: 0xAB, count: 200)
     let completed = expectation(description: "transfer-complete")
-    var receivedData: Data?
+    let receivedData = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: aLink)
     sender.onComplete = { _ in completed.fulfill() }
 
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { data, _ in receivedData = data }
+    receiver.onPayloadReceived = { data, _ in receivedData.wrappedValue = data }
 
     try sender.send(payload: payload)
     wait(for: [completed], timeout: 3.0)
 
-    XCTAssertEqual(receivedData, payload)
+    XCTAssertEqual(receivedData.wrappedValue, payload)
     XCTAssertEqual(receiver.progress, 1.0, accuracy: 0.001)
   }
 

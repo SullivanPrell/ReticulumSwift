@@ -236,18 +236,18 @@ final class BufferTests: XCTestCase {
 
     let writer = Buffer.createWriter(streamID: 0, channel: aChannel)
     let received = expectation(description: "B got bytes")
-    var gotBytes = Data()
+    let gotBytes = Locked(wrappedValue: Data())
     let reader = Buffer.createReader(streamID: 0, channel: bChannel)
     reader.onDataAvailable = { [weak reader] _ in
       while let b = reader?.read(1) {
-        gotBytes.append(b)
-        if gotBytes.count >= 5 { received.fulfill() }
+        gotBytes.wrappedValue.append(b)
+        if gotBytes.wrappedValue.count >= 5 { received.fulfill() }
       }
     }
 
     XCTAssertEqual(try writer.write(Data("hello".utf8)), 5)
     wait(for: [received], timeout: 1.0)
-    XCTAssertEqual(gotBytes, Data("hello".utf8))
+    XCTAssertEqual(gotBytes.wrappedValue, Data("hello".utf8))
     reader.close()
   }
 
@@ -305,12 +305,12 @@ final class BufferTests: XCTestCase {
   }
 }
 
-private final class BufferTestLoopback: Interface {
+private final class BufferTestLoopback: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0
   var isOnline: Bool = true
   weak var paired: BufferTestLoopback?
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   init(name: String) { self.name = name }
   func start() throws { isOnline = true }
   func stop() { isOnline = false }

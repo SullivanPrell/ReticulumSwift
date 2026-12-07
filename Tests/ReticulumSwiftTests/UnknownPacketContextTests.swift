@@ -70,8 +70,8 @@ final class UnknownPacketContextTests: XCTestCase {
   /// Python's `Link.__receive` has no branch for the context, so nothing reaches the app.
   func testALinkDoesNotDeliverAnUnknownContextAsData() throws {
     let (aT, bT, aLink, bLink, bIface) = try establishLink()
-    var delivered: [Data] = []
-    bLink.setPacketCallback { data, _ in delivered.append(data) }
+    let delivered = Locked<[Data]>(wrappedValue: [])
+    bLink.setPacketCallback { data, _ in delivered.wrappedValue.append(data) }
     func linkPacket(_ text: String) throws -> Packet {
       Packet(
         destinationType: .link, packetType: .data, destinationHash: try XCTUnwrap(aLink.linkID),
@@ -81,7 +81,7 @@ final class UnknownPacketContextTests: XCTestCase {
     bIface.inboundHandler?(try Packet.unpack(withUnknownContext(linkPacket("unknown"))), bIface)
     bIface.inboundHandler?(try linkPacket("none"), bIface)
 
-    XCTAssertEqual(delivered, [Data("none".utf8)])
+    XCTAssertEqual(delivered.wrappedValue, [Data("none".utf8)])
     _ = (aT, bT)
   }
 

@@ -17,11 +17,11 @@ import XCTest
 /// Mirrors Python's `Packet.get_rssi()`, `Packet.get_snr()`, `Packet.get_q()`.
 final class PacketPhyStatsTests: XCTestCase {
 
-  final class RadioInterface: Interface {
+  final class RadioInterface: Interface, @unchecked Sendable {
     var name: String = "Radio"
     var bitrate: Int = 9600
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     // Simulated radio stats (set before emitting a packet)
     var rssi: Float? = nil
@@ -88,8 +88,8 @@ final class PacketPhyStatsTests: XCTestCase {
     aT.register(interface: aIface)
     bT.register(interface: bIface)
 
-    var receivedPacket: Packet?
-    bDest.onPacketReceived = { _, pkt in receivedPacket = pkt }
+    let receivedPacket = Locked<Packet?>(wrappedValue: nil)
+    bDest.onPacketReceived = { _, pkt in receivedPacket.wrappedValue = pkt }
     bDest.proofStrategy = .proveNone
 
     let dataPacket = Packet(
@@ -102,11 +102,11 @@ final class PacketPhyStatsTests: XCTestCase {
 
     // Give a brief moment for synchronous loopback delivery
     let deadline = Date().addingTimeInterval(0.5)
-    while receivedPacket == nil && Date() < deadline {
+    while receivedPacket.wrappedValue == nil && Date() < deadline {
       RunLoop.current.run(until: Date().addingTimeInterval(0.01))
     }
 
-    guard let received = receivedPacket else {
+    guard let received = receivedPacket.wrappedValue else {
       return XCTFail("packet not delivered")
     }
     XCTAssertEqual(received.rssi, -85.0)
@@ -139,8 +139,8 @@ final class PacketPhyStatsTests: XCTestCase {
     aT.register(interface: aIface)
     bT.register(interface: bIface)
 
-    var receivedPacket: Packet?
-    bDest.onPacketReceived = { _, pkt in receivedPacket = pkt }
+    let receivedPacket = Locked<Packet?>(wrappedValue: nil)
+    bDest.onPacketReceived = { _, pkt in receivedPacket.wrappedValue = pkt }
     bDest.proofStrategy = .proveNone
 
     let dataPacket = Packet(
@@ -152,11 +152,11 @@ final class PacketPhyStatsTests: XCTestCase {
     try aT.send(dataPacket, generateReceipt: false)
 
     let deadline = Date().addingTimeInterval(0.5)
-    while receivedPacket == nil && Date() < deadline {
+    while receivedPacket.wrappedValue == nil && Date() < deadline {
       RunLoop.current.run(until: Date().addingTimeInterval(0.01))
     }
 
-    guard let received = receivedPacket else {
+    guard let received = receivedPacket.wrappedValue else {
       return XCTFail("packet not delivered")
     }
     XCTAssertNil(received.rssi)

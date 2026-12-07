@@ -16,9 +16,9 @@ import XCTest
 final class PipeInterfaceTests: XCTestCase {
 
   /// A child process that exists only in memory.
-  class FakeChild: PipeProcessTransport {
-    var readHandler: ((Data) -> Void)?
-    var terminationHandler: (() -> Void)?
+  class FakeChild: PipeProcessTransport, @unchecked Sendable {
+    var readHandler: (@Sendable (Data) -> Void)?
+    var terminationHandler: (@Sendable () -> Void)?
 
     private let lock = NSLock()
     private var spawnLog: [[String]] = []
@@ -57,19 +57,17 @@ final class PipeInterfaceTests: XCTestCase {
 
   struct SpawnFailure: Error {}
 
-  private var savedHandler: ((String, Reticulum.LogLevel) -> Void)?
+  private var savedHandler: (@Sendable (String, Reticulum.LogLevel) -> Void)?
   private var savedLevel: Reticulum.LogLevel = .notice
-  private let logLock = NSLock()
-  private var logged: [(String, Reticulum.LogLevel)] = []
+  private let logged = Locked<[(String, Reticulum.LogLevel)]>(wrappedValue: [])
 
   override func setUp() {
     super.setUp()
     savedHandler = Reticulum.logHandler
     savedLevel = Reticulum.globalLogLevel
     Reticulum.globalLogLevel = .extreme
-    Reticulum.logHandler = { [weak self] message, level in
-      guard let self else { return }
-      self.logLock.withLock { self.logged.append((message, level)) }
+    Reticulum.logHandler = { [logged] message, level in
+      logged.withLock { $0.append((message, level)) }
     }
   }
 
@@ -80,7 +78,7 @@ final class PipeInterfaceTests: XCTestCase {
   }
 
   private func logs(at level: Reticulum.LogLevel) -> [String] {
-    logLock.withLock { logged.filter { $0.1 == level }.map(\.0) }
+    logged.wrappedValue.filter { $0.1 == level }.map(\.0)
   }
 
   private func waitUntil(
@@ -174,7 +172,7 @@ final class PipeInterfaceTests: XCTestCase {
   }
 
   func testAShortWriteIsCountedThenRaised() throws {
-    final class ShortChild: FakeChild {
+    final class ShortChild: FakeChild, @unchecked Sendable {
       override func write(_ data: Data) throws -> Int { data.count - 1 }
     }
     let pipe = makePipe(child: ShortChild())
@@ -185,7 +183,7 @@ final class PipeInterfaceTests: XCTestCase {
   }
 
   func testAFailedWriteIsNotCounted() throws {
-    final class BrokenChild: FakeChild {
+    final class BrokenChild: FakeChild, @unchecked Sendable {
       override func write(_ data: Data) throws -> Int { throw SpawnFailure() }
     }
     let pipe = makePipe(child: BrokenChild())
@@ -199,23 +197,24 @@ final class PipeInterfaceTests: XCTestCase {
   func testFramesFromTheChildReachTransportUnescaped() throws {
     let child = FakeChild()
     let pipe = makePipe(child: child)
-    var frames: [Data] = []
-    pipe.rawInboundHandler = { frame, _ in frames.append(frame) }
+    let frames = Locked<[Data]>(wrappedValue: [])
+    pipe.rawInboundHandler = { frame, _ in frames.wrappedValue.append(frame) }
     try pipe.start()
     child.emit([0x7E, 0x01, 0x7D, 0x5E, 0x02])
     child.emit([0x7D, 0x5D, 0x03, 0x7E])
-    XCTAssertEqual(frames, [Data([0x01, 0x7E, 0x02, 0x7D, 0x03])])
+    XCTAssertEqual(frames.wrappedValue, [Data([0x01, 0x7E, 0x02, 0x7D, 0x03])])
     XCTAssertEqual(pipe.rxBytes, 5, "rxb counts the unescaped bytes, PipeInterface.py:124")
   }
 
   func testAnEmptyFrameIsIgnored() throws {
     let child = FakeChild()
     let pipe = makePipe(child: child)
-    var frames: [Data] = []
-    pipe.rawInboundHandler = { frame, _ in frames.append(frame) }
+    let frames = Locked<[Data]>(wrappedValue: [])
+    pipe.rawInboundHandler = { frame, _ in frames.wrappedValue.append(frame) }
     try pipe.start()
     child.emit([0x7E, 0x7E])
-    XCTAssertTrue(frames.isEmpty, "RNS 1.5.5 guards empty keepalive frames, PipeInterface.py:123")
+    XCTAssertTrue(
+      frames.wrappedValue.isEmpty, "RNS 1.5.5 guards empty keepalive frames, PipeInterface.py:123")
     XCTAssertEqual(pipe.rxBytes, 0)
   }
 
@@ -274,7 +273,7 @@ final class PipeInterfaceTests: XCTestCase {
   }
 
   func testStopDuringARespawnLeavesTheInterfaceOffline() throws {
-    final class SlowChild: FakeChild {
+    final class SlowChild: FakeChild, @unchecked Sendable {
       let entered = DispatchSemaphore(value: 0)
       let release = DispatchSemaphore(value: 0)
       override func spawn(arguments: [String]) throws {
@@ -305,9 +304,9 @@ final class PipeInterfaceTests: XCTestCase {
     let pipe = PipeInterface(
       name: "Echo", command: "cat", respawnDelay: 5, transport: ProcessPipeTransport())
     let received = expectation(description: "frame")
-    var frames: [Data] = []
+    let frames = Locked<[Data]>(wrappedValue: [])
     pipe.rawInboundHandler = { frame, _ in
-      frames.append(frame)
+      frames.wrappedValue.append(frame)
       received.fulfill()
     }
     try pipe.start()
@@ -315,18 +314,18 @@ final class PipeInterfaceTests: XCTestCase {
     let payload = Data([0x01, 0x7E, 0x02, 0x7D, 0x03] + Array(repeating: 0x55, count: 400))
     try pipe.processOutgoing(payload)
     wait(for: [received], timeout: 5)
-    XCTAssertEqual(frames, [payload])
+    XCTAssertEqual(frames.wrappedValue, [payload])
   }
 
   func testABurstOfFramesFromManyThreadsComesBackWhole() throws {
     let pipe = PipeInterface(
       name: "Echo", command: "cat", respawnDelay: 5, transport: ProcessPipeTransport())
     let lock = NSLock()
-    var frames: [Data] = []
+    let frames = Locked<[Data]>(wrappedValue: [])
     let all = expectation(description: "frames")
     all.expectedFulfillmentCount = 200
     pipe.rawInboundHandler = { frame, _ in
-      lock.withLock { frames.append(frame) }
+      lock.withLock { frames.wrappedValue.append(frame) }
       all.fulfill()
     }
     try pipe.start()
@@ -337,7 +336,7 @@ final class PipeInterfaceTests: XCTestCase {
       for i in stride(from: worker, to: 200, by: 4) { try? pipe.processOutgoing(sent[i]) }
     }
     wait(for: [all], timeout: 10)
-    XCTAssertEqual(Set(frames), Set(sent))
+    XCTAssertEqual(Set(frames.wrappedValue), Set(sent))
   }
 
   func testARealChildThatCannotBeFoundFailsTheStart() {

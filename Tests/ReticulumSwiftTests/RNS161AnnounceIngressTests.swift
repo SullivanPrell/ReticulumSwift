@@ -17,11 +17,11 @@ import XCTest
 /// `:4462-4480`, `Interface.py:296-341`, `Packet.py:240-243`).
 final class RNS161AnnounceIngressTests: XCTestCase {
 
-  final class Port: Interface {
+  final class Port: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}

@@ -29,9 +29,9 @@ final class LoopbackDeliveryTests: XCTestCase {
     t.restore(identity: id, forDestination: dest.hash)
 
     let received = expectation(description: "received")
-    var receivedData: Data?
+    let receivedData = Locked<Data?>(wrappedValue: nil)
     dest.onPacketReceived = { data, _ in
-      receivedData = data
+      receivedData.wrappedValue = data
       received.fulfill()
     }
 
@@ -45,7 +45,7 @@ final class LoopbackDeliveryTests: XCTestCase {
     try t.send(packet, generateReceipt: false)
     wait(for: [received], timeout: 0.5)
 
-    XCTAssertEqual(receivedData, plaintext)
+    XCTAssertEqual(receivedData.wrappedValue, plaintext)
   }
 
   func testProofGeneratedForLocalSelf() throws {

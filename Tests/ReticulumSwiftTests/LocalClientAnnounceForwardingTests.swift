@@ -27,12 +27,12 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
 
   /// A loopback interface that records every outbound packet, paired with
   /// another instance to simulate real inbound delivery (see AnnounceForwardingTests).
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: RecordingInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
 
     init(name: String) { self.name = name }
@@ -48,12 +48,14 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
 
   /// Stands in for `LocalServerClientInterface`: the shared instance's interface for one
   /// locally connected client.
-  final class RecordingLocalClientInterface: Interface, LocalClientServingInterface {
+  final class RecordingLocalClientInterface: Interface, LocalClientServingInterface,
+    @unchecked Sendable
+  {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
 
     init(name: String) { self.name = name }

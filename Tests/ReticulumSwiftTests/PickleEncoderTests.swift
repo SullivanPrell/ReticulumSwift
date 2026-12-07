@@ -403,14 +403,14 @@ final class PickleEncoderTests: XCTestCase {
 
 // MARK: - Minimal mock interface for testing
 
-private final class MockInterface: Interface {
+private final class MockInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
   var ifacIdentity: Identity?
   var ifacKey: Data?
   var ifacSize: Int = 16
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   var wantsTunnel: Bool = false
   var tunnelID: Data?
   var bootstrapOnly: Bool = false

@@ -150,9 +150,9 @@ final class InterfaceCountersTests: XCTestCase {
 /// Minimal `BLEMeshTransport` whose `send` is safe to call from several queues
 /// at once—the interface, not the mock, is what's under test here.
 private final class ThreadSafeMockBLETransport: BLEMeshTransport, @unchecked Sendable {
-  var peerConnected: ((BLEMeshPeerID) -> Void)?
-  var peerDisconnected: ((BLEMeshPeerID) -> Void)?
-  var peerDataHandler: ((BLEMeshPeerID, Data) -> Void)?
+  var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)?
+  var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)?
+  var peerDataHandler: (@Sendable (BLEMeshPeerID, Data) -> Void)?
 
   private let lock = NSLock()
   private var sentCount = 0

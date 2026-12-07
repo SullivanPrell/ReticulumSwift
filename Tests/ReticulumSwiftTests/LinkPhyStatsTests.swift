@@ -17,11 +17,11 @@ final class LinkPhyStatsTests: XCTestCase {
 
   // MARK: - Interface with PHY stats
 
-  final class RadioInterface: Interface {
+  final class RadioInterface: Interface, @unchecked Sendable {
     var name: String = "Radio"
     var bitrate: Int = 9600
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var rssi: Float? = nil
     var snr: Float? = nil
     var quality: Float? = nil

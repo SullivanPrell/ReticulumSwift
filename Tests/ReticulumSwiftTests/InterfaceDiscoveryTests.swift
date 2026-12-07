@@ -227,96 +227,96 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
   private var passthrough: PassthroughStampValidator { PassthroughStampValidator() }
 
   func testDecodeBackboneAnnounce() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: backboneInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: makeIdentity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
-    XCTAssertEqual(result?.type, "BackboneInterface")
-    XCTAssertEqual(result?.transport, true)
-    XCTAssertEqual(result?.name, "TEST SERVER")
-    XCTAssertEqual(result?.reachableOn, "192.168.1.100")
-    XCTAssertEqual(result?.port, 4965)
+    XCTAssertNotNil(result.wrappedValue)
+    XCTAssertEqual(result.wrappedValue?.type, "BackboneInterface")
+    XCTAssertEqual(result.wrappedValue?.transport, true)
+    XCTAssertEqual(result.wrappedValue?.name, "TEST SERVER")
+    XCTAssertEqual(result.wrappedValue?.reachableOn, "192.168.1.100")
+    XCTAssertEqual(result.wrappedValue?.port, 4965)
   }
 
   func testDecodeRNodeAnnounce() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: rnodeInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: makeIdentity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
-    XCTAssertEqual(result?.type, "RNodeInterface")
-    XCTAssertEqual(result?.frequency ?? 0.0, 868000000.0, accuracy: 1.0)
-    XCTAssertEqual(result?.bandwidth ?? 0.0, 125000.0, accuracy: 1.0)
-    XCTAssertEqual(result?.sf, 8)
-    XCTAssertEqual(result?.cr, 5)
+    XCTAssertNotNil(result.wrappedValue)
+    XCTAssertEqual(result.wrappedValue?.type, "RNodeInterface")
+    XCTAssertEqual(result.wrappedValue?.frequency ?? 0.0, 868000000.0, accuracy: 1.0)
+    XCTAssertEqual(result.wrappedValue?.bandwidth ?? 0.0, 125000.0, accuracy: 1.0)
+    XCTAssertEqual(result.wrappedValue?.sf, 8)
+    XCTAssertEqual(result.wrappedValue?.cr, 5)
   }
 
   func testDecodeI2PAnnounce() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: i2pInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: makeIdentity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
-    XCTAssertEqual(result?.type, "I2PInterface")
-    XCTAssertEqual(result?.reachableOn, "example.b32.i2p")
+    XCTAssertNotNil(result.wrappedValue)
+    XCTAssertEqual(result.wrappedValue?.type, "I2PInterface")
+    XCTAssertEqual(result.wrappedValue?.reachableOn, "example.b32.i2p")
   }
 
   func testDecodeWeaveAnnounce() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: weaveInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: makeIdentity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
-    XCTAssertEqual(result?.type, "WeaveInterface")
-    XCTAssertEqual(result?.channel, 1)
-    XCTAssertEqual(result?.modulation, "LoRa")
+    XCTAssertNotNil(result.wrappedValue)
+    XCTAssertEqual(result.wrappedValue?.type, "WeaveInterface")
+    XCTAssertEqual(result.wrappedValue?.channel, 1)
+    XCTAssertEqual(result.wrappedValue?.modulation, "LoRa")
   }
 
   func testDecodeKISSAnnounce() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: kissInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: makeIdentity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
-    XCTAssertEqual(result?.type, "KISSInterface")
-    XCTAssertEqual(result?.modulation, "FSK")
-    XCTAssertEqual(result?.frequency ?? 0.0, 144200000.0, accuracy: 1.0)
+    XCTAssertNotNil(result.wrappedValue)
+    XCTAssertEqual(result.wrappedValue?.type, "KISSInterface")
+    XCTAssertEqual(result.wrappedValue?.modulation, "FSK")
+    XCTAssertEqual(result.wrappedValue?.frequency ?? 0.0, 144200000.0, accuracy: 1.0)
   }
 
   /// `interface_discovery_sources` is an allowlist of announcing identities.
@@ -332,11 +332,11 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
     let stranger = makeIdentity()
     Reticulum.storedInterfaceDiscoverySources = [authorized.hash]
 
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: backboneInfo())
 
@@ -344,13 +344,13 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       destinationHash: Data(repeating: 0, count: 16),
       identity: stranger, appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNil(result, "an identity outside the allowlist must not be discovered")
+    XCTAssertNil(result.wrappedValue, "an identity outside the allowlist must not be discovered")
 
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: authorized, appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result, "an allowlisted identity must still be discovered")
+    XCTAssertNotNil(result.wrappedValue, "an allowlisted identity must still be discovered")
   }
 
   /// An empty allowlist means "no restriction", not "reject everything".
@@ -359,25 +359,25 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
     defer { Reticulum.storedInterfaceDiscoverySources = previous }
     Reticulum.storedInterfaceDiscoverySources = []
 
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: makeIdentity(), appData: makePayload(info: backboneInfo()),
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
+    XCTAssertNotNil(result.wrappedValue)
   }
 
   func testInvalidInterfaceTypeIgnored() {
-    var called = false
+    let called = Locked(wrappedValue: false)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: { _ in
-        called = true
+        called.wrappedValue = true
       })
     let badInfo: [(MsgPack.Value, MsgPack.Value)] = [
       (.uint(0x00), .string("GhostInterface")),
@@ -391,28 +391,28 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertFalse(called, "callback must not fire for unknown interface type")
+    XCTAssertFalse(called.wrappedValue, "callback must not fire for unknown interface type")
   }
 
   func testStampValidationFailureBlocksCallback() {
-    var called = false
+    let called = Locked(wrappedValue: false)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: RejectStampValidator(), hopsTo: { _ in 1 },
-      callback: { _ in called = true })
+      callback: { _ in called.wrappedValue = true })
     let payload = makePayload(info: backboneInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertFalse(called, "callback must not fire when stamp is invalid")
+    XCTAssertFalse(called.wrappedValue, "callback must not fire when stamp is invalid")
   }
 
   func testPayloadTooShortIgnored() {
-    var called = false
+    let called = Locked(wrappedValue: false)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: { _ in
-        called = true
+        called.wrappedValue = true
       })
     // Only 3 bytes—shorter than flags(1) + stamp(32)
     let shortPayload = Data([0x00, 0x01, 0x02])
@@ -420,21 +420,21 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: shortPayload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertFalse(called)
+    XCTAssertFalse(called.wrappedValue)
   }
 
   func testNilAppDataIgnored() {
-    var called = false
+    let called = Locked(wrappedValue: false)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: { _ in
-        called = true
+        called.wrappedValue = true
       })
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: nil,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertFalse(called)
+    XCTAssertFalse(called.wrappedValue)
   }
 
   func testAspectFilter() {
@@ -444,11 +444,11 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
   }
 
   func testTransportIDStoredAsHex() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: backboneInfo())
     handler.receivedAnnounce(
@@ -456,43 +456,43 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
     // fakeTransportID is 16 bytes of 0x11 → "11111111111111111111111111111111"
-    XCTAssertEqual(result?.transportID, String(repeating: "11", count: 16))
+    XCTAssertEqual(result.wrappedValue?.transportID, String(repeating: "11", count: 16))
   }
 
   func testDiscoveryHashComputed() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: backboneInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result?.discoveryHash)
-    XCTAssertEqual(result?.discoveryHash?.count, 32)
+    XCTAssertNotNil(result.wrappedValue?.discoveryHash)
+    XCTAssertEqual(result.wrappedValue?.discoveryHash?.count, 32)
     // discoveryHash = SHA256(transportID_hex + sanitized_name as UTF-8)
     let transportIDHex = String(repeating: "11", count: 16)
     let name = "TEST SERVER"
     let expected = Hashes.fullHash((transportIDHex + name).data(using: .utf8)!)
-    XCTAssertEqual(result?.discoveryHash, expected)
+    XCTAssertEqual(result.wrappedValue?.discoveryHash, expected)
   }
 
   func testBackboneConfigEntryContainsHost() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: backboneInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    let entry = result?.configEntry ?? ""
+    let entry = result.wrappedValue?.configEntry ?? ""
     XCTAssertTrue(
       entry.contains("BackboneInterface") || entry.contains("TCPClientInterface"),
       "config_entry should specify connection interface")
@@ -501,28 +501,28 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
   }
 
   func testRNodeConfigEntryContainsFrequency() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = makePayload(info: rnodeInfo())
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    let entry = result?.configEntry ?? ""
+    let entry = result.wrappedValue?.configEntry ?? ""
     XCTAssertTrue(entry.contains("RNodeInterface"), "config_entry should specify type")
     XCTAssertTrue(entry.contains("868000000"), "config_entry should include frequency")
   }
 
   func testIFACNetNameStoredInInfo() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     var info = backboneInfo()
     info.append((.uint(0x07), .string("MyNetwork")))  // IFAC_NETNAME
@@ -532,16 +532,16 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertEqual(result?.ifacNetname, "MyNetwork")
-    XCTAssertEqual(result?.ifacNetkey, "secret123")
+    XCTAssertEqual(result.wrappedValue?.ifacNetname, "MyNetwork")
+    XCTAssertEqual(result.wrappedValue?.ifacNetkey, "secret123")
   }
 
   func testTCPServerAnnounce() {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     var info = backboneInfo()
     // Change type to TCPServerInterface
@@ -551,17 +551,17 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertNotNil(result)
-    XCTAssertEqual(result?.type, "TCPServerInterface")
+    XCTAssertNotNil(result.wrappedValue)
+    XCTAssertEqual(result.wrappedValue?.type, "TCPServerInterface")
   }
 
   func testFlagEncryptedSkipped() {
     // Encrypted payloads without a network identity available should be silently skipped
-    var called = false
+    let called = Locked(wrappedValue: false)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: passthrough, hopsTo: { _ in 1 },
       callback: { _ in
-        called = true
+        called.wrappedValue = true
       })
     let packed = MsgPack.encode(.map(backboneInfo()))
     let stamp = Data(repeating: 0xAB, count: 32)
@@ -571,7 +571,8 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(), appData: payload,
       announcePacketHash: Data(repeating: 0, count: 4), isPathResponse: false)
-    XCTAssertFalse(called, "encrypted payloads without decrypt key must be silently skipped")
+    XCTAssertFalse(
+      called.wrappedValue, "encrypted payloads without decrypt key must be silently skipped")
   }
 
   /// RNS 1.6.1 tries the non-expanded workblock first and falls back to the expanded one
@@ -591,18 +592,19 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       else { return nil }
       stamp = drawn
     } while expandRounds != 0 && stamper.stampValid(stamp: stamp, targetCost: 4, workblock: bare)
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
-      requiredValue: 4, stampValidator: stamper, hopsTo: { _ in 1 }, callback: { result = $0 })
+      requiredValue: 4, stampValidator: stamper, hopsTo: { _ in 1 },
+      callback: { result.wrappedValue = $0 })
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16), identity: makeIdentity(),
       appData: Data([0x00]) + packed + stamp, announcePacketHash: Data(repeating: 0, count: 4),
       isPathResponse: false)
-    if let result {
+    if let result = result.wrappedValue {
       let workblock = stamper.stampWorkblock(material: infohash, expandRounds: expandRounds)
       XCTAssertEqual(result.value, stamper.stampValue(workblock: workblock, stamp: stamp))
     }
-    return result
+    return result.wrappedValue
   }
 
   func testANonExpandedStampIsAccepted() {

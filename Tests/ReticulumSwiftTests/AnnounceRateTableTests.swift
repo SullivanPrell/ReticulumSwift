@@ -23,11 +23,11 @@ final class AnnounceRateTableTests: XCTestCase {
 
   // MARK: - Helpers
 
-  final class RateLimitedInterface: Interface {
+  final class RateLimitedInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     /// Mirrors Python's `announce_rate_target` (seconds between announces).
     var announceRateTarget: TimeInterval?
     /// Number of violations allowed before blocking.
@@ -263,11 +263,11 @@ final class AnnounceRateTableTests: XCTestCase {
   }
 
   /// Records what it sends; a local-client server when `clientCount > 0`.
-  final class SpyInterface: LocalClientServingInterface {
+  final class SpyInterface: LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var clientCount: Int
     var sent: [Packet] = []
     init(name: String, clientCount: Int = 0) {

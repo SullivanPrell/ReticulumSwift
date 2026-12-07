@@ -162,11 +162,11 @@ final class PacketCacheTests: XCTestCase {
       identity: identity, direction: .in, kind: .single,
       appName: "cache", aspects: ["auto"])
 
-    final class TestIface: Interface {
+    final class TestIface: Interface, @unchecked Sendable {
       var name = "cache-iface"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}
@@ -193,7 +193,7 @@ final class PacketCacheTests: XCTestCase {
     let storage = dir.appendingPathComponent("storage")
     let config = Reticulum.Configuration(storagePath: storage)
 
-    let rns = try Reticulum(configuration: config)
+    let rns = Reticulum(configuration: config)
     try rns.start()
     XCTAssertNotNil(
       rns.transport.cacheDirectory,

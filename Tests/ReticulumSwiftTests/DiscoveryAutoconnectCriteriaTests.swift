@@ -21,12 +21,12 @@ import XCTest
 /// interface someone detached by hand.
 final class DiscoveryAutoconnectCriteriaTests: XCTestCase {
 
-  final class Peer: Interface {
+  final class Peer: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 5_000_000
     var isOnline: Bool
     var stopped = false
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let interfaceState = InterfaceState()
     init(name: String, online: Bool = false) {
       self.name = name
@@ -224,8 +224,8 @@ final class DiscoveryAutoconnectCriteriaTests: XCTestCase {
   // MARK: - Monitoring
 
   func testAnInterfaceDetachedByHandLeavesMonitoring() {
-    var reenabled = false
-    discovery.reenableBootstrapInterfaces = { reenabled = true }
+    let reenabled = Locked(wrappedValue: false)
+    discovery.reenableBootstrapInterfaces = { reenabled.wrappedValue = true }
     let peer = Peer(name: "peer", online: true)
     peer.autoconnectHash = Data(repeating: 0xEE, count: 32)
     transport.register(interface: peer)
@@ -233,7 +233,7 @@ final class DiscoveryAutoconnectCriteriaTests: XCTestCase {
     transport.deregister(interface: peer)
 
     discovery.monitorTick()
-    XCTAssertTrue(reenabled, "a detached interface doesn't count as a connected peer")
+    XCTAssertTrue(reenabled.wrappedValue, "a detached interface doesn't count as a connected peer")
     XCTAssertFalse(peer.stopped, "teardown skips an interface that's no longer attached")
     XCTAssertEqual(discovery.monitoredInterfaceCount, 0)
   }
