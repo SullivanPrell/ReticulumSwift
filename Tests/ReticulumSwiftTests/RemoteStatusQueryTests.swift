@@ -318,7 +318,7 @@ final class RemoteStatusQueryTests: XCTestCase {
     if case .bytes = bytesReceived.wrappedValue {
     } else {
       XCTFail(
-        "the data: overload should wrap the payload as msgpack BIN, got \(String(describing: bytesReceived))"
+        "the data: overload should wrap the payload as msgpack BIN, got \(String(describing: bytesReceived.wrappedValue))"
       )
     }
   }
