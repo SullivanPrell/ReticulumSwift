@@ -55,7 +55,7 @@ public struct RNGitRepositoryStore: Sendable {
     -> (permissions: RNGitPermissionSet, dynamic: Bool)
   {
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+    guard unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
       !isDirectory.boolValue
     else { return (RNGitPermissionSet(), false) }
 
@@ -145,7 +145,7 @@ public struct RNGitRepositoryStore: Sendable {
     guard groups[name] != nil, !path.isEmpty else { return false }
 
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+    guard unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
       isDirectory.boolValue, !path.hasSuffix(".work"), !path.hasSuffix(".releases")
     else { return false }
 

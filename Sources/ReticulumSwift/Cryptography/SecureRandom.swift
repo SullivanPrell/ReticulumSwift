@@ -29,9 +29,9 @@ public enum SecureRandom {
   public static func bytes(_ count: Int) -> Data {
     guard count > 0 else { return Data() }
     var bytes = Data(count: count)
-    let status = bytes.withUnsafeMutableBytes { buffer -> Int32 in
+    let status = unsafe bytes.withUnsafeMutableBytes { buffer -> Int32 in
       guard let base = buffer.baseAddress else { return errSecParam }
-      return SecRandomCopyBytes(kSecRandomDefault, count, base)
+      return unsafe SecRandomCopyBytes(kSecRandomDefault, count, base)
     }
     guard status == errSecSuccess else { return fallbackBytes(count) }
     return bytes

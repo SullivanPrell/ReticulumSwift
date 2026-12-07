@@ -398,28 +398,31 @@ public final class RPCClient: Sendable {
 
   private static func openSocket(host: String, port: UInt16, timeout: TimeInterval) throws -> Int32
   {
-    var hints = addrinfo()
-    hints.ai_family = AF_UNSPEC
-    hints.ai_socktype = SOCK_STREAM
-    hints.ai_protocol = IPPROTO_TCP
+    var hints = unsafe addrinfo()
+    unsafe hints.ai_family = AF_UNSPEC
+    unsafe hints.ai_socktype = SOCK_STREAM
+    unsafe hints.ai_protocol = IPPROTO_TCP
 
     var info: UnsafeMutablePointer<addrinfo>?
-    let status = getaddrinfo(host, String(port), &hints, &info)
-    guard status == 0, let first = info else { throw RPCClientError.connectionFailed(host, port) }
-    defer { freeaddrinfo(info) }
+    let status = unsafe getaddrinfo(host, String(port), &hints, &info)
+    guard status == 0, let first = unsafe info else {
+      throw RPCClientError.connectionFailed(host, port)
+    }
+    defer { unsafe freeaddrinfo(info) }
 
-    var candidate: UnsafeMutablePointer<addrinfo>? = first
+    var candidate: UnsafeMutablePointer<addrinfo>? = unsafe first
     var failure: Int32 = 0
-    while let entry = candidate {
-      let fd = socket(entry.pointee.ai_family, entry.pointee.ai_socktype, entry.pointee.ai_protocol)
+    while let entry = unsafe candidate {
+      let fd = unsafe socket(
+        entry.pointee.ai_family, entry.pointee.ai_socktype, entry.pointee.ai_protocol)
       failure = errno
       if fd >= 0 {
         setTimeout(fd, timeout)
-        if connect(fd, entry.pointee.ai_addr, entry.pointee.ai_addrlen) == 0 { return fd }
+        if unsafe connect(fd, entry.pointee.ai_addr, entry.pointee.ai_addrlen) == 0 { return fd }
         failure = errno
         close(fd)
       }
-      candidate = entry.pointee.ai_next
+      unsafe candidate = unsafe entry.pointee.ai_next
     }
     throw RPCClientError.connectionFailed(host, port, errno: failure)
   }
@@ -428,14 +431,14 @@ public final class RPCClient: Sendable {
     var tv = timeval(
       tv_sec: Int(seconds),
       tv_usec: Int32((seconds - floor(seconds)) * 1_000_000))
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+    unsafe setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+    unsafe setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
   }
 
   /// Python `Connection._send_bytes`: 4-byte big-endian length, then the payload.
   private func sendFrame(_ fd: Int32, _ payload: Data) throws {
     var header = Int32(payload.count).bigEndian
-    var frame = Data(bytes: &header, count: 4)
+    var frame = unsafe Data(bytes: &header, count: 4)
     frame.append(payload)
     try writeAll(fd, frame)
   }
@@ -445,11 +448,12 @@ public final class RPCClient: Sendable {
   /// A header of `-1` introduces an 8-byte length for payloads above 2 GiB.
   private func receiveFrame(_ fd: Int32) throws -> Data {
     let header = try readExactly(fd, 4)
-    let signed = header.withUnsafeBytes { $0.loadUnaligned(as: Int32.self).bigEndian }
+    let signed = unsafe header.withUnsafeBytes { unsafe $0.loadUnaligned(as: Int32.self).bigEndian }
     var length = Int(signed)
     if signed == -1 {
       let wide = try readExactly(fd, 8)
-      length = Int(wide.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self).bigEndian })
+      length = unsafe Int(
+        wide.withUnsafeBytes { unsafe $0.loadUnaligned(as: UInt64.self).bigEndian })
     }
     guard length >= 0, length <= 64 * 1_048_576 else {
       throw RPCClientError.malformedResponse("implausible frame length \(length)")
@@ -460,10 +464,10 @@ public final class RPCClient: Sendable {
 
   private func writeAll(_ fd: Int32, _ data: Data) throws {
     var sent = 0
-    try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
+    unsafe try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) in
       guard let base = buffer.baseAddress else { return }
       while sent < data.count {
-        let n = send(fd, base.advanced(by: sent), data.count - sent, 0)
+        let n = unsafe send(fd, base.advanced(by: sent), data.count - sent, 0)
         if n > 0 {
           sent += n
           continue
@@ -477,10 +481,10 @@ public final class RPCClient: Sendable {
   private func readExactly(_ fd: Int32, _ count: Int) throws -> Data {
     var out = Data(count: count)
     var received = 0
-    try out.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
+    unsafe try out.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) in
       guard let base = buffer.baseAddress else { return }
       while received < count {
-        let n = recv(fd, base.advanced(by: received), count - received, 0)
+        let n = unsafe recv(fd, base.advanced(by: received), count - received, 0)
         if n > 0 {
           received += n
           continue
@@ -535,6 +539,6 @@ public enum RPCClientError: Error, CustomStringConvertible {
   /// ``description``.
   public var pythonDescription: String {
     guard case .connectionFailed(_, _, let code) = self, code != 0 else { return description }
-    return "[Errno \(code)] \(String(cString: strerror(code)))"
+    return unsafe "[Errno \(code)] \(String(cString: strerror(code)))"
   }
 }

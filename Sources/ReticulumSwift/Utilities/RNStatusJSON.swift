@@ -165,9 +165,9 @@ public enum RNStatusJSON {
             let base = scalar.value - 0x10000
             let high = 0xD800 + (base >> 10)
             let low = 0xDC00 + (base & 0x3FF)
-            out += String(format: "\\u%04x\\u%04x", high, low)
+            unsafe out += String(format: "\\u%04x\\u%04x", high, low)
           } else {
-            out += String(format: "\\u%04x", scalar.value)
+            unsafe out += String(format: "\\u%04x", scalar.value)
           }
         } else {
           out.unicodeScalars.append(scalar)

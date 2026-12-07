@@ -268,12 +268,12 @@ public final class StandardProbeOutput: ProbeOutput {
   /// Creates an output writing to the standard streams.
   public init() {}
   /// Writes `text` to standard output.
-  public func write(_ text: String) { fputs(text, stdout) }
+  public func write(_ text: String) { unsafe fputs(text, stdout) }
   /// Writes `text` to standard error.
-  public func writeError(_ text: String) { fputs(text, stderr) }
+  public func writeError(_ text: String) { unsafe fputs(text, stderr) }
   /// Flushes both standard streams.
   public func flush() {
-    fflush(stdout)
-    fflush(stderr)
+    unsafe fflush(stdout)
+    unsafe fflush(stderr)
   }
 }

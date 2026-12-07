@@ -10,8 +10,8 @@
 A Swift port of the [Reticulum Network Stack](https://reticulum.network) for Apple
 platforms, built to interoperate with the Python reference implementation.
 
-[![Platforms](https://img.shields.io/badge/platforms-iOS%2016%2B%20%7C%20macOS%2013%2B%20%7C%20tvOS%2016%2B%20%7C%20watchOS%209%2B-blue)](#requirements)
-[![Swift](https://img.shields.io/badge/Swift-6.0-orange)](https://swift.org)
+[![Platforms](https://img.shields.io/badge/platforms-iOS%2018%2B%20%7C%20macOS%2015%2B%20%7C%20tvOS%2018%2B%20%7C%20watchOS%2011%2B-blue)](#requirements)
+[![Swift](https://img.shields.io/badge/Swift-6.2-orange)](https://swift.org)
 [![CI](https://github.com/SullivanPrell/ReticulumSwift/actions/workflows/ci.yml/badge.svg)](https://github.com/SullivanPrell/ReticulumSwift/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-78%25-green)](#testing)
 [![License](https://img.shields.io/badge/license-Reticulum-lightgrey)](LICENSE)
@@ -84,7 +84,7 @@ See [docs/INTERFACES.md](docs/INTERFACES.md) for configuration of each.
 
 ## Requirements
 
-- Swift 6.0+ (Xcode 16+ on Apple platforms)
+- Swift 6.2+ (Xcode 26+ on Apple platforms)
 - iOS 18+ / macOS 15+ / tvOS 18+ / watchOS 11+
 - SwiftPM fetches the embedded i2pd binary automatically from a GitHub Release
   (a checksummed `binaryTarget`), built from pinned source by the

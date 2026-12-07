@@ -55,7 +55,7 @@ extension RNGitClientCommands {
     }
 
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory),
+    guard unsafe FileManager.default.fileExists(atPath: directory, isDirectory: &isDirectory),
       isDirectory.boolValue
     else { throw RNGitClientAbort("Specified artifacts directory does not exist") }
 
@@ -190,7 +190,7 @@ extension RNGitClientCommands {
     }
     return named.sorted().filter { name in
       var isDirectory: ObjCBool = false
-      let exists = manager.fileExists(
+      let exists = unsafe manager.fileExists(
         atPath: Self.joined(directory, name), isDirectory: &isDirectory)
       return exists && !isDirectory.boolValue
     }

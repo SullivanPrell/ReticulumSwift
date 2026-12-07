@@ -245,8 +245,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       stateLock.unlock()
       // Nothing ever reaches the state handler, so release start()
       // now rather than leaving it to time out.
-      pendingReady?.signal()
-      pendingReady = nil
+      unsafe pendingReady?.signal()
+      unsafe pendingReady = nil
       return
     }
     // Python's `LocalClientInterface.connect()` sets `TCP_NODELAY` on its TCP socket
@@ -285,8 +285,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       guard isCurrent else {
         // Still release start() if this was its connection, or it would
         // block for the full timeout waiting on a dead attempt.
-        pendingReady?.signal()
-        pendingReady = nil
+        unsafe pendingReady?.signal()
+        unsafe pendingReady = nil
         return
       }
       switch state {
@@ -297,8 +297,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         self.isOnline = true
         // Release start() only after `isOnline` is set, so send() works
         // for the caller the instant start() returns.
-        pendingReady?.signal()
-        pendingReady = nil
+        unsafe pendingReady?.signal()
+        unsafe pendingReady = nil
         self.beginReceiveLoop()
       case .waiting:
         // A refused connection surfaces as .waiting, not .failed—NWConnection
@@ -312,16 +312,16 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         //
         // Only the *initial* connect bails. A reconnect legitimately sits
         // in .waiting until the shared instance comes back.
-        if let waiter = pendingReady {
-          pendingReady = nil
+        if let waiter = unsafe pendingReady {
+          unsafe pendingReady = nil
           self.isOnline = false
           conn.cancel()
           waiter.signal()
         }
       case .failed, .cancelled:
         self.isOnline = false
-        if let waiter = pendingReady {
-          pendingReady = nil
+        if let waiter = unsafe pendingReady {
+          unsafe pendingReady = nil
           waiter.signal()
           return
         }
@@ -372,7 +372,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       [weak self] data, _, isComplete, error in
       guard let self else { return }
       if let data, !data.isEmpty {
-        let frames = decoder.feed(data)
+        let frames = unsafe decoder.feed(data)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)
           if let h = self.rawInboundHandler {
@@ -394,7 +394,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         }
         return
       }
-      self.receive(on: conn, decoder: decoder)
+      unsafe self.receive(on: conn, decoder: decoder)
     }
   }
 }

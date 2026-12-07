@@ -1598,7 +1598,7 @@ public final class Link: @unchecked Sendable {
   private func deriveSharedKey() throws {
     guard let peerPub, let linkID else { throw LinkError.invalidState }
     let shared = try prv.sharedSecretFromKeyAgreement(with: peerPub)
-    let sharedData = shared.withUnsafeBytes { Data($0) }
+    let sharedData = unsafe shared.withUnsafeBytes { unsafe Data($0) }
     // Mirrors RNS.Link.handshake: salt = link_id, no context.
     // MODE_AES256_CBC (default) → 64-byte derived key → Token AES-256-CBC mode.
     // Python: HKDF(length=64) when mode == MODE_AES256_CBC.

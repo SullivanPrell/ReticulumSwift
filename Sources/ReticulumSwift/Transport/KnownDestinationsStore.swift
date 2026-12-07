@@ -17,7 +17,7 @@ import SQLite3
 /// The transport's in-memory tables stay authoritative. This only persists them, so a Python
 /// node pointed at the same storage directory reads the same rows, and a local client of
 /// either reads the shared instance's table from it.
-public final class KnownDestinationsStore: @unchecked Sendable {
+@safe public final class KnownDestinationsStore: @unchecked Sendable {
 
   /// One `known_destinations` row: Python's entry list `[last_heard, packet_hash, public_key,
   /// app_data, used, stamp, stamp_value, lr_cost]` (`Storage.py:425-430`).
@@ -114,14 +114,14 @@ public final class KnownDestinationsStore: @unchecked Sendable {
   /// (`Storage.py:221-240`).
   public init(path: URL, readOnly: Bool = false) throws {
     let rc =
-      readOnly
+      unsafe readOnly
       ? sqlite3_open_v2(
         "file:\(path.path)?mode=ro", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil)
       : sqlite3_open_v2(path.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil)
     guard rc == SQLITE_OK else {
       let error = failure()
-      sqlite3_close_v2(db)
-      db = nil
+      unsafe sqlite3_close_v2(db)
+      unsafe db = nil
       throw error
     }
     guard !readOnly else { return }
@@ -131,7 +131,7 @@ public final class KnownDestinationsStore: @unchecked Sendable {
     try createSchema()
   }
 
-  deinit { sqlite3_close_v2(db) }
+  deinit { unsafe sqlite3_close_v2(db) }
 
   private func createSchema() throws {
     if let version = try query("PRAGMA user_version").first?.first as? Int64, version > 0 {
@@ -320,7 +320,8 @@ public final class KnownDestinationsStore: @unchecked Sendable {
     for filename in (try? manager.contentsOfDirectory(atPath: directory.path)) ?? [] {
       let url = directory.appendingPathComponent(filename)
       var isDirectory: ObjCBool = false
-      guard manager.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue
+      guard unsafe manager.fileExists(atPath: url.path, isDirectory: &isDirectory),
+        !isDirectory.boolValue
       else { continue }
       do {
         guard case .map(let pairs) = try MsgPack.decode(Data(contentsOf: url)),
@@ -366,7 +367,8 @@ public final class KnownDestinationsStore: @unchecked Sendable {
   }
 
   private func failure() -> Error {
-    Error(description: db.map { String(cString: sqlite3_errmsg($0)) } ?? "out of memory")
+    unsafe Error(
+      description: db.map { unsafe String(cString: sqlite3_errmsg($0)) } ?? "out of memory")
   }
 
   /// Runs one statement and returns its rows: a BLOB as `Data`, an INTEGER as `Int64`, a
@@ -374,41 +376,43 @@ public final class KnownDestinationsStore: @unchecked Sendable {
   @discardableResult
   func query(_ sql: String, _ parameters: [Any?] = []) throws -> [[Any?]] {
     var statement: OpaquePointer?
-    guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else { throw failure() }
-    defer { sqlite3_finalize(statement) }
-    let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+    guard unsafe sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK else {
+      throw failure()
+    }
+    defer { unsafe sqlite3_finalize(statement) }
+    let transient = unsafe unsafeBitCast(-1, to: sqlite3_destructor_type.self)
     for (offset, parameter) in parameters.enumerated() {
       let index = Int32(offset + 1)
       switch parameter {
       case let data as Data where data.isEmpty:
-        sqlite3_bind_zeroblob(statement, index, 0)
+        unsafe sqlite3_bind_zeroblob(statement, index, 0)
       case let data as Data:
-        _ = data.withUnsafeBytes {
-          sqlite3_bind_blob(statement, index, $0.baseAddress, Int32(data.count), transient)
+        _ = unsafe data.withUnsafeBytes {
+          unsafe sqlite3_bind_blob(statement, index, $0.baseAddress, Int32(data.count), transient)
         }
       case let number as Double:
-        sqlite3_bind_double(statement, index, number)
+        unsafe sqlite3_bind_double(statement, index, number)
       default:
-        sqlite3_bind_null(statement, index)
+        unsafe sqlite3_bind_null(statement, index)
       }
     }
     var rows: [[Any?]] = []
     while true {
-      let rc = sqlite3_step(statement)
+      let rc = unsafe sqlite3_step(statement)
       if rc == SQLITE_DONE { break }
       guard rc == SQLITE_ROW else { throw failure() }
-      rows.append(
+      unsafe rows.append(
         (0..<sqlite3_column_count(statement)).map { column -> Any? in
-          switch sqlite3_column_type(statement, column) {
+          switch unsafe sqlite3_column_type(statement, column) {
           case SQLITE_BLOB:
-            let count = Int(sqlite3_column_bytes(statement, column))
-            guard count > 0, let bytes = sqlite3_column_blob(statement, column) else {
+            let count = unsafe Int(sqlite3_column_bytes(statement, column))
+            guard count > 0, let bytes = unsafe sqlite3_column_blob(statement, column) else {
               return Data()
             }
-            return Data(bytes: bytes, count: count)
-          case SQLITE_INTEGER: return sqlite3_column_int64(statement, column)
-          case SQLITE_FLOAT: return sqlite3_column_double(statement, column)
-          case SQLITE_TEXT: return String(cString: sqlite3_column_text(statement, column))
+            return unsafe Data(bytes: bytes, count: count)
+          case SQLITE_INTEGER: return unsafe sqlite3_column_int64(statement, column)
+          case SQLITE_FLOAT: return unsafe sqlite3_column_double(statement, column)
+          case SQLITE_TEXT: return unsafe String(cString: sqlite3_column_text(statement, column))
           default: return nil
           }
         })

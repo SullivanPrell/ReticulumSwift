@@ -427,7 +427,7 @@ public struct PathStore {
 
 extension Data {
   /// The bytes as lowercase hexadecimal, two characters per byte.
-  public var hexString: String { map { String(format: "%02x", $0) }.joined() }
+  public var hexString: String { map { unsafe String(format: "%02x", $0) }.joined() }
 
   /// Creates a value from a hexadecimal string, or `nil` if the length is odd or a character
   /// is not a hexadecimal digit.

@@ -266,7 +266,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   /// Truncated SHA-256 of the public keys, 16 bytes.
   public var hash: Data { Hashes.truncatedHash(publicKeyBytes) }
   /// Hexadecimal rendering of the identity hash.
-  public var hexHash: String { hash.map { String(format: "%02x", $0) }.joined() }
+  public var hexHash: String { hash.map { unsafe String(format: "%02x", $0) }.joined() }
 
   /// Create a fresh identity with both key pairs randomly generated.
   public init() {
@@ -625,7 +625,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
       targetPub = encryptionPublicKey
     }
     let shared = try ephemeral.sharedSecretFromKeyAgreement(with: targetPub)
-    let sharedData = shared.withUnsafeBytes { Data($0) }
+    let sharedData = unsafe shared.withUnsafeBytes { unsafe Data($0) }
 
     let derived = HKDF.derive(
       length: Constants.derivedKeyLength,
@@ -706,7 +706,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
     ciphertext: Data
   ) throws -> Data {
     let shared = try privateKey.sharedSecretFromKeyAgreement(with: peerPub)
-    let sharedData = shared.withUnsafeBytes { Data($0) }
+    let sharedData = unsafe shared.withUnsafeBytes { unsafe Data($0) }
     let derived = HKDF.derive(
       length: Constants.derivedKeyLength,
       derivedFrom: sharedData,

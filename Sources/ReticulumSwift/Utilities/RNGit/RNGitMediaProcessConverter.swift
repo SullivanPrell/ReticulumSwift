@@ -224,7 +224,7 @@ public struct RNGitMediaProcessConverter: RNGitMediaConverter {
     guard ready(fd, for: POLLIN, by: deadline) else { return nil }
 
     var buffer = [UInt8](repeating: 0, count: count)
-    let got = Darwin.read(fd, &buffer, count)
+    let got = unsafe Darwin.read(fd, &buffer, count)
     return got < 0 ? nil : Data(buffer[..<got])
   }
 
@@ -233,7 +233,7 @@ public struct RNGitMediaProcessConverter: RNGitMediaConverter {
     var result: Int32
     repeat {
       var poller = pollfd(fd: fd, events: Int16(events), revents: 0)
-      result = poll(&poller, 1, Int32(max(0, deadline.timeIntervalSinceNow * 1000)))
+      result = unsafe poll(&poller, 1, Int32(max(0, deadline.timeIntervalSinceNow * 1000)))
     } while result < 0 && errno == EINTR
     return result > 0
   }
@@ -241,11 +241,11 @@ public struct RNGitMediaProcessConverter: RNGitMediaConverter {
   /// `.done` once all of `data` is written to the non-blocking `fd`, `.timedOut` where `deadline`
   /// passes first, and `.encoderGone` where the reader has gone.
   private func write(_ data: Data, to fd: Int32, by deadline: Date) -> Relay {
-    data.withUnsafeBytes { raw in
+    unsafe data.withUnsafeBytes { raw in
       guard let base = raw.baseAddress else { return .done }
       var offset = 0
       while offset < raw.count {
-        let wrote = Darwin.write(fd, base + offset, raw.count - offset)
+        let wrote = unsafe Darwin.write(fd, base + offset, raw.count - offset)
         if wrote >= 0 {
           offset += wrote
           continue

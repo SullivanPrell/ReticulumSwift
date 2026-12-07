@@ -158,7 +158,7 @@ extension RNCopyApp {
   ) -> String {
     // Python: percent = round(prg * 100.0, 1), then f-string interpolation of the
     // float—"0.0" / "33.3" / "100.0". %.1f matches for every practical value.
-    let percent = String(format: "%.1f", progress * 100.0)
+    let percent = unsafe String(format: "%.1f", progress * 100.0)
     let current = sizeStr(Double(Int(progress * Double(totalSize))))
     let total = sizeStr(Double(totalSize))
     let rate = sizeStr(speed, suffix: "b")
@@ -494,14 +494,14 @@ public final class RNCopyDiskFileSystem: RNCopyFileSystem, Sendable {
   /// Returns whether a file exists at `path`.
   public func fileExists(atPath path: String) -> Bool {
     var isDirectory: ObjCBool = false
-    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+    let exists = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
     return exists && !isDirectory.boolValue
   }
 
   /// Returns whether `path` names a directory.
   public func isDirectory(atPath path: String) -> Bool {
     var isDirectory: ObjCBool = false
-    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+    let exists = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
     return exists && isDirectory.boolValue
   }
 

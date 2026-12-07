@@ -225,7 +225,7 @@ public enum RNGitReleaseStore {
   /// Whether there is a directory at `path`.
   static func isDirectory(_ path: String) -> Bool {
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
+    guard unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
       return false
     }
     return isDirectory.boolValue

@@ -975,7 +975,7 @@ public struct RNStatusRenderer {
     remaining = remaining.truncatingRemainder(dividingBy: 60)
     // Python: int(time) when compact, else round(time, 2)—banker's on the exact value.
     let seconds: Double =
-      compact
+      unsafe compact
       ? Double(Int(remaining))
       : (Double(String(format: "%.2f", remaining)) ?? remaining)
 
@@ -1103,7 +1103,7 @@ public struct RNStatusRenderer {
   /// `%.*f` delegates to the C library, which rounds correctly and half-to-even, and
   /// parsing that back yields the same double `round()` returns.
   static func pythonRound(_ value: Double, _ digits: Int) -> String {
-    let text = String(format: "%.\(digits)f", value)
+    let text = unsafe String(format: "%.\(digits)f", value)
     return pythonFloat(Double(text) ?? value)
   }
 

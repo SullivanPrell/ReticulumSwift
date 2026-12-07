@@ -505,7 +505,7 @@ public final class InterfaceAnnouncer {
     // `$HOME` reaches outside its sandbox (`bugs/024`).
     let expanded = DaemonBootstrap.expandTilde(path)
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory),
+    guard unsafe FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory),
       !isDirectory.boolValue,
       FileManager.default.isExecutableFile(atPath: expanded)
     else { return .notAScript }

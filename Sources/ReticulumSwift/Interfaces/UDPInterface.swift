@@ -124,8 +124,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
     guard s >= 0 else { throw UDPInterfaceError.socket(errno) }
     var on: Int32 = 1
     let size = socklen_t(MemoryLayout<Int32>.size)
-    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, size)
-    setsockopt(s, SOL_SOCKET, SO_BROADCAST, &on, size)
+    unsafe setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, size)
+    unsafe setsockopt(s, SOL_SOCKET, SO_BROADCAST, &on, size)
 
     if let listenPort {
       guard var address = Self.ipv4Address(bindIP, port: listenPort) else {
@@ -133,8 +133,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
         throw UDPInterfaceError.unresolvable(bindIP)
       }
       let bound = withUnsafePointer(to: &address) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-          bind(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+          unsafe bind(s, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
         }
       }
       guard bound == 0 else {
@@ -177,10 +177,10 @@ public final class UDPInterface: Interface, @unchecked Sendable {
     socketLock.lock()
     defer { socketLock.unlock() }
     guard socketFD >= 0 else { return }
-    let sent = frame.withUnsafeBytes { bytes in
+    let sent = unsafe frame.withUnsafeBytes { bytes in
       withUnsafePointer(to: &destination) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-          sendto(
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+          unsafe sendto(
             socketFD, bytes.baseAddress, bytes.count, 0, $0,
             socklen_t(MemoryLayout<sockaddr_in>.size))
         }
@@ -191,7 +191,7 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   }
 
   private func receive(on s: Int32) {
-    let n = recv(s, &receiveBuffer, receiveBuffer.count, 0)
+    let n = unsafe recv(s, &receiveBuffer, receiveBuffer.count, 0)
     guard n > 0 else { return }
     let data = Data(receiveBuffer[0..<n])
     counters.addRx(bytes: data.count)
@@ -205,14 +205,17 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   /// `host` (a dotted quad or a name, as Python's `sendto` takes) and `port` as an IPv4
   /// socket address.
   private static func ipv4Address(_ host: String, port: UInt16) -> sockaddr_in? {
-    var hints = addrinfo()
-    hints.ai_family = AF_INET
-    hints.ai_socktype = SOCK_DGRAM
+    var hints = unsafe addrinfo()
+    unsafe hints.ai_family = AF_INET
+    unsafe hints.ai_socktype = SOCK_DGRAM
     var result: UnsafeMutablePointer<addrinfo>?
-    guard getaddrinfo(host, nil, &hints, &result) == 0, let first = result else { return nil }
-    defer { freeaddrinfo(first) }
-    var address = first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) {
-      $0.pointee
+    guard unsafe getaddrinfo(host, nil, &hints, &result) == 0, let first = unsafe result else {
+      return nil
+    }
+    defer { unsafe freeaddrinfo(first) }
+    var address = unsafe first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1)
+    {
+      unsafe $0.pointee
     }
     address.sin_port = port.bigEndian
     return address

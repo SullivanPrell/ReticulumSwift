@@ -170,7 +170,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     let h = Hashes.fullHash(groupID)
     let g = Array(h)
     func pair(_ lo: Int, _ hi: Int) -> String {
-      String(format: "%04x", Int(g[lo]) + (Int(g[hi]) << 8))
+      unsafe String(format: "%04x", Int(g[lo]) + (Int(g[hi]) << 8))
     }
     let gt = "0:\(pair(3,2)):\(pair(5,4)):\(pair(7,6)):\(pair(9,8)):\(pair(11,10)):\(pair(13,12))"
     self.mcastAddress = "ff12:\(gt)"
@@ -237,15 +237,15 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   private func scanLinkLocalAddresses() -> [(ifname: String, addr: String)] {
     var found: [(ifname: String, addr: String)] = []
     var ifap: UnsafeMutablePointer<ifaddrs>? = nil
-    guard getifaddrs(&ifap) == 0, let first = ifap else { return found }
-    defer { freeifaddrs(first) }
+    guard unsafe getifaddrs(&ifap) == 0, let first = unsafe ifap else { return found }
+    defer { unsafe freeifaddrs(first) }
 
-    var ifa = Optional(first)
-    while let current = ifa {
-      defer { ifa = current.pointee.ifa_next }
-      let ifname = String(cString: current.pointee.ifa_name)
-      guard current.pointee.ifa_addr != nil else { continue }
-      let family = Int32(current.pointee.ifa_addr.pointee.sa_family)
+    var ifa = unsafe Optional(first)
+    while let current = unsafe ifa {
+      defer { unsafe ifa = unsafe current.pointee.ifa_next }
+      let ifname = unsafe String(cString: current.pointee.ifa_name)
+      guard unsafe current.pointee.ifa_addr != nil else { continue }
+      let family = unsafe Int32(current.pointee.ifa_addr.pointee.sa_family)
       guard family == AF_INET6 else { continue }
 
       // Apply filter rules.
@@ -255,8 +255,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
       // Extract the IPv6 address.
       var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-      current.pointee.ifa_addr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-        _ = getnameinfo(
+      unsafe current.pointee.ifa_addr.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+        _ = unsafe getnameinfo(
           sa, socklen_t(MemoryLayout<sockaddr_in6>.size),
           &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
       }
@@ -305,17 +305,17 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
     guard s >= 0 else { throw AutoInterfaceError.socketError("data socket") }
     var reuseVal: Int32 = 1
-    setsockopt(
+    unsafe setsockopt(
       s, SOL_SOCKET, SO_REUSEADDR, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
-    setsockopt(
+    unsafe setsockopt(
       s, SOL_SOCKET, SO_REUSEPORT, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
     var addr = sockaddr_in6()
     addr.sin6_family = UInt8(AF_INET6)
     addr.sin6_port = dataPort.bigEndian
     addr.sin6_addr = in6addr_any
     let bound = withUnsafePointer(to: &addr) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-        bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+        unsafe bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
       }
     }
     guard bound == 0 else {
@@ -329,9 +329,9 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
     guard s >= 0 else { throw AutoInterfaceError.socketError("discovery socket") }
     var reuseVal: Int32 = 1
-    setsockopt(
+    unsafe setsockopt(
       s, SOL_SOCKET, SO_REUSEADDR, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
-    setsockopt(
+    unsafe setsockopt(
       s, SOL_SOCKET, SO_REUSEPORT, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
 
     var addr6 = sockaddr_in6()
@@ -339,8 +339,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     addr6.sin6_port = discoveryPort.bigEndian
     addr6.sin6_addr = in6addr_any
     let bound = withUnsafePointer(to: &addr6) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-        bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+        unsafe bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
       }
     }
     guard bound == 0 else {
@@ -357,9 +357,10 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
   private func joinMulticast(socket s: Int32, mcastAddr: String, ifname: String) {
     var mreq = ipv6_mreq()
-    guard inet_pton(AF_INET6, mcastAddr, &mreq.ipv6mr_multiaddr) == 1 else { return }
-    mreq.ipv6mr_interface = UInt32(if_nametoindex(ifname))
-    setsockopt(s, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, socklen_t(MemoryLayout<ipv6_mreq>.size))
+    guard unsafe inet_pton(AF_INET6, mcastAddr, &mreq.ipv6mr_multiaddr) == 1 else { return }
+    mreq.ipv6mr_interface = unsafe UInt32(if_nametoindex(ifname))
+    unsafe setsockopt(
+      s, IPPROTO_IPV6, IPV6_JOIN_GROUP, &mreq, socklen_t(MemoryLayout<ipv6_mreq>.size))
   }
 
   // MARK: - Beacon sending
@@ -384,19 +385,20 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     guard s >= 0 else { return }
     defer { Darwin.close(s) }
 
-    var mcastIfIdx = UInt32(if_nametoindex(ifname))
-    setsockopt(
+    var mcastIfIdx = unsafe UInt32(if_nametoindex(ifname))
+    unsafe setsockopt(
       s, IPPROTO_IPV6, IPV6_MULTICAST_IF, &mcastIfIdx, socklen_t(MemoryLayout<UInt32>.size))
 
     var dst = sockaddr_in6()
     dst.sin6_family = UInt8(AF_INET6)
     dst.sin6_port = discoveryPort.bigEndian
-    guard inet_pton(AF_INET6, mcastAddress, &dst.sin6_addr) == 1 else { return }
+    guard unsafe inet_pton(AF_INET6, mcastAddress, &dst.sin6_addr) == 1 else { return }
 
-    token.withUnsafeBytes { ptr in
+    unsafe token.withUnsafeBytes { ptr in
       _ = withUnsafePointer(to: &dst) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-          sendto(s, ptr.baseAddress, ptr.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+          unsafe sendto(
+            s, ptr.baseAddress, ptr.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
         }
       }
     }
@@ -421,8 +423,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
     while isOnline, discoverySocket >= 0 {
       let n = withUnsafeMutablePointer(to: &src) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-          recvfrom(discoverySocket, &buf, buf.count, 0, sa, &srcLen)
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+          unsafe recvfrom(discoverySocket, &buf, buf.count, 0, sa, &srcLen)
         }
       }
       guard n == 32 else { continue }
@@ -442,8 +444,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
     while isOnline, dataSocket >= 0 {
       let n = withUnsafeMutablePointer(to: &src) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-          recvfrom(dataSocket, &buf, buf.count, 0, sa, &srcLen)
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+          unsafe recvfrom(dataSocket, &buf, buf.count, 0, sa, &srcLen)
         }
       }
       guard n > 0 else { continue }
@@ -490,8 +492,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   private static func descopedAddress(of src: inout sockaddr_in6, length: socklen_t) -> String {
     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
     withUnsafePointer(to: &src) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-        _ = getnameinfo(sa, length, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+        _ = unsafe getnameinfo(sa, length, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST)
       }
     }
     let addr = String(cChars: host)
@@ -525,15 +527,17 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   private func sendDataToPeer(addr: String, ifname: String, data: Data) {
     guard dataSocket >= 0 else { return }
     let scopedAddr = "\(addr)%\(ifname)"
-    var hints = addrinfo()
-    hints.ai_family = AF_INET6
-    hints.ai_socktype = SOCK_DGRAM
+    var hints = unsafe addrinfo()
+    unsafe hints.ai_family = AF_INET6
+    unsafe hints.ai_socktype = SOCK_DGRAM
     var res: UnsafeMutablePointer<addrinfo>? = nil
     let portStr = String(dataPort)
-    guard getaddrinfo(scopedAddr, portStr, &hints, &res) == 0, let first = res else { return }
-    defer { freeaddrinfo(first) }
-    data.withUnsafeBytes { ptr in
-      _ = sendto(
+    guard unsafe getaddrinfo(scopedAddr, portStr, &hints, &res) == 0, let first = unsafe res else {
+      return
+    }
+    defer { unsafe freeaddrinfo(first) }
+    unsafe data.withUnsafeBytes { ptr in
+      _ = unsafe sendto(
         dataSocket, ptr.baseAddress, ptr.count, 0,
         first.pointee.ai_addr, first.pointee.ai_addrlen)
     }
@@ -542,7 +546,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   private func findInterface(byIndex idx: UInt32) -> String? {
     guard idx > 0 else { return nil }
     var buf = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
-    guard if_indextoname(idx, &buf) != nil else { return nil }
+    guard unsafe if_indextoname(idx, &buf) != nil else { return nil }
     return String(cChars: buf)
   }
 }

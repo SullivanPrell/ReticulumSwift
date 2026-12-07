@@ -98,7 +98,7 @@ public enum SAMClient {
   /// A fresh ID per dial
   /// attempt avoids `DUPLICATED_ID` while i2pd reaps a dead session.
   public static func randomSessionID() -> String {
-    "reticulum-" + Hashes.randomHash().prefix(4).map { String(format: "%02x", $0) }.joined()
+    "reticulum-" + Hashes.randomHash().prefix(4).map { unsafe String(format: "%02x", $0) }.joined()
   }
 
   // MARK: - Response parsers

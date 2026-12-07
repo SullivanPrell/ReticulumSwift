@@ -358,14 +358,14 @@ public enum RNPathFormatter {
       case "\u{0C}": out += "\\f"
       default:
         if scalar.value < 0x20 {
-          out += String(format: "\\u%04x", scalar.value)
+          unsafe out += String(format: "\\u%04x", scalar.value)
         } else if scalar.isASCII {
           out.unicodeScalars.append(scalar)
         } else if scalar.value <= 0xFFFF {
-          out += String(format: "\\u%04x", scalar.value)
+          unsafe out += String(format: "\\u%04x", scalar.value)
         } else {
           let value = scalar.value - 0x10000
-          out += String(
+          unsafe out += String(
             format: "\\u%04x\\u%04x",
             0xD800 + (value >> 10),
             0xDC00 + (value & 0x3FF))

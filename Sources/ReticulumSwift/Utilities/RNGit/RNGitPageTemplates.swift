@@ -120,7 +120,7 @@ public struct RNGitPageTemplates: Sendable {
   public func custom(_ name: String) -> String? {
     let path = directory + "/" + name + ".mu"
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
+    guard unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory),
       !isDirectory.boolValue
     else { return nil }
 

@@ -304,7 +304,7 @@ extension RNGitClientCommands {
   /// Whether a file, and not a directory, lies at `path`.
   private static func isFile(_ path: String) -> Bool {
     var isDirectory: ObjCBool = false
-    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+    let exists = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
     return exists && !isDirectory.boolValue
   }
 

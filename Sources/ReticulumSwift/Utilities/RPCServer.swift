@@ -90,16 +90,16 @@ public final class RPCServer: @unchecked Sendable {
     guard fd >= 0 else { throw RPCError.listenerFailed(Self.currentPOSIXError()) }
     var one: Int32 = 1
     let size = socklen_t(MemoryLayout<Int32>.size)
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, size)
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, size)
+    unsafe Darwin.setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, size)
+    unsafe Darwin.setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, size)
 
     var addr = sockaddr_in()
     addr.sin_family = sa_family_t(AF_INET)
     addr.sin_port = port.bigEndian
-    Darwin.inet_aton("127.0.0.1", &addr.sin_addr)
+    unsafe Darwin.inet_aton("127.0.0.1", &addr.sin_addr)
     let bound = withUnsafePointer(to: &addr) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
       }
     }
     guard bound == 0, Darwin.listen(fd, 16) == 0 else {
@@ -146,20 +146,23 @@ public final class RPCServer: @unchecked Sendable {
     var peer = sockaddr_in()
     var length = socklen_t(MemoryLayout<sockaddr_in>.size)
     let fd = withUnsafeMutablePointer(to: &peer) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.accept(listener, $0, &length) }
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe Darwin.accept(listener, $0, &length)
+      }
     }
     guard fd >= 0 else { return }
     var one: Int32 = 1
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+    unsafe Darwin.setsockopt(
+      fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
     // `TCP_NODELAY`, the shared-instance option set: without it Nagle holds small control
     // frames behind the delayed-ACK timer.
     RNSSocketOptions.applyLocalOptions(toFileDescriptor: fd)
     var timeout = timeval(tv_sec: Self.ioTimeoutSeconds, tv_usec: 0)
     let timeoutSize = socklen_t(MemoryLayout<timeval>.size)
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, timeoutSize)
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, timeoutSize)
+    unsafe Darwin.setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, timeoutSize)
+    unsafe Darwin.setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, timeoutSize)
 
-    let host = String(cString: inet_ntoa(peer.sin_addr))
+    let host = unsafe String(cString: inet_ntoa(peer.sin_addr))
     let endpoint = "\(host):\(UInt16(bigEndian: peer.sin_port))"
     connectionQueue.async { [weak self] in
       defer { Darwin.close(fd) }
@@ -242,7 +245,7 @@ public final class RPCServer: @unchecked Sendable {
       case .map(let pairs) = call
     else {
       Reticulum.log(
-        "RPC: failed to decode MsgPack payload (\(payload.count) bytes) \(payload.prefix(16).map { String(format: "%02x", $0) }.joined())",
+        "RPC: failed to decode MsgPack payload (\(payload.count) bytes) \(payload.prefix(16).map { unsafe String(format: "%02x", $0) }.joined())",
         level: .warning)
       return msgpack(.nil)
     }
@@ -362,7 +365,7 @@ public final class RPCServer: @unchecked Sendable {
     }
 
     Reticulum.log(
-      "RPC: unrecognised call (\(payload.count) bytes) \(payload.prefix(32).map { String(format: "%02x", $0) }.joined())",
+      "RPC: unrecognised call (\(payload.count) bytes) \(payload.prefix(32).map { unsafe String(format: "%02x", $0) }.joined())",
       level: .warning)
     return msgpack(.nil)
   }
@@ -604,7 +607,8 @@ public final class RPCServer: @unchecked Sendable {
       case .invalidPort: return "invalid port"
       case .invalidProtocol: return "invalid protocol"
       case .listenerFailed(.some(let error as POSIXError)):
-        return "[Errno \(error.code.rawValue)] \(String(cString: strerror(error.code.rawValue)))"
+        return
+          unsafe "[Errno \(error.code.rawValue)] \(String(cString: strerror(error.code.rawValue)))"
       case .listenerFailed(.some(let error)): return "\(error)"
       case .listenerFailed(.none): return "the control socket could not listen"
       }
@@ -623,7 +627,7 @@ private struct RPCSocket {
 
   func sendFrame(_ payload: Data) -> Bool {
     var length = Int32(payload.count).bigEndian
-    return write(Data(bytes: &length, count: 4) + payload)
+    return unsafe write(Data(bytes: &length, count: 4) + payload)
   }
 
   /// The next frame's payload, or `nil` on end of stream, an error, a timeout, or a length
@@ -636,11 +640,11 @@ private struct RPCSocket {
   }
 
   private func write(_ data: Data) -> Bool {
-    data.withUnsafeBytes { bytes in
+    unsafe data.withUnsafeBytes { bytes in
       guard let base = bytes.baseAddress else { return true }
       var offset = 0
       while offset < bytes.count {
-        let written = Darwin.write(fd, base + offset, bytes.count - offset)
+        let written = unsafe Darwin.write(fd, base + offset, bytes.count - offset)
         if written < 0 && errno == EINTR { continue }
         guard written > 0 else { return false }
         offset += written
@@ -655,7 +659,7 @@ private struct RPCSocket {
     while offset < count {
       let received = buffer.withUnsafeMutableBytes { bytes -> Int in
         guard let base = bytes.baseAddress else { return 0 }
-        return Darwin.read(fd, base + offset, count - offset)
+        return unsafe Darwin.read(fd, base + offset, count - offset)
       }
       if received < 0 && errno == EINTR { continue }
       guard received > 0 else { return nil }

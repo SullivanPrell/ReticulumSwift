@@ -167,7 +167,7 @@ public enum RNXResultRenderer {
   /// Python's `round(value, decimals)`—round-half-to-even on the exact binary value,
   /// which is what `printf("%.*f")` does under the default rounding mode.
   public static func pythonRound(_ value: Double, decimals: Int) -> Double {
-    Double(String(format: "%.\(decimals)f", value)) ?? value
+    unsafe Double(String(format: "%.\(decimals)f", value)) ?? value
   }
 
   /// Python's `str(float)`—the shortest representation that round-trips, always

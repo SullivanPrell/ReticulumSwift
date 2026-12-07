@@ -48,12 +48,14 @@ public struct BZip2Compressor: DataCompressor {
     // Upper bound from bz2 docs: destLen >= (sourceLen * 1.01) + 600 bytes.
     var destLen = UInt32(Double(data.count) * 1.02) + 1024
 
-    return data.withUnsafeBytes { src in
-      guard let srcPtr = src.bindMemory(to: Int8.self).baseAddress else { return nil }
+    return unsafe data.withUnsafeBytes { src in
+      guard let srcPtr = unsafe src.bindMemory(to: Int8.self).baseAddress else { return nil }
       var out = Data(count: Int(destLen))
-      let status = out.withUnsafeMutableBytes { dst -> Int32 in
-        guard let dstPtr = dst.bindMemory(to: Int8.self).baseAddress else { return BZ_MEM_ERROR }
-        return BZ2_bzBuffToBuffCompress(
+      let status = unsafe out.withUnsafeMutableBytes { dst -> Int32 in
+        guard let dstPtr = unsafe dst.bindMemory(to: Int8.self).baseAddress else {
+          return BZ_MEM_ERROR
+        }
+        return unsafe BZ2_bzBuffToBuffCompress(
           dstPtr,
           &destLen,
           UnsafeMutablePointer(mutating: srcPtr),
@@ -77,14 +79,16 @@ public struct BZip2Compressor: DataCompressor {
     var destLen = UInt32(max(data.count * 4, 1024))
     let maxLen = UInt32(256 * 1024 * 1024)  // 256 MB safety cap
 
-    return data.withUnsafeBytes { src in
-      guard let srcPtr = src.bindMemory(to: Int8.self).baseAddress else { return nil }
+    return unsafe data.withUnsafeBytes { src in
+      guard let srcPtr = unsafe src.bindMemory(to: Int8.self).baseAddress else { return nil }
       while destLen <= maxLen {
         var out = Data(count: Int(destLen))
         var currentLen = destLen
-        let status = out.withUnsafeMutableBytes { dst -> Int32 in
-          guard let dstPtr = dst.bindMemory(to: Int8.self).baseAddress else { return BZ_MEM_ERROR }
-          return BZ2_bzBuffToBuffDecompress(
+        let status = unsafe out.withUnsafeMutableBytes { dst -> Int32 in
+          guard let dstPtr = unsafe dst.bindMemory(to: Int8.self).baseAddress else {
+            return BZ_MEM_ERROR
+          }
+          return unsafe BZ2_bzBuffToBuffDecompress(
             dstPtr,
             &currentLen,
             UnsafeMutablePointer(mutating: srcPtr),
@@ -125,12 +129,14 @@ public struct BZip2Compressor: DataCompressor {
     let bufCap = UInt32(maxLength) &+ 1
     var destLen = bufCap
 
-    return data.withUnsafeBytes { src -> DecompressionResult in
-      guard let srcPtr = src.bindMemory(to: Int8.self).baseAddress else { return .error }
+    return unsafe data.withUnsafeBytes { src -> DecompressionResult in
+      guard let srcPtr = unsafe src.bindMemory(to: Int8.self).baseAddress else { return .error }
       var out = Data(count: Int(destLen))
-      let status = out.withUnsafeMutableBytes { dst -> Int32 in
-        guard let dstPtr = dst.bindMemory(to: Int8.self).baseAddress else { return BZ_MEM_ERROR }
-        return BZ2_bzBuffToBuffDecompress(
+      let status = unsafe out.withUnsafeMutableBytes { dst -> Int32 in
+        guard let dstPtr = unsafe dst.bindMemory(to: Int8.self).baseAddress else {
+          return BZ_MEM_ERROR
+        }
+        return unsafe BZ2_bzBuffToBuffDecompress(
           dstPtr,
           &destLen,
           UnsafeMutablePointer(mutating: srcPtr),

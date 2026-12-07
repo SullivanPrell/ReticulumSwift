@@ -210,7 +210,7 @@ public struct RNGitReleaseHandler {
     if hash.pythonIsTruthy { meta.set("hash", .scalar(hash.pythonDescription)) }
     meta.set("created", .scalar(String(clock())))
     meta.set("status", .scalar("draft"))
-    meta.set("created_by", .scalar(identityHash.map { String(format: "%02x", $0) }.joined()))
+    meta.set("created_by", .scalar(identityHash.map { unsafe String(format: "%02x", $0) }.joined()))
     guard let written = RNGitConfigFile.encode(meta),
       Self.place(Data(written.utf8), at: directory + "/META")
     else { return Self.remoteFailure }

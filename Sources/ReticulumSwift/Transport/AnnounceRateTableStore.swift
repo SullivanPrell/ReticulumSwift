@@ -111,7 +111,7 @@ extension Transport {
   }
 
   private func littleEndian<T: FixedWidthInteger>(_ value: T) -> Data {
-    withUnsafeBytes(of: value.littleEndian) { Data($0) }
+    withUnsafeBytes(of: value.littleEndian) { unsafe Data($0) }
   }
 
   private func readLE(_ bytes: [UInt8], at offset: Int, width: Int) -> UInt64 {

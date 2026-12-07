@@ -416,7 +416,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
       guard let self, !self.isStopped else { return }
 
       if let data, !data.isEmpty {
-        let frames = decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
+        let frames = unsafe decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)
           if let h = self.rawInboundHandler {
@@ -443,7 +443,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
         return
       }
 
-      self.receive(on: conn, decoder: decoder)
+      unsafe self.receive(on: conn, decoder: decoder)
     }
   }
 }

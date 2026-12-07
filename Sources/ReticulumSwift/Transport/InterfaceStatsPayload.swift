@@ -75,9 +75,9 @@ public enum InterfaceStatsPayload {
     guard key.count == 64 else { return nil }
     ifacSignatureLock.lock()
     defer { ifacSignatureLock.unlock() }
-    if let cached = ifacSignatures[key] { return cached }
+    if let cached = unsafe ifacSignatures[key] { return cached }
     let signature = DeterministicEd25519.sign(Identity.fullHash(key), seed: Data(key.suffix(32)))
-    ifacSignatures[key] = signature
+    unsafe ifacSignatures[key] = signature
     return signature
   }
 

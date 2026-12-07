@@ -27,11 +27,11 @@ public enum HDLC {
   public static func escape(_ data: Data) -> Data {
     // Per-element `Data` iteration and appends cost Foundation overhead on every byte;
     // scan and build through raw buffers instead (Python uses C `bytes.replace`).
-    data.withUnsafeBytes { src in
-      guard src.contains(where: { $0 == esc || $0 == flag }) else { return Data(src) }
+    unsafe data.withUnsafeBytes { src in
+      guard unsafe src.contains(where: { $0 == esc || $0 == flag }) else { return unsafe Data(src) }
       var out = [UInt8]()
       out.reserveCapacity(src.count + src.count / 8)
-      for byte in src {
+      for unsafe byte in unsafe src {
         if byte == esc || byte == flag {
           out.append(esc)
           out.append(byte ^ escMask)
@@ -45,12 +45,12 @@ public enum HDLC {
 
   /// Returns `data` with its byte stuffing removed.
   public static func unescape(_ data: Data) -> Data {
-    data.withUnsafeBytes { src in
-      guard src.contains(esc) else { return Data(src) }
+    unsafe data.withUnsafeBytes { src in
+      guard unsafe src.contains(esc) else { return unsafe Data(src) }
       var out = [UInt8]()
       out.reserveCapacity(src.count)
       var pendingEscape = false
-      for byte in src {
+      for unsafe byte in unsafe src {
         if pendingEscape {
           out.append(byte ^ escMask)
           pendingEscape = false
@@ -111,11 +111,11 @@ public enum HDLC {
     /// compliant peer never emits a frame that violates them.
     public func feed(_ bytes: Data, hwMtu: Int? = nil, ifacSize: Int = 0) -> [Data] {
       var frames: [Data] = []
-      bytes.withUnsafeBytes { src in
+      unsafe bytes.withUnsafeBytes { src in
         var start = 0
         while start <= src.count {
           // Everything up to the next FLAG (or the end of this chunk) is one run of body bytes.
-          let end = src[start...].firstIndex(of: HDLC.flag) ?? src.count
+          let end = unsafe src[start...].firstIndex(of: HDLC.flag) ?? src.count
           if inFrame, end > start {
             // Bound a runaway/unterminated partial frame. Once past the bound the rest of
             // the run is outside any frame, exactly as the per-byte check left it.
@@ -123,7 +123,7 @@ public enum HDLC {
               buffer.removeAll(keepingCapacity: true)
               inFrame = false
             } else {
-              buffer.append(contentsOf: UnsafeRawBufferPointer(rebasing: src[start..<end]))
+              unsafe buffer.append(contentsOf: UnsafeRawBufferPointer(rebasing: src[start..<end]))
             }
           }
           guard end < src.count else { break }

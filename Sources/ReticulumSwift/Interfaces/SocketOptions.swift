@@ -152,19 +152,21 @@ enum RNSSocketOptions {
     throws -> NWListener
   {
     if bindIP == "0.0.0.0" || bindIP == "::" { return try NWListener(using: parameters, on: port) }
-    var hints = addrinfo()
-    hints.ai_socktype = SOCK_STREAM
+    var hints = unsafe addrinfo()
+    unsafe hints.ai_socktype = SOCK_STREAM
     var info: UnsafeMutablePointer<addrinfo>?
     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-    guard getaddrinfo(bindIP, nil, &hints, &info) == 0, let first = info else {
+    guard unsafe getaddrinfo(bindIP, nil, &hints, &info) == 0, let first = unsafe info else {
       throw NWError.posix(.EADDRNOTAVAIL)
     }
-    defer { freeaddrinfo(info) }
+    defer { unsafe freeaddrinfo(info) }
     let entry =
-      sequence(first: first) { $0.pointee.ai_next }.first { $0.pointee.ai_family == AF_INET }
+      unsafe sequence(first: first) { unsafe $0.pointee.ai_next }.first {
+        unsafe $0.pointee.ai_family == AF_INET
+      }
       ?? first
     guard
-      getnameinfo(
+      unsafe getnameinfo(
         entry.pointee.ai_addr, entry.pointee.ai_addrlen, &host, socklen_t(host.count), nil, 0,
         NI_NUMERICHOST) == 0
     else { throw NWError.posix(.EADDRNOTAVAIL) }
@@ -196,7 +198,7 @@ enum RNSSocketOptions {
   static func applyTCPOptions(toFileDescriptor fd: Int32) {
     func set(_ level: Int32, _ name: Int32, _ value: Int) {
       var value = Int32(value)
-      setsockopt(fd, level, name, &value, socklen_t(MemoryLayout<Int32>.size))
+      unsafe setsockopt(fd, level, name, &value, socklen_t(MemoryLayout<Int32>.size))
     }
     set(SOL_SOCKET, SO_NOSIGPIPE, 1)
     set(SOL_SOCKET, SO_KEEPALIVE, 1)
@@ -214,7 +216,7 @@ enum RNSSocketOptions {
     let port: UInt16
     let code: Int32
     var description: String {
-      "Could not bind \(address):\(port): [Errno \(code)] \(String(cString: strerror(code)))"
+      unsafe "Could not bind \(address):\(port): [Errno \(code)] \(String(cString: strerror(code)))"
     }
   }
 
@@ -224,22 +226,25 @@ enum RNSSocketOptions {
   /// The address family is the resolved address's, IPv4 first where a name has both
   /// (`TCPInterface.py:490-497`), so `0.0.0.0` binds IPv4 only, as in Python.
   static func listeningSocket(bindIP: String, port: UInt16) throws -> Int32 {
-    var hints = addrinfo()
-    hints.ai_socktype = SOCK_STREAM
-    hints.ai_flags = AI_PASSIVE
+    var hints = unsafe addrinfo()
+    unsafe hints.ai_socktype = SOCK_STREAM
+    unsafe hints.ai_flags = AI_PASSIVE
     var info: UnsafeMutablePointer<addrinfo>?
-    guard getaddrinfo(bindIP, String(port), &hints, &info) == 0, let first = info else {
+    guard unsafe getaddrinfo(bindIP, String(port), &hints, &info) == 0, let first = unsafe info
+    else {
       throw ListenError(address: bindIP, port: port, code: EADDRNOTAVAIL)
     }
-    defer { freeaddrinfo(info) }
+    defer { unsafe freeaddrinfo(info) }
     let entry =
-      sequence(first: first) { $0.pointee.ai_next }.first { $0.pointee.ai_family == AF_INET }
+      unsafe sequence(first: first) { unsafe $0.pointee.ai_next }.first {
+        unsafe $0.pointee.ai_family == AF_INET
+      }
       ?? first
-    let fd = socket(entry.pointee.ai_family, SOCK_STREAM, 0)
+    let fd = unsafe socket(entry.pointee.ai_family, SOCK_STREAM, 0)
     guard fd >= 0 else { throw ListenError(address: bindIP, port: port, code: errno) }
     var one: Int32 = 1
-    setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
-    guard Darwin.bind(fd, entry.pointee.ai_addr, entry.pointee.ai_addrlen) == 0,
+    unsafe setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
+    guard unsafe Darwin.bind(fd, entry.pointee.ai_addr, entry.pointee.ai_addrlen) == 0,
       Darwin.listen(fd, 16) == 0
     else {
       let code = errno
@@ -251,7 +256,7 @@ enum RNSSocketOptions {
 
   static func applyLocalOptions(toFileDescriptor fd: Int32) {
     var one: Int32 = 1
-    setsockopt(
+    unsafe setsockopt(
       fd, Int32(IPPROTO_TCP), TCP_NODELAY,
       &one, socklen_t(MemoryLayout<Int32>.size))
   }

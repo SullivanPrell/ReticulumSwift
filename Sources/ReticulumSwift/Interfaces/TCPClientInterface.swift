@@ -364,7 +364,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
       [weak self] data, _, isComplete, error in
       guard let self else { return }
       if let data, !data.isEmpty {
-        let frames = decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
+        let frames = unsafe decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)  // Python counts unframed payload bytes
           if let h = self.rawInboundHandler {
@@ -392,7 +392,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
         self.dropAndScheduleReconnect(current)
         return
       }
-      self.receive(on: current, decoder: decoder)
+      unsafe self.receive(on: current, decoder: decoder)
     }
   }
 }
