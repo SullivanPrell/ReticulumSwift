@@ -25,12 +25,12 @@ final class PathRequestStampTests: XCTestCase {
   static let ext = Data(hex: "c100a3e86c5a8d1a21f32a1635844b2a")!
   static let lenient = Data([0xC1, 0xFF]) + Data(count: 14)
 
-  final class Hop: Interface {
+  final class Hop: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var mode: InterfaceMode
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var packets: [Packet] = []
     init(name: String, mode: InterfaceMode = .full) {
@@ -47,12 +47,12 @@ final class PathRequestStampTests: XCTestCase {
     }
   }
 
-  final class ServingHop: Interface, LocalClientServingInterface {
+  final class ServingHop: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

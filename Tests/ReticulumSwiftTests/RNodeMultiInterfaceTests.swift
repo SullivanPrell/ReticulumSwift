@@ -15,8 +15,8 @@ import XCTest
 // MARK: - Local mock transport (don't import from RNodeInterfaceTests)
 
 private final class MockMultiTransport: RNodeTransport {
-  var onTransportError: ((Error) -> Void)?
-  var byteHandler: ((Data) -> Void)?
+  var onTransportError: (@Sendable (Error) -> Void)?
+  var byteHandler: (@Sendable (Data) -> Void)?
   var writtenData: [Data] = []
   var isOpen = false
   /// Whether a detect write is answered, so `start()` can reach online.
@@ -615,10 +615,10 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
     let multi = try RNodeMultiInterface(
       name: "test", transport: transport, subInterfaces: [sub0, sub1])
 
-    var receivedByChannel: [Int: Data] = [:]
+    let receivedByChannel = Locked<[Int: Data]>(wrappedValue: [:])
     multi.rawInboundHandler = { data, iface in
       if let sub = iface as? RNodeSubInterface {
-        receivedByChannel[sub.index] = data
+        receivedByChannel.wrappedValue[sub.index] = data
       }
     }
 
@@ -628,9 +628,9 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
       0xC0, KISS.cmdData, 0x01, 0x02, 0xC0,  // CMD_DATA (CMD_INT0_DATA) payload
     ])
 
-    XCTAssertNotNil(receivedByChannel[0])
-    XCTAssertNil(receivedByChannel[1])
-    XCTAssertEqual(receivedByChannel[0], Data([0x01, 0x02]))
+    XCTAssertNotNil(receivedByChannel.wrappedValue[0])
+    XCTAssertNil(receivedByChannel.wrappedValue[1])
+    XCTAssertEqual(receivedByChannel.wrappedValue[0], Data([0x01, 0x02]))
   }
 
   func testIncomingFrameForSubInterface1() throws {
@@ -644,10 +644,10 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
     let multi = try RNodeMultiInterface(
       name: "test", transport: transport, subInterfaces: [sub0, sub1])
 
-    var receivedByChannel: [Int: Data] = [:]
+    let receivedByChannel = Locked<[Int: Data]>(wrappedValue: [:])
     multi.rawInboundHandler = { data, iface in
       if let sub = iface as? RNodeSubInterface {
-        receivedByChannel[sub.index] = data
+        receivedByChannel.wrappedValue[sub.index] = data
       }
     }
 
@@ -657,9 +657,9 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
       0xC0, KISS.cmdData, 0xAA, 0xBB, 0xC0,
     ])
 
-    XCTAssertNil(receivedByChannel[0])
-    XCTAssertNotNil(receivedByChannel[1])
-    XCTAssertEqual(receivedByChannel[1], Data([0xAA, 0xBB]))
+    XCTAssertNil(receivedByChannel.wrappedValue[0])
+    XCTAssertNotNil(receivedByChannel.wrappedValue[1])
+    XCTAssertEqual(receivedByChannel.wrappedValue[1], Data([0xAA, 0xBB]))
   }
 
   func testIncomingCmdInt1DataDirectCommandDispatchesToSub1() throws {
@@ -674,17 +674,17 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
     let multi = try RNodeMultiInterface(
       name: "test", transport: transport, subInterfaces: [sub0, sub1])
 
-    var receivedBySub1: Data?
+    let receivedBySub1 = Locked<Data?>(wrappedValue: nil)
     multi.rawInboundHandler = { data, iface in
       if let sub = iface as? RNodeSubInterface, sub.index == 1 {
-        receivedBySub1 = data
+        receivedBySub1.wrappedValue = data
       }
     }
 
     // Use CMD_INT1_DATA (0x10) directly—maps to subinterface 1
     transport.inject([0xC0, KISS.cmdInt1Data, 0xDE, 0xAD, 0xC0])
 
-    XCTAssertEqual(receivedBySub1, Data([0xDE, 0xAD]))
+    XCTAssertEqual(receivedBySub1.wrappedValue, Data([0xDE, 0xAD]))
   }
 
   func testIncomingCmdInt0DataDirectCommand() throws {
@@ -694,12 +694,12 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
       frequency: 868_000_000, bandwidth: 125_000, txPower: 14, sf: 7, cr: 5)
     let multi = try RNodeMultiInterface(name: "test", transport: transport, subInterfaces: [sub0])
 
-    var received: Data?
-    multi.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    multi.rawInboundHandler = { data, _ in received.wrappedValue = data }
 
     // CMD_INT0_DATA = 0x00 = cmdData
     transport.inject([0xC0, KISS.cmdInt0Data, 0x11, 0x22, 0xC0])
-    XCTAssertEqual(received, Data([0x11, 0x22]))
+    XCTAssertEqual(received.wrappedValue, Data([0x11, 0x22]))
   }
 
   func testIncomingSelIntChangesSelectedIndex() throws {

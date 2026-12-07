@@ -189,22 +189,25 @@ final class FileLogSinkTests: XCTestCase {
   }
 
   func testFallbackToConsoleOnWriteFailure() throws {
-    var captured: [String] = []
+    let captured = Locked<[String]>(wrappedValue: [])
     let sink = FileLogSink(
       fileURL: try unwritableLogFile(),
-      consoleWriter: { captured.append($0) })
+      consoleWriter: { captured.wrappedValue.append($0) })
     sink.emit("original message", level: .notice)
 
     XCTAssertTrue(sink.fellBackToConsole)
-    XCTAssertEqual(captured.count, 3)
+    XCTAssertEqual(captured.wrappedValue.count, 3)
     // Python emits the three lines in exactly this order (RNS/__init__.py:152-155).
     XCTAssertTrue(
-      captured[0].contains("Exception occurred while writing log message to log file"),
-      captured[0])
-    XCTAssertTrue(captured[1].contains("Dumping future log events to console!"), captured[1])
-    XCTAssertTrue(captured[2].contains("original message"), captured[2])
-    XCTAssertTrue(captured[2].contains("[Notice]"), "re-logged at its ORIGINAL level")
-    XCTAssertTrue(captured[0].contains("[Critical]"), "the two notices are LOG_CRITICAL")
+      captured.wrappedValue[0].contains("Exception occurred while writing log message to log file"),
+      captured.wrappedValue[0])
+    XCTAssertTrue(
+      captured.wrappedValue[1].contains("Dumping future log events to console!"),
+      captured.wrappedValue[1])
+    XCTAssertTrue(captured.wrappedValue[2].contains("original message"), captured.wrappedValue[2])
+    XCTAssertTrue(captured.wrappedValue[2].contains("[Notice]"), "re-logged at its ORIGINAL level")
+    XCTAssertTrue(
+      captured.wrappedValue[0].contains("[Critical]"), "the two notices are LOG_CRITICAL")
   }
 
   func testFallbackDoesNotDeadlock() throws {
@@ -222,16 +225,16 @@ final class FileLogSinkTests: XCTestCase {
   func testFallbackIsPermanent() throws {
     // Python's `_always_override_destination` is a process-global latch that's never
     // cleared, so later messages go to the console even if the file becomes writable.
-    var captured: [String] = []
+    let captured = Locked<[String]>(wrappedValue: [])
     let sink = FileLogSink(
       fileURL: try unwritableLogFile(),
-      consoleWriter: { captured.append($0) })
+      consoleWriter: { captured.wrappedValue.append($0) })
     sink.emit("first", level: .notice)
-    captured.removeAll()
+    captured.wrappedValue.removeAll()
 
     sink.emit("second", level: .notice)
-    XCTAssertEqual(captured.count, 1)
-    XCTAssertTrue(captured[0].contains("second"))
+    XCTAssertEqual(captured.wrappedValue.count, 1)
+    XCTAssertTrue(captured.wrappedValue[0].contains("second"))
   }
 
   func testConcurrentWritesDoNotInterleave() {
@@ -308,14 +311,14 @@ final class FileLogSinkTests: XCTestCase {
       Reticulum.globalLogLevel = savedLevel
     }
 
-    var captured: [String] = []
-    FileLogSink.installStdoutHandler(writer: { captured.append($0) })
+    let captured = Locked<[String]>(wrappedValue: [])
+    FileLogSink.installStdoutHandler(writer: { captured.wrappedValue.append($0) })
     Reticulum.globalLogLevel = .notice
     Reticulum.log("Started rnsd version \(Reticulum.version)", level: .notice)
 
-    XCTAssertEqual(captured.count, 1)
+    XCTAssertEqual(captured.wrappedValue.count, 1)
     XCTAssertTrue(
-      captured[0].hasSuffix("[Notice]   Started rnsd version \(Reticulum.version)"),
-      captured[0])
+      captured.wrappedValue[0].hasSuffix("[Notice]   Started rnsd version \(Reticulum.version)"),
+      captured.wrappedValue[0])
   }
 }

@@ -37,23 +37,23 @@ final class LinkParityTests: XCTestCase {
   /// Interface that silently drops all outbound packets (one-way sink).
   ///
   /// Used to isolate the initiator so the link stays in .pending state.
-  final class SinkInterface: Interface {
+  final class SinkInterface: Interface, @unchecked Sendable {
     var name = "sink"
     var bitrate = 0
     var isOnline = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}  // drop
   }
 
   /// Bidirectional loopback delivering packets through pack/unpack.
-  final class Loopback: Interface {
+  final class Loopback: Interface, @unchecked Sendable {
     var name: String
     var bitrate = 0
     var isOnline = true
     weak var paired: Loopback?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}
@@ -65,12 +65,12 @@ final class LinkParityTests: XCTestCase {
   }
 
   /// Spy interface—delivers AND records sent packets.
-  final class SpyInterface: Interface {
+  final class SpyInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate = 0
     var isOnline = true
     weak var paired: SpyInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sentPackets: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -281,16 +281,16 @@ final class LinkParityTests: XCTestCase {
     _ = aT
 
     let bEstablished = expectation(description: "B established")
-    var bLink: Link?
+    let bLink = Locked<Link?>(wrappedValue: nil)
     bT.onLinkEstablished = { l in
-      bLink = l
+      bLink.wrappedValue = l
       bEstablished.fulfill()
     }
 
     _ = try Link.initiate(destination: aDest, transport: bT)
     wait(for: [bEstablished], timeout: 2.0)
 
-    guard let linkID = bLink?.linkID else { return XCTFail("linkID nil") }
+    guard let linkID = bLink.wrappedValue?.linkID else { return XCTFail("linkID nil") }
     rT.lock.lock()
     let route = rT.linkRoutes[linkID]
     rT.lock.unlock()

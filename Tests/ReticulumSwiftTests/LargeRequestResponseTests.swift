@@ -31,12 +31,12 @@ import XCTest
 /// looks like from outside.
 final class LargeRequestResponseTests: XCTestCase {
 
-  private final class LoopbackPairInterface: Interface {
+  private final class LoopbackPairInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     weak var paired: LoopbackPairInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -110,21 +110,21 @@ final class LargeRequestResponseTests: XCTestCase {
     bDest.registerRequestHandler(path: "/page/large.mu", allow: .all) { _, _, _, _, _ in page }
 
     let got = expectation(description: "response received")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
     let receipt = try link.request(
       path: "/page/large.mu", data: nil,
       responseCallback: { response, _ in
-        received = response
+        received.wrappedValue = response
         got.fulfill()
       })
     _ = receipt
 
     wait(for: [got], timeout: 20.0)
     XCTAssertEqual(
-      received?.count, page.count,
+      received.wrappedValue?.count, page.count,
       "the response arrived truncated or empty")
     XCTAssertEqual(
-      received, page,
+      received.wrappedValue, page,
       "the response arrived but its bytes differ from what was served")
   }
 
@@ -149,20 +149,20 @@ final class LargeRequestResponseTests: XCTestCase {
     bDest.registerRequestHandler(path: "/page/large.mu", allow: .all) { _, _, _, _, _ in page }
 
     let got = expectation(description: "response received")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
     _ = try link.request(
       path: "/page/large.mu", data: nil,
       responseCallback: { response, _ in
-        received = response
+        received.wrappedValue = response
         got.fulfill()
       })
 
     wait(for: [got], timeout: 20.0)
     XCTAssertEqual(
-      received?.count, page.count,
+      received.wrappedValue?.count, page.count,
       "the response never arrived over an upgraded link, though the same "
         + "response arrives over a base-MTU link")
-    XCTAssertEqual(received, page)
+    XCTAssertEqual(received.wrappedValue, page)
   }
 
   /// The control: the same path, a response that fits in one packet.
@@ -177,14 +177,14 @@ final class LargeRequestResponseTests: XCTestCase {
     bDest.registerRequestHandler(path: "/page/index.mu", allow: .all) { _, _, _, _, _ in page }
 
     let got = expectation(description: "response received")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
     _ = try link.request(
       path: "/page/index.mu", data: nil,
       responseCallback: { response, _ in
-        received = response
+        received.wrappedValue = response
         got.fulfill()
       })
     wait(for: [got], timeout: 10.0)
-    XCTAssertEqual(received, page)
+    XCTAssertEqual(received.wrappedValue, page)
   }
 }

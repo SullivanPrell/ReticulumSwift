@@ -20,9 +20,9 @@ import XCTest
 /// any live radio hardware—exactly the role `MockRNodeTransport` plays
 /// for `RNodeInterfaceTests`.
 private final class MockBLEMeshTransport: BLEMeshTransport {
-  var peerConnected: ((BLEMeshPeerID) -> Void)?
-  var peerDisconnected: ((BLEMeshPeerID) -> Void)?
-  var peerDataHandler: ((BLEMeshPeerID, Data) -> Void)?
+  var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)?
+  var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)?
+  var peerDataHandler: (@Sendable (BLEMeshPeerID, Data) -> Void)?
 
   private(set) var connectedPeers: [BLEMeshPeerID] = []
   private(set) var startCalled = false
@@ -248,14 +248,14 @@ final class BLEMeshInterfaceTests: XCTestCase {
     let packet = makePacket(payload: "single-shot")
     let framed = HDLC.frame(iface.wrapIfac(try packet.pack()))
 
-    var received: [(Packet, String)] = []
-    iface.inboundHandler = { pkt, ifc in received.append((pkt, ifc.name)) }
+    let received = Locked<[(Packet, String)]>(wrappedValue: [])
+    iface.inboundHandler = { pkt, ifc in received.wrappedValue.append((pkt, ifc.name)) }
 
     transport.simulateReceive(from: "peer-a", chunks: [framed])
 
-    XCTAssertEqual(received.count, 1)
-    XCTAssertEqual(received.first?.0.data, packet.data)
-    XCTAssertEqual(received.first?.1, "ble0")
+    XCTAssertEqual(received.wrappedValue.count, 1)
+    XCTAssertEqual(received.wrappedValue.first?.0.data, packet.data)
+    XCTAssertEqual(received.wrappedValue.first?.1, "ble0")
     XCTAssertEqual(iface.rxPackets, 1)
     XCTAssertEqual(iface.rxBytes, try packet.pack().count)
   }
@@ -282,12 +282,12 @@ final class BLEMeshInterfaceTests: XCTestCase {
     }
     XCTAssertGreaterThan(chunks.count, 1, "test setup sanity: must actually fragment")
 
-    var received: [Packet] = []
-    iface.inboundHandler = { pkt, _ in received.append(pkt) }
+    let received = Locked<[Packet]>(wrappedValue: [])
+    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(pkt) }
     transport.simulateReceive(from: "peer-a", chunks: chunks)
 
-    XCTAssertEqual(received.count, 1)
-    XCTAssertEqual(received.first?.data, packet.data)
+    XCTAssertEqual(received.wrappedValue.count, 1)
+    XCTAssertEqual(received.wrappedValue.first?.data, packet.data)
   }
 
   func testReceiveKeepsPerPeerDecodersIndependent() throws {
@@ -309,15 +309,15 @@ final class BLEMeshInterfaceTests: XCTestCase {
     let aHead = framedA.prefix(splitA)
     let aTail = framedA.suffix(from: splitA)
 
-    var received: [(peer: String, payload: Data)] = []
-    iface.inboundHandler = { pkt, _ in received.append(("?", pkt.data)) }
+    let received = Locked<[(peer: String, payload: Data)]>(wrappedValue: [])
+    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(("?", pkt.data)) }
 
     transport.simulateReceive(from: "peer-a", chunks: [Data(aHead)])
     transport.simulateReceive(from: "peer-b", chunks: [framedB])
     transport.simulateReceive(from: "peer-a", chunks: [Data(aTail)])
 
-    XCTAssertEqual(received.count, 2)
-    let payloads = Set(received.map(\.payload))
+    XCTAssertEqual(received.wrappedValue.count, 2)
+    let payloads = Set(received.wrappedValue.map(\.payload))
     XCTAssertEqual(payloads, Set([packetA.data, packetB.data]))
   }
 
@@ -332,11 +332,11 @@ final class BLEMeshInterfaceTests: XCTestCase {
     let packet = makePacket()
     let framed = HDLC.frame(iface.wrapIfac(try packet.pack()))
 
-    var received: [Packet] = []
-    iface.inboundHandler = { pkt, _ in received.append(pkt) }
+    let received = Locked<[Packet]>(wrappedValue: [])
+    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(pkt) }
     transport.simulateReceive(from: "peer-a", chunks: [framed])
 
-    XCTAssertEqual(received.count, 1)
+    XCTAssertEqual(received.wrappedValue.count, 1)
     XCTAssertEqual(iface.peerCount, 1, "peer should be tracked once we hear from it")
   }
 
@@ -354,15 +354,15 @@ final class BLEMeshInterfaceTests: XCTestCase {
     let wrapped = iface.wrapIfac(raw)
     let framed = HDLC.frame(wrapped)
 
-    var rawFrames: [Data] = []
-    var parsedPackets: [Packet] = []
-    iface.rawInboundHandler = { data, _ in rawFrames.append(data) }
-    iface.inboundHandler = { pkt, _ in parsedPackets.append(pkt) }
+    let rawFrames = Locked<[Data]>(wrappedValue: [])
+    let parsedPackets = Locked<[Packet]>(wrappedValue: [])
+    iface.rawInboundHandler = { data, _ in rawFrames.wrappedValue.append(data) }
+    iface.inboundHandler = { pkt, _ in parsedPackets.wrappedValue.append(pkt) }
 
     transport.simulateReceive(from: "peer-a", chunks: [framed])
 
-    XCTAssertEqual(rawFrames, [wrapped])
-    XCTAssertTrue(parsedPackets.isEmpty)
+    XCTAssertEqual(rawFrames.wrappedValue, [wrapped])
+    XCTAssertTrue(parsedPackets.wrappedValue.isEmpty)
   }
 
   func testPeerDisconnectDuringActiveReassemblyDropsPartialState() throws {
@@ -382,14 +382,14 @@ final class BLEMeshInterfaceTests: XCTestCase {
     // Reconnect and send a fresh, complete frame—it must decode
     // cleanly, proving the old partial buffer didn't leak forward.
     transport.simulateConnect("peer-a")
-    var received: [Packet] = []
-    iface.inboundHandler = { pkt, _ in received.append(pkt) }
+    let received = Locked<[Packet]>(wrappedValue: [])
+    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(pkt) }
 
     let freshPacket = makePacket(payload: "fresh start")
     let freshFramed = HDLC.frame(iface.wrapIfac(try freshPacket.pack()))
     transport.simulateReceive(from: "peer-a", chunks: [freshFramed])
 
-    XCTAssertEqual(received.count, 1)
-    XCTAssertEqual(received.first?.data, freshPacket.data)
+    XCTAssertEqual(received.wrappedValue.count, 1)
+    XCTAssertEqual(received.wrappedValue.first?.data, freshPacket.data)
   }
 }

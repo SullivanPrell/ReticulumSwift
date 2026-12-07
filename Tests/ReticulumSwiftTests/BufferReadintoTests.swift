@@ -144,7 +144,7 @@ final class BufferReadintoTests: XCTestCase {
 
   /// Outlet that synchronously delivers sent raw bytes back to its channel's receive path,
   /// making reader/writer tests work without a real Link.
-  private final class LoopbackOutlet: ChannelOutlet {
+  private final class LoopbackOutlet: ChannelOutlet, @unchecked Sendable {
     weak var channel: Channel?
     private let deliveryQueue = DispatchQueue(label: "loopback")
 
@@ -172,7 +172,8 @@ final class BufferReadintoTests: XCTestCase {
     }
     func timedOut() {}
     func setPacketTimeoutCallback(
-      _ h: ChannelPacketHandle, timeout: TimeInterval?, callback: ((ChannelPacketHandle) -> Void)?
+      _ h: ChannelPacketHandle, timeout: TimeInterval?,
+      callback: (@Sendable (ChannelPacketHandle) -> Void)?
     ) {
       guard let t = timeout, let cb = callback else {
         h.setTimeoutWork(nil)
@@ -183,7 +184,7 @@ final class BufferReadintoTests: XCTestCase {
       deliveryQueue.asyncAfter(deadline: .now() + t, execute: work)
     }
     func setPacketDeliveredCallback(
-      _ h: ChannelPacketHandle, callback: ((ChannelPacketHandle) -> Void)?
+      _ h: ChannelPacketHandle, callback: (@Sendable (ChannelPacketHandle) -> Void)?
     ) {
       h.setDeliveredCallback(callback)
     }

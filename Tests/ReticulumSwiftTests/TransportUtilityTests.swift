@@ -72,12 +72,14 @@ final class TransportUtilityTests: XCTestCase {
   // client end), and a serving interface isn't an interface-to-shared-instance.
 
   /// Minimal stand-in for the serving role of a `LocalServerClientInterface`.
-  private final class MockServingInterface: Interface, LocalClientServingInterface {
+  private final class MockServingInterface: Interface, LocalClientServingInterface,
+    @unchecked Sendable
+  {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var clientCount: Int
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String, clientCount: Int = 1) {
       self.name = name
       self.clientCount = clientCount

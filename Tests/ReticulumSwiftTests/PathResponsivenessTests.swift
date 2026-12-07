@@ -19,12 +19,12 @@ import XCTest
 /// unproven (`Transport.py:931`, `:944`). An announce resets it (`Transport.py:2460`).
 final class PathResponsivenessTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -83,11 +83,11 @@ final class PathResponsivenessTests: XCTestCase {
       appName: "test", aspects: ["unresponsive"])
 
     // Use a black hole interface (doesn't deliver packets)
-    final class BlackholeInterface: Interface {
+    final class BlackholeInterface: Interface, @unchecked Sendable {
       var name: String = "blackhole"
       var bitrate: Int = 0
       var isOnline: Bool = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws { /* drop */  }

@@ -46,12 +46,12 @@ final class ResourceAdvertisement160Tests: XCTestCase {
 
   // MARK: - Over a link
 
-  final class Loopback: Interface {
+  final class Loopback: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: Loopback?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var packets: [Packet] = []
     init(name: String) { self.name = name }
@@ -98,18 +98,18 @@ final class ResourceAdvertisement160Tests: XCTestCase {
     configure: (ResourceTransfer) -> Void = { _ in }
   ) throws -> (Data?, ResourceTransfer) {
     let done = expectation(description: "received")
-    var received: Data?
+    let received = Locked<Data?>(wrappedValue: nil)
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
     receiver.onPayloadReceived = { data, _ in
-      received = data
+      received.wrappedValue = data
       done.fulfill()
     }
     let sender = ResourceTransfer(link: aLink)
     configure(sender)
     try sender.send(payload: payload, appFlag: appFlag)
     wait(for: [done], timeout: 20)
-    return (received, receiver)
+    return (received.wrappedValue, receiver)
   }
 
   /// The flag rides every segment of a split resource (`Resource.py:796`).

@@ -55,13 +55,13 @@ final class RequestReceiptStatusTests: XCTestCase {
     let r = RequestReceipt(
       requestID: Data(repeating: 2, count: 16), path: "/x", requestSize: 10,
       maxResponseSize: 16)
-    var failed = false
-    r.onFailed = { _, _ in failed = true }
+    let failed = Locked(wrappedValue: false)
+    r.onFailed = { _, _ in failed.wrappedValue = true }
     r.responseRejected()
     guard case .failed = r.status else {
       return XCTFail("1.5.5 fails a SENT receipt on rejection, got \(r.status)")
     }
-    XCTAssertTrue(failed)
+    XCTAssertTrue(failed.wrappedValue)
   }
 
   func testRejectingAReceivingReceiptLeavesIt() {
@@ -79,17 +79,18 @@ final class RequestReceiptStatusTests: XCTestCase {
       Data(repeating: 0x41, count: 64)
     }
     let failed = expectation(description: "failed callback")
-    var reason: String?
+    let reason = Locked<String?>(wrappedValue: nil)
     let receipt = try pair.initiator.request(
       path: "/big",
       failedCallback: { r, _ in
-        reason = r
+        reason.wrappedValue = r
         failed.fulfill()
       },
       timeout: 30, maxResponseSize: 8)
     wait(for: [failed], timeout: 2.0)
     XCTAssertTrue(receipt.isFailed)
-    XCTAssertNotEqual(reason, "timeout", "the rejection concludes it, not the request timeout")
+    XCTAssertNotEqual(
+      reason.wrappedValue, "timeout", "the rejection concludes it, not the request timeout")
     _ = (pair.aT, pair.bT)
   }
 
@@ -126,10 +127,10 @@ final class RequestReceiptStatusTests: XCTestCase {
     let r = RequestReceipt(
       requestID: Data(repeating: 5, count: 16), path: "/x", requestSize: 10_000,
       timeout: 30, maxResponseSize: nil, sentAsResource: true)
-    var failed = false
-    r.onFailed = { _, _ in failed = true }
+    let failed = Locked(wrappedValue: false)
+    r.onFailed = { _, _ in failed.wrappedValue = true }
     r.requestResourceConcluded(complete: false)
     XCTAssertTrue(r.isFailed)
-    XCTAssertTrue(failed)
+    XCTAssertTrue(failed.wrappedValue)
   }
 }

@@ -194,12 +194,12 @@ final class LinkConstantsParityTests: XCTestCase {
 
 // MARK: - Private loopback for this test file
 
-private final class LinkConstLoopback: Interface {
+private final class LinkConstLoopback: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0
   var isOnline: Bool = true
   weak var paired: LinkConstLoopback?
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   init(name: String) { self.name = name }
   func start() throws { isOnline = true }
   func stop() { isOnline = false }

@@ -30,11 +30,11 @@ final class DiscoveryPathRequestTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  private final class PRInterface: Interface {
+  private final class PRInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var mode: InterfaceMode = .full
     var recursivePrs: Bool = false

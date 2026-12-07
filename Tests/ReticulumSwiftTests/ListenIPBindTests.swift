@@ -68,10 +68,10 @@ final class ListenIPBindTests: XCTestCase {
     let port = try XCTUnwrap(freeUDPPort())
     let iface = UDPInterface(name: "udplo", listenPort: port, bindIP: "127.0.0.1")
     let lock = NSLock()
-    var received: Set<String> = []
+    let received = Locked<Set<String>>(wrappedValue: [])
     iface.rawInboundHandler = { data, _ in
       lock.lock()
-      received.insert(String(decoding: data, as: UTF8.self))
+      received.wrappedValue.insert(String(decoding: data, as: UTF8.self))
       lock.unlock()
     }
     try iface.start()
@@ -79,7 +79,7 @@ final class ListenIPBindTests: XCTestCase {
     func got(_ payload: String) -> Bool {
       lock.lock()
       defer { lock.unlock() }
-      return received.contains(payload)
+      return received.wrappedValue.contains(payload)
     }
 
     // `UDPInterface.start()` doesn't wait for the bind, so resend until loopback arrives.

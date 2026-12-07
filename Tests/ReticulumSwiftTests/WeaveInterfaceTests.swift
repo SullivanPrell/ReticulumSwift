@@ -15,7 +15,7 @@ import XCTest
 // MARK: - Mock serial transport for Weave tests
 
 private final class MockWeaveTransport: SerialPortTransport {
-  var onTransportError: ((Error) -> Void)?
+  var onTransportError: (@Sendable (Error) -> Void)?
   var written: [Data] = []
   var readCB: ((Data) -> Void)?
   var openCalled = false
@@ -564,8 +564,8 @@ final class WeaveInterfaceTests: XCTestCase {
     dev.connection = t
     dev.switchID = t.switchID  // device's switchID = the host's switchID
 
-    var receivedData: Data?
-    var receivedSrc: Data?
+    let receivedData = Locked<Data?>(wrappedValue: nil)
+    let receivedSrc = Locked<Data?>(wrappedValue: nil)
 
     let parent = WeaveInterface(
       name: "test-weave", port: "/dev/null",
@@ -573,8 +573,8 @@ final class WeaveInterfaceTests: XCTestCase {
     dev.rnsInterface = parent
     parent.onPeerAdded = { peer in
       peer.rawInboundHandler = { data, _ in
-        receivedData = data
-        receivedSrc = peer.endpointAddr
+        receivedData.wrappedValue = data
+        receivedSrc.wrappedValue = peer.endpointAddr
       }
     }
     try parent.start()
@@ -591,8 +591,8 @@ final class WeaveInterfaceTests: XCTestCase {
 
     dev.incomingFrame(wdclFrame)
 
-    XCTAssertEqual(receivedData, rnsData)
-    XCTAssertEqual(receivedSrc, srcEpID)
+    XCTAssertEqual(receivedData.wrappedValue, rnsData)
+    XCTAssertEqual(receivedSrc.wrappedValue, srcEpID)
   }
 
   // MARK: - WeaveDevice incomingFrame—short frame ignored
@@ -670,14 +670,14 @@ final class WeaveInterfaceTests: XCTestCase {
       transport: MockWeaveTransport())
     try iface.start()
 
-    var addedPeer: WeaveInterfacePeer?
-    iface.onPeerAdded = { p in addedPeer = p }
+    let addedPeer = Locked<WeaveInterfacePeer?>(wrappedValue: nil)
+    iface.onPeerAdded = { p in addedPeer.wrappedValue = p }
 
     let epID = Data(repeating: 0x02, count: 8)
     iface.addPeer(endpointAddr: epID)
 
-    XCTAssertNotNil(addedPeer)
-    XCTAssertEqual(addedPeer?.endpointAddr, epID)
+    XCTAssertNotNil(addedPeer.wrappedValue)
+    XCTAssertEqual(addedPeer.wrappedValue?.endpointAddr, epID)
   }
 
   func testAddPeerIdempotent() throws {
@@ -686,15 +686,15 @@ final class WeaveInterfaceTests: XCTestCase {
       transport: MockWeaveTransport())
     try iface.start()
 
-    var callCount = 0
-    iface.onPeerAdded = { _ in callCount += 1 }
+    let callCount = Locked(wrappedValue: 0)
+    iface.onPeerAdded = { _ in callCount.wrappedValue += 1 }
 
     let epID = Data(repeating: 0x03, count: 8)
     iface.addPeer(endpointAddr: epID)
     iface.addPeer(endpointAddr: epID)  // second call—shouldn't add again
 
     XCTAssertEqual(iface.peerCount, 1)
-    XCTAssertEqual(callCount, 1)
+    XCTAssertEqual(callCount.wrappedValue, 1)
   }
 
   func testRefreshPeer() throws {
@@ -737,8 +737,8 @@ final class WeaveInterfaceTests: XCTestCase {
       transport: MockWeaveTransport())
     try iface.start()
 
-    var removedPeer: WeaveInterfacePeer?
-    iface.onPeerRemoved = { p in removedPeer = p }
+    let removedPeer = Locked<WeaveInterfacePeer?>(wrappedValue: nil)
+    iface.onPeerRemoved = { p in removedPeer.wrappedValue = p }
 
     let epID = Data(repeating: 0x06, count: 8)
     iface.addPeer(endpointAddr: epID)
@@ -749,7 +749,7 @@ final class WeaveInterfaceTests: XCTestCase {
     iface.peerJobs()
 
     XCTAssertEqual(iface.peerCount, 0)
-    XCTAssertNotNil(removedPeer)
+    XCTAssertNotNil(removedPeer.wrappedValue)
   }
 
   func testPeerJobsKeepsFreshPeer() throws {
@@ -758,8 +758,8 @@ final class WeaveInterfaceTests: XCTestCase {
       transport: MockWeaveTransport())
     try iface.start()
 
-    var removed = false
-    iface.onPeerRemoved = { _ in removed = true }
+    let removed = Locked(wrappedValue: false)
+    iface.onPeerRemoved = { _ in removed.wrappedValue = true }
 
     let epID = Data(repeating: 0x07, count: 8)
     iface.addPeer(endpointAddr: epID)
@@ -767,7 +767,7 @@ final class WeaveInterfaceTests: XCTestCase {
     iface.peerJobs()  // peer is fresh—shouldn't be removed
 
     XCTAssertEqual(iface.peerCount, 1)
-    XCTAssertFalse(removed)
+    XCTAssertFalse(removed.wrappedValue)
   }
 
   // MARK: - WeaveInterface processIncoming routes to peer
@@ -781,13 +781,13 @@ final class WeaveInterfaceTests: XCTestCase {
     let epID = Data(repeating: 0x08, count: 8)
     iface.addPeer(endpointAddr: epID)
 
-    var received: Data?
-    iface.spawnedInterfaces[epID]?.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    iface.spawnedInterfaces[epID]?.rawInboundHandler = { data, _ in received.wrappedValue = data }
 
     let pkt = Data([0x11, 0x22, 0x33])
     iface.processIncoming(data: pkt, endpointAddr: epID)
 
-    XCTAssertEqual(received, pkt)
+    XCTAssertEqual(received.wrappedValue, pkt)
   }
 
   func testProcessIncomingIgnoresUnknownPeer() throws {
@@ -855,15 +855,15 @@ final class WeaveInterfaceTests: XCTestCase {
     iface.addPeer(endpointAddr: epID)
     let peer = iface.spawnedInterfaces[epID]!
 
-    var deliveries = 0
-    peer.rawInboundHandler = { _, _ in deliveries += 1 }
+    let deliveries = Locked(wrappedValue: 0)
+    peer.rawInboundHandler = { _, _ in deliveries.wrappedValue += 1 }
 
     let pkt = Data([0x01, 0x02, 0x03])
     peer.processIncoming(data: pkt, endpointAddr: epID)  // first—delivered
     peer.processIncoming(data: pkt, endpointAddr: epID)  // duplicate—dropped
     peer.processIncoming(data: pkt, endpointAddr: epID)  // duplicate—dropped
 
-    XCTAssertEqual(deliveries, 1)
+    XCTAssertEqual(deliveries.wrappedValue, 1)
   }
 
   func testDifferentPacketsNotSuppressed() throws {
@@ -876,14 +876,14 @@ final class WeaveInterfaceTests: XCTestCase {
     iface.addPeer(endpointAddr: epID)
     let peer = iface.spawnedInterfaces[epID]!
 
-    var deliveries = 0
-    peer.rawInboundHandler = { _, _ in deliveries += 1 }
+    let deliveries = Locked(wrappedValue: 0)
+    peer.rawInboundHandler = { _, _ in deliveries.wrappedValue += 1 }
 
     peer.processIncoming(data: Data([0x01]), endpointAddr: epID)
     peer.processIncoming(data: Data([0x02]), endpointAddr: epID)
     peer.processIncoming(data: Data([0x03]), endpointAddr: epID)
 
-    XCTAssertEqual(deliveries, 3)
+    XCTAssertEqual(deliveries.wrappedValue, 3)
   }
 
   func testDedupDequeMaxLength() throws {

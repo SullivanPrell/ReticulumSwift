@@ -23,12 +23,12 @@ import XCTest
 /// `responseSize` (the only time it's useful) was never readable.
 final class ResourceProgressCallbackTests: XCTestCase {
 
-  final class LoopIface: Interface {
+  final class LoopIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     weak var paired: LoopIface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     /// Deliver on a serial queue instead of inside the caller's stack.
     ///
@@ -111,12 +111,12 @@ final class ResourceProgressCallbackTests: XCTestCase {
     bLink.setResourceStrategy(.acceptAll)
 
     let lock = NSLock()
-    var observed: [Double] = []
+    let observed = Locked<[Double]>(wrappedValue: [])
     let concluded = expectation(description: "concluded")
     bLink.onResourceStarted = { transfer in
       transfer.onProgress = { p, _ in
         lock.lock()
-        observed.append(p)
+        observed.wrappedValue.append(p)
         lock.unlock()
       }
     }
@@ -127,7 +127,7 @@ final class ResourceProgressCallbackTests: XCTestCase {
     wait(for: [concluded], timeout: 10.0)
 
     lock.lock()
-    let progress = observed
+    let progress = observed.wrappedValue
     lock.unlock()
     XCTAssertGreaterThan(
       progress.count, 1,
@@ -152,13 +152,13 @@ final class ResourceProgressCallbackTests: XCTestCase {
     bLink.setResourceStrategy(.acceptAll)
 
     let lock = NSLock()
-    var observed: [Double] = []
+    let observed = Locked<[Double]>(wrappedValue: [])
     let done = expectation(description: "sender done")
 
     let rt = ResourceTransfer(link: aLink)
     rt.onProgress = { p, _ in
       lock.lock()
-      observed.append(p)
+      observed.wrappedValue.append(p)
       lock.unlock()
     }
     rt.onComplete = { _ in done.fulfill() }
@@ -166,7 +166,7 @@ final class ResourceProgressCallbackTests: XCTestCase {
     wait(for: [done], timeout: 10.0)
 
     lock.lock()
-    let progress = observed
+    let progress = observed.wrappedValue
     lock.unlock()
     XCTAssertFalse(progress.isEmpty, "sender never reported progress")
     XCTAssertTrue(
@@ -191,8 +191,8 @@ final class ResourceProgressCallbackTests: XCTestCase {
     let responded = expectation(description: "response delivered")
 
     let lock = NSLock()
-    var midTransferSize: Int?
-    var midTransferProgress: Double?
+    let midTransferSize = Locked<Int?>(wrappedValue: nil)
+    let midTransferProgress = Locked<Double?>(wrappedValue: nil)
 
     _ = try aLink.request(
       path: "/big",
@@ -201,9 +201,9 @@ final class ResourceProgressCallbackTests: XCTestCase {
       progressCallback: { progress, receipt in
         guard progress < 1.0, let size = receipt.responseSize else { return }
         lock.lock()
-        if midTransferSize == nil {
-          midTransferSize = size
-          midTransferProgress = progress
+        if midTransferSize.wrappedValue == nil {
+          midTransferSize.wrappedValue = size
+          midTransferProgress.wrappedValue = progress
         }
         lock.unlock()
         sawSize.fulfill()
@@ -213,8 +213,8 @@ final class ResourceProgressCallbackTests: XCTestCase {
     wait(for: [sawSize, responded], timeout: 10.0)
 
     lock.lock()
-    let size = midTransferSize
-    let progress = midTransferProgress
+    let size = midTransferSize.wrappedValue
+    let progress = midTransferProgress.wrappedValue
     lock.unlock()
     let observedSize = try XCTUnwrap(size)
     XCTAssertGreaterThanOrEqual(

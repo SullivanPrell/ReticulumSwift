@@ -369,13 +369,13 @@ final class KISSInterfaceIncomingTests: XCTestCase {
   func testDataFrameDeliveredToRawHandler() throws {
     let t = MockSerialPort()
     let i = KISSInterface(name: "K", port: "/dev/x", transport: t)
-    var received: Data?
-    i.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    i.rawInboundHandler = { data, _ in received.wrappedValue = data }
 
     let frame = KISS.frame(Data([0xDE, 0xAD]))
     i.feedBytes(frame)
 
-    XCTAssertEqual(received, Data([0xDE, 0xAD]))
+    XCTAssertEqual(received.wrappedValue, Data([0xDE, 0xAD]))
   }
 
   func testRxBytesIncrements() throws {
@@ -617,8 +617,8 @@ final class AX25KISSInterfaceIncomingTests: XCTestCase {
       name: "AX", port: "/dev/x",
       callsign: "TEST", ssid: 0,
       transport: t)
-    var received: Data?
-    i.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    i.rawInboundHandler = { data, _ in received.wrappedValue = data }
 
     let payload = Data([0xBE, 0xEF])
     // Build a fake AX.25 UI frame with 16-byte header + payload
@@ -626,7 +626,7 @@ final class AX25KISSInterfaceIncomingTests: XCTestCase {
     let kissFrame = KISS.frame(header + payload)
     i.feedBytes(kissFrame)
 
-    XCTAssertEqual(received, payload)
+    XCTAssertEqual(received.wrappedValue, payload)
   }
 
   func testIncomingTooShortIgnored() throws {
@@ -635,14 +635,14 @@ final class AX25KISSInterfaceIncomingTests: XCTestCase {
       name: "AX", port: "/dev/x",
       callsign: "TEST", ssid: 0,
       transport: t)
-    var received: Data?
-    i.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    i.rawInboundHandler = { data, _ in received.wrappedValue = data }
 
     // Frame with only 8 bytes—shorter than AX25.headerSize (16)
     let kissFrame = KISS.frame(Data(repeating: 0x00, count: 8))
     i.feedBytes(kissFrame)
 
-    XCTAssertNil(received)
+    XCTAssertNil(received.wrappedValue)
   }
 
   func testRxBytesCountsFullPayloadIncludingHeader() throws {

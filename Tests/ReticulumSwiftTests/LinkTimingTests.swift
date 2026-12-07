@@ -22,12 +22,12 @@ import XCTest
 ///   - `expectedRate` → in-flight data rate updated after Resource transfers
 final class LinkTimingTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 100_000
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -200,18 +200,18 @@ final class LinkTimingTests: XCTestCase {
     let payload = Data(repeating: 0xAB, count: 512)
 
     let completed = expectation(description: "resource-complete")
-    var receivedPayload: Data?
+    let receivedPayload = Locked<Data?>(wrappedValue: nil)
     let rt = ResourceTransfer(link: aLink)
     rt.onComplete = { _ in completed.fulfill() }
 
     let receiver = ResourceTransfer(link: bLink)
     receiver.bindAsReceiver()
-    receiver.onPayloadReceived = { data, _ in receivedPayload = data }
+    receiver.onPayloadReceived = { data, _ in receivedPayload.wrappedValue = data }
 
     try rt.send(payload: payload)
     wait(for: [completed], timeout: 5.0)
 
-    XCTAssertEqual(receivedPayload, payload)
+    XCTAssertEqual(receivedPayload.wrappedValue, payload)
     // After a Resource transfer, the link's expectedRate should be set.
     XCTAssertNotNil(bLink.expectedRate, "expectedRate should be set after resource transfer")
     if let rate = bLink.expectedRate {

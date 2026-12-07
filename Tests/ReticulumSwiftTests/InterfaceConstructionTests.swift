@@ -25,7 +25,7 @@ final class InterfaceConstructionTests: XCTestCase {
   // MARK: - Stubs
 
   private final class StubSerialPort: SerialPortTransport {
-    var onTransportError: ((Error) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
     var isOpen = false
     func open(
       port: String, baudRate: Int, dataBits: Int,
@@ -37,8 +37,8 @@ final class InterfaceConstructionTests: XCTestCase {
   }
 
   private final class StubRNodeTransport: RNodeTransport {
-    var onTransportError: ((Error) -> Void)?
-    var byteHandler: ((Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
     private(set) var opened = false
     func open() throws { opened = true }
     func close() { opened = false }
@@ -65,9 +65,9 @@ final class InterfaceConstructionTests: XCTestCase {
 
   /// The registry is process-global by design (an application registers once); a test that
   /// leaves stubs behind poisons every later test in the process.
-  private var savedSerial: ((String) throws -> SerialPortTransport)?
-  private var savedRNode: ((String) throws -> RNodeTransport)?
-  private var savedI2P: (() throws -> I2PDaemonProtocol)?
+  private var savedSerial: (@Sendable (String) throws -> SerialPortTransport)?
+  private var savedRNode: (@Sendable (String) throws -> RNodeTransport)?
+  private var savedI2P: (@Sendable () throws -> I2PDaemonProtocol)?
   private var tempDir: URL!
 
   override func setUp() {

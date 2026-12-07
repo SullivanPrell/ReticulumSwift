@@ -55,12 +55,12 @@ final class DestinationAllowPolicyTests: XCTestCase {
     bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
-    final class LoopbackInterface: Interface {
+    final class LoopbackInterface: Interface, @unchecked Sendable {
       var name: String
       var bitrate: Int = 0
       var isOnline: Bool = true
       weak var paired: LoopbackInterface?
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       init(name: String) { self.name = name }
       func start() throws {}
       func stop() {}

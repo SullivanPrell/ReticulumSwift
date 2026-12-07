@@ -38,12 +38,12 @@ final class LinkIdentifyTests: XCTestCase {
 
     let linkEstablished = expectation(description: "link established")
     let identified = expectation(description: "remote identified")
-    var identifiedIdentity: Identity?
+    let identifiedIdentity = Locked<Identity?>(wrappedValue: nil)
 
     // Must set destination callback BEFORE initiating—loopback is synchronous.
     dst.onLinkEstablished = { responderLink in
       responderLink.onRemoteIdentified = { _, identity in
-        identifiedIdentity = identity
+        identifiedIdentity.wrappedValue = identity
         identified.fulfill()
       }
     }
@@ -55,8 +55,8 @@ final class LinkIdentifyTests: XCTestCase {
     }
 
     wait(for: [linkEstablished, identified], timeout: 2)
-    XCTAssertNotNil(identifiedIdentity)
-    XCTAssertEqual(identifiedIdentity?.publicKeyBytes, srcIdentity.publicKeyBytes)
+    XCTAssertNotNil(identifiedIdentity.wrappedValue)
+    XCTAssertEqual(identifiedIdentity.wrappedValue?.publicKeyBytes, srcIdentity.publicKeyBytes)
   }
 
   func testIdentifyOnlyWorksForInitiator() throws {
@@ -79,18 +79,18 @@ final class LinkIdentifyTests: XCTestCase {
     tB.register(destination: dst)
     tB.ownerIdentity = dstIdentity
 
-    var responderLink: Link?
-    dst.onLinkEstablished = { l in responderLink = l }
+    let responderLink = Locked<Link?>(wrappedValue: nil)
+    dst.onLinkEstablished = { l in responderLink.wrappedValue = l }
 
     let link = try Link.initiate(destination: dst, transport: tA)
-    var initiatorEstablished = false
-    link.onEstablished = { _ in initiatorEstablished = true }
+    let initiatorEstablished = Locked(wrappedValue: false)
+    link.onEstablished = { _ in initiatorEstablished.wrappedValue = true }
 
     // Wait a tick for synchronous loopback to complete.
-    XCTAssertTrue(initiatorEstablished || link.status == .active)
+    XCTAssertTrue(initiatorEstablished.wrappedValue || link.status == .active)
 
     // Responder should throw if it tries to identify.
-    if let rLink = responderLink {
+    if let rLink = responderLink.wrappedValue {
       XCTAssertThrowsError(try rLink.identify(as: dstIdentity))
     }
   }
@@ -117,14 +117,14 @@ final class LinkIdentifyTests: XCTestCase {
     tB.register(destination: dst)
     tB.ownerIdentity = dstIdentity
 
-    var responderLink: Link?
-    dst.onLinkEstablished = { l in responderLink = l }
+    let responderLink = Locked<Link?>(wrappedValue: nil)
+    dst.onLinkEstablished = { l in responderLink.wrappedValue = l }
 
     let link = try Link.initiate(destination: dst, transport: tA)
     // With synchronous loopback, link is established immediately.
 
     // Manually send a tampered LINKIDENTIFY packet (wrong pubkey / invalid sig).
-    guard let rLink = responderLink else {
+    guard let rLink = responderLink.wrappedValue else {
       XCTFail("no responder link")
       return
     }

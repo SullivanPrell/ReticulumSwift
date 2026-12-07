@@ -19,14 +19,14 @@ final class TransportPathUtilsTests: XCTestCase {
 
   // MARK: - Mock interface
 
-  final class MockInterface: Interface {
+  final class MockInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int
     var isOnline: Bool = true
     var hwMtu: Int?
     var autoconfigureMtu: Bool = false
     var fixedMtu: Bool = false
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(
       name: String, bitrate: Int = 10_000_000, hwMtu: Int? = nil,

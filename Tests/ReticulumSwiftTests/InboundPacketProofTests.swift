@@ -17,11 +17,11 @@ import XCTest
 /// only for a packet whose plaintext isn't `None` (`Destination.py:419-429`).
 final class InboundPacketProofTests: XCTestCase {
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name = "recording"
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     func start() throws {}
     func stop() {}
@@ -31,7 +31,7 @@ final class InboundPacketProofTests: XCTestCase {
   private var transport: Transport!
   private var interface: RecordingInterface!
   private var destination: Destination!
-  private var received: [Data] = []
+  private let received = Locked<[Data]>(wrappedValue: [])
 
   override func setUpWithError() throws {
     transport = Transport()
@@ -41,7 +41,9 @@ final class InboundPacketProofTests: XCTestCase {
     destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "spec", aspects: ["proof"])
     destination.setProofStrategy(.proveAll)
-    destination.setPacketCallback { [unowned self] plaintext, _ in received.append(plaintext) }
+    destination.setPacketCallback { [received] plaintext, _ in
+      received.withLock { $0.append(plaintext) }
+    }
     transport.ownerIdentity = identity
     transport.register(destination: destination)
   }
@@ -58,14 +60,14 @@ final class InboundPacketProofTests: XCTestCase {
   func testADecryptedPacketIsProven() throws {
     try deliver(try destination.encrypt(Data("plaintext".utf8)))
 
-    XCTAssertEqual(received, [Data("plaintext".utf8)])
+    XCTAssertEqual(received.wrappedValue, [Data("plaintext".utf8)])
     XCTAssertEqual(proofsSent, 1)
   }
 
   func testAPacketThatDoesNotDecryptIsNotProven() throws {
     try deliver(Data(repeating: 0xA5, count: 96))
 
-    XCTAssertEqual(received, [])
+    XCTAssertEqual(received.wrappedValue, [])
     XCTAssertEqual(proofsSent, 0)
   }
 

@@ -38,12 +38,12 @@ final class IFACFromConfigTests: XCTestCase {
   ///
   /// Counts rejections, because the defect's
   /// signature is silent dropping rather than an error.
-  final class PairedInterface: Interface {
+  final class PairedInterface: Interface, @unchecked Sendable {
     let interfaceState = InterfaceState()
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var ifacIdentity: Identity?
     var ifacKey: Data?
     var ifacSize: Int = Constants.defaultIfacSize
@@ -231,11 +231,12 @@ final class IFACFromConfigTests: XCTestCase {
     let (a, b) = try pairOnSegments(
       ("internal_1", "shared-secret"),
       ("internal_1", "shared-secret"))
-    var received = 0
-    b.inboundHandler = { _, _ in received += 1 }
+    let received = Locked(wrappedValue: 0)
+    b.inboundHandler = { _, _ in received.wrappedValue += 1 }
     try a.send(makePacket())
 
-    XCTAssertEqual(received, 1, "a packet must cross between two peers on one IFAC segment")
+    XCTAssertEqual(
+      received.wrappedValue, 1, "a packet must cross between two peers on one IFAC segment")
     XCTAssertEqual(b.rejectedFrames, 0)
   }
 
@@ -243,12 +244,12 @@ final class IFACFromConfigTests: XCTestCase {
   /// (`Transport.py:1480-1482`).
   func testUnflaggedTrafficIsRejected() throws {
     let (_, b) = try pairOnSegments(nil, ("internal_1", "shared-secret"))
-    var received = 0
-    b.inboundHandler = { _, _ in received += 1 }
+    let received = Locked(wrappedValue: 0)
+    b.inboundHandler = { _, _ in received.wrappedValue += 1 }
     // A peer with no IFAC sends the frame raw.
     b.receive(try makePacket().pack())
 
-    XCTAssertEqual(received, 0, "an unflagged frame must not be delivered")
+    XCTAssertEqual(received.wrappedValue, 0, "an unflagged frame must not be delivered")
     XCTAssertEqual(b.rejectedFrames, 1)
   }
 
@@ -256,11 +257,11 @@ final class IFACFromConfigTests: XCTestCase {
   /// for an implementation that installed no key at all.
   func testDifferentSegmentsDoNotInteroperate() throws {
     let (a, b) = try pairOnSegments(("internal_1", "one"), ("internal_2", "two"))
-    var received = 0
-    b.inboundHandler = { _, _ in received += 1 }
+    let received = Locked(wrappedValue: 0)
+    b.inboundHandler = { _, _ in received.wrappedValue += 1 }
     try a.send(makePacket())
 
-    XCTAssertEqual(received, 0, "different segments must not interoperate")
+    XCTAssertEqual(received.wrappedValue, 0, "different segments must not interoperate")
     XCTAssertEqual(b.rejectedFrames, 1)
   }
 

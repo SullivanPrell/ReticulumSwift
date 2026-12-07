@@ -18,12 +18,12 @@ import XCTest
 /// (`Transport.py:1120-1159`, `3632-3646`).
 final class PathTableUsageTests: XCTestCase {
 
-  final class Hop: Interface {
+  final class Hop: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: Hop?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String, bitrate: Int = 0) {
       self.name = name
       self.bitrate = bitrate

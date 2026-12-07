@@ -15,8 +15,8 @@ import XCTest
 // MARK: - Mock transport for capturing writes and injecting reads
 
 final class MockRNodeTransport: RNodeTransport {
-  var onTransportError: ((Error) -> Void)?
-  var byteHandler: ((Data) -> Void)?
+  var onTransportError: (@Sendable (Error) -> Void)?
+  var byteHandler: (@Sendable (Data) -> Void)?
   var writtenData: [Data] = []
   var isOpen = false
 
@@ -1237,11 +1237,11 @@ final class RNodeKissEscapeDecodingTests: XCTestCase {
   func testEscapedFendInDataDecoded() {
     let mock = MockRNodeTransport()
     let iface = RNodeInterface(name: "test", transport: mock)
-    var received: Data?
-    iface.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    iface.rawInboundHandler = { data, _ in received.wrappedValue = data }
     // Frame: FEND CMD_DATA FESC TFEND FEND → payload = [0xC0]
     mock.inject([0xC0, 0x00, 0xDB, 0xDC, 0xC0])
-    XCTAssertEqual(received, Data([0xC0]))
+    XCTAssertEqual(received.wrappedValue, Data([0xC0]))
   }
 
   /// Asserts an escaped FESC inside a data frame decodes back to FESC.
@@ -1250,11 +1250,11 @@ final class RNodeKissEscapeDecodingTests: XCTestCase {
   func testEscapedFescInDataDecoded() {
     let mock = MockRNodeTransport()
     let iface = RNodeInterface(name: "test", transport: mock)
-    var received: Data?
-    iface.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    iface.rawInboundHandler = { data, _ in received.wrappedValue = data }
     // Frame: FEND CMD_DATA FESC TFESC FEND → payload = [0xDB]
     mock.inject([0xC0, 0x00, 0xDB, 0xDD, 0xC0])
-    XCTAssertEqual(received, Data([0xDB]))
+    XCTAssertEqual(received.wrappedValue, Data([0xDB]))
   }
 }
 

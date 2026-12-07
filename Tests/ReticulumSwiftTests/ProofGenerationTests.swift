@@ -42,17 +42,17 @@ final class ProofGenerationTests: XCTestCase {
 
     // Expect a proof to arrive back at A.
     let proofReceived = XCTestExpectation(description: "proof received")
-    var receivedReceipt: PacketReceipt?
+    let receivedReceipt = Locked<PacketReceipt?>(wrappedValue: nil)
     let receipt = try tA.send(packet)
     receipt?.onDelivery = { r in
-      receivedReceipt = r
+      receivedReceipt.wrappedValue = r
       proofReceived.fulfill()
     }
 
     wait(for: [proofReceived], timeout: 2)
-    XCTAssertNotNil(receivedReceipt)
-    XCTAssertEqual(receivedReceipt?.status, .delivered)
-    XCTAssertTrue(receivedReceipt?.proved ?? false)
+    XCTAssertNotNil(receivedReceipt.wrappedValue)
+    XCTAssertEqual(receivedReceipt.wrappedValue?.status, .delivered)
+    XCTAssertTrue(receivedReceipt.wrappedValue?.proved ?? false)
     _ = srcIdentity
   }
 

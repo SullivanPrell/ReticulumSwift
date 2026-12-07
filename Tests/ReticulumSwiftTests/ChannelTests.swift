@@ -59,12 +59,12 @@ final class MockChannelOutlet: ChannelOutlet {
   func setPacketTimeoutCallback(
     _ handle: ChannelPacketHandle,
     timeout: TimeInterval?,
-    callback: ((ChannelPacketHandle) -> Void)?
+    callback: (@Sendable (ChannelPacketHandle) -> Void)?
   ) {}
 
   func setPacketDeliveredCallback(
     _ handle: ChannelPacketHandle,
-    callback: ((ChannelPacketHandle) -> Void)?
+    callback: (@Sendable (ChannelPacketHandle) -> Void)?
   ) {
     handle.setDeliveredCallback(callback)
   }
@@ -167,11 +167,11 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var received: PingMessage?
+    let received = Locked<PingMessage?>(wrappedValue: nil)
     let exp = expectation(description: "received")
     channel.addMessageHandler { msg in
       guard let ping = msg as? PingMessage else { return false }
-      received = ping
+      received.wrappedValue = ping
       exp.fulfill()
       return true
     }
@@ -181,7 +181,7 @@ final class ChannelTests: XCTestCase {
     channel.receive(raw)
 
     wait(for: [exp], timeout: 1.0)
-    XCTAssertEqual(received?.value, 0xAB)
+    XCTAssertEqual(received.wrappedValue?.value, 0xAB)
   }
 
   func testUnknownTypeDroppedSilently() throws {
@@ -189,9 +189,9 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     // Don't register PingMessage.
 
-    var handlerCalled = false
+    let handlerCalled = Locked(wrappedValue: false)
     channel.addMessageHandler { _ in
-      handlerCalled = true
+      handlerCalled.wrappedValue = true
       return true
     }
 
@@ -199,7 +199,7 @@ final class ChannelTests: XCTestCase {
     let raw = Data([0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x42])
     channel.receive(raw)
 
-    XCTAssertFalse(handlerCalled)
+    XCTAssertFalse(handlerCalled.wrappedValue)
   }
 
   /// Regression: receive() previously held `lock` across the throwing
@@ -214,11 +214,11 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var delivered: UInt8?
+    let delivered = Locked<UInt8?>(wrappedValue: nil)
     let exp = expectation(description: "valid message delivered after malformed frames")
     channel.addMessageHandler { msg in
       guard let ping = msg as? PingMessage else { return false }
-      delivered = ping.value
+      delivered.wrappedValue = ping.value
       exp.fulfill()
       return true
     }
@@ -236,7 +236,8 @@ final class ChannelTests: XCTestCase {
     }
 
     wait(for: [exp], timeout: 2.0)
-    XCTAssertEqual(delivered, 0xAB, "channel must remain usable after malformed frames")
+    XCTAssertEqual(
+      delivered.wrappedValue, 0xAB, "channel must remain usable after malformed frames")
   }
 
   /// A reader registers its message type while frames arrive (`RawChannelReader.init`).
@@ -283,15 +284,15 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var firstCalled = false
-    var secondCalled = false
+    let firstCalled = Locked(wrappedValue: false)
+    let secondCalled = Locked(wrappedValue: false)
 
     channel.addMessageHandler { _ in
-      firstCalled = true
+      firstCalled.wrappedValue = true
       return true
     }  // stops chain
     channel.addMessageHandler { _ in
-      secondCalled = true
+      secondCalled.wrappedValue = true
       return false
     }
 
@@ -301,8 +302,8 @@ final class ChannelTests: XCTestCase {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { exp.fulfill() }
     wait(for: [exp], timeout: 1.0)
 
-    XCTAssertTrue(firstCalled)
-    XCTAssertFalse(secondCalled)
+    XCTAssertTrue(firstCalled.wrappedValue)
+    XCTAssertFalse(secondCalled.wrappedValue)
   }
 
   func testRemoveHandlerToken() throws {
@@ -310,9 +311,9 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var callCount = 0
+    let callCount = Locked(wrappedValue: 0)
     let token = channel.addMessageHandler { _ in
-      callCount += 1
+      callCount.wrappedValue += 1
       return false
     }
     channel.removeMessageHandler(token)
@@ -322,7 +323,7 @@ final class ChannelTests: XCTestCase {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { exp.fulfill() }
     wait(for: [exp], timeout: 1.0)
 
-    XCTAssertEqual(callCount, 0)
+    XCTAssertEqual(callCount.wrappedValue, 0)
   }
 
   // MARK: - Receive ordering
@@ -332,13 +333,13 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var deliveredValues: [UInt8] = []
+    let deliveredValues = Locked<[UInt8]>(wrappedValue: [])
     let exp = expectation(description: "three delivered")
     exp.expectedFulfillmentCount = 3
 
     channel.addMessageHandler { msg in
       guard let ping = msg as? PingMessage else { return false }
-      deliveredValues.append(ping.value)
+      deliveredValues.wrappedValue.append(ping.value)
       exp.fulfill()
       return true
     }
@@ -356,7 +357,7 @@ final class ChannelTests: XCTestCase {
     channel.receive(makeRaw(2, 0x22))  // delivers seq=2
 
     wait(for: [exp], timeout: 1.0)
-    XCTAssertEqual(deliveredValues, [0x00, 0x11, 0x22])
+    XCTAssertEqual(deliveredValues.wrappedValue, [0x00, 0x11, 0x22])
   }
 
   func testDuplicateSequenceDropped() throws {
@@ -364,9 +365,9 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var callCount = 0
+    let callCount = Locked(wrappedValue: 0)
     channel.addMessageHandler { _ in
-      callCount += 1
+      callCount.wrappedValue += 1
       return false
     }
 
@@ -378,7 +379,7 @@ final class ChannelTests: XCTestCase {
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { exp.fulfill() }
     wait(for: [exp], timeout: 1.0)
 
-    XCTAssertEqual(callCount, 1)
+    XCTAssertEqual(callCount.wrappedValue, 1)
   }
 
   // MARK: - Window and send-readiness
@@ -476,9 +477,9 @@ final class ChannelTests: XCTestCase {
     let channel = Channel(outlet: outlet)
     try channel.registerMessageType(PingMessage.self)
 
-    var called = false
+    let called = Locked(wrappedValue: false)
     channel.addMessageHandler { _ in
-      called = true
+      called.wrappedValue = true
       return false
     }
     channel.shutdown()
@@ -487,7 +488,7 @@ final class ChannelTests: XCTestCase {
     let exp = expectation(description: "tick")
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { exp.fulfill() }
     wait(for: [exp], timeout: 1.0)
-    XCTAssertFalse(called)
+    XCTAssertFalse(called.wrappedValue)
   }
 
   // MARK: - Link integration (loopback)
@@ -501,17 +502,17 @@ final class ChannelTests: XCTestCase {
     try bChannel.registerMessageType(PingMessage.self)
 
     let received = expectation(description: "B got ping")
-    var got: PingMessage?
+    let got = Locked<PingMessage?>(wrappedValue: nil)
     bChannel.addMessageHandler { msg in
       guard let ping = msg as? PingMessage else { return false }
-      got = ping
+      got.wrappedValue = ping
       received.fulfill()
       return true
     }
 
     try aChannel.send(PingMessage(value: 0x55))
     wait(for: [received], timeout: 1.0)
-    XCTAssertEqual(got?.value, 0x55)
+    XCTAssertEqual(got.wrappedValue?.value, 0x55)
   }
 
   func testChannelBidirectionalRoundTrip() throws {
@@ -556,15 +557,15 @@ final class ChannelTests: XCTestCase {
     try channel.registerMessageType(PingMessage.self)
     try channel.registerMessageType(PongMessage.self)
 
-    var pings = 0
-    var pongs = 0
+    let pings = Locked(wrappedValue: 0)
+    let pongs = Locked(wrappedValue: 0)
     channel.addMessageHandler { msg in
       if msg is PingMessage {
-        pings += 1
+        pings.wrappedValue += 1
         return true
       }
       if msg is PongMessage {
-        pongs += 1
+        pongs.wrappedValue += 1
         return true
       }
       return false
@@ -578,8 +579,8 @@ final class ChannelTests: XCTestCase {
     let exp = expectation(description: "tick")
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { exp.fulfill() }
     wait(for: [exp], timeout: 1.0)
-    XCTAssertEqual(pings, 1)
-    XCTAssertEqual(pongs, 1)
+    XCTAssertEqual(pings.wrappedValue, 1)
+    XCTAssertEqual(pongs.wrappedValue, 1)
   }
 
   // MARK: - Helpers
@@ -625,12 +626,12 @@ final class ChannelTests: XCTestCase {
   }
 }
 
-private final class ChannelTestLoopback: Interface {
+private final class ChannelTestLoopback: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0
   var isOnline: Bool = true
   weak var paired: ChannelTestLoopback?
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
   init(name: String) { self.name = name }
   func start() throws { isOnline = true }

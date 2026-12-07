@@ -26,8 +26,8 @@ final class RNodeDetachTests: XCTestCase {
 
   /// A transport that records what it's sent, and fails every write once told to.
   private final class RecordingTransport: RNodeTransport {
-    var onTransportError: ((Error) -> Void)?
-    var byteHandler: ((Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
+    var byteHandler: (@Sendable (Data) -> Void)?
     var written: [Data] = []
     var isOpen = true
     var failWrites = false

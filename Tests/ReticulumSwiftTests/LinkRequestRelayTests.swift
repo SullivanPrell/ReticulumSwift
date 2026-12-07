@@ -31,12 +31,12 @@ final class LinkRequestRelayTests: XCTestCase {
   // MARK: - Spy interface
 
   /// Loopback interface that delivers packets to its pair AND records them.
-  final class SpyInterface: Interface {
+  final class SpyInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: SpyInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sentPackets: [Packet] = []
 
     init(name: String) { self.name = name }
@@ -182,16 +182,16 @@ final class LinkRequestRelayTests: XCTestCase {
     _ = aT  // keep responder alive
 
     let bEstablished = expectation(description: "B established")
-    var bLink: Link?
+    let bLink = Locked<Link?>(wrappedValue: nil)
     bT.onLinkEstablished = { l in
-      bLink = l
+      bLink.wrappedValue = l
       bEstablished.fulfill()
     }
 
     _ = try Link.initiate(destination: aDest, transport: bT)
     wait(for: [bEstablished], timeout: 2.0)
 
-    guard let linkID = bLink?.linkID else {
+    guard let linkID = bLink.wrappedValue?.linkID else {
       XCTFail("linkID not set")
       return
     }
@@ -267,11 +267,11 @@ final class LinkRequestRelayTests: XCTestCase {
   /// branch) is exercised.
   ///
   /// Production Swift interfaces all report `hwMtu == nil`.
-  final class MtuSpyInterface: Interface {
+  final class MtuSpyInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sentPackets: [Packet] = []
     let declaredHwMtu: Int
     var hwMtu: Int? { declaredHwMtu }

@@ -32,9 +32,9 @@ final class RNodeBringUpThreadingTests: XCTestCase {
   /// A transport whose byte delivery is serialized on the **same** queue its caller uses—the
   /// CoreBluetooth shape. `write` hands the response to `deliveryQueue` rather than
   /// calling `byteHandler` inline, so a blocked delivery queue really does starve it.
-  private final class QueueDeliveredTransport: RNodeTransport {
-    var byteHandler: ((Data) -> Void)?
-    var onTransportError: ((Error) -> Void)?
+  private final class QueueDeliveredTransport: RNodeTransport, @unchecked Sendable {
+    var byteHandler: (@Sendable (Data) -> Void)?
+    var onTransportError: (@Sendable (Error) -> Void)?
     let deliveryQueue: DispatchQueue
     weak var echoSource: RNodeInterface?
 
@@ -129,8 +129,8 @@ final class RNodeBringUpThreadingTests: XCTestCase {
 
   func testWaitingReportsFailureRatherThanHangingWhenNoDeviceAnswers() throws {
     final class SilentTransport: RNodeTransport {
-      var byteHandler: ((Data) -> Void)?
-      var onTransportError: ((Error) -> Void)?
+      var byteHandler: (@Sendable (Data) -> Void)?
+      var onTransportError: (@Sendable (Error) -> Void)?
       private(set) var closed = false
       func open() throws {}
       func close() { closed = true }

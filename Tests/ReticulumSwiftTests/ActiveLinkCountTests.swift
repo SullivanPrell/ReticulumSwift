@@ -24,11 +24,11 @@ import XCTest
 /// `RelayLinkProofValidationTests`.
 final class ActiveLinkCountTests: XCTestCase {
 
-  private final class Hop: Interface {
+  private final class Hop: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}

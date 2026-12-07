@@ -21,16 +21,17 @@ import XCTest
 /// destination.
 final class DefaultConfigNoticeTests: XCTestCase {
 
-  private var savedHandler: ((String, Reticulum.LogLevel) -> Void)?
+  private var savedHandler: (@Sendable (String, Reticulum.LogLevel) -> Void)?
   private var savedLevel = Reticulum.LogLevel.notice
-  private var logged: [(String, Reticulum.LogLevel)] = []
+  private let logged = Locked<[(String, Reticulum.LogLevel)]>(wrappedValue: [])
   private var directory: URL!
 
   override func setUpWithError() throws {
     savedHandler = Reticulum.logHandler
     savedLevel = Reticulum.globalLogLevel
     Reticulum.globalLogLevel = .notice
-    Reticulum.logHandler = { [unowned self] message, level in logged.append((message, level)) }
+    Reticulum.logHandler = { [logged] message, level in logged.wrappedValue.append((message, level))
+    }
     directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("default-config-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -54,8 +55,8 @@ final class DefaultConfigNoticeTests: XCTestCase {
   func testWritingTheDefaultConfigLogsPythonsTwoNotices() throws {
     let config = directory.appendingPathComponent("config")
     try Reticulum.createDefaultConfig(at: config)
-    XCTAssertEqual(logged.map(\.0), [creating, created(in: directory)])
-    XCTAssertEqual(logged.map(\.1), [.notice, .notice])
+    XCTAssertEqual(logged.wrappedValue.map(\.0), [creating, created(in: directory)])
+    XCTAssertEqual(logged.wrappedValue.map(\.1), [.notice, .notice])
     XCTAssertEqual(
       try String(contentsOf: config, encoding: .utf8), RNSConfigTemplates.defaultConfigFile)
   }
@@ -72,7 +73,7 @@ final class DefaultConfigNoticeTests: XCTestCase {
         storagePath: directory.appendingPathComponent("storage"),
         configPath: blocker.appendingPathComponent("config"), shareInstance: false))
     XCTAssertThrowsError(try reticulum.start())
-    XCTAssertEqual(logged.map(\.0), [creating])
+    XCTAssertEqual(logged.wrappedValue.map(\.0), [creating])
   }
 
   /// `rnsd` and the tools built on `DaemonBootstrap` print the same two lines.
@@ -80,7 +81,7 @@ final class DefaultConfigNoticeTests: XCTestCase {
     let paths = DaemonBootstrap.Paths(configDir: directory)
     let bootstrapped = try DaemonBootstrap.bootstrap(paths: paths, verbosity: nil)
     XCTAssertTrue(bootstrapped.createdDefaultConfig)
-    XCTAssertEqual(logged.map(\.0), [creating, created(in: directory)])
+    XCTAssertEqual(logged.wrappedValue.map(\.0), [creating, created(in: directory)])
   }
 
   /// The `rn*` tools log to stdout in Python's format unless the program set a destination.
@@ -93,6 +94,6 @@ final class DefaultConfigNoticeTests: XCTestCase {
   func testAttachingLeavesADestinationTheProgramSet() throws {
     InstanceConnection.installDefaultLogDestination()
     Reticulum.log("kept")
-    XCTAssertEqual(logged.map(\.0), ["kept"])
+    XCTAssertEqual(logged.wrappedValue.map(\.0), ["kept"])
   }
 }

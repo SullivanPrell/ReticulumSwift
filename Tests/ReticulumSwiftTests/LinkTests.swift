@@ -15,12 +15,12 @@ import XCTest
 
 /// In-memory loopback interface—`send` on one side delivers straight to
 /// the inbound handler of the paired interface, on the same Transport.
-final class LoopbackInterface: Interface {
+final class LoopbackInterface: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0
   var isOnline: Bool = true
   weak var paired: LoopbackInterface?
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
   init(name: String) { self.name = name }
 
@@ -96,9 +96,9 @@ final class LinkTests: XCTestCase {
     XCTAssertEqual(pair.initiator.remoteIdentity?.hash, expected.hash)
     XCTAssertEqual(pair.initiator.getRemoteIdentity()?.hash, expected.hash)
 
-    var identified = false
-    pair.initiator.onRemoteIdentified = { _, _ in identified = true }
-    XCTAssertFalse(identified)
+    let identified = Locked(wrappedValue: false)
+    pair.initiator.onRemoteIdentified = { _, _ in identified.wrappedValue = true }
+    XCTAssertFalse(identified.wrappedValue)
   }
 
   func testValidateProofRejectsBadSignature() throws {
@@ -128,14 +128,14 @@ final class LinkTests: XCTestCase {
   func testDataRoundTripOverEstablishedLink() throws {
     let pair = try makeEstablishedLinkPair()
     let received = expectation(description: "responder received data")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     pair.responderLink.onDataReceived = { data, _ in
-      got = data
+      got.wrappedValue = data
       received.fulfill()
     }
     try pair.initiator.send(Data("hello world".utf8))
     wait(for: [received], timeout: 1.0)
-    XCTAssertEqual(got, Data("hello world".utf8))
+    XCTAssertEqual(got.wrappedValue, Data("hello world".utf8))
   }
 
   func testTeardownClosesBothSides() throws {

@@ -59,11 +59,11 @@ final class PathResponseAnnounceTests: XCTestCase {
     t.ownerIdentity = id
     t.register(destination: dest)
 
-    final class CapturingInterface: Interface {
+    final class CapturingInterface: Interface, @unchecked Sendable {
       var name: String = "capture"
       var bitrate: Int = 0
       var isOnline: Bool = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var sent: [Packet] = []
       func start() throws {}
       func stop() {}

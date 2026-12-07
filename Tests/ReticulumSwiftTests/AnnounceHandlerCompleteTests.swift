@@ -15,12 +15,12 @@ import XCTest
 /// Comprehensive tests for AnnounceHandler protocol dispatch.
 final class AnnounceHandlerCompleteTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }

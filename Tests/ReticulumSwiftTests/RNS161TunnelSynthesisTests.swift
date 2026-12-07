@@ -17,13 +17,13 @@ import XCTest
 /// `:1287`, `:1413`, `:4832-4840`).
 final class RNS161TunnelSynthesisTests: XCTestCase {
 
-  final class TunnelPort: Interface {
+  final class TunnelPort: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var allowsTunnels = true
     var tunnelsAllowed: Bool { allowsTunnels }
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var stopped = false
     init(name: String) { self.name = name }

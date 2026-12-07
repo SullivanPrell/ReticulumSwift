@@ -62,13 +62,13 @@ final class LinkRequestCallbackTests: XCTestCase {
 
   func testRequestCallbacksAssignedToReceipt() throws {
     let pair = try makeEstablishedPair()
-    var responseFired = false
-    var progressFired = false
+    let responseFired = Locked(wrappedValue: false)
+    let progressFired = Locked(wrappedValue: false)
     let receipt = try pair.initiator.request(
       path: "/check",
-      responseCallback: { _, _ in responseFired = true },
+      responseCallback: { _, _ in responseFired.wrappedValue = true },
       failedCallback: { _, _ in },
-      progressCallback: { _, _ in progressFired = true },
+      progressCallback: { _, _ in progressFired.wrappedValue = true },
       timeout: 30
     )
     XCTAssertNotNil(receipt.onResponse)
@@ -76,8 +76,8 @@ final class LinkRequestCallbackTests: XCTestCase {
     XCTAssertNotNil(receipt.onProgress)
     receipt.onResponse?(Data(), receipt)
     receipt.onProgress?(0.5, receipt)
-    XCTAssertTrue(responseFired)
-    XCTAssertTrue(progressFired)
+    XCTAssertTrue(responseFired.wrappedValue)
+    XCTAssertTrue(progressFired.wrappedValue)
     _ = pair.aT
   }
 

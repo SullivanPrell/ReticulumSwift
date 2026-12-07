@@ -397,11 +397,11 @@ final class IngressBurstControlTests: XCTestCase {
 
   // MARK: - Helpers
 
-  final class TestInterface: Interface {
+  final class TestInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var createdAt: Date
     var ingressControl: Bool
     init(name: String, createdAt: Date, ingressControl: Bool = true) {

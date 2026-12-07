@@ -49,8 +49,8 @@ final class RequestReceiptTimeoutTests: XCTestCase {
   /// deadline—the Resource watchdog governs the transfer from here.
   func testResponseResourceStartDisarmsRequestTimeout() {
     let receipt = makeReceipt(timeout: 0.2)
-    var failReason: String?
-    receipt.onFailed = { reason, _ in failReason = reason }
+    let failReason = Locked<String?>(wrappedValue: nil)
+    receipt.onFailed = { reason, _ in failReason.wrappedValue = reason }
 
     // Response Resource begins arriving before the 0.2 s deadline.
     receipt.beginReceivingResponse()
@@ -60,7 +60,9 @@ final class RequestReceiptTimeoutTests: XCTestCase {
     DispatchQueue.global().asyncAfter(deadline: .now() + 0.6) { waited.fulfill() }
     wait(for: [waited], timeout: 2.0)
 
-    XCTAssertNil(failReason, "request timeout must not fire once the response Resource has started")
+    XCTAssertNil(
+      failReason.wrappedValue,
+      "request timeout must not fire once the response Resource has started")
     XCTAssertFalse(receipt.isFailed)
 
     // The (arbitrarily long) transfer then completes normally.

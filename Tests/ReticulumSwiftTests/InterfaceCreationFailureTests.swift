@@ -19,8 +19,8 @@ final class InterfaceCreationFailureTests: XCTestCase {
 
   private var tempDir: URL!
   private var stack: Reticulum?
-  private var savedLogHandler: ((String, Reticulum.LogLevel) -> Void)?
-  private var logged: [(String, Reticulum.LogLevel)] = []
+  private var savedLogHandler: (@Sendable (String, Reticulum.LogLevel) -> Void)?
+  private let logged = Locked<[(String, Reticulum.LogLevel)]>(wrappedValue: [])
 
   override func setUp() {
     super.setUp()
@@ -28,7 +28,9 @@ final class InterfaceCreationFailureTests: XCTestCase {
       .appendingPathComponent("rns_ifacefail_\(UUID().uuidString)", isDirectory: true)
     try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     savedLogHandler = Reticulum.logHandler
-    Reticulum.logHandler = { [unowned self] message, level in logged.append((message, level)) }
+    Reticulum.logHandler = { [logged] message, level in
+      logged.withLock { $0.append((message, level)) }
+    }
   }
 
   override func tearDown() {
@@ -83,7 +85,7 @@ final class InterfaceCreationFailureTests: XCTestCase {
             port = 4242
         """))
 
-    let errors = logged.filter { $0.1 == .error }.map(\.0)
+    let errors = logged.wrappedValue.filter { $0.1 == .error }.map(\.0)
     XCTAssertEqual(
       errors,
       [

@@ -74,46 +74,46 @@ final class ReticulumLogTests: XCTestCase {
   // MARK: - Routing through logHandler
 
   func testLogHandlerReceivesMessage() {
-    var received: (String, Reticulum.LogLevel)?
+    let received = Locked<(String, Reticulum.LogLevel)?>(wrappedValue: nil)
     Reticulum.globalLogLevel = .extreme  // allow all
-    Reticulum.logHandler = { msg, lvl in received = (msg, lvl) }
+    Reticulum.logHandler = { msg, lvl in received.wrappedValue = (msg, lvl) }
 
     Reticulum.log("hello", level: .notice)
 
-    XCTAssertEqual(received?.0, "hello")
-    XCTAssertEqual(received?.1, .notice)
+    XCTAssertEqual(received.wrappedValue?.0, "hello")
+    XCTAssertEqual(received.wrappedValue?.1, .notice)
   }
 
   func testLogHandlerNotCalledWhenLevelBelowThreshold() {
-    var called = false
+    let called = Locked(wrappedValue: false)
     Reticulum.globalLogLevel = .error  // only critical and error pass
-    Reticulum.logHandler = { _, _ in called = true }
+    Reticulum.logHandler = { _, _ in called.wrappedValue = true }
 
     Reticulum.log("suppressed", level: .info)
 
-    XCTAssertFalse(called, "message below threshold must not reach the handler")
+    XCTAssertFalse(called.wrappedValue, "message below threshold must not reach the handler")
   }
 
   func testLogHandlerCalledForCritical() {
-    var called = false
+    let called = Locked(wrappedValue: false)
     Reticulum.globalLogLevel = .notice
-    Reticulum.logHandler = { _, _ in called = true }
+    Reticulum.logHandler = { _, _ in called.wrappedValue = true }
 
     Reticulum.log("critical!", level: .critical)
 
-    XCTAssertTrue(called, "CRITICAL is always above any notice-or-lower threshold")
+    XCTAssertTrue(called.wrappedValue, "CRITICAL is always above any notice-or-lower threshold")
   }
 
   func testDefaultLevelIsNotice() {
     // The default level used when no level is supplied must be .notice
-    var received: Reticulum.LogLevel?
+    let received = Locked<Reticulum.LogLevel?>(wrappedValue: nil)
     Reticulum.globalLogLevel = .extreme
-    Reticulum.logHandler = { _, lvl in received = lvl }
+    Reticulum.logHandler = { _, lvl in received.wrappedValue = lvl }
 
     Reticulum.log("no level specified")
 
     XCTAssertEqual(
-      received, .notice,
+      received.wrappedValue, .notice,
       "default log level must be .notice (mirrors Python LOG_NOTICE)")
   }
 
@@ -179,11 +179,11 @@ final class ReticulumLogTimestampsTests: XCTestCase {
   func testLogHandlerNotAffectedByTimestampFlag() {
     Reticulum.logTimestamps = false
     Reticulum.globalLogLevel = .extreme
-    var received: String?
-    Reticulum.logHandler = { msg, _ in received = msg }
+    let received = Locked<String?>(wrappedValue: nil)
+    Reticulum.logHandler = { msg, _ in received.wrappedValue = msg }
     Reticulum.log("test message", level: .notice)
     XCTAssertEqual(
-      received, "test message",
+      received.wrappedValue, "test message",
       "logHandler receives raw message regardless of logTimestamps")
   }
 }

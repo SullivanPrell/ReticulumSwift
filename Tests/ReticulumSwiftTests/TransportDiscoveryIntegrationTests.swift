@@ -74,10 +74,10 @@ final class TransportDiscoveryIntegrationTests: XCTestCase {
   func testDiscoverInterfacesWiresCallback() {
     let dir = tmpDir()
     let validator = AlwaysPassValidator()
-    var received = false
+    let received = Locked(wrappedValue: false)
 
     transport.discoverInterfaces(storagePath: dir, stampValidator: validator) { _ in
-      received = true
+      received.wrappedValue = true
     }
 
     // Simulate a discovered interface being fed to the handler.

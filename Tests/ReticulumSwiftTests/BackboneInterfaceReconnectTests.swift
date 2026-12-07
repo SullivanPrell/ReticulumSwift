@@ -38,7 +38,7 @@ final class BackboneInterfaceReconnectTests: XCTestCase {
 
   /// A peer on `port` that reports each accepted connection.
   private func startServer(
-    port: UInt16, onAccept: @escaping (any Interface) -> Void
+    port: UInt16, onAccept: @escaping @Sendable (any Interface) -> Void
   ) throws -> PosixTCPServer {
     let server = PosixTCPServer(name: "Backbone", port: port)
     server.onClientConnected = onAccept
@@ -68,16 +68,16 @@ final class BackboneInterfaceReconnectTests: XCTestCase {
     XCTAssertFalse(client.isOnline)
 
     let lock = NSLock()
-    var accepted = 0
+    let accepted = Locked(wrappedValue: 0)
     _ = try startServer(port: port) { _ in
       lock.lock()
-      accepted += 1
+      accepted.wrappedValue += 1
       lock.unlock()
     }
     waitUntil("the client to reach the peer") {
       lock.lock()
       defer { lock.unlock() }
-      return accepted >= 1
+      return accepted.wrappedValue >= 1
     }
   }
 
@@ -85,16 +85,16 @@ final class BackboneInterfaceReconnectTests: XCTestCase {
   /// it dropped is cancelled rather than left in `CLOSE_WAIT` (`bugs/013`).
   func testTheDroppedConnectionIsCancelledAndReplaced() throws {
     let lock = NSLock()
-    var peers: [any Interface] = []
+    let peers = Locked<[any Interface]>(wrappedValue: [])
     let server = try startServer(port: try freeLoopbackPort()) { peer in
       lock.lock()
-      peers.append(peer)
+      peers.wrappedValue.append(peer)
       lock.unlock()
     }
     let accepts: () -> Int = {
       lock.lock()
       defer { lock.unlock() }
-      return peers.count
+      return peers.wrappedValue.count
     }
     let client = makeClient(port: server.port)
     try client.start()
@@ -102,7 +102,7 @@ final class BackboneInterfaceReconnectTests: XCTestCase {
     let first = try XCTUnwrap(client.currentConnectionForTesting)
 
     lock.lock()
-    let firstPeer = peers[0]
+    let firstPeer = peers.wrappedValue[0]
     lock.unlock()
     firstPeer.stop()
 
@@ -118,22 +118,22 @@ final class BackboneInterfaceReconnectTests: XCTestCase {
   /// The dropped one's late callbacks must not take it offline or start another redial.
   func testTheReplacementConnectionStaysUp() throws {
     let lock = NSLock()
-    var peers: [any Interface] = []
+    let peers = Locked<[any Interface]>(wrappedValue: [])
     let server = try startServer(port: try freeLoopbackPort()) { peer in
       lock.lock()
-      peers.append(peer)
+      peers.wrappedValue.append(peer)
       lock.unlock()
     }
     let accepts: () -> Int = {
       lock.lock()
       defer { lock.unlock() }
-      return peers.count
+      return peers.wrappedValue.count
     }
     let client = makeClient(port: server.port)
     try client.start()
     waitUntil("the client to come up") { client.isOnline && accepts() == 1 }
     lock.lock()
-    let firstPeer = peers[0]
+    let firstPeer = peers.wrappedValue[0]
     lock.unlock()
     firstPeer.stop()
     waitUntil("a redial") { accepts() == 2 && client.isOnline }

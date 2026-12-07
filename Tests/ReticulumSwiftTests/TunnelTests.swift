@@ -211,12 +211,12 @@ final class TunnelTests: XCTestCase {
 
 // MARK: - Test double
 
-private final class TunnelTestIface: Interface {
+private final class TunnelTestIface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
-  var rawInboundHandler: ((Data, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+  var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   var ifacIdentity: Identity?
   var ifacKey: Data?
   var ifacSize: Int = Constants.defaultIfacSize

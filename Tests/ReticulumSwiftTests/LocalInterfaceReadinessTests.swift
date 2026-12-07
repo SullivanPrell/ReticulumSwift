@@ -162,7 +162,7 @@ final class LocalInterfaceReadinessTests: XCTestCase {
 
     let learned = expectation(description: "daemon learned a path")
     let poll = DispatchQueue(label: "path-poll")
-    func check(_ remaining: Int) {
+    @Sendable func check(_ remaining: Int) {
       if daemon.hasPath(to: destination.hash) { return learned.fulfill() }
       guard remaining > 0 else { return }
       poll.asyncAfter(deadline: .now() + 0.05) { check(remaining - 1) }

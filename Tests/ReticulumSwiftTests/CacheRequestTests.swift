@@ -44,11 +44,11 @@ final class CacheRequestTests: XCTestCase {
       identity: identity, direction: .in, kind: .single,
       appName: "creq", aspects: ["test"])
 
-    final class CountingIface: Interface {
+    final class CountingIface: Interface, @unchecked Sendable {
       var name = "cr-iface"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var sentPackets: [Packet] = []
       func start() throws {}
       func stop() {}
@@ -128,11 +128,11 @@ final class CacheRequestTests: XCTestCase {
     t.ownerIdentity = identity
     t.register(destination: dest)
 
-    final class TestIface: Interface {
+    final class TestIface: Interface, @unchecked Sendable {
       var name = "cr-in"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}

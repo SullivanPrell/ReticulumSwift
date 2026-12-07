@@ -30,11 +30,11 @@ final class PathHopRoutingTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -43,12 +43,12 @@ final class PathHopRoutingTests: XCTestCase {
   }
 
   /// Stands in for `LocalServerClientInterface`.
-  final class ServingIface: Interface, LocalClientServingInterface {
+  final class ServingIface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -57,11 +57,11 @@ final class PathHopRoutingTests: XCTestCase {
   }
 
   /// Stands in for `LocalInterface`, a client's connection to its shared instance.
-  final class SharedInstanceIface: SharedInstanceClientInterface {
+  final class SharedInstanceIface: SharedInstanceClientInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

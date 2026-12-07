@@ -19,14 +19,13 @@ import XCTest
 /// gives up for good, for example `SerialInterface.py:207` and `TCPInterface.py:453`.
 final class PanicOnInterfaceErrorTests: XCTestCase {
 
-  private var savedPanic: (() -> Void)!
-  private var panics = 0
-  private let panicLock = NSLock()
+  private var savedPanic: (@Sendable () -> Void)!
+  private let panics = Locked(wrappedValue: 0)
 
   override func setUp() {
     super.setUp()
     savedPanic = Reticulum.panic
-    Reticulum.panic = { [unowned self] in panicLock.withLock { panics += 1 } }
+    Reticulum.panic = { [panics] in panics.withLock { $0 += 1 } }
   }
 
   override func tearDown() {
@@ -35,7 +34,7 @@ final class PanicOnInterfaceErrorTests: XCTestCase {
     super.tearDown()
   }
 
-  private var panicCount: Int { panicLock.withLock { panics } }
+  private var panicCount: Int { panics.wrappedValue }
 
   func testTheConfigTurnsThePanicOn() {
     let reticulum = Reticulum(

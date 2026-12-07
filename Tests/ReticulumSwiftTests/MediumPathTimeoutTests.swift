@@ -27,11 +27,11 @@ import XCTest
 /// interface list was in registration order rather than bitrate order.
 final class MediumPathTimeoutTests: XCTestCase {
 
-  private final class Iface: Interface {
+  private final class Iface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String, bitrate: Int) {
       self.name = name
       self.bitrate = bitrate

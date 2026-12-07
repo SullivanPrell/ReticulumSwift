@@ -43,11 +43,11 @@ final class CacheRequestOutboundTests: XCTestCase {
     return (t, iface)
   }
 
-  final class SpyIface: Interface {
+  final class SpyIface: Interface, @unchecked Sendable {
     var name = "spy"
     var bitrate = 0
     var isOnline = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sentPackets: [Packet] = []
     func start() throws {}
     func stop() {}

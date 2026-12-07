@@ -24,12 +24,12 @@ final class LinkPathRediscoveryTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     var mode: InterfaceMode = .full
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var sentPackets: [(packet: Packet, at: Date)] = []
     var sent: [Packet] {
@@ -65,12 +65,12 @@ final class LinkPathRediscoveryTests: XCTestCase {
   }
 
   /// Stands in for the shared instance's interface to one local client.
-  final class ClientIface: Interface, LocalClientServingInterface {
+  final class ClientIface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var sentPackets: [Packet] = []
     var sent: [Packet] {

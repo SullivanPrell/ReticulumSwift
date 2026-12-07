@@ -18,12 +18,12 @@ final class LinkChannelAPITests: XCTestCase {
   var aT: Transport!
   var bT: Transport!
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -99,9 +99,9 @@ final class LinkChannelAPITests: XCTestCase {
     try bCh.registerMessageType(TestMessage.self)
 
     let received = expectation(description: "received")
-    var receivedMsg: TestMessage?
+    let receivedMsg = Locked<TestMessage?>(wrappedValue: nil)
     bCh.addMessageHandler { msg in
-      receivedMsg = msg as? TestMessage
+      receivedMsg.wrappedValue = msg as? TestMessage
       received.fulfill()
       return true
     }
@@ -111,6 +111,6 @@ final class LinkChannelAPITests: XCTestCase {
     try aCh.send(msg)
     wait(for: [received], timeout: 1.0)
 
-    XCTAssertEqual(receivedMsg?.payload, Data("hello channel".utf8))
+    XCTAssertEqual(receivedMsg.wrappedValue?.payload, Data("hello channel".utf8))
   }
 }

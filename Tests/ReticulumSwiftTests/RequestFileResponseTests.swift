@@ -21,12 +21,12 @@ import XCTest
 /// (`Utilities/rngit/server.py:3001`), and the result code rides in the metadata.
 final class RequestFileResponseTests: XCTestCase {
 
-  final class AsyncLoopbackInterface: Interface {
+  final class AsyncLoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     weak var paired: AsyncLoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let queue: DispatchQueue
     init(name: String, queue: DispatchQueue) {
       self.name = name
@@ -108,22 +108,22 @@ final class RequestFileResponseTests: XCTestCase {
     on link: Link, path: String, data: Data? = nil, timeout: TimeInterval = 30
   ) throws -> RequestOutcome {
     let done = expectation(description: "request \(path)")
-    var outcome = RequestOutcome()
+    let outcome = Locked(wrappedValue: RequestOutcome())
     _ = try link.request(
       path: path,
       data: data,
       responseCallback: { payload, receipt in
-        outcome.response = payload
-        outcome.metadata = receipt.metadata
+        outcome.wrappedValue.response = payload
+        outcome.wrappedValue.metadata = receipt.metadata
         done.fulfill()
       },
       failedCallback: { reason, _ in
-        outcome.failure = reason
+        outcome.wrappedValue.failure = reason
         done.fulfill()
       },
       timeout: timeout)
     wait(for: [done], timeout: timeout + 5)
-    return outcome
+    return outcome.wrappedValue
   }
 
   // MARK: - File responses

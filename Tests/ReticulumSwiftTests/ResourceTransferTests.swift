@@ -15,12 +15,12 @@ import XCTest
 final class ResourceTransferTests: XCTestCase {
 
   /// Bidirectional in-memory loopback interface pair backed by two Transport instances.
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -76,13 +76,13 @@ final class ResourceTransferTests: XCTestCase {
 
     let receivedPayload = expectation(description: "B got payload")
     let senderComplete = expectation(description: "A got proof")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
 
     // Receiver binds first.
     let bRx = ResourceTransfer(link: bLink)
     bRx.bindAsReceiver()
     bRx.onPayloadReceived = { data, _ in
-      got = data
+      got.wrappedValue = data
       receivedPayload.fulfill()
     }
 
@@ -93,7 +93,7 @@ final class ResourceTransferTests: XCTestCase {
     try aTx.send(payload: payload)
 
     wait(for: [receivedPayload, senderComplete], timeout: 2.0)
-    XCTAssertEqual(got, payload)
+    XCTAssertEqual(got.wrappedValue, payload)
     XCTAssertEqual(aTx.status, .complete)
     XCTAssertEqual(bRx.status, .complete)
   }
@@ -106,11 +106,11 @@ final class ResourceTransferTests: XCTestCase {
     bRx.bindAsReceiver()
     let aTx = ResourceTransfer(link: aLink)
 
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let received = expectation(description: "payload")
     let complete = expectation(description: "complete")
     bRx.onPayloadReceived = { d, _ in
-      got = d
+      got.wrappedValue = d
       received.fulfill()
     }
     aTx.onComplete = { _ in complete.fulfill() }
@@ -127,7 +127,7 @@ final class ResourceTransferTests: XCTestCase {
     try aTx.send(payload: payload)
 
     wait(for: [received, complete], timeout: 2.0)
-    XCTAssertEqual(got, payload)
+    XCTAssertEqual(got.wrappedValue, payload)
     // Part count reflects the encrypted stream size (plaintext + random hash +
     // Token overhead), not just the raw payload size.
     XCTAssertGreaterThan(aTx.advertisement?.partCount ?? 0, 1)
@@ -162,12 +162,12 @@ final class ResourceTransferTests: XCTestCase {
 
     let received = expectation(description: "resource concluded")
     let complete = expectation(description: "sender complete")
-    var gotPayload: Data?
+    let gotPayload = Locked<Data?>(wrappedValue: nil)
 
     // Configure bLink to accept all incoming resources.
     bLink.resourceStrategy = .acceptAll
     bLink.onResourceConcluded = { payload, _, _ in
-      gotPayload = payload
+      gotPayload.wrappedValue = payload
       received.fulfill()
     }
 
@@ -178,7 +178,7 @@ final class ResourceTransferTests: XCTestCase {
     try aTx.send(payload: payload)
 
     wait(for: [received, complete], timeout: 2.0)
-    XCTAssertEqual(gotPayload, payload)
+    XCTAssertEqual(gotPayload.wrappedValue, payload)
   }
 
   // MARK: - Metadata tests
@@ -210,11 +210,11 @@ final class ResourceTransferTests: XCTestCase {
 
     let receivedPayload = expectation(description: "payload received")
     let senderComplete = expectation(description: "sender complete")
-    var gotPayload: Data?
-    var gotMeta: Data?
+    let gotPayload = Locked<Data?>(wrappedValue: nil)
+    let gotMeta = Locked<Data?>(wrappedValue: nil)
     receiverTransfer.onPayloadReceived = { data, transfer in
-      gotPayload = data
-      gotMeta = transfer.receivedMetadata
+      gotPayload.wrappedValue = data
+      gotMeta.wrappedValue = transfer.receivedMetadata
       receivedPayload.fulfill()
     }
     // Verify proof validation succeeds (sender's onComplete fires).
@@ -224,8 +224,8 @@ final class ResourceTransferTests: XCTestCase {
     try senderTransfer.send(payload: payload, metadata: meta)
 
     wait(for: [receivedPayload, senderComplete], timeout: 2.0)
-    XCTAssertEqual(gotPayload, payload)
-    XCTAssertEqual(gotMeta, meta)
+    XCTAssertEqual(gotPayload.wrappedValue, payload)
+    XCTAssertEqual(gotMeta.wrappedValue, meta)
   }
 
   func testResourceMetadataTooLargeThrows() throws {

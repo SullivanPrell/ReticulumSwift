@@ -24,11 +24,11 @@ final class PathTableHopCountTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  final class MeshIface: Interface {
+  final class MeshIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}
@@ -36,12 +36,12 @@ final class PathTableHopCountTests: XCTestCase {
   }
 
   /// Stands in for `LocalServerClientInterface`.
-  final class ServingIface: Interface, LocalClientServingInterface {
+  final class ServingIface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     var clientCount: Int = 1
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws {}
     func stop() {}
@@ -49,11 +49,11 @@ final class PathTableHopCountTests: XCTestCase {
   }
 
   /// Hands what it sends to a paired interface, so a link completes its handshake.
-  final class LoopIface: Interface {
+  final class LoopIface: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     weak var paired: LoopIface?
     init(name: String) { self.name = name }
     func start() throws {}
@@ -351,13 +351,13 @@ final class PathTableHopCountTests: XCTestCase {
 
   func testADiscoveredInterfaceReportsItsPathsCount() throws {
     let (t, mesh, _) = makeTransport()
-    var discovered: DiscoveredInterfaceInfo?
+    let discovered = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let heard = expectation(description: "the discovery announce was accepted")
     t.discoverInterfaces(
       storagePath: tmpDir.appendingPathComponent("discovery").path,
       stampValidator: PassthroughStamps(),
       callback: {
-        discovered = $0
+        discovered.wrappedValue = $0
         heard.fulfill()
       })
     let identity = Identity()
@@ -379,7 +379,7 @@ final class PathTableHopCountTests: XCTestCase {
 
     // The callback runs on a global queue, after autoconnect.
     wait(for: [heard], timeout: 5)
-    let received = try XCTUnwrap(discovered)
+    let received = try XCTUnwrap(discovered.wrappedValue)
     XCTAssertEqual(
       received.hops, 1, "`\"hops\": RNS.Transport.hops_to(destination_hash)` (Discovery.py:373)")
   }

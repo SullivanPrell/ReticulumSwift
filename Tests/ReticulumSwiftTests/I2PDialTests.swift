@@ -18,7 +18,7 @@ import XCTest
 // through the SAMSocket protocol; tests inject scripted sockets that record
 // every write and play back canned SAM replies.
 
-final class MockSAMSocket: SAMSocket {
+final class MockSAMSocket: SAMSocket, @unchecked Sendable {
   private let lock = NSLock()
 
   /// Replies returned (in order) by `readLine`.
@@ -116,7 +116,7 @@ final class MockSAMSocket: SAMSocket {
 }
 
 /// Hands out pre-scripted sockets in creation order.
-final class MockSAMSocketFactory {
+final class MockSAMSocketFactory: @unchecked Sendable {
   private let lock = NSLock()
   private var queue: [MockSAMSocket]
   private(set) var created: [MockSAMSocket] = []
@@ -331,12 +331,12 @@ final class I2PPeerDialTests: XCTestCase {
     let peer = makePeer(target: "abcd.b32.i2p", factory: factory)
     XCTAssertFalse(peer.isOnline)
 
-    var connected = false
-    peer.onConnected = { _ in connected = true }
+    let connected = Locked(wrappedValue: false)
+    peer.onConnected = { _ in connected.wrappedValue = true }
     try? peer.start()
     Thread.sleep(forTimeInterval: 0.3)
     XCTAssertFalse(peer.isOnline)
-    XCTAssertFalse(connected)
+    XCTAssertFalse(connected.wrappedValue)
     peer.stop()
   }
 
@@ -413,13 +413,13 @@ final class I2PPeerDataPhaseTests: XCTestCase {
     let factory = MockSAMSocketFactory([sessionSocket(), stream])
     let peer = onlinePeer(factory: factory)
 
-    var receivedFrames: [Data] = []
-    peer.rawInboundHandler = { frame, _ in receivedFrames.append(frame) }
+    let receivedFrames = Locked<[Data]>(wrappedValue: [])
+    peer.rawInboundHandler = { frame, _ in receivedFrames.wrappedValue.append(frame) }
 
     let payload = Data([0xAA, 0xBB, 0x7E, 0xCC])
     stream.pushInbound(HDLC.frame(payload))
 
-    XCTAssertEqual(receivedFrames, [payload])
+    XCTAssertEqual(receivedFrames.wrappedValue, [payload])
     XCTAssertEqual(
       peer.rxBytes, payload.count,
       "Python: rxb += len(unframed payload)")
@@ -431,11 +431,11 @@ final class I2PPeerDataPhaseTests: XCTestCase {
     let factory = MockSAMSocketFactory([sessionSocket(), stream])
     let peer = onlinePeer(factory: factory)
 
-    var receivedFrames: [Data] = []
-    peer.rawInboundHandler = { frame, _ in receivedFrames.append(frame) }
+    let receivedFrames = Locked<[Data]>(wrappedValue: [])
+    peer.rawInboundHandler = { frame, _ in receivedFrames.wrappedValue.append(frame) }
 
     stream.pushInbound(Data([HDLC.flag, HDLC.flag]))  // bare keepalive
-    XCTAssertTrue(receivedFrames.isEmpty, "Empty frames must be dropped")
+    XCTAssertTrue(receivedFrames.wrappedValue.isEmpty, "Empty frames must be dropped")
     peer.stop()
   }
 }

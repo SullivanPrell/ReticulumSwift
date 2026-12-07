@@ -14,12 +14,12 @@ import XCTest
 
 final class LinkRequestTests: XCTestCase {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -74,17 +74,17 @@ final class LinkRequestTests: XCTestCase {
     }
 
     let received = expectation(description: "response")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let receipt = try aLink.request(path: "ping", data: Data("hello".utf8))
     receipt.onResponse = { resp, _ in
-      got = resp
+      got.wrappedValue = resp
       received.fulfill()
     }
 
     wait(for: [handlerCalled, received], timeout: 1.0)
-    XCTAssertEqual(got, Data("pong:hello".utf8))
+    XCTAssertEqual(got.wrappedValue, Data("pong:hello".utf8))
     if case .ready(let d) = receipt.status {
-      XCTAssertEqual(d, got)
+      XCTAssertEqual(d, got.wrappedValue)
     } else {
       XCTFail("expected ready status, got \(receipt.status)")
     }
@@ -113,15 +113,15 @@ final class LinkRequestTests: XCTestCase {
 
     let bigPayload = Data(repeating: 0xCC, count: Constants.mdu + 100)
     let received = expectation(description: "response")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let receipt = try aLink.request(path: "large", data: bigPayload)
     receipt.onResponse = { resp, _ in
-      got = resp
+      got.wrappedValue = resp
       received.fulfill()
     }
 
     wait(for: [handlerCalled, received], timeout: 3.0)
-    XCTAssertEqual(got, bigPayload)
+    XCTAssertEqual(got.wrappedValue, bigPayload)
   }
 
   /// Regression for bug 011: an over-MDU RESPONSE goes back as a Resource whose
@@ -145,16 +145,16 @@ final class LinkRequestTests: XCTestCase {
     }
 
     let received = expectation(description: "response")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let receipt = try aLink.request(path: "/page/large.mu", nativeValue: .nil)
     receipt.onResponse = { resp, _ in
-      got = resp
+      got.wrappedValue = resp
       received.fulfill()
     }
 
     wait(for: [received], timeout: 3.0)
     XCTAssertEqual(
-      got, pageBytes,
+      got.wrappedValue, pageBytes,
       "the initiator must receive the exact page bytes, not a msgpack-wrapped payload")
   }
 
@@ -169,15 +169,15 @@ final class LinkRequestTests: XCTestCase {
     }
 
     let received = expectation(description: "response")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let receipt = try aLink.request(path: "/big")  // tiny request, large response
     receipt.onResponse = { resp, _ in
-      got = resp
+      got.wrappedValue = resp
       received.fulfill()
     }
 
     wait(for: [received], timeout: 3.0)
-    XCTAssertEqual(got, bigResponse)
+    XCTAssertEqual(got.wrappedValue, bigResponse)
   }
 
   // MARK: - Allow policy
@@ -369,32 +369,32 @@ final class LinkRequestTests: XCTestCase {
   func testNativeRequestHandlerReceivesArrayValue() throws {
     let (aLink, _, bDestination) = try establishLink()
 
-    var receivedValue: MsgPack.Value?
+    let receivedValue = Locked<MsgPack.Value?>(wrappedValue: nil)
     let handlerCalled = expectation(description: "native handler")
     bDestination.registerNativeRequestHandler(path: "/native", allow: .all) { _, data, _, _, _ in
-      receivedValue = data
+      receivedValue.wrappedValue = data
       handlerCalled.fulfill()
       return .array([.uint(1), .uint(2)])
     }
 
     // Send a native array (Python-style, not bytes-wrapped)
     let received = expectation(description: "response")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let receipt = try aLink.request(
       path: "/native",
       nativeValue: .array([.uint(42), .nil]))
     receipt.onResponse = { resp, _ in
-      got = resp
+      got.wrappedValue = resp
       received.fulfill()
     }
 
     wait(for: [handlerCalled, received], timeout: 1.0)
 
     // Verify handler received the raw array (not re-encoded bytes)
-    XCTAssertEqual(receivedValue, .array([.uint(42), .nil]))
+    XCTAssertEqual(receivedValue.wrappedValue, .array([.uint(42), .nil]))
 
     // Verify response is a native array embedded directly (not bytes-wrapped)
-    let decoded = try? MsgPack.decode(got!)
+    let decoded = try? MsgPack.decode(got.wrappedValue!)
     XCTAssertEqual(decoded, .array([.uint(1), .uint(2)]))
   }
 
@@ -420,14 +420,14 @@ final class LinkRequestTests: XCTestCase {
       Data([0x01, 0x02, 0x03])
     }
     let received = expectation(description: "response")
-    var got: Data?
+    let got = Locked<Data?>(wrappedValue: nil)
     let receipt = try aLink.request(path: "/bytes")
     receipt.onResponse = { resp, _ in
-      got = resp
+      got.wrappedValue = resp
       received.fulfill()
     }
     wait(for: [received], timeout: 1.0)
     // Response data is the raw bytes (not double-encoded)
-    XCTAssertEqual(got, Data([0x01, 0x02, 0x03]))
+    XCTAssertEqual(got.wrappedValue, Data([0x01, 0x02, 0x03]))
   }
 }

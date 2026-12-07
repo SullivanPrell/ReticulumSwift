@@ -2672,7 +2672,7 @@ final class RNGitClientCreateReleaseTests: XCTestCase {
   }
 
   /// Answers the `git` a run says is there, holding what it was asked.
-  private final class Git: RNGitCommandRunner {
+  private final class Git: RNGitCommandRunner, @unchecked Sendable {
     private let vector: Run
     var ran: [Ran] = []
 

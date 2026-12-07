@@ -87,20 +87,20 @@ final class ResourceGetterTests: XCTestCase {
   func testSetCallbackAssignsOnComplete() throws {
     let link = try makeLink()
     let rt = ResourceTransfer(link: link)
-    var called = false
-    rt.setCallback { _ in called = true }
+    let called = Locked(wrappedValue: false)
+    rt.setCallback { _ in called.wrappedValue = true }
     XCTAssertNotNil(rt.onComplete)
     rt.onComplete?(rt)
-    XCTAssertTrue(called)
+    XCTAssertTrue(called.wrappedValue)
   }
 
   func testSetProgressCallbackAssignsOnProgress() throws {
     let link = try makeLink()
     let rt = ResourceTransfer(link: link)
-    var receivedProgress: Double = -1
-    rt.setProgressCallback { p, _ in receivedProgress = p }
+    let receivedProgress = Locked<Double>(wrappedValue: -1)
+    rt.setProgressCallback { p, _ in receivedProgress.wrappedValue = p }
     XCTAssertNotNil(rt.onProgress)
     rt.onProgress?(0.5, rt)
-    XCTAssertEqual(receivedProgress, 0.5)
+    XCTAssertEqual(receivedProgress.wrappedValue, 0.5)
   }
 }

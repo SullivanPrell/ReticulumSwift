@@ -38,11 +38,11 @@ final class WireIntegerRangeTests: XCTestCase {
   }
 
   private func discover(_ fields: [(MsgPack.Value, MsgPack.Value)]) -> DiscoveredInterfaceInfo? {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: AcceptAnyStamp(), hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
@@ -50,7 +50,7 @@ final class WireIntegerRangeTests: XCTestCase {
       appData: Data([0x00]) + MsgPack.encode(.map(fields)) + Data(repeating: 0xAB, count: 32),
       announcePacketHash: Data(repeating: 0, count: 4),
       isPathResponse: false)
-    return result
+    return result.wrappedValue
   }
 
   private func fields(type: String, _ extra: [(MsgPack.Value, MsgPack.Value)]) -> [(

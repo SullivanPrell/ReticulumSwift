@@ -24,11 +24,11 @@ final class TransportConcurrencyStressTests: XCTestCase {
 
   /// Minimal interface with ingress + rate control enabled so the ingress /
   /// rate-table code paths actually execute (not just early return).
-  private final class StressIface: Interface {
+  private final class StressIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 9600
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var ingressControl: Bool { true }
     var egressControl: Bool { true }
     var announceRateTarget: Double? { 1.0 }

@@ -21,12 +21,12 @@ final class RNXClientTests: XCTestCase {
   ///
   /// Every existing test file declares its own—there is
   /// no shared helper—so this follows the same idiom under an rnx-specific name.
-  final class RNXLoopbackInterface: Interface {
+  final class RNXLoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
     weak var paired: RNXLoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
@@ -256,14 +256,14 @@ final class RNXClientTests: XCTestCase {
     try establishLink(harness)
 
     let progressLock = NSLock()
-    var progressSamples: [Double] = []
+    let progressSamples = Locked<[Double]>(wrappedValue: [])
     let ready = expectation(description: "response ready")
     let receipt = try harness.client.sendCommand(
       RNXRequest(command: "cat big", timeout: 15),
       timeout: 30
     ) { progress, _ in
       progressLock.lock()
-      progressSamples.append(progress)
+      progressSamples.wrappedValue.append(progress)
       progressLock.unlock()
     }
     receipt.onResponse = { _, _ in ready.fulfill() }
@@ -275,7 +275,7 @@ final class RNXClientTests: XCTestCase {
     XCTAssertNotNil(receipt.responseTransferSize)
     XCTAssertGreaterThan(receipt.responseTransferSize ?? 0, 0)
     progressLock.lock()
-    let samples = progressSamples
+    let samples = progressSamples.wrappedValue
     progressLock.unlock()
     XCTAssertFalse(samples.isEmpty, "ResourceTransfer.onProgress never fired")
     XCTAssertGreaterThan(samples.max() ?? 0, 0.0)

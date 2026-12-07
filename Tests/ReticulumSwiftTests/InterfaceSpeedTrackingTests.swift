@@ -26,11 +26,11 @@ final class InterfaceSpeedTrackingTests: XCTestCase {
 
   func testCurrentSpeedInitiallyZero() {
     let t = Transport()
-    final class TestIface: Interface {
+    final class TestIface: Interface, @unchecked Sendable {
       var name = "s0"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       func start() throws {}
       func stop() {}
       func send(_ packet: Packet) throws {}
@@ -45,11 +45,11 @@ final class InterfaceSpeedTrackingTests: XCTestCase {
 
   func testSpeedComputedFromByteDelta() {
     let t = Transport()
-    final class CountingIface: Interface {
+    final class CountingIface: Interface, @unchecked Sendable {
       var name = "counter"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var rxBytes: Int = 0
       var txBytes: Int = 0
       func start() throws {}
@@ -81,11 +81,11 @@ final class InterfaceSpeedTrackingTests: XCTestCase {
 
   func testAggregateSpeedSumsInterfaces() {
     let t = Transport()
-    final class CountingIface: Interface {
+    final class CountingIface: Interface, @unchecked Sendable {
       var name: String
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var rxBytes: Int = 0
       var txBytes: Int = 0
       init(_ n: String) { name = n }
@@ -113,11 +113,11 @@ final class InterfaceSpeedTrackingTests: XCTestCase {
 
   func testInterfaceStatsIncludesCurrentSpeed() {
     let t = Transport()
-    final class CountingIface: Interface {
+    final class CountingIface: Interface, @unchecked Sendable {
       var name = "stats-speed"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var rxBytes: Int = 0
       var txBytes: Int = 0
       func start() throws {}
@@ -141,11 +141,11 @@ final class InterfaceSpeedTrackingTests: XCTestCase {
 
   func testTransportStatsIncludesAggregateSpeed() {
     let t = Transport()
-    final class CountingIface: Interface {
+    final class CountingIface: Interface, @unchecked Sendable {
       var name = "ts-speed"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var rxBytes: Int = 0
       var txBytes: Int = 0
       func start() throws {}
@@ -168,11 +168,11 @@ final class InterfaceSpeedTrackingTests: XCTestCase {
 
   func testZeroDeltaProducesZeroSpeed() {
     let t = Transport()
-    final class TestIface: Interface {
+    final class TestIface: Interface, @unchecked Sendable {
       var name = "zero"
       var bitrate = 0
       var isOnline = true
-      var inboundHandler: ((Packet, any Interface) -> Void)?
+      var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
       var rxBytes: Int = 100
       var txBytes: Int = 50
       func start() throws {}

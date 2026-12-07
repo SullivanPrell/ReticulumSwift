@@ -55,7 +55,7 @@ final class SharedInstanceClientReadTests: XCTestCase {
   /// Calls `handler` for every frame the server reads, from whichever connection.
   ///
   /// Each connection is an interface of its own, so the frames arrive on it, not on the server.
-  private func onEveryFrame(of server: PosixTCPServer, _ handler: @escaping () -> Void) {
+  private func onEveryFrame(of server: PosixTCPServer, _ handler: @escaping @Sendable () -> Void) {
     server.onClientConnected = { connection in
       connection.rawInboundHandler = { _, _ in handler() }
     }
@@ -80,14 +80,15 @@ final class SharedInstanceClientReadTests: XCTestCase {
   func testFramesSentAfterTheFirstFourKilobytesStillArrive() throws {
     let server = try startServer()
     let lock = NSLock()
-    var received = 0
-    var target = 20
-    var reached: XCTestExpectation? = expectation(description: "the first 20 frames arrived")
+    let received = Locked(wrappedValue: 0)
+    let target = Locked(wrappedValue: 20)
+    let first = expectation(description: "the first 20 frames arrived")
+    let reached = Locked<XCTestExpectation?>(wrappedValue: first)
     onEveryFrame(of: server) {
       lock.lock()
-      received += 1
-      let hit = received == target ? reached : nil
-      if hit != nil { reached = nil }
+      received.wrappedValue += 1
+      let hit = received.wrappedValue == target.wrappedValue ? reached.wrappedValue : nil
+      if hit != nil { reached.wrappedValue = nil }
       lock.unlock()
       hit?.fulfill()
     }
@@ -96,18 +97,18 @@ final class SharedInstanceClientReadTests: XCTestCase {
     self.client = client
     try client.start()
     for index in 0..<20 { try client.send(frame(index, size: 400)) }
-    waitForExpectations(timeout: 5)
+    wait(for: [first], timeout: 5)
 
     let second = expectation(description: "the next 5 frames arrived")
     lock.lock()
-    target = 25
-    reached = second
+    target.wrappedValue = 25
+    reached.wrappedValue = second
     lock.unlock()
     for index in 20..<25 { try client.send(frame(index, size: 400)) }
 
     let outcome = XCTWaiter().wait(for: [second], timeout: 5)
     lock.lock()
-    let arrived = received
+    let arrived = received.wrappedValue
     lock.unlock()
     XCTAssertEqual(
       outcome, .completed,
@@ -119,17 +120,17 @@ final class SharedInstanceClientReadTests: XCTestCase {
     let server = try startServer()
     let count = 20
     let lock = NSLock()
-    var received = 0
+    let received = Locked(wrappedValue: 0)
     let all = expectation(description: "all \(count) frames reached the server")
-    var connection: (any Interface)?
+    let connection = Locked<(any Interface)?>(wrappedValue: nil)
     server.onClientConnected = { spawned in
       lock.lock()
-      connection = spawned
+      connection.wrappedValue = spawned
       lock.unlock()
       spawned.rawInboundHandler = { _, _ in
         lock.lock()
-        received += 1
-        let done = received == count
+        received.wrappedValue += 1
+        let done = received.wrappedValue == count
         lock.unlock()
         if done { all.fulfill() }
       }
@@ -145,7 +146,7 @@ final class SharedInstanceClientReadTests: XCTestCase {
 
     XCTAssertEqual(server.clientCount, 1, "the server let go of a client whose socket is open")
     lock.lock()
-    let spawned = connection
+    let spawned = connection.wrappedValue
     lock.unlock()
     try XCTUnwrap(spawned).send(frame(0xEE, size: 64))
     wait(for: [reply], timeout: 5)
@@ -159,19 +160,19 @@ final class SharedInstanceClientReadTests: XCTestCase {
   func testAClientThatHangsUpIsDetachedOnce() throws {
     let server = try startServer()
     let lock = NSLock()
-    var received = 0
-    var detaches = 0
+    let received = Locked(wrappedValue: 0)
+    let detaches = Locked(wrappedValue: 0)
     let all = expectation(description: "all 20 frames reached the server")
     onEveryFrame(of: server) {
       lock.lock()
-      received += 1
-      let done = received == 20
+      received.wrappedValue += 1
+      let done = received.wrappedValue == 20
       lock.unlock()
       if done { all.fulfill() }
     }
     server.clientDetachedHandlerForTesting = {
       lock.lock()
-      detaches += 1
+      detaches.wrappedValue += 1
       lock.unlock()
     }
 
@@ -188,7 +189,7 @@ final class SharedInstanceClientReadTests: XCTestCase {
     while server.clientCount != 0, Date() < deadline { usleep(20_000) }
     usleep(200_000)
     lock.lock()
-    let count = detaches
+    let count = detaches.wrappedValue
     lock.unlock()
     XCTAssertEqual(count, 1, "one hang-up was reported \(count) times, once per outstanding read")
   }

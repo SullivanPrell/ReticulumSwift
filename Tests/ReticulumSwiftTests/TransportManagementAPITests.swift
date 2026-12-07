@@ -17,11 +17,11 @@ import XCTest
 ///   - `Transport.drop_announce_queues()`—clear all announce queues
 final class TransportManagementAPITests: XCTestCase {
 
-  final class MockInterface: Interface {
+  final class MockInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
     init(name: String, bitrate: Int) {
       self.name = name

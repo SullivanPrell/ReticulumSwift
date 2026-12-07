@@ -17,11 +17,11 @@ import XCTest
 /// Python: PLAIN packets with hops > 1 are dropped; hops == 0 or 1 are accepted.
 final class PlainPacketHopTests: XCTestCase {
 
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var received: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -76,11 +76,11 @@ final class PlainPacketHopTests: XCTestCase {
     t.register(interface: out)
 
     // Register a local destination to count deliveries
-    var deliveredCount = 0
+    let deliveredCount = Locked(wrappedValue: 0)
     let plainDest = try! Destination(
       identity: nil, direction: .in, kind: .plain,
       appName: "test", aspects: ["plaintest"])
-    plainDest.onPacketReceived = { _, _ in deliveredCount += 1 }
+    plainDest.onPacketReceived = { _, _ in deliveredCount.wrappedValue += 1 }
     t.register(destination: plainDest)
 
     var p = Packet(
@@ -91,7 +91,7 @@ final class PlainPacketHopTests: XCTestCase {
     p.hops = 2  // 2 hops—Python drops at hops > 1
 
     in1.inboundHandler?(p, in1)
-    XCTAssertEqual(deliveredCount, 0, "PLAIN packet with hops > 1 should be dropped")
+    XCTAssertEqual(deliveredCount.wrappedValue, 0, "PLAIN packet with hops > 1 should be dropped")
   }
 
   func testPlainPacketWithOneHopDeliveredLocally() {
@@ -100,11 +100,11 @@ final class PlainPacketHopTests: XCTestCase {
     t.register(interface: in1)
 
     // Register a local PLAIN destination
-    var deliveredCount = 0
+    let deliveredCount = Locked(wrappedValue: 0)
     let plainDest = try! Destination(
       identity: nil, direction: .in, kind: .plain,
       appName: "test", aspects: ["onehop"])
-    plainDest.onPacketReceived = { _, _ in deliveredCount += 1 }
+    plainDest.onPacketReceived = { _, _ in deliveredCount.wrappedValue += 1 }
     t.register(destination: plainDest)
 
     var p = Packet(
@@ -115,6 +115,6 @@ final class PlainPacketHopTests: XCTestCase {
     p.hops = 1  // 1 hop—should be accepted (Python: hops > 1 drops, hops <= 1 accepted)
 
     in1.inboundHandler?(p, in1)
-    XCTAssertEqual(deliveredCount, 1, "PLAIN packet with hops=1 should be delivered")
+    XCTAssertEqual(deliveredCount.wrappedValue, 1, "PLAIN packet with hops=1 should be delivered")
   }
 }

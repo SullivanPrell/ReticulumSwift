@@ -21,11 +21,11 @@ final class InboundQueueTransportTests: XCTestCase {
 
   // MARK: - Fixtures
 
-  private final class QueueInterface: Interface {
+  private final class QueueInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var mode: InterfaceMode = .full
     var ingressControl: Bool = true
     init(name: String) { self.name = name }
@@ -125,9 +125,9 @@ final class InboundQueueTransportTests: XCTestCase {
     }
     transport.onAnnounceReceived = { _, _ in events.append("announce") }
     try transport.start()
-    var released = false
+    let released = Locked(wrappedValue: false)
     addTeardownBlock {
-      if !released { gate.signal() }
+      if !released.wrappedValue { gate.signal() }
       transport.stop()
     }
 
@@ -138,7 +138,7 @@ final class InboundQueueTransportTests: XCTestCase {
     return HeldTransport(
       transport: transport, interface: interface, events: events,
       release: {
-        released = true
+        released.wrappedValue = true
         gate.signal()
       })
   }
@@ -174,13 +174,15 @@ final class InboundQueueTransportTests: XCTestCase {
     transport.register(interface: interface)
     let destination = try plainDestination("inline")
     transport.register(destination: destination)
-    var deliveredOnCaller = false
-    let caller = Thread.current
-    transport.onPacketDelivered = { _, _, _ in deliveredOnCaller = Thread.current == caller }
+    let deliveredOnCaller = Locked(wrappedValue: false)
+    let caller = ObjectIdentifier(Thread.current)
+    transport.onPacketDelivered = { _, _, _ in
+      deliveredOnCaller.wrappedValue = ObjectIdentifier(Thread.current) == caller
+    }
 
     interface.deliver(plainPacket(to: destination))
 
-    XCTAssertTrue(deliveredOnCaller)
+    XCTAssertTrue(deliveredOnCaller.wrappedValue)
     XCTAssertNil(transport.inboundQueueSnapshot())
   }
 
@@ -192,9 +194,9 @@ final class InboundQueueTransportTests: XCTestCase {
     let destination = try plainDestination("worker")
     transport.register(destination: destination)
     let delivered = expectation(description: "delivered")
-    let caller = Thread.current
+    let caller = ObjectIdentifier(Thread.current)
     transport.onPacketDelivered = { _, _, _ in
-      XCTAssertNotEqual(Thread.current, caller)
+      XCTAssertNotEqual(ObjectIdentifier(Thread.current), caller)
       XCTAssertEqual(Thread.current.name, Transport.inboundWorkerName)
       delivered.fulfill()
     }
@@ -215,15 +217,17 @@ final class InboundQueueTransportTests: XCTestCase {
     transport.register(interface: interface)
     let destination = try plainDestination("disabled")
     transport.register(destination: destination)
-    var deliveredOnCaller = false
-    let caller = Thread.current
-    transport.onPacketDelivered = { _, _, _ in deliveredOnCaller = Thread.current == caller }
+    let deliveredOnCaller = Locked(wrappedValue: false)
+    let caller = ObjectIdentifier(Thread.current)
+    transport.onPacketDelivered = { _, _, _ in
+      deliveredOnCaller.wrappedValue = ObjectIdentifier(Thread.current) == caller
+    }
     try transport.start()
     defer { transport.stop() }
 
     interface.deliver(plainPacket(to: destination))
 
-    XCTAssertTrue(deliveredOnCaller)
+    XCTAssertTrue(deliveredOnCaller.wrappedValue)
     XCTAssertNil(transport.inboundQueueSnapshot())
   }
 
@@ -236,13 +240,15 @@ final class InboundQueueTransportTests: XCTestCase {
     transport.register(destination: destination)
     try transport.start()
     transport.stop()
-    var deliveredOnCaller = false
-    let caller = Thread.current
-    transport.onPacketDelivered = { _, _, _ in deliveredOnCaller = Thread.current == caller }
+    let deliveredOnCaller = Locked(wrappedValue: false)
+    let caller = ObjectIdentifier(Thread.current)
+    transport.onPacketDelivered = { _, _, _ in
+      deliveredOnCaller.wrappedValue = ObjectIdentifier(Thread.current) == caller
+    }
 
     interface.deliver(plainPacket(to: destination))
 
-    XCTAssertTrue(deliveredOnCaller)
+    XCTAssertTrue(deliveredOnCaller.wrappedValue)
     XCTAssertNil(transport.inboundQueueSnapshot())
   }
 

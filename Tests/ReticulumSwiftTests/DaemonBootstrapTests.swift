@@ -22,7 +22,7 @@ final class DaemonBootstrapTests: XCTestCase {
 
   private var temporaryDirectory: URL!
   private var savedLogLevel: Reticulum.LogLevel!
-  private var savedLogHandler: ((String, Reticulum.LogLevel) -> Void)?
+  private var savedLogHandler: (@Sendable (String, Reticulum.LogLevel) -> Void)?
 
   override func setUpWithError() throws {
     temporaryDirectory = FileManager.default.temporaryDirectory

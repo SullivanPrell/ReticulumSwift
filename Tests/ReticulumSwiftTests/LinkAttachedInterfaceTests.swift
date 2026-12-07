@@ -13,11 +13,11 @@ import XCTest
 @testable import ReticulumSwift
 
 /// Records what Transport sends on it and delivers nothing.
-private final class SpyInterface: Interface {
+private final class SpyInterface: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   var sent: [Packet] = []
 
   init(name: String) { self.name = name }
@@ -74,10 +74,10 @@ final class LinkAttachedInterfaceTests: XCTestCase {
 
   func testLinkPacketsLeaveOnlyOnTheAttachedInterface() throws {
     let f = try makeFixture()
-    var got: Data?
-    f.responderLink.onDataReceived = { data, _ in got = data }
+    let got = Locked<Data?>(wrappedValue: nil)
+    f.responderLink.onDataReceived = { data, _ in got.wrappedValue = data }
     try f.initiator.send(Data("hello".utf8))
-    XCTAssertEqual(got, Data("hello".utf8))
+    XCTAssertEqual(got.wrappedValue, Data("hello".utf8))
 
     // The unpaired interfaces saw the link request broadcast, but no link traffic.
     XCTAssertTrue(f.initiatorSpy.sent.contains { $0.packetType == .linkRequest })
@@ -87,8 +87,8 @@ final class LinkAttachedInterfaceTests: XCTestCase {
 
   func testLinkDataFromAnotherInterfaceIsDropped() throws {
     let f = try makeFixture()
-    var received: [Data] = []
-    f.responderLink.onDataReceived = { data, _ in received.append(data) }
+    let received = Locked<[Data]>(wrappedValue: [])
+    f.responderLink.onDataReceived = { data, _ in received.wrappedValue.append(data) }
 
     // A genuine link packet, captured on its way out of the initiator.
     let ciphertext = try f.initiator.encrypt(Data("injected".utf8))
@@ -98,10 +98,10 @@ final class LinkAttachedInterfaceTests: XCTestCase {
     let wire = try Packet.unpack(packet.pack())
 
     f.responderSpy.inboundHandler?(wire, f.responderSpy)
-    XCTAssertEqual(received, [], "accepted a link packet from a foreign interface")
+    XCTAssertEqual(received.wrappedValue, [], "accepted a link packet from a foreign interface")
 
     // The same packet on the attached interface still lands: the foreign copy left no hash.
     f.responderPaired.inboundHandler?(wire, f.responderPaired)
-    XCTAssertEqual(received, [Data("injected".utf8)])
+    XCTAssertEqual(received.wrappedValue, [Data("injected".utf8)])
   }
 }

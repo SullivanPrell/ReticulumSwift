@@ -27,12 +27,12 @@ import XCTest
 /// A two-node rncp fixture. `client` is the sending/fetching side, `server` the listener.
 private final class RNCopyFixture {
 
-  final class LoopbackInterface: Interface {
+  final class LoopbackInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
@@ -591,9 +591,9 @@ final class RNCopyWireFormatTests: XCTestCase {
       allow: .all
     ) { _, _, _, _, _ in .bool(true) }
 
-    var responsePlaintext: Data?
+    let responsePlaintext = Locked<Data?>(wrappedValue: nil)
     client.onPacketReceived = { plaintext, _, context, _ in
-      if context == .response { responsePlaintext = plaintext }
+      if context == .response { responsePlaintext.wrappedValue = plaintext }
     }
 
     let receipt = try client.request(
@@ -601,7 +601,7 @@ final class RNCopyWireFormatTests: XCTestCase {
       nativeValue: .string("a.txt"))
     Thread.sleep(forTimeInterval: 0.1)
 
-    let plaintext = try XCTUnwrap(responsePlaintext)
+    let plaintext = try XCTUnwrap(responsePlaintext.wrappedValue)
     XCTAssertEqual(plaintext, MsgPack.encode(.array([.bytes(receipt.requestID), .bool(true)])))
     // 92 c4 10 <16-byte request id> c3
     XCTAssertEqual(plaintext.prefix(3), Data([0x92, 0xC4, 0x10]))
@@ -619,16 +619,16 @@ final class RNCopyWireFormatTests: XCTestCase {
       .uint(UInt64(RNCopyApp.reqFetchNotAllowed))
     }
 
-    var responsePlaintext: Data?
+    let responsePlaintext = Locked<Data?>(wrappedValue: nil)
     client.onPacketReceived = { plaintext, _, context, _ in
-      if context == .response { responsePlaintext = plaintext }
+      if context == .response { responsePlaintext.wrappedValue = plaintext }
     }
     let receipt = try client.request(
       path: RNCopyApp.fetchRequestPath,
       nativeValue: .string("a.txt"))
     Thread.sleep(forTimeInterval: 0.1)
 
-    let plaintext = try XCTUnwrap(responsePlaintext)
+    let plaintext = try XCTUnwrap(responsePlaintext.wrappedValue)
     // Python: umsgpack.packb([request_id, 0xF0]) → 92 c4 10 <16 bytes> cc f0
     XCTAssertEqual(plaintext.suffix(2), Data([0xCC, 0xF0]))
     XCTAssertEqual(
@@ -644,9 +644,9 @@ final class RNCopyWireFormatTests: XCTestCase {
       allow: .all
     ) { _, _, _, _, _ in .bool(false) }
 
-    var requestPlaintext: Data?
+    let requestPlaintext = Locked<Data?>(wrappedValue: nil)
     server.onPacketReceived = { plaintext, _, context, _ in
-      if context == .request { requestPlaintext = plaintext }
+      if context == .request { requestPlaintext.wrappedValue = plaintext }
     }
 
     _ = try client.request(path: RNCopyApp.fetchRequestPath, nativeValue: .string("a.txt"))
@@ -654,7 +654,8 @@ final class RNCopyWireFormatTests: XCTestCase {
 
     // Python: msgpack([float64 time, bin16 path_hash, str filename]). The listener does
     // data.startswith(...) on element 2—a msgpack bin would raise remotely.
-    let parts = try XCTUnwrap(try MsgPack.decode(try XCTUnwrap(requestPlaintext)).asArray)
+    let parts = try XCTUnwrap(
+      try MsgPack.decode(try XCTUnwrap(requestPlaintext.wrappedValue)).asArray)
     XCTAssertEqual(parts.count, 3)
     XCTAssertEqual(parts[1].asData, RNCopyApp.fetchRequestPathHash)
     XCTAssertEqual(parts[2], .string("a.txt"))
@@ -669,22 +670,23 @@ final class RNCopyWireFormatTests: XCTestCase {
     let metadata = RNCopyApp.encodeMetadata(name: "f.bin")
 
     let done = expectation(description: "complete")
-    var receivedPayload: Data?
-    var receivedMetadata: Data?
+    let receivedPayload = Locked<Data?>(wrappedValue: nil)
+    let receivedMetadata = Locked<Data?>(wrappedValue: nil)
 
     let sender = ResourceTransfer(link: client)
     sender.onComplete = { _ in done.fulfill() }
     let receiver = ResourceTransfer(link: server)
     receiver.bindAsReceiver()
     receiver.onPayloadReceived = { data, transfer in
-      receivedPayload = data
-      receivedMetadata = transfer.receivedMetadata
+      receivedPayload.wrappedValue = data
+      receivedMetadata.wrappedValue = transfer.receivedMetadata
     }
 
     try sender.send(payload: payload, metadata: metadata)
     wait(for: [done], timeout: 3.0)
 
-    XCTAssertEqual(receivedPayload, payload)
-    XCTAssertEqual(RNCopyApp.decodeMetadataName(try XCTUnwrap(receivedMetadata)), "f.bin")
+    XCTAssertEqual(receivedPayload.wrappedValue, payload)
+    XCTAssertEqual(
+      RNCopyApp.decodeMetadataName(try XCTUnwrap(receivedMetadata.wrappedValue)), "f.bin")
   }
 }

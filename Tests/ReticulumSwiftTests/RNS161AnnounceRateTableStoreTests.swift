@@ -16,11 +16,11 @@ import XCTest
 /// `:4701-4706`).
 final class RNS161AnnounceRateTableStoreTests: XCTestCase {
 
-  final class Port: Interface {
+  final class Port: Interface, @unchecked Sendable {
     var name = "rate"
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}

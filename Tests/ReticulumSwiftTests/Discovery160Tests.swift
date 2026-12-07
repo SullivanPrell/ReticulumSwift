@@ -100,14 +100,14 @@ final class Discovery160Tests: XCTestCase {
       InterfaceAnnouncer(transport: transport, stampGenerator: DiscoveryStamper()))
     let appData = try XCTUnwrap(announcer.announceData(for: iface))
     func receive(hops: Int) -> DiscoveredInterfaceInfo? {
-      var received: DiscoveredInterfaceInfo?
+      let received = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
       InterfaceAnnounceHandler(
         requiredValue: 1, stampValidator: DiscoveryStamper(), hopsTo: { _ in hops },
-        callback: { received = $0 }
+        callback: { received.wrappedValue = $0 }
       ).receivedAnnounce(
         destinationHash: Data(repeating: 1, count: 16), identity: Identity(), appData: appData,
         announcePacketHash: Data(repeating: 2, count: 32), isPathResponse: false)
-      return received
+      return received.wrappedValue
     }
 
     let info = try XCTUnwrap(receive(hops: Transport.pathfinderM - 1))

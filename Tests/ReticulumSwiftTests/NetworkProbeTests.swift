@@ -1429,11 +1429,11 @@ private final class MockProbeNetwork: ProbeNetwork {
 ///
 /// Same shape as the
 /// `LoopbackInterface` pattern already used elsewhere in this test target.
-private final class CapturingInterface: Interface {
+private final class CapturingInterface: Interface, @unchecked Sendable {
   var name: String = "capture"
   var bitrate: Int = 0
   var isOnline: Bool = true
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   private(set) var sent: [Packet] = []
   func start() throws { isOnline = true }
   func stop() { isOnline = false }

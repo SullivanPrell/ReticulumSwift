@@ -67,19 +67,19 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
   }
 
   private func decode(_ fields: [(MsgPack.Value, MsgPack.Value)]) -> DiscoveredInterfaceInfo? {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14,
       stampValidator: AcceptAnyStamp(),
       hopsTo: { _ in 1 },
-      callback: { result = $0 })
+      callback: { result.wrappedValue = $0 })
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
       identity: Identity(),
       appData: payload(fields),
       announcePacketHash: Data(repeating: 0, count: 4),
       isPathResponse: false)
-    return result
+    return result.wrappedValue
   }
 
   // MARK: - Field-key constants

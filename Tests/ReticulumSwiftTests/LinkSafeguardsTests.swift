@@ -65,12 +65,13 @@ final class LinkSafeguardsTests: XCTestCase {
     tB.register(destination: dst)
     tB.ownerIdentity = dstIdentity
 
-    var responderLink: Link?
-    dst.onLinkEstablished = { l in responderLink = l }
+    let responderLink = Locked<Link?>(wrappedValue: nil)
+    dst.onLinkEstablished = { l in responderLink.wrappedValue = l }
 
     let link = try Link.initiate(destination: dst, transport: tA)
     return LinkPair(
-      tA: tA, tB: tB, iA: iA, iB: iB, dst: dst, initiator: link, responder: responderLink)
+      tA: tA, tB: tB, iA: iA, iB: iB, dst: dst, initiator: link,
+      responder: responderLink.wrappedValue)
   }
 
   /// A second, validly signed LINKIDENTIFY from a different identity must be
@@ -93,11 +94,11 @@ final class LinkSafeguardsTests: XCTestCase {
     tB.register(destination: dst)
     tB.ownerIdentity = dstIdentity
 
-    var responderLink: Link?
-    var identifyCount = 0
+    let responderLink = Locked<Link?>(wrappedValue: nil)
+    let identifyCount = Locked(wrappedValue: 0)
     dst.onLinkEstablished = { l in
-      responderLink = l
-      l.onRemoteIdentified = { _, _ in identifyCount += 1 }
+      responderLink.wrappedValue = l
+      l.onRemoteIdentified = { _, _ in identifyCount.wrappedValue += 1 }
     }
 
     let link = try Link.initiate(destination: dst, transport: tA)
@@ -109,11 +110,11 @@ final class LinkSafeguardsTests: XCTestCase {
     try link.identify(as: identityB)
     Thread.sleep(forTimeInterval: 0.1)
 
-    guard let rLink = responderLink else {
+    guard let rLink = responderLink.wrappedValue else {
       XCTFail("no responder link")
       return
     }
-    XCTAssertEqual(identifyCount, 1, "remote_identified must fire exactly once")
+    XCTAssertEqual(identifyCount.wrappedValue, 1, "remote_identified must fire exactly once")
     XCTAssertEqual(
       rLink.remoteIdentity?.publicKeyBytes, identityA.publicKeyBytes,
       "remote identity must stay the first identity and not be overwritten")
@@ -125,14 +126,15 @@ final class LinkSafeguardsTests: XCTestCase {
     let link = pair.initiator
     XCTAssertEqual(link.status, .active)
 
-    var closedCount = 0
-    link.onClosed = { _ in closedCount += 1 }
+    let closedCount = Locked(wrappedValue: 0)
+    link.onClosed = { _ in closedCount.wrappedValue += 1 }
 
     try link.teardown()
     XCTAssertEqual(link.status, .closed)
     try link.teardown()  // second call is a no-op
     XCTAssertEqual(link.status, .closed)
-    XCTAssertEqual(closedCount, 1, "onClosed must fire exactly once across repeated teardown")
+    XCTAssertEqual(
+      closedCount.wrappedValue, 1, "onClosed must fire exactly once across repeated teardown")
   }
 
   /// A malformed resource advertisement on an authenticated link (with no

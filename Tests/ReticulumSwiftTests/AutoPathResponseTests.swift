@@ -19,11 +19,11 @@ import XCTest
 /// Transport.path_request_handler → destination.announce(path_response=True).
 final class AutoPathResponseTests: XCTestCase {
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     weak var paired: RecordingInterface?
     var mode: InterfaceMode = .full

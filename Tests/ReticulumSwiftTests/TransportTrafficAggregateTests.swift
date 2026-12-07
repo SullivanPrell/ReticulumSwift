@@ -324,11 +324,11 @@ final class TransportTrafficAggregateTests: XCTestCase {
       data: Data([byte]))
   }
 
-  private final class RecordingInterface: Interface {
+  private final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

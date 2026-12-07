@@ -96,12 +96,12 @@ final class TransportActiveLinksTests: XCTestCase {
   }
 }
 
-private final class ActiveLinksLoopback: Interface {
+private final class ActiveLinksLoopback: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0
   var isOnline: Bool = true
   weak var paired: ActiveLinksLoopback?
-  var inboundHandler: ((Packet, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   init(name: String) { self.name = name }
   func start() throws { isOnline = true }
   func stop() { isOnline = false }

@@ -21,11 +21,11 @@ final class RNS136InterfaceFeatureTests: XCTestCase {
 
   /// Mock interface exposing settable `mode` and `recursivePrs` so the
   /// Transport path-discovery logic can be exercised.
-  final class ConfigurableInterface: Interface {
+  final class ConfigurableInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     var mode: InterfaceMode = .full
     var recursivePrs: Bool = false

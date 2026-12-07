@@ -17,11 +17,11 @@ import XCTest
 /// Python: PLAIN packets aren't transported over multiple hops.
 final class PlainDestinationTests: XCTestCase {
 
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     weak var paired: RecordingInterface?
     init(name: String) { self.name = name }

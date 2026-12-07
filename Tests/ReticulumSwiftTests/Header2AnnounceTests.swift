@@ -18,11 +18,11 @@ import XCTest
 /// should be stored as the next-hop transport ID in the path table.
 final class Header2AnnounceTests: XCTestCase {
 
-  final class CapturingInterface: Interface {
+  final class CapturingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -31,11 +31,11 @@ final class Header2AnnounceTests: XCTestCase {
   }
 
   /// Stands in for `LocalInterface`, a client's connection to its shared instance.
-  final class SharedInstanceIface: SharedInstanceClientInterface {
+  final class SharedInstanceIface: SharedInstanceClientInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}

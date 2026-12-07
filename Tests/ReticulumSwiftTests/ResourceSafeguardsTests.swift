@@ -21,12 +21,12 @@ final class ResourceSafeguardsTests: XCTestCase {
 
   /// Loopback interface that records the wire context of every packet it sends,
   /// so a test can assert which control packets crossed the link.
-  final class RecordingLoopback: Interface {
+  final class RecordingLoopback: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: RecordingLoopback?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     var sentContexts: [Packet.Context] = []
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }

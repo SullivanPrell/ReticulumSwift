@@ -23,14 +23,14 @@ final class ResourceHashmapRequestTests: XCTestCase {
   private var transports: [Transport] = []
 
   /// Delivers to its peer only while `delivers` is set, and records every packet it sends.
-  final class GatedInterface: Interface {
+  final class GatedInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     var delivers = true
     var sent: [Packet] = []
     weak var paired: GatedInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }

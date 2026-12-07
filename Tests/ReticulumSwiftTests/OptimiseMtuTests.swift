@@ -231,7 +231,7 @@ final class OptimiseMtuTests: XCTestCase {
           + "settable — optimiseMtu() cannot write it and the claim is inert")
     }
     // And the local pair, which the config path doesn't build.
-    XCTAssertTrue(LocalInterface(name: "l", port: 0) is MtuAutoconfiguringInterface)
-    XCTAssertTrue(PosixTCPServer(name: "ls", port: 0) is MtuAutoconfiguringInterface)
+    XCTAssertTrue((LocalInterface(name: "l", port: 0) as Any) is MtuAutoconfiguringInterface)
+    XCTAssertTrue((PosixTCPServer(name: "ls", port: 0) as Any) is MtuAutoconfiguringInterface)
   }
 }

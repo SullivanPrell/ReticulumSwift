@@ -21,12 +21,12 @@ final class KeepaliveWireTests: XCTestCase {
   static let pythonProbe = "0c00000102030405060708090a0b0c0d0e0ffaff"
   static let pythonEcho = "0c00000102030405060708090a0b0c0d0e0ffafe"
 
-  final class RecordingLoopback: Interface {
+  final class RecordingLoopback: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: RecordingLoopback?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private let lock = NSLock()
     private var packets: [Data] = []
     var sent: [Data] { lock.withLock { packets } }

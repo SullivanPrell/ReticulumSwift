@@ -22,7 +22,7 @@ final class ResourceWatchdogTests: XCTestCase {
 
   typealias Loopback = ResourceProofCacheTests.LoopbackInterface
 
-  final class FakeClock {
+  final class FakeClock: @unchecked Sendable {
     private let lock = NSLock()
     private var current = Date(timeIntervalSinceReferenceDate: 0)
     var now: Date {

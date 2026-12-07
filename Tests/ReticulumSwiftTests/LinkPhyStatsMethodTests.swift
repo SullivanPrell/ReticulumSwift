@@ -18,11 +18,11 @@ final class LinkPhyStatsMethodTests: XCTestCase {
 
   // MARK: - Helpers
 
-  final class FakeInterface: Interface {
+  final class FakeInterface: Interface, @unchecked Sendable {
     var name: String = "fake-phy-method"
     var bitrate: Int = 0
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     func start() throws {}
     func stop() {}
     func send(_ packet: Packet) throws {}

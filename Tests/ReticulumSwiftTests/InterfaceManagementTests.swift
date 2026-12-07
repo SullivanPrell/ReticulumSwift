@@ -21,12 +21,12 @@ import XCTest
 /// three to callers (`Reticulum.py:553-556`).
 final class InterfaceManagementTests: XCTestCase {
 
-  final class Stub: Interface {
+  final class Stub: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 1_000_000
     var isOnline = true
     var stopped = false
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     let interfaceState = InterfaceState()
     init(name: String) { self.name = name }
     func start() throws {}

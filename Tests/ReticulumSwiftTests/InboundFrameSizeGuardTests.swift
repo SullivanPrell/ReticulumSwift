@@ -34,14 +34,14 @@ final class InboundFrameSizeGuardTests: XCTestCase {
   ///
   /// A double that calls `inboundHandler` instead would bypass every guard
   /// here and the suite would read as coverage while proving nothing.
-  private final class RawLoopbackInterface: Interface {
+  private final class RawLoopbackInterface: Interface, @unchecked Sendable {
     let interfaceState = InterfaceState()
     var name: String
     var bitrate: Int = 10_000_000
     var isOnline: Bool = true
     weak var paired: RawLoopbackInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
-    var rawInboundHandler: ((Data, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+    var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
     var ifacIdentity: Identity?
     var ifacKey: Data?
     var ifacSize: Int = 0
@@ -77,10 +77,10 @@ final class InboundFrameSizeGuardTests: XCTestCase {
       kind: .single, appName: "sizeguard")
     t.register(destination: destination)
 
-    var delivered = false
-    t.onPacketDelivered = { _, _, _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
     iface.rawInboundHandler?(raw, iface)
-    return delivered
+    return delivered.wrappedValue
   }
 
   /// A DATA packet of exactly `total` bytes on the wire, addressed to `destinationHash`.
@@ -113,12 +113,12 @@ final class InboundFrameSizeGuardTests: XCTestCase {
     let iface = RawLoopbackInterface(name: "in", hwMtu: hwMtu)
     t.register(interface: iface)
     t.register(destination: destination)
-    var delivered = false
-    t.onPacketDelivered = { _, _, _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
     iface.rawInboundHandler?(raw, iface)
 
     XCTAssertFalse(
-      delivered,
+      delivered.wrappedValue,
       """
       `len(raw) > interface.HW_MTU + (interface.ifac_size or 0)` \
       (Transport.py:1789). The bound is the interface's own hardware MTU, so \
@@ -139,12 +139,12 @@ final class InboundFrameSizeGuardTests: XCTestCase {
     let iface = RawLoopbackInterface(name: "in", hwMtu: hwMtu)
     t.register(interface: iface)
     t.register(destination: destination)
-    var delivered = false
-    t.onPacketDelivered = { _, _, _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
     iface.rawInboundHandler?(raw, iface)
 
     XCTAssertTrue(
-      delivered,
+      delivered.wrappedValue,
       "the comparison is `>`, not `>=` — a frame filling the MTU exactly is "
         + "legal, and this is the case that separates the two")
   }
@@ -163,12 +163,12 @@ final class InboundFrameSizeGuardTests: XCTestCase {
     iface.ifacSize = ifacSize
     t.register(interface: iface)
     t.register(destination: destination)
-    var delivered = false
-    t.onPacketDelivered = { _, _, _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
     iface.rawInboundHandler?(raw, iface)
 
     XCTAssertTrue(
-      delivered,
+      delivered.wrappedValue,
       "Python's allowance is `HW_MTU + ifac_size` (Transport.py:1789) — "
         + "without the addend an IFAC interface would reject full-size frames")
   }
@@ -184,12 +184,12 @@ final class InboundFrameSizeGuardTests: XCTestCase {
     let iface = RawLoopbackInterface(name: "in", hwMtu: nil)
     t.register(interface: iface)
     t.register(destination: destination)
-    var delivered = false
-    t.onPacketDelivered = { _, _, _ in delivered = true }
+    let delivered = Locked(wrappedValue: false)
+    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
     iface.rawInboundHandler?(raw, iface)
 
     XCTAssertTrue(
-      delivered,
+      delivered.wrappedValue,
       """
       `HW_MTU` is `None` on the base class, and Python's unguarded `None + …` \
       would raise — which its blanket `except` turns into a silent drop of \

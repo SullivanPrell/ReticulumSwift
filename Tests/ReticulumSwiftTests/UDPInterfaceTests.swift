@@ -32,9 +32,9 @@ final class UDPInterfaceTests: XCTestCase {
     )
 
     let received = expectation(description: "B receives")
-    var got: Packet?
+    let got = Locked<Packet?>(wrappedValue: nil)
     b.inboundHandler = { pkt, _ in
-      got = pkt
+      got.wrappedValue = pkt
       received.fulfill()
     }
 
@@ -57,8 +57,8 @@ final class UDPInterfaceTests: XCTestCase {
     try a.send(pkt)
 
     wait(for: [received], timeout: 2.0)
-    XCTAssertEqual(got?.data, Data("udp-hello".utf8))
-    XCTAssertEqual(got?.destinationHash, pkt.destinationHash)
+    XCTAssertEqual(got.wrappedValue?.data, Data("udp-hello".utf8))
+    XCTAssertEqual(got.wrappedValue?.destinationHash, pkt.destinationHash)
   }
 
   /// Transport sends while the owner restarts the interface.

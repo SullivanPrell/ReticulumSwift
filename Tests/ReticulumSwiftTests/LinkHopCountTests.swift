@@ -27,11 +27,11 @@ final class LinkHopCountTests: XCTestCase {
   // MARK: - Fixtures
 
   /// Records what a transport transmits on it.
-  class RecordingHop: Interface {
+  class RecordingHop: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
     init(name: String) { self.name = name }
     func start() throws {}
@@ -40,16 +40,16 @@ final class LinkHopCountTests: XCTestCase {
   }
 
   /// Stands in for `LocalServerClientInterface`.
-  final class ServingHop: RecordingHop, LocalClientServingInterface {
+  final class ServingHop: RecordingHop, LocalClientServingInterface, @unchecked Sendable {
     var clientCount: Int = 1
   }
 
   /// Hands what it sends to a paired interface, so a link completes its handshake.
-  class LoopHop: Interface {
+  class LoopHop: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
     var isOnline: Bool = true
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     weak var paired: LoopHop?
     init(name: String) { self.name = name }
     func start() throws {}
@@ -62,12 +62,12 @@ final class LinkHopCountTests: XCTestCase {
   }
 
   /// A responder's connection to a local client it serves.
-  final class ServingLoop: LoopHop, LocalClientServingInterface {
+  final class ServingLoop: LoopHop, LocalClientServingInterface, @unchecked Sendable {
     var clientCount: Int = 1
   }
 
   /// A `LoopHop` that also records what it sends.
-  final class TapLoop: LoopHop {
+  final class TapLoop: LoopHop, @unchecked Sendable {
     private(set) var sent: [Packet] = []
     override func send(_ packet: Packet) throws {
       sent.append(packet)
@@ -481,13 +481,13 @@ final class LinkHopCountTests: XCTestCase {
     let chain = try makeChain(relayPathHops: 2)
     let link = try Link.initiate(destination: chain.destination, transport: chain.initiator)
     let responderLink = try XCTUnwrap(chain.responder.links[try XCTUnwrap(link.linkID)])
-    var received: Data?
-    link.onDataReceived = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    link.onDataReceived = { data, _ in received.wrappedValue = data }
 
     _ = try responderLink.send(Data("pong".utf8))
 
     XCTAssertEqual(
-      received, Data("pong".utf8),
+      received.wrappedValue, Data("pong".utf8),
       "responder-side traffic travels over the re-balanced `IDX_LT_REM_HOPS` (Transport.py:2145)")
   }
 
@@ -553,8 +553,8 @@ final class LinkHopCountTests: XCTestCase {
   func testADestinationReceivesThePacketWithItsArrivalHop() throws {
     let (a, _, destination) = try makePair(serving: false)
     destination.proofStrategy = .proveNone
-    var received: Packet?
-    destination.onPacketReceived = { _, packet in received = packet }
+    let received = Locked<Packet?>(wrappedValue: nil)
+    destination.onPacketReceived = { _, packet in received.wrappedValue = packet }
 
     try a.send(
       Packet(
@@ -562,14 +562,15 @@ final class LinkHopCountTests: XCTestCase {
         data: try destination.encrypt(Data("hello".utf8))),
       generateReceipt: false)
 
-    XCTAssertEqual(try XCTUnwrap(received).hops, 1, "`packet.hops += 1` (Transport.py:1800)")
+    XCTAssertEqual(
+      try XCTUnwrap(received.wrappedValue).hops, 1, "`packet.hops += 1` (Transport.py:1800)")
   }
 
   func testADestinationServingALocalClientReceivesThePacketWithoutAnArrivalHop() throws {
     let (a, _, destination) = try makePair(serving: true)
     destination.proofStrategy = .proveNone
-    var received: Packet?
-    destination.onPacketReceived = { _, packet in received = packet }
+    let received = Locked<Packet?>(wrappedValue: nil)
+    destination.onPacketReceived = { _, packet in received.wrappedValue = packet }
 
     try a.send(
       Packet(
@@ -577,7 +578,7 @@ final class LinkHopCountTests: XCTestCase {
         data: try destination.encrypt(Data("hello".utf8))),
       generateReceipt: false)
 
-    XCTAssertEqual(try XCTUnwrap(received).hops, 0, "Transport.py:1937-1938")
+    XCTAssertEqual(try XCTUnwrap(received.wrappedValue).hops, 0, "Transport.py:1937-1938")
   }
 
   func testAProofReachesItsReceiptWithItsArrivalHop() throws {

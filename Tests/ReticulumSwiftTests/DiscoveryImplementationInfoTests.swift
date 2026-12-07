@@ -44,17 +44,17 @@ final class DiscoveryImplementationInfoTests: XCTestCase {
   }
 
   private func receive(_ fields: [(MsgPack.Value, MsgPack.Value)]) -> DiscoveredInterfaceInfo? {
-    var result: DiscoveredInterfaceInfo?
+    let result = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 14, stampValidator: Passthrough(), hopsTo: { _ in 1 },
       callback: {
-        result = $0
+        result.wrappedValue = $0
       })
     let payload = Data([0x00]) + MsgPack.encode(.map(fields)) + Data(repeating: 0xAB, count: 32)
     handler.receivedAnnounce(
       destinationHash: Data(count: 16), identity: Identity(), appData: payload,
       announcePacketHash: Data(count: 4), isPathResponse: false)
-    return result
+    return result.wrappedValue
   }
 
   private func backbone(_ extra: [(MsgPack.Value, MsgPack.Value)] = [])

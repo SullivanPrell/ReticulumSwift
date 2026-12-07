@@ -19,7 +19,7 @@ import XCTest
 /// Tracks all writes; read callbacks
 /// come from `simulateReceive`.
 final class MockSerialPort: SerialPortTransport {
-  var onTransportError: ((Error) -> Void)?
+  var onTransportError: (@Sendable (Error) -> Void)?
   var isOpen = false
   var openCallCount = 0
   var closeCallCount = 0
@@ -230,28 +230,28 @@ final class SerialInterfaceIncomingTests: XCTestCase {
   func testDecodedFrameDeliveredToRawHandler() throws {
     let t = MockSerialPort()
     let iface = SerialInterface(name: "S", port: "/dev/x", transport: t)
-    var received: Data?
-    iface.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    iface.rawInboundHandler = { data, _ in received.wrappedValue = data }
 
     let payload = Data([0xAA, 0xBB, 0xCC])
     iface.feedBytes(HDLC.frame(payload))
 
-    XCTAssertEqual(received, payload)
+    XCTAssertEqual(received.wrappedValue, payload)
   }
 
   func testMultipleFramesDecodedInOneCall() throws {
     let t = MockSerialPort()
     let iface = SerialInterface(name: "S", port: "/dev/x", transport: t)
-    var received: [Data] = []
-    iface.rawInboundHandler = { data, _ in received.append(data) }
+    let received = Locked<[Data]>(wrappedValue: [])
+    iface.rawInboundHandler = { data, _ in received.wrappedValue.append(data) }
 
     let f1 = HDLC.frame(Data([0x01]))
     let f2 = HDLC.frame(Data([0x02]))
     iface.feedBytes(f1 + f2)
 
-    XCTAssertEqual(received.count, 2)
-    XCTAssertEqual(received[0], Data([0x01]))
-    XCTAssertEqual(received[1], Data([0x02]))
+    XCTAssertEqual(received.wrappedValue.count, 2)
+    XCTAssertEqual(received.wrappedValue[0], Data([0x01]))
+    XCTAssertEqual(received.wrappedValue[1], Data([0x02]))
   }
 
   func testRxBytesCountsPayloadBytes() throws {
@@ -277,13 +277,13 @@ final class SerialInterfaceIncomingTests: XCTestCase {
   func testReadCallbackFeedsDecoder() throws {
     let t = MockSerialPort()
     let iface = SerialInterface(name: "S", port: "/dev/x", transport: t)
-    var received: Data?
-    iface.rawInboundHandler = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    iface.rawInboundHandler = { data, _ in received.wrappedValue = data }
     try iface.start()
 
     let payload = Data([0xDE, 0xAD])
     t.simulateReceive(HDLC.frame(payload))
 
-    XCTAssertEqual(received, payload)
+    XCTAssertEqual(received.wrappedValue, payload)
   }
 }

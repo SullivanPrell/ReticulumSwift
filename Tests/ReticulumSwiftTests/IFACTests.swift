@@ -14,13 +14,13 @@ import XCTest
 
 // MARK: - Mock IFAC-capable interface
 
-private final class IFACInterface: Interface {
+private final class IFACInterface: Interface, @unchecked Sendable {
   let name: String
   var bitrate: Int = 1_000_000
   var isOnline: Bool = true
 
-  var inboundHandler: ((Packet, any Interface) -> Void)?
-  var rawInboundHandler: ((Data, any Interface) -> Void)?
+  var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+  var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
   var ifacIdentity: Identity?
   var ifacKey: Data?
   var ifacSize: Int = Constants.defaultIfacSize
@@ -170,8 +170,8 @@ final class IFACTests: XCTestCase {
       appName: "app", aspects: ["svc"])
     t2.register(destination: dest)
 
-    var received: Data?
-    dest.onPacketReceived = { data, _ in received = data }
+    let received = Locked<Data?>(wrappedValue: nil)
+    dest.onPacketReceived = { data, _ in received.wrappedValue = data }
 
     let pkt = Packet(
       destinationType: .plain,
@@ -182,10 +182,10 @@ final class IFACTests: XCTestCase {
     try t1.send(pkt)
 
     let deadline = Date().addingTimeInterval(0.5)
-    while received == nil && Date() < deadline {
+    while received.wrappedValue == nil && Date() < deadline {
       RunLoop.current.run(until: Date().addingTimeInterval(0.01))
     }
-    XCTAssertNotNil(received, "packet must arrive through IFAC-protected link")
+    XCTAssertNotNil(received.wrappedValue, "packet must arrive through IFAC-protected link")
   }
 
   // MARK: - Size variants

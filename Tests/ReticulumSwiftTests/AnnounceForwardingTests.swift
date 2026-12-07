@@ -16,12 +16,12 @@ final class AnnounceForwardingTests: XCTestCase {
 
   /// A loopback interface that records every outbound packet so a test
   /// can assert what the Transport sent through it.
-  final class RecordingInterface: Interface {
+  final class RecordingInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: RecordingInterface?
-    var inboundHandler: ((Packet, any Interface) -> Void)?
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     private(set) var sent: [Packet] = []
 
     init(name: String) { self.name = name }

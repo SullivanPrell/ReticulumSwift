@@ -434,12 +434,12 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
     let data = try XCTUnwrap(try announcer().announceData(for: server))
 
-    var received: DiscoveredInterfaceInfo?
+    let received = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
     let handler = InterfaceAnnounceHandler(
       requiredValue: 16,
       stampValidator: AcceptAnyStamp(),
       hopsTo: { _ in 1 },
-      callback: { received = $0 })
+      callback: { received.wrappedValue = $0 })
     let announcing = Identity()
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0x01, count: 16),
@@ -447,7 +447,8 @@ final class InterfaceAnnouncerTests: XCTestCase {
       announcePacketHash: Data(repeating: 0x02, count: 32),
       isPathResponse: false)
 
-    let info = try XCTUnwrap(received, "the receive side rejected this port's own announce")
+    let info = try XCTUnwrap(
+      received.wrappedValue, "the receive side rejected this port's own announce")
     XCTAssertEqual(info.type, "TCPServerInterface")
     XCTAssertEqual(info.name, "Example hub")
     XCTAssertEqual(info.reachableOn, "hub.example.net")
