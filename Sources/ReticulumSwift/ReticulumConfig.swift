@@ -27,7 +27,7 @@ import Foundation
 ///     target_port = 4242
 ///     enabled = Yes
 /// ```
-public struct ReticulumConfig {
+public struct ReticulumConfig: Sendable {
 
   // MARK: - Top-level sections
 
@@ -63,7 +63,7 @@ public struct ReticulumConfig {
   // MARK: - [reticulum] section
 
   /// The `[reticulum]` section: transport, shared-instance and global interface defaults.
-  public struct ReticulumSection {
+  public struct ReticulumSection: Sendable {
     /// Whether this node routes traffic for other nodes.
     public var enableTransport: Bool = false
     /// When true, a non-transport node keeps using its persistent identity
@@ -260,7 +260,7 @@ public struct ReticulumConfig {
   // MARK: - [logging] section
 
   /// The `[logging]` section.
-  public struct LoggingSection {
+  public struct LoggingSection: Sendable {
     /// 0=critical … 7=extreme.
     ///
     /// Matches Python's `loglevel`.
@@ -274,7 +274,7 @@ public struct ReticulumConfig {
   // MARK: - [filter] section
 
   /// The `[filter]` section (`Reticulum.py:487-503`).
-  public struct FilterSection {
+  public struct FilterSection: Sendable {
     /// `required_only`.
     public var requiredOnly = false
     /// `ignored_types`: destination types (`app.aspect…`) to block.
@@ -298,7 +298,7 @@ public struct ReticulumConfig {
   /// The `[stamps]` section (`Reticulum.py:505-555`).
   ///
   /// The switches only ever turn on.
-  public struct StampsSection {
+  public struct StampsSection: Sendable {
     /// `enforce_stamps`: enforces announce, path-request and link-request stamps.
     public var enforceStamps = false
     /// `stamp_destinations`.
@@ -336,7 +336,7 @@ public struct ReticulumConfig {
   // MARK: - [[Interface]] subsections
 
   /// One interface block, with its type and raw parameters.
-  public struct InterfaceConfig {
+  public struct InterfaceConfig: Sendable {
     /// Block name, which becomes the interface name.
     public var name: String
     /// Interface type named by the block.
@@ -390,7 +390,7 @@ public struct ReticulumConfig {
 
     /// One `[[[sub]]]` block: a name and its raw keys, with the same typed accessors the
     /// parent block offers.
-    public struct SubBlockConfig {
+    public struct SubBlockConfig: Sendable {
       /// Sub-block name.
       public var name: String
       /// Raw parameters of the sub-block.

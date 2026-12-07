@@ -69,10 +69,10 @@ func writeErrLine(_ text: String) {
 /// between commands.
 ///
 /// Same lifetime here.
-final class Session {
-  var connection: InstanceConnection?
-  var identity: Identity?
-  var client: RNXClient?
+final class Session: @unchecked Sendable {
+  @Locked var connection: InstanceConnection?
+  @Locked var identity: Identity?
+  @Locked var client: RNXClient?
 
   /// Never reset between commands, reproducing Python's module-global `stats`.
   private let statsLock = NSLock()

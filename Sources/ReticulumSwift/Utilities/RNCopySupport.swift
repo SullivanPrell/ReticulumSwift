@@ -465,7 +465,7 @@ extension RNCopyFileSystem {
 }
 
 /// `RNCopyFileSystem` backed by `FileManager`.
-public final class RNCopyDiskFileSystem: RNCopyFileSystem {
+public final class RNCopyDiskFileSystem: RNCopyFileSystem, Sendable {
 
   private let environment: [String: String]
 

@@ -30,12 +30,12 @@ import Foundation
 /// Note that `Reticulum` itself is deliberately left alone: it doesn't probe or bind
 /// anything on `start()`, because embedders such as RetiOS manage their own interface
 /// set. Attaching is a utility-level concern, so it lives here.
-public final class InstanceConnection {
+public final class InstanceConnection: Sendable {
 
   // MARK: - Role
 
   /// Which side of the shared-instance relationship this process ended up on.
-  public enum Role: Equatable {
+  public enum Role: Equatable, Sendable {
     /// This instance bound the shared-instance port and now serves local clients.
     /// Python: `is_shared_instance`.
     case sharedInstance
@@ -59,17 +59,17 @@ public final class InstanceConnection {
   public let configDirectory: URL
 
   /// How this process is attached.
-  public private(set) var role: Role
+  public let role: Role
 
   /// Management RPC channel—non-nil only when attached as a ``Role/localClient``,
   /// because that's the only case where another process owns the state worth asking about.
-  public private(set) var rpc: RPCClient?
+  public let rpc: RPCClient?
 
   /// Python: `is_connected_to_shared_instance`.
   public var isConnectedToSharedInstance: Bool { role == .localClient }
 
-  private var sharedInstanceServer: PosixTCPServer?
-  private var localInterface: LocalInterface?
+  private let sharedInstanceServer: PosixTCPServer?
+  private let localInterface: LocalInterface?
 
   private init(
     reticulum: Reticulum,

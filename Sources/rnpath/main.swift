@@ -60,7 +60,7 @@ let stdoutIsTTY = isatty(FileHandle.standardOutput.fileDescriptor) != 0
 // real tool: SIGINT to a `rnpath -w 60 <hash>` must exit 0, as Python's does.
 signal(SIGINT, SIG_IGN)
 let interruptSource = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
-interruptSource.setEventHandler {
+interruptSource.setEventHandler { @Sendable in
   emit("")
   exit(RNPathApp.Result.ok.rawValue)
 }
@@ -139,6 +139,7 @@ if parsed.flag("--version") {
 ///
 /// argparse's `type=int` / `type=float` conversion failures are parse errors → exit 2,
 /// with the message argparse itself prints: "argument -m/--max: invalid int value: 'x'".
+@MainActor
 func requireNumber<T>(
   _ raw: String?, flag: String, typeName: String,
   convert: (String) -> T?
@@ -359,7 +360,7 @@ let runner = RNPathRunner(
   },
   output: emit,
   progress: emitProgress,
-  spinner: stdoutIsTTY ? emitProgress : nil
+  spinner: stdoutIsTTY ? { emitProgress($0) } : nil
 )
 
 finish(runner.run())

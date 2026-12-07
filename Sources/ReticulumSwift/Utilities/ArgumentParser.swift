@@ -30,7 +30,7 @@ import Foundation
 ///
 /// Deliberately *not* supported (nothing in the utilities uses them): subparsers and
 /// mutually exclusive groups.
-public struct ArgumentParser {
+public struct ArgumentParser: Sendable {
 
   // MARK: - Declaration
 
@@ -604,7 +604,7 @@ public struct ArgumentParser {
 // MARK: - ParsedArguments
 
 /// The result of ``ArgumentParser/parse(_:)``.
-public struct ParsedArguments {
+public struct ParsedArguments: Sendable {
   private let flags: Set<String>
   private let counts: [String: Int]
   private let values: [String: String]

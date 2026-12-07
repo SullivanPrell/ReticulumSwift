@@ -36,7 +36,7 @@ final class ProcessCommandExecutor: RNXCommandExecutor {
   ///
   /// A background reader is required: a child that writes more
   /// than the 64 KB pipe buffer would deadlock if the reader ran only after `waitUntilExit()`.
-  private final class OutputCollector {
+  private final class OutputCollector: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer = Data()
 

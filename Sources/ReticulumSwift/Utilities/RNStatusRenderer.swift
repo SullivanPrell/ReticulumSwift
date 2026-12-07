@@ -27,7 +27,7 @@ public struct RNStatusRenderer {
   /// The options that affect how status output is rendered.
   ///
   /// The subset of `program_setup`'s parameters that affects rendering.
-  public struct Options {
+  public struct Options: Sendable {
     /// `-a, --all`.
     ///
     /// Python: `dispall`.

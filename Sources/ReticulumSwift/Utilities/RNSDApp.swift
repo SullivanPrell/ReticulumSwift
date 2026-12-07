@@ -121,7 +121,7 @@ public enum RNSDApp {
   // MARK: - Options
 
   /// The parsed command line, in Python's `args` shape.
-  public struct Options: Equatable {
+  public struct Options: Equatable, Sendable {
     /// Python: `--config`—a config **directory**, not a file (`rnsd.py:65`).
     public var configDir: String?
     /// Python: `-v/--verbose`, `action='count', default=0`.
