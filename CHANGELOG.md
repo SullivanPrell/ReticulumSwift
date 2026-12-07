@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.35.0]—Swift 6.2 and strict memory safety
+
 ### Changed
 
 - The twelve executables build in the Swift 6 language mode. A handler written in `main.swift`
