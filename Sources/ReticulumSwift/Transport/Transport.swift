@@ -4320,7 +4320,7 @@ public final class Transport: @unchecked Sendable {
   public func setupNetworkDestinations() -> [Destination] {
     guard let netIdentity = networkIdentity else { return [] }
     var built: [Destination] = []
-    let hexHash = netIdentity.hash.map { String(format: "%02x", $0) }.joined()
+    let hexHash = netIdentity.hash.map { unsafe String(format: "%02x", $0) }.joined()
     if let instanceDest = try? Destination(
       identity: netIdentity, direction: .in, kind: .single,
       appName: "rnstransport",

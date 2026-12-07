@@ -288,7 +288,7 @@ public enum RNGitStatsStore {
     } catch {
       throw RNGitStatsError.notWritable(path: path)
     }
-    guard rename(temporaryPath, path) == 0 else {
+    guard unsafe rename(temporaryPath, path) == 0 else {
       throw RNGitStatsError.notWritable(path: path)
     }
   }

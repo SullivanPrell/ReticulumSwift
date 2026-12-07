@@ -1015,7 +1015,8 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked S
   init(owner: WeaveInterface, endpointAddr: Data) {
     self.owner = owner
     self.endpointAddr = endpointAddr
-    self.name = "WeaveInterfacePeer[\(endpointAddr.map { String(format: "%02x", $0) }.joined())]"
+    self.name =
+      "WeaveInterfacePeer[\(endpointAddr.map { unsafe String(format: "%02x", $0) }.joined())]"
     self.bitrate = owner.bitrate
 
     // A peer is the real routing endpoint, so the parent's configuration has to reach it or

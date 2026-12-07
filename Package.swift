@@ -1,4 +1,4 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
@@ -81,6 +81,8 @@ let package = Package(
                 .target(name: "CI2PD", condition: .when(platforms: [.macOS, .iOS])),
             ],
             path: "Sources/ReticulumSwift",
+            // Every pointer, C call and `nonisolated(unsafe)` access is marked `unsafe`.
+            swiftSettings: [.strictMemorySafety()],
             // CI2PD embeds full i2pd (C++) + Boost + OpenSSL — needs C++ runtime.
             linkerSettings: [
                 .linkedLibrary("c++"),

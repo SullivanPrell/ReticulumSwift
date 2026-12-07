@@ -42,7 +42,7 @@ public enum PipeInterfaceError: Error, Equatable, CustomStringConvertible {
     case .notFound(let program): return "[Errno 2] No such file or directory: '\(program)'"
     case .permissionDenied(let program): return "[Errno 13] Permission denied: '\(program)'"
     case .notRunning: return "I/O operation on closed file."
-    case .writeFailed(let code): return "[Errno \(code)] \(String(cString: strerror(code)))"
+    case .writeFailed(let code): return unsafe "[Errno \(code)] \(String(cString: strerror(code)))"
     case .shortWrite(let written, let expected):
       return "Pipe interface only wrote \(written) bytes of \(expected)"
     }
@@ -400,11 +400,11 @@ public final class ProcessPipeTransport: PipeProcessTransport, @unchecked Sendab
       throw PipeInterfaceError.notRunning
     }
     return try writeLock.withLock {
-      try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) -> Int in
+      unsafe try data.withUnsafeBytes { (buffer: UnsafeRawBufferPointer) -> Int in
         guard let base = buffer.baseAddress else { return 0 }
         var offset = 0
         while offset < buffer.count {
-          let n = Darwin.write(handle.fileDescriptor, base + offset, buffer.count - offset)
+          let n = unsafe Darwin.write(handle.fileDescriptor, base + offset, buffer.count - offset)
           if n < 0 {
             if errno == EINTR { continue }
             throw PipeInterfaceError.writeFailed(errno)
@@ -434,7 +434,7 @@ public final class ProcessPipeTransport: PipeProcessTransport, @unchecked Sendab
     let fd = handle.fileDescriptor
     var buffer = [UInt8](repeating: 0, count: PipeInterface.maxChunk)
     while true {
-      let n = read(fd, &buffer, buffer.count)
+      let n = unsafe read(fd, &buffer, buffer.count)
       if n > 0 {
         readHandler?(Data(buffer[0..<n]))
       } else if n < 0 && errno == EINTR {

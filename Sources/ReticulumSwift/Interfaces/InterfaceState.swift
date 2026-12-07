@@ -31,7 +31,7 @@ import Foundation
 /// **Thread safety.** Reads happen on Transport's outbound path; writes happen from the config
 /// path and the spawn path (both before registration) and from per-packet ingress accounting.
 /// Access is serialised with an `os_unfair_lock`, allocated once so the lock has a stable address.
-public final class InterfaceState: @unchecked Sendable {
+@safe public final class InterfaceState: @unchecked Sendable {
 
   // MARK: - Python class-constant defaults for the ic_* family
   //
@@ -164,26 +164,26 @@ public final class InterfaceState: @unchecked Sendable {
 
   /// Creates a state block holding the default values.
   public init() {
-    lock = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
-    lock.initialize(to: os_unfair_lock())
+    unsafe lock = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: 1)
+    unsafe lock.initialize(to: os_unfair_lock())
   }
 
   deinit {
-    lock.deinitialize(count: 1)
-    lock.deallocate()
+    unsafe lock.deinitialize(count: 1)
+    unsafe lock.deallocate()
   }
 
   @inline(__always)
   private func read<T>(_ keyPath: KeyPath<Storage, T>) -> T {
-    os_unfair_lock_lock(lock)
-    defer { os_unfair_lock_unlock(lock) }
+    unsafe os_unfair_lock_lock(lock)
+    defer { unsafe os_unfair_lock_unlock(lock) }
     return storage[keyPath: keyPath]
   }
 
   @inline(__always)
   private func write<T>(_ keyPath: WritableKeyPath<Storage, T>, _ value: T) {
-    os_unfair_lock_lock(lock)
-    defer { os_unfair_lock_unlock(lock) }
+    unsafe os_unfair_lock_lock(lock)
+    defer { unsafe os_unfair_lock_unlock(lock) }
     storage[keyPath: keyPath] = value
   }
 
@@ -588,9 +588,9 @@ public final class InterfaceState: @unchecked Sendable {
 
   /// Adopts the inheritable fields of `parent`.
   public func inherit(from parent: InterfaceState) {
-    os_unfair_lock_lock(parent.lock)
+    unsafe os_unfair_lock_lock(parent.lock)
     var incoming = parent.storage
-    os_unfair_lock_unlock(parent.lock)
+    unsafe os_unfair_lock_unlock(parent.lock)
 
     // Per-connection, not inherited.
     incoming.wantsTunnel = false
@@ -623,9 +623,9 @@ public final class InterfaceState: @unchecked Sendable {
     incoming.autoconnectSource = nil
     incoming.autoconnectDown = nil
 
-    os_unfair_lock_lock(lock)
+    unsafe os_unfair_lock_lock(lock)
     storage = incoming
-    os_unfair_lock_unlock(lock)
+    unsafe os_unfair_lock_unlock(lock)
   }
 }
 

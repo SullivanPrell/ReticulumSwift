@@ -187,7 +187,8 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
 
     // Prevent SIGPIPE on writes to closed connections
     var one: Int32 = 1
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+    unsafe Darwin.setsockopt(
+      fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
 
     // Explicitly don't set SO_REUSEADDR—this is intentional.
     // Without it, Python's SO_REUSEADDR bind attempt fails → client mode.
@@ -199,11 +200,11 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     // on macOS, SO_REUSEADDR lets a new socket rebind 0.0.0.0:port while this socket holds it,
     // but it can't rebind 127.0.0.1:port when this socket already holds that exact address.
     // Python's LocalServerInterface also binds to 127.0.0.1, so this binding blocks it.
-    Darwin.inet_aton("127.0.0.1", &addr.sin_addr)
+    unsafe Darwin.inet_aton("127.0.0.1", &addr.sin_addr)
 
-    let bindRC = withUnsafePointer(to: &addr) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+    let bindRC = unsafe withUnsafePointer(to: &addr) {
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
       }
     }
     guard bindRC == 0 else {
@@ -280,9 +281,9 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   private func acceptOne(on listenFD: Int32) {
     var clientAddr = sockaddr_in()
     var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
-    let clientFD = withUnsafeMutablePointer(to: &clientAddr) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        Darwin.accept(listenFD, $0, &addrLen)
+    let clientFD = unsafe withUnsafeMutablePointer(to: &clientAddr) {
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe Darwin.accept(listenFD, $0, &addrLen)
       }
     }
     guard clientFD >= 0 else { return }
@@ -299,7 +300,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     acceptedDescriptorHandlerForTesting?(clientFD)
 
     // `interface_name = str(handler.client_address[1])` (`LocalInterface.py:448`).
-    let peerHost = String(cString: inet_ntoa(clientAddr.sin_addr))
+    let peerHost = unsafe String(cString: inet_ntoa(clientAddr.sin_addr))
     let peerPort = UInt16(bigEndian: clientAddr.sin_port)
     let spawned = LocalServerClientInterface(
       name: String(peerPort), parentServer: self, peerHost: peerHost, peerPort: peerPort)
@@ -336,7 +337,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     case errno(Int32, String)
     var localizedDescription: String {
       if case .errno(let n, let ctx) = self {
-        return "\(ctx): \(String(cString: strerror(n)))"
+        return unsafe "\(ctx): \(String(cString: strerror(n)))"
       }
       return "PosixError"
     }
@@ -504,7 +505,8 @@ private final class PosixClient: @unchecked Sendable {
 
   func start() {
     var one: Int32 = 1
-    Darwin.setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+    unsafe Darwin.setsockopt(
+      fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
 
     let channel = DispatchIO(type: .stream, fileDescriptor: fd, queue: queue) { _ in
       Darwin.close(self.fd)
@@ -544,7 +546,7 @@ private final class PosixClient: @unchecked Sendable {
 
   func write(_ data: Data) {
     guard let channel = io else { return }
-    let dd = data.withUnsafeBytes { DispatchData(bytes: $0) }
+    let dd = unsafe data.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
     channel.write(offset: 0, data: dd, queue: queue) { _, _, _ in }
   }
 

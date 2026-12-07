@@ -541,7 +541,7 @@ public final class Destination: @unchecked Sendable {
   }
 
   /// Hexadecimal rendering of the destination hash.
-  public var hexHash: String { hash.map { String(format: "%02x", $0) }.joined() }
+  public var hexHash: String { hash.map { unsafe String(format: "%02x", $0) }.joined() }
 
   // MARK: - Stamps (RNS 1.6.0, `Destination.py:263-417`)
 

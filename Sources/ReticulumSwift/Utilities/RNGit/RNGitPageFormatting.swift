@@ -25,7 +25,7 @@ public enum RNGitPageFormatting {
     let parts = calendar.dateComponents(
       [.year, .month, .day, .hour, .minute, .second],
       from: Date(timeIntervalSince1970: timestamp))
-    return String(
+    return unsafe String(
       format: "%04d-%02d-%02d %02d:%02d:%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0,
       parts.hour ?? 0, parts.minute ?? 0, parts.second ?? 0)
   }

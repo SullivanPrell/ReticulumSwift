@@ -162,7 +162,7 @@ public final class RNIDRealFileSystem: RNIDFileSystem {
   /// Reports whether a regular file exists at `path`.
   public func fileExists(atPath path: String) -> Bool {
     var isDirectory: ObjCBool = false
-    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+    let exists = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
     // Python's os.path.isfile is False for directories.
     return exists && !isDirectory.boolValue
   }

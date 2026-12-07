@@ -108,7 +108,7 @@ public enum RNGitPageMicron {
       } else if byte == UInt8(ascii: " ") {
         encoded.append("+")
       } else {
-        encoded += String(format: "%%%02X", byte)
+        unsafe encoded += String(format: "%%%02X", byte)
       }
     }
     return encoded

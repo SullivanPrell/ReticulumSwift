@@ -335,8 +335,8 @@ public enum InterfaceDiscoveryHelpers {
     guard !address.isEmpty else { return false }
     var buf4 = in_addr()
     var buf6 = in6_addr()
-    return address.withCString { p in
-      inet_pton(AF_INET, p, &buf4) == 1 || inet_pton(AF_INET6, p, &buf6) == 1
+    return unsafe address.withCString { p in
+      unsafe inet_pton(AF_INET, p, &buf4) == 1 || inet_pton(AF_INET6, p, &buf6) == 1
     }
   }
 
@@ -349,9 +349,11 @@ public enum InterfaceDiscoveryHelpers {
   /// dialling and failing.
   public static func isYggIPv6(_ address: String) -> Bool {
     var buf6 = in6_addr()
-    guard address.withCString({ inet_pton(AF_INET6, $0, &buf6) == 1 }) else { return false }
+    guard unsafe address.withCString({ unsafe inet_pton(AF_INET6, $0, &buf6) == 1 }) else {
+      return false
+    }
     // `200::/7` fixes the top seven bits, so the first byte is 0x02 or 0x03.
-    let firstByte = withUnsafeBytes(of: &buf6) { $0[0] }
+    let firstByte = unsafe withUnsafeBytes(of: &buf6) { unsafe $0[0] }
     return firstByte & 0xFE == 0x02
   }
 

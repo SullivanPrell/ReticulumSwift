@@ -46,14 +46,14 @@ public enum UtilityFormatting {
     for unit in units {
       if abs(number) < 1000.0 {
         // Python: base unit prints with no decimals, prefixed units with two.
-        return unit.isEmpty
+        return unsafe unit.isEmpty
           ? String(format: "%.0f %@%@", number, unit, suffix)
           : String(format: "%.2f %@%@", number, unit, suffix)
       }
       number /= 1000.0
     }
     // Python: "%.2f%s%s"—note the missing space, unlike every preceding branch.
-    return String(format: "%.2fY%@", number, suffix)
+    return unsafe String(format: "%.2fY%@", number, suffix)
   }
 
   /// `Int` convenience overload.
@@ -83,11 +83,11 @@ public enum UtilityFormatting {
     for unit in units {
       if abs(number) < 1000.0 {
         // Python: "%3.2f %s%s"—two decimals at every magnitude, base included.
-        return String(format: "%3.2f %@%@", number, unit, suffix)
+        return unsafe String(format: "%3.2f %@%@", number, unit, suffix)
       }
       number /= 1000.0
     }
-    return String(format: "%.2f Y%@", number, suffix)
+    return unsafe String(format: "%.2f Y%@", number, suffix)
   }
 
   // MARK: - pretty_date

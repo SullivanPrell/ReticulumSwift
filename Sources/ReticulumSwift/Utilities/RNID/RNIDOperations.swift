@@ -532,7 +532,7 @@ public final class RNIDOperations {
       // Python's float repr drops the ".0" only for integral values in some contexts;
       // str(1.5) == "1.5" and str(2.0) == "2.0".
       if number == number.rounded(), abs(number) < 1e16 {
-        return String(format: "%.1f", number)
+        return unsafe String(format: "%.1f", number)
       }
       return String(number)
     case .string(let text): return text

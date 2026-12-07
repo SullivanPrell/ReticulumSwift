@@ -450,9 +450,9 @@ extension MsgPack.Value {
 
   /// The numeric escape `repr` writes the code point `value` as.
   private static func hexEscape(_ value: UInt32) -> String {
-    if value < 0x100 { return String(format: "\\x%02x", value) }
-    if value < 0x10000 { return String(format: "\\u%04x", value) }
-    return String(format: "\\U%08x", value)
+    if value < 0x100 { return unsafe String(format: "\\x%02x", value) }
+    if value < 0x10000 { return unsafe String(format: "\\u%04x", value) }
+    return unsafe String(format: "\\U%08x", value)
   }
 
   /// Whether `str.isprintable` answers true for `scalar`.

@@ -46,11 +46,11 @@ public enum AESCBC {
     var output = Data(count: outputLength)
     var bytesWritten = 0
 
-    let status = output.withUnsafeMutableBytes { outputBytes -> CCCryptorStatus in
-      input.withUnsafeBytes { inputBytes in
-        key.withUnsafeBytes { keyBytes in
-          iv.withUnsafeBytes { ivBytes in
-            CCCrypt(
+    let status = unsafe output.withUnsafeMutableBytes { outputBytes -> CCCryptorStatus in
+      unsafe input.withUnsafeBytes { inputBytes in
+        unsafe key.withUnsafeBytes { keyBytes in
+          unsafe iv.withUnsafeBytes { ivBytes in
+            unsafe CCCrypt(
               operation,
               CCAlgorithm(kCCAlgorithmAES),
               CCOptions(0),  // No padding—caller does PKCS7

@@ -8,6 +8,11 @@ SWIFT_SRC            = Sources Tests Benchmarks/Benchmarks
 
 ifeq ($(WARNINGS_AS_ERRORS),true)
 SWIFT_FLAGS += -Xswiftc -warnings-as-errors
+# Swift 6.2 wants `unsafe` on `withUnsafePointer` calls that 6.3 calls unnecessary, and
+# 6.2 doesn't know the warning group, so the flag goes only to 6.3 and later.
+ifeq ($(shell $(SWIFT) --version 2>&1 | grep -Eq 'Swift version (6\.([3-9]|[1-9][0-9])|[7-9])' && echo y),y)
+SWIFT_FLAGS += -Xswiftc -Wwarning -Xswiftc UnnecessaryUnsafe
+endif
 endif
 
 .DEFAULT_GOAL := build

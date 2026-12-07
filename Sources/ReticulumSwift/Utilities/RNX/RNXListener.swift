@@ -325,7 +325,9 @@ public final class RNXListener: @unchecked Sendable {
         DaemonBootstrap.expandTilde(directory)
         + "/" + RNXApp.allowedIdentitiesFileName
       var isDirectory: ObjCBool = false
-      if fileManager.fileExists(atPath: path, isDirectory: &isDirectory), !isDirectory.boolValue {
+      if unsafe fileManager.fileExists(atPath: path, isDirectory: &isDirectory),
+        !isDirectory.boolValue
+      {
         found = path
         break
       }

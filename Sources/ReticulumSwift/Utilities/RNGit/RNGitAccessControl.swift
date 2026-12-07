@@ -140,7 +140,7 @@ public struct RNGitPermissionSet: Equatable, Sendable {
   ///
   /// The hash is written as undelimited hexadecimal.
   public static func creationLine(for identityHash: Data) -> String {
-    "adm:" + identityHash.map { String(format: "%02x", $0) }.joined()
+    "adm:" + identityHash.map { unsafe String(format: "%02x", $0) }.joined()
   }
 
   /// The permission and target one configuration line grants, each `nil` where the line names

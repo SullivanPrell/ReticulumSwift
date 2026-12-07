@@ -98,7 +98,7 @@ public final class FileLogSink: @unchecked Sendable {
   /// `print` + `fflush`, so a daemon's output isn't lost when stdout is a pipe.
   public static let defaultConsoleWriter: @Sendable (String) -> Void = { line in
     Swift.print(line)
-    fflush(stdout)
+    unsafe fflush(stdout)
   }
 
   // MARK: - File destination

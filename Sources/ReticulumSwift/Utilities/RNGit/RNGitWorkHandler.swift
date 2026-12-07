@@ -309,7 +309,7 @@ public struct RNGitWorkHandler {
     else { return RNGitResponse(.remoteFailure, "Error saving document") }
 
     if owning {
-      let written = identity.hash.map { String(format: "%02x", $0) }.joined()
+      let written = identity.hash.map { unsafe String(format: "%02x", $0) }.joined()
       guard
         Self.place(
           "i:" + written + "\n" + "w:" + written + "\n",

@@ -19,14 +19,14 @@ public enum RNSUtilities {
   ///
   /// Mirrors Python `RNS.prettyhexrep(data)`.
   public static func prettyhexrep(_ data: Data) -> String {
-    "<" + data.map { String(format: "%02x", $0) }.joined() + ">"
+    "<" + data.map { unsafe String(format: "%02x", $0) }.joined() + ">"
   }
 
   /// Colon-delimited (or plain) hex string.
   ///
   /// Mirrors Python `RNS.hexrep(data, delimit=True)`.
   public static func hexrep(_ data: Data, delimit: Bool = true) -> String {
-    let hex = data.map { String(format: "%02x", $0) }
+    let hex = data.map { unsafe String(format: "%02x", $0) }
     return delimit ? hex.joined(separator: ":") : hex.joined()
   }
 
@@ -45,13 +45,13 @@ public enum RNSUtilities {
     for unit in units {
       if abs(value) < 1000.0 {
         guard unit.isEmpty else {
-          return String(format: "%.2f %@%@", value, unit, suffix)
+          return unsafe String(format: "%.2f %@%@", value, unit, suffix)
         }
-        return String(format: "%.0f %@%@", value, unit, suffix)
+        return unsafe String(format: "%.0f %@%@", value, unit, suffix)
       }
       value /= 1000.0
     }
-    return String(format: "%.2f Y%@", value, suffix)
+    return unsafe String(format: "%.2f Y%@", value, suffix)
   }
 
   /// Convenience overload accepting `Int`.
@@ -73,7 +73,7 @@ public enum RNSUtilities {
   /// Mirrors Python `RNS.prettycost(value)` (`RNS/__init__.py:183-186`, RNS 1.6.0).
   public static func prettycost(_ value: Double?) -> String {
     guard let value else { return "n" }
-    return String(format: "%.3f", Stamps.quantizeCost(value))
+    return unsafe String(format: "%.3f", Stamps.quantizeCost(value))
   }
 
   // MARK: - Time formatting
@@ -222,11 +222,11 @@ public enum RNSUtilities {
         guard d == 2 else {
           return "\(round(num * pow(10, Double(d))) / pow(10, Double(d))) \(unit)\(suffix)"
         }
-        return String(format: "%.2f %@%@", num, unit, suffix)
+        return unsafe String(format: "%.2f %@%@", num, unit, suffix)
       }
       num /= 1000.0
     }
-    return String(format: "%.2f Y%@", num, suffix)
+    return unsafe String(format: "%.2f Y%@", num, suffix)
   }
 
   /// Human-readable distance.
@@ -240,11 +240,11 @@ public enum RNSUtilities {
     for unit in units {
       let divisor = divisors[unit] ?? 1000.0
       if abs(num) < divisor {
-        return String(format: "%.2f %@%@", num, unit, suffix)
+        return unsafe String(format: "%.2f %@%@", num, unit, suffix)
       }
       num /= divisor
     }
-    return String(format: "%.2f Km", num)
+    return unsafe String(format: "%.2f Km", num)
   }
 
   // MARK: - Base-256 compact representation

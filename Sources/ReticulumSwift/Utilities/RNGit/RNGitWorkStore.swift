@@ -26,14 +26,14 @@ public enum RNGitWorkStore {
   /// Whether there is a directory at `path`.
   public static func isDirectory(_ path: String) -> Bool {
     var directory: ObjCBool = false
-    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+    let exists = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &directory)
     return exists && directory.boolValue
   }
 
   /// Whether there is a file at `path`.
   public static func isFile(_ path: String) -> Bool {
     var directory: ObjCBool = false
-    let exists = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+    let exists = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &directory)
     return exists && !directory.boolValue
   }
 

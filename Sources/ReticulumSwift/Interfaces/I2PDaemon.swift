@@ -142,7 +142,7 @@ public final class I2PDaemon: I2PDaemonProtocol {
   private static func stopForProcessExit() {
     globalLock.lock()
     defer { globalLock.unlock() }
-    guard globalPhase == .running else { return }
+    guard unsafe globalPhase == .running else { return }
     performGlobalStop()
   }
 
@@ -154,9 +154,9 @@ public final class I2PDaemon: I2PDaemonProtocol {
     C_StopClientServices()
     C_StopI2P()
     C_TerminateI2P()
-    globalPhase = .terminated
-    activeDaemon?.isRunning = false
-    activeDaemon = nil
+    unsafe globalPhase = .terminated
+    unsafe activeDaemon?.isRunning = false
+    unsafe activeDaemon = nil
   }
 
   // MARK: - Properties
@@ -177,7 +177,7 @@ public final class I2PDaemon: I2PDaemonProtocol {
   public static var isTerminatedForProcess: Bool {
     globalLock.lock()
     defer { globalLock.unlock() }
-    return globalPhase == .terminated
+    return unsafe globalPhase == .terminated
   }
 
   // MARK: - Init
@@ -196,7 +196,7 @@ public final class I2PDaemon: I2PDaemonProtocol {
 
     Self.globalLock.lock()
     do {
-      try Self.globalPhase.validateStart()
+      unsafe try Self.globalPhase.validateStart()
     } catch {
       Self.globalLock.unlock()
       throw error
@@ -204,8 +204,8 @@ public final class I2PDaemon: I2PDaemonProtocol {
     // Claim the globals *before* touching them, and arm the exit net, so a
     // start that dies partway through is still torn down at exit.
     _ = Self.atExitHook
-    Self.globalPhase = .running
-    Self.activeDaemon = self
+    unsafe Self.globalPhase = .running
+    unsafe Self.activeDaemon = self
     isRunning = true
     Self.globalLock.unlock()
 
@@ -217,10 +217,11 @@ public final class I2PDaemon: I2PDaemonProtocol {
       "--sam.port=\(samPort)",
       "--loglevel=none",
     ]
-    let cStrings = args.map { strdup($0) }
-    var argv = cStrings.map { UnsafeMutablePointer<CChar>(mutating: $0) }
-    C_InitI2P(Int32(argv.count), &argv, "reticulum")
-    for pointer in cStrings { free(pointer) }
+    let cStrings = unsafe args.map { unsafe strdup($0) }
+    var argv = unsafe cStrings.map { unsafe UnsafeMutablePointer<CChar>(mutating: $0) }
+    unsafe C_InitI2P(Int32(argv.count), &argv, "reticulum")
+    let count = unsafe cStrings.count
+    for index in 0..<count { unsafe free(cStrings[index]) }
 
     C_StartI2P()
     C_StartClientServices()
@@ -237,7 +238,7 @@ public final class I2PDaemon: I2PDaemonProtocol {
     // the time `deinit` calls this.)
     guard isRunning else { return }
     isRunning = false
-    guard Self.globalPhase == .running else { return }
+    guard unsafe Self.globalPhase == .running else { return }
     Self.performGlobalStop()
   }
 

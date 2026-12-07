@@ -80,7 +80,7 @@ public enum RNGitPageCharts {
     let primary = expanded(colour)
     let secondary =
       secondaryColour.map(expanded)
-      ?? rgb(of: primary).map { String(format: "%02x", Int(Double($0) * secondaryFraction)) }
+      ?? rgb(of: primary).map { unsafe String(format: "%02x", Int(Double($0) * secondaryFraction)) }
       .joined()
     let primaryRGB = rgb(of: primary)
     let secondaryRGB = rgb(of: secondary)
@@ -89,7 +89,7 @@ public enum RNGitPageCharts {
       (0..<3).map { index -> String in
         let from = Double(secondaryRGB[index])
         let to = Double(primaryRGB[index])
-        return String(format: "%02x", Int(from + (to - from) * min(1, position * factor)))
+        return unsafe String(format: "%02x", Int(from + (to - from) * min(1, position * factor)))
       }.joined()
     }
 
@@ -272,6 +272,7 @@ public enum RNGitPageCharts {
 
   /// `colour` taken `fraction` of the way from black towards itself.
   private static func dimmed(_ colour: String, by fraction: Double) -> String {
-    rgb(of: colour).map { String(format: "%02x", Int(Double($0) * min(1, fraction))) }.joined()
+    rgb(of: colour).map { unsafe String(format: "%02x", Int(Double($0) * min(1, fraction))) }
+      .joined()
   }
 }

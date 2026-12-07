@@ -215,7 +215,7 @@ public struct RNGitRepositoryReader: Sendable {
 
     let beside = repository + ".description"
     var isDirectory: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: beside, isDirectory: &isDirectory),
+    guard unsafe FileManager.default.fileExists(atPath: beside, isDirectory: &isDirectory),
       !isDirectory.boolValue,
       let described = try? String(contentsOfFile: beside, encoding: .utf8)
     else { return nil }
@@ -446,7 +446,7 @@ public struct RNGitRepositoryReader: Sendable {
     let activeDirectory = repository + ".work/active"
     var isDirectory: ObjCBool = false
     guard
-      FileManager.default.fileExists(atPath: activeDirectory, isDirectory: &isDirectory),
+      unsafe FileManager.default.fileExists(atPath: activeDirectory, isDirectory: &isDirectory),
       isDirectory.boolValue,
       let entries = try? FileManager.default.contentsOfDirectory(atPath: activeDirectory)
     else { return 0 }
@@ -454,7 +454,7 @@ public struct RNGitRepositoryReader: Sendable {
     return entries.filter { name in
       guard !name.isEmpty, name.allSatisfy(\.isNumber) else { return false }
       var entryIsDirectory: ObjCBool = false
-      return FileManager.default.fileExists(
+      return unsafe FileManager.default.fileExists(
         atPath: activeDirectory + "/" + name, isDirectory: &entryIsDirectory)
         && entryIsDirectory.boolValue
     }.count

@@ -210,8 +210,10 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   private func acceptOne(on listenFD: Int32) {
     var address = sockaddr_storage()
     var length = socklen_t(MemoryLayout<sockaddr_storage>.size)
-    let fd = withUnsafeMutablePointer(to: &address) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.accept(listenFD, $0, &length) }
+    let fd = unsafe withUnsafeMutablePointer(to: &address) {
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe Darwin.accept(listenFD, $0, &length)
+      }
     }
     guard fd >= 0 else { return }
     // Python configures an accepted socket as it does a dialled one (`TCPInterface.py:241`,
@@ -292,9 +294,9 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
     let length = socklen_t(address.ss_len)
     var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
     var service = [CChar](repeating: 0, count: Int(NI_MAXSERV))
-    let resolved = withUnsafePointer(to: &address) {
-      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-        getnameinfo(
+    let resolved = unsafe withUnsafePointer(to: &address) {
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe getnameinfo(
           $0, length, &host, socklen_t(host.count), &service,
           socklen_t(service.count), NI_NUMERICHOST | NI_NUMERICSERV)
       }
@@ -533,7 +535,7 @@ final class SpawnedClient: @unchecked Sendable {
 
   func send(_ framed: Data) {
     guard let io = ioLock.withLock({ channel }) else { return }
-    let data = framed.withUnsafeBytes { DispatchData(bytes: $0) }
+    let data = unsafe framed.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
     io.write(offset: 0, data: data, queue: queue) { _, _, _ in }
   }
 }

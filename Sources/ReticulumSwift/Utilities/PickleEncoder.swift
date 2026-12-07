@@ -134,7 +134,7 @@ public struct PickleEncoder {
     } else if i >= Int(Int32.min) && i <= Int(Int32.max) {
       var le = Int32(i).littleEndian
       out.append(0x4a)  // BININT
-      withUnsafeBytes(of: &le) { out.append(contentsOf: $0) }
+      unsafe withUnsafeBytes(of: &le) { unsafe out.append(contentsOf: $0) }
     } else {
       // LONG1: 0x8a <n-bytes> <signed little-endian n-byte int>
       var val = i
@@ -162,7 +162,7 @@ public struct PickleEncoder {
     } else {
       out.append(0x8d)  // BINUNICODE8
       var len = UInt64(utf8.count).littleEndian
-      withUnsafeBytes(of: &len) { out.append(contentsOf: $0) }
+      unsafe withUnsafeBytes(of: &len) { unsafe out.append(contentsOf: $0) }
     }
     out.append(contentsOf: utf8)
     out.append(0x94)  // MEMOIZE
@@ -175,7 +175,7 @@ public struct PickleEncoder {
     } else {
       out.append(0x42)  // BINBYTES
       var len = UInt32(b.count).littleEndian
-      withUnsafeBytes(of: &len) { out.append(contentsOf: $0) }
+      unsafe withUnsafeBytes(of: &len) { unsafe out.append(contentsOf: $0) }
     }
     out.append(contentsOf: b)
     out.append(0x94)  // MEMOIZE

@@ -15,6 +15,11 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - `InstanceConnection`, `RPCClient`, `ReticulumConfig`, `ArgumentParser`, `ParsedArguments`,
   `RNCopyDiskFileSystem` and the `rnsd`, `rnpath` and `rnstatus` option types are `Sendable`.
   `InstanceConnection.role` and `rpc` are constants; nothing set them after `init`.
+- **Building needs Swift 6.2 (Xcode 26).** `swift-tools-version` is 6.2.
+- The library builds with strict memory safety (SE-0458). Each use of a pointer, a C function
+  or a `nonisolated(unsafe)` variable is marked `unsafe`, so the compiler rejects an unmarked one.
+  `InterfaceState` and `KnownDestinationsStore` are `@safe`: they keep a lock and an SQLite
+  handle behind their own API.
 
 ## [1.34.1]—Builds with Swift 6.0
 

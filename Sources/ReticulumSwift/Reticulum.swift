@@ -164,8 +164,8 @@ public final class Reticulum: @unchecked Sendable {
   /// Only messages at or above this level are emitted.
   /// Defaults to `.notice` (matches Python's default log level).
   public static var globalLogLevel: LogLevel {
-    get { logLock.withLock { unsafeGlobalLogLevel } }
-    set { logLock.withLock { unsafeGlobalLogLevel = newValue } }
+    get { logLock.withLock { unsafe unsafeGlobalLogLevel } }
+    set { logLock.withLock { unsafe unsafeGlobalLogLevel = newValue } }
   }
   nonisolated(unsafe) private static var unsafeGlobalLogLevel: LogLevel = .notice
   /// Guards the log level and handler: config loads and apps replace them while every thread logs.
@@ -175,8 +175,8 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python's `RNS.logtimestamps`.
   public static var logTimestamps: Bool {
-    get { logLock.withLock { unsafeLogTimestamps } }
-    set { logLock.withLock { unsafeLogTimestamps = newValue } }
+    get { logLock.withLock { unsafe unsafeLogTimestamps } }
+    set { logLock.withLock { unsafe unsafeLogTimestamps = newValue } }
   }
   nonisolated(unsafe) private static var unsafeLogTimestamps = true
 
@@ -185,8 +185,8 @@ public final class Reticulum: @unchecked Sendable {
   /// When non-nil, all log messages are routed here
   /// instead of `print`. Allows apps to integrate with os.Logger or a custom sink.
   public static var logHandler: (@Sendable (String, LogLevel) -> Void)? {
-    get { logLock.withLock { unsafeLogHandler } }
-    set { logLock.withLock { unsafeLogHandler = newValue } }
+    get { logLock.withLock { unsafe unsafeLogHandler } }
+    set { logLock.withLock { unsafe unsafeLogHandler = newValue } }
   }
   nonisolated(unsafe) private static var unsafeLogHandler: (@Sendable (String, LogLevel) -> Void)?
 
@@ -195,8 +195,8 @@ public final class Reticulum: @unchecked Sendable {
   /// Python's `Reticulum.panic_on_interface_error`, set from the config's
   /// `panic_on_interface_error` (`Reticulum.py:692-694`).
   public static var panicOnInterfaceError: Bool {
-    get { logLock.withLock { unsafePanicOnInterfaceError } }
-    set { logLock.withLock { unsafePanicOnInterfaceError = newValue } }
+    get { logLock.withLock { unsafe unsafePanicOnInterfaceError } }
+    set { logLock.withLock { unsafe unsafePanicOnInterfaceError = newValue } }
   }
   nonisolated(unsafe) private static var unsafePanicOnInterfaceError = false
 
@@ -204,8 +204,8 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Python's `RNS.panic()` is `os._exit(255)` (`__init__.py:355`). Tests replace it.
   static var panic: @Sendable () -> Void {
-    get { logLock.withLock { unsafePanic } }
-    set { logLock.withLock { unsafePanic = newValue } }
+    get { logLock.withLock { unsafe unsafePanic } }
+    set { logLock.withLock { unsafe unsafePanic = newValue } }
   }
   nonisolated(unsafe) private static var unsafePanic: @Sendable () -> Void = { exit(255) }
 
@@ -227,7 +227,7 @@ public final class Reticulum: @unchecked Sendable {
   ///   - level:    Severity level. Defaults to `.notice`.
   public static func log(_ message: String, level: LogLevel = .notice) {
     let (threshold, handler, timestamps) = logLock.withLock {
-      (unsafeGlobalLogLevel, unsafeLogHandler, unsafeLogTimestamps)
+      unsafe (unsafeGlobalLogLevel, unsafeLogHandler, unsafeLogTimestamps)
     }
     guard level <= threshold else { return }
     if let handler {
@@ -248,7 +248,7 @@ public final class Reticulum: @unchecked Sendable {
       }
       let ts = timestamps ? "[\(Date())] " : ""
       print("\(ts)\(prefix) \(message)")
-      fflush(stdout)
+      unsafe fflush(stdout)
     }
   }
 
@@ -484,7 +484,7 @@ public final class Reticulum: @unchecked Sendable {
   public static func rand() -> Double {
     let bytes = SecureRandom.bytes(8)
     // Construct a value in [0, 1) by filling the mantissa of a 64-bit float.
-    let bits = bytes.withUnsafeBytes { $0.loadUnaligned(as: UInt64.self) }
+    let bits = unsafe bytes.withUnsafeBytes { unsafe $0.loadUnaligned(as: UInt64.self) }
     // IEEE-754: exponent = 1023 (value 1.0..2.0), then subtract 1.0 → [0, 1)
     let mantissa = (bits & 0x000F_FFFF_FFFF_FFFF) | 0x3FF0_0000_0000_0000
     return Double(bitPattern: mantissa) - 1.0

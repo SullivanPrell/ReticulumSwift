@@ -116,14 +116,14 @@ public enum RNGitClientEnvironment {
   /// Whether a directory stands at `path`.
   public static func isDirectory(_ path: String) -> Bool {
     var directory: ObjCBool = false
-    let there = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+    let there = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &directory)
     return there && directory.boolValue
   }
 
   /// Whether a file that is no directory stands at `path`.
   public static func isFile(_ path: String) -> Bool {
     var directory: ObjCBool = false
-    let there = FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+    let there = unsafe FileManager.default.fileExists(atPath: path, isDirectory: &directory)
     return there && !directory.boolValue
   }
 }

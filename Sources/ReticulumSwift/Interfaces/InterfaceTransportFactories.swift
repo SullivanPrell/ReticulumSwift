@@ -161,21 +161,21 @@ enum NetworkDeviceAddress {
 
   private static func firstIPv4(for device: String, wantBroadcast: Bool) -> String? {
     var list: UnsafeMutablePointer<ifaddrs>? = nil
-    guard getifaddrs(&list) == 0, let first = list else { return nil }
-    defer { freeifaddrs(list) }
+    guard unsafe getifaddrs(&list) == 0, let first = unsafe list else { return nil }
+    defer { unsafe freeifaddrs(list) }
 
-    var cursor: UnsafeMutablePointer<ifaddrs>? = first
-    while let entry = cursor {
-      defer { cursor = entry.pointee.ifa_next }
-      guard String(cString: entry.pointee.ifa_name) == device else { continue }
-      let target = wantBroadcast ? entry.pointee.ifa_dstaddr : entry.pointee.ifa_addr
-      guard let sockaddrPtr = target,
-        sockaddrPtr.pointee.sa_family == sa_family_t(AF_INET)
+    var cursor: UnsafeMutablePointer<ifaddrs>? = unsafe first
+    while let entry = unsafe cursor {
+      defer { unsafe cursor = unsafe entry.pointee.ifa_next }
+      guard unsafe String(cString: entry.pointee.ifa_name) == device else { continue }
+      let target = unsafe wantBroadcast ? entry.pointee.ifa_dstaddr : entry.pointee.ifa_addr
+      guard let sockaddrPtr = unsafe target,
+        unsafe sockaddrPtr.pointee.sa_family == sa_family_t(AF_INET)
       else { continue }
       var addr = sockaddr_in()
-      memcpy(&addr, sockaddrPtr, MemoryLayout<sockaddr_in>.size)
+      unsafe memcpy(&addr, sockaddrPtr, MemoryLayout<sockaddr_in>.size)
       var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-      guard inet_ntop(AF_INET, &addr.sin_addr, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil
+      guard unsafe inet_ntop(AF_INET, &addr.sin_addr, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil
       else { continue }
       return String(cChars: buffer)
     }
@@ -279,9 +279,9 @@ public final class POSIXSerialPort: SerialPortTransport {
     public var errorDescription: String? {
       switch self {
       case .openFailed(let port, let err):
-        return "could not open \(port): \(String(cString: strerror(err)))"
+        return unsafe "could not open \(port): \(String(cString: strerror(err)))"
       case .configurationFailed(let port, let err):
-        return "could not configure \(port): \(String(cString: strerror(err)))"
+        return unsafe "could not configure \(port): \(String(cString: strerror(err)))"
       case .unsupportedBaudRate(let rate):
         return "unsupported baud rate \(rate)"
       case .notOpen:
@@ -289,9 +289,9 @@ public final class POSIXSerialPort: SerialPortTransport {
       case .deviceGone:
         return "serial device disappeared"
       case .readFailed(let err):
-        return "serial read failed: \(String(cString: strerror(err)))"
+        return unsafe "serial read failed: \(String(cString: strerror(err)))"
       case .writeFailed(let err):
-        return "serial write failed: \(String(cString: strerror(err)))"
+        return unsafe "serial write failed: \(String(cString: strerror(err)))"
       }
     }
   }
@@ -336,23 +336,23 @@ public final class POSIXSerialPort: SerialPortTransport {
     defer { lock.unlock() }
     guard fd < 0 else { return }
 
-    let descriptor = Darwin.open(port, O_RDWR | O_NOCTTY | O_NONBLOCK)
+    let descriptor = unsafe Darwin.open(port, O_RDWR | O_NOCTTY | O_NONBLOCK)
     guard descriptor >= 0 else { throw SerialError.openFailed(port: port, errno: errno) }
 
     var tty = termios()
-    guard tcgetattr(descriptor, &tty) == 0 else {
+    guard unsafe tcgetattr(descriptor, &tty) == 0 else {
       let err = errno
       Darwin.close(descriptor)
       throw SerialError.configurationFailed(port: port, errno: err)
     }
 
-    cfmakeraw(&tty)
+    unsafe cfmakeraw(&tty)
     guard let speed = POSIXSerialPort.speedConstant(for: baudRate) else {
       Darwin.close(descriptor)
       throw SerialError.unsupportedBaudRate(baudRate)
     }
-    cfsetispeed(&tty, speed)
-    cfsetospeed(&tty, speed)
+    unsafe cfsetispeed(&tty, speed)
+    unsafe cfsetospeed(&tty, speed)
 
     tty.c_cflag |= tcflag_t(CLOCAL | CREAD)
     tty.c_cflag &= ~tcflag_t(CSIZE)
@@ -377,7 +377,7 @@ public final class POSIXSerialPort: SerialPortTransport {
     tty.c_cc.16 = 0  // VMIN
     tty.c_cc.17 = 0  // VTIME
 
-    guard tcsetattr(descriptor, TCSANOW, &tty) == 0 else {
+    guard unsafe tcsetattr(descriptor, TCSANOW, &tty) == 0 else {
       let err = errno
       Darwin.close(descriptor)
       throw SerialError.configurationFailed(port: port, errno: err)
@@ -388,7 +388,7 @@ public final class POSIXSerialPort: SerialPortTransport {
     source.setEventHandler { [weak self] in
       guard let self else { return }
       var buffer = [UInt8](repeating: 0, count: 4096)
-      let count = Darwin.read(descriptor, &buffer, buffer.count)
+      let count = unsafe Darwin.read(descriptor, &buffer, buffer.count)
       guard count > 0 else {
         // 0 is EOF—the device side is gone; -1 with EAGAIN is a spurious wakeup on
         // this non-blocking descriptor and nothing else. Anything else is the device
@@ -448,9 +448,9 @@ public final class POSIXSerialPort: SerialPortTransport {
     let descriptor = fd
     lock.unlock()
     guard descriptor >= 0 else { throw SerialError.notOpen }
-    let written = data.withUnsafeBytes { raw -> Int in
+    let written = unsafe data.withUnsafeBytes { raw -> Int in
       guard let base = raw.baseAddress else { return 0 }
-      return Darwin.write(descriptor, base, raw.count)
+      return unsafe Darwin.write(descriptor, base, raw.count)
     }
     // Python raises when written != len (its serial write checks); a -1 here was
     // previously returned to callers who discarded it via `try?`, so a dead device's

@@ -133,7 +133,7 @@ public final class RNGitLinkTransport: RNGitClientTransport, @unchecked Sendable
     // The link's receive thread calls this one report at a time while this thread waits.
     nonisolated(unsafe) let progress = progress
     let onProgress: @Sendable (Double, RequestReceipt) -> Void = { fraction, receipt in
-      progress?(
+      unsafe progress?(
         RNGitTransferProgress(
           fraction: fraction, size: receipt.responseSize,
           transferSize: receipt.responseTransferSize))
@@ -146,7 +146,7 @@ public final class RNGitLinkTransport: RNGitClientTransport, @unchecked Sendable
         waiting.signal()
       },
       failedCallback: { _, _ in waiting.signal() },
-      progressCallback: progress == nil ? nil : onProgress,
+      progressCallback: unsafe progress == nil ? nil : onProgress,
       timeout: timeout)
     guard receipt != nil else { return RNGitClientResponse(result: .none) }
 
