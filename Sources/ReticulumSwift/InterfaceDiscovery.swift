@@ -706,12 +706,12 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
     // key changes with it: TCPClientInterface reads `target_host`, whereas
     // BackboneInterface reads `remote`.
     #if canImport(Darwin)
-    let backboneSupport = false
+    let connType = "TCPClientInterface"
+    let remoteKey = "target_host"
     #else
-    let backboneSupport = true
+    let connType = "BackboneInterface"
+    let remoteKey = "remote"
     #endif
-    let connType = backboneSupport ? "BackboneInterface" : "TCPClientInterface"
-    let remoteKey = backboneSupport ? "remote" : "target_host"
     let idStr = "\n  transport_identity = \(transportID)"
     let nnStr = netname.map { "\n  network_name = \($0)" } ?? ""
     let nkStr = netkey.map { "\n  passphrase = \($0)" } ?? ""

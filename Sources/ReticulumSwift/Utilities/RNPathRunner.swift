@@ -751,7 +751,6 @@ public final class RNPathRunner {
   /// falls back to the Swift description.
   private func message(for error: Error) -> String {
     if let parseError = error as? RNPathApp.ParseError { return parseError.message }
-    if let described = error as? CustomStringConvertible { return described.description }
     return "\(error)"
   }
 }

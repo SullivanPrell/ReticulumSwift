@@ -6086,7 +6086,7 @@ public final class Transport: @unchecked Sendable {
       // the link (`Transport.py:2575-2581`).
       if packet.packetType == .data, packet.context == .cacheRequest {
         if let cached = getCachedPacket(hash: packet.data) {
-          try? send(
+          _ = try? send(
             Packet(
               destinationType: .link, packetType: cached.packetType,
               destinationHash: packet.destinationHash, context: cached.context, data: cached.data),

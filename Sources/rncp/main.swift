@@ -331,11 +331,11 @@ func runListen() -> Never {
   // into Python `False`, and `False >= 0` is True—so the announce thread ALWAYS starts
   // and rncp always emits one announce at startup. Reproduced deliberately.
   DispatchQueue.global(qos: .utility).async {
-    try? listener.announce()
+    _ = try? listener.announce()
     if announceInterval > 0 {
       while true {
         Thread.sleep(forTimeInterval: TimeInterval(announceInterval))
-        try? listener.announce()
+        _ = try? listener.announce()
       }
     }
   }

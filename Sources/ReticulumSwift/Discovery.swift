@@ -60,7 +60,7 @@ public final class DestinationAnnouncer {
   /// Sends one announce now.
   public func emit() {
     guard let transport else { return }
-    try? transport.announce(destination: destination)
+    _ = try? transport.announce(destination: destination)
   }
 }
 

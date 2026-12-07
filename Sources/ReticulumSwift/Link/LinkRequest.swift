@@ -727,7 +727,7 @@ extension Link {
     case .value(let value):
       let responseBody = MsgPack.encode(.array([.bytes(requestID), value]))
       if responseBody.count <= mdu {
-        try? send(responseBody, context: .response)
+        _ = try? send(responseBody, context: .response)
       } else {
         let rt = ResourceTransfer(link: self)
         try? rt.send(

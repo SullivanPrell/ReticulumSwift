@@ -1308,7 +1308,7 @@ public final class Link: @unchecked Sendable {
       context: .none,
       data: proofData
     )
-    try? transport.send(proof, generateReceipt: false)
+    _ = try? transport.send(proof, generateReceipt: false)
     recordOutbound(bytes: 0, countPacket: false, isData: false)
   }
 
@@ -1333,7 +1333,7 @@ public final class Link: @unchecked Sendable {
       data: ciphertext
     )
     let hash = try? packet.packetHash()
-    try? transport.send(packet, generateReceipt: false)
+    _ = try? transport.send(packet, generateReceipt: false)
     recordOutbound(
       bytes: ciphertext.count, countPacket: true, isData: true, rawCount: packet.rawByteCount)
     return hash
@@ -2134,7 +2134,7 @@ public final class Link: @unchecked Sendable {
             if let cap = destination.maxRequestSize, adv.dataSize > UInt64(cap) {
               Reticulum.log(
                 "Rejected request with excessive size \(adv.dataSize) B on \(self)", level: .debug)
-              try? send(adv.resourceHash, context: .resourceReceiverCancel)
+              _ = try? send(adv.resourceHash, context: .resourceReceiverCancel)
             } else {
               handleIncomingRequestResource(adv: adv, rawAdv: plaintext)
             }
@@ -2149,14 +2149,14 @@ public final class Link: @unchecked Sendable {
           // No pre-registered receiver—apply resource strategy.
           switch resourceStrategy {
           case .acceptNone:
-            try? send(adv.resourceHash, context: .resourceReceiverCancel)
+            _ = try? send(adv.resourceHash, context: .resourceReceiverCancel)
           case .acceptAll:
             acceptIncomingResource(adv: adv, rawAdv: plaintext)
           case .acceptApp:
             if onResourceAdvertised?(adv, self) ?? false {
               acceptIncomingResource(adv: adv, rawAdv: plaintext)
             } else {
-              try? send(adv.resourceHash, context: .resourceReceiverCancel)
+              _ = try? send(adv.resourceHash, context: .resourceReceiverCancel)
             }
           }
         }
@@ -2343,7 +2343,7 @@ public final class Link: @unchecked Sendable {
     if let cap = receipt.maxResponseSize, cap >= 0, adv.dataSize > UInt64(cap) {
       Reticulum.log(
         "Rejected response with excessive size \(adv.dataSize) B on \(self)", level: .debug)
-      try? send(adv.resourceHash, context: .resourceReceiverCancel)
+      _ = try? send(adv.resourceHash, context: .resourceReceiverCancel)
       evictPendingRequest(requestID)
       receipt.responseRejected()
       return
@@ -2502,7 +2502,7 @@ public final class Link: @unchecked Sendable {
     // echo when traffic is already flowing avoids redundant keepalives. Mirrors
     // Python Link.py:1099 (RNS 1.4.0, commit e64d8150).
     if role == .responder, plaintext == Data([0xFF]), noOutboundFor() >= effectiveKeepalive {
-      try? send(Data([0xFE]), context: .keepalive)
+      _ = try? send(Data([0xFE]), context: .keepalive)
     }
   }
 
@@ -2592,7 +2592,7 @@ public final class Link: @unchecked Sendable {
         context: .linkClose,
         data: ciphertext
       )
-      try? transportSnap.send(packet, generateReceipt: false)
+      _ = try? transportSnap.send(packet, generateReceipt: false)
     }
     close()
     transportSnap.unregister(link: self)

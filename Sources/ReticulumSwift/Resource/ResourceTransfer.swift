@@ -1131,7 +1131,7 @@ public final class ResourceTransfer {
     }
     if let hmuPayload {
       guard ensureLinkActive() else { return }
-      try? link.send(hmuPayload, context: .resourceHashmapUpdate)
+      _ = try? link.send(hmuPayload, context: .resourceHashmapUpdate)
       stateLock.lock()
       lastActivity = clock()
       stateLock.unlock()
@@ -1991,7 +1991,7 @@ public final class ResourceTransfer {
     if link.status == .active, !rhash.isEmpty {
       let cancelContext: Packet.Context =
         receiver ? .resourceReceiverCancel : .resourceInitiatorCancel
-      try? link.send(rhash, context: cancelContext)
+      _ = try? link.send(rhash, context: cancelContext)
     }
     link.unregisterOutgoingResource(self)
     link.unregisterIncomingResource(self)

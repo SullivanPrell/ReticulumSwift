@@ -979,7 +979,7 @@ public struct RNGitPageHandler {
         startedAt: startedAt)
     }
 
-    guard let resolvedRef = reader.resolve(ref, in: repository.path) else {
+    guard reader.resolve(ref, in: repository.path) != nil else {
       return templates.render(
         RNGitPageMicron.heading("Ref Not Found", level: 1)
           + "\n\nThe ref '\(ref)' does not exist in this repository.\n",

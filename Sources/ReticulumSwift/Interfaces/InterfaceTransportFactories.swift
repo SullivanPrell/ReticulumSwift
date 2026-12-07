@@ -177,7 +177,7 @@ enum NetworkDeviceAddress {
       var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
       guard inet_ntop(AF_INET, &addr.sin_addr, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil
       else { continue }
-      return String(cString: buffer)
+      return String(cChars: buffer)
     }
     return nil
   }

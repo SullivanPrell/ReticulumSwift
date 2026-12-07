@@ -301,8 +301,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
     }
     guard resolved == 0 else { return ("0.0.0.0", 0) }
     // Strip the scope suffix ("fe80::1%en0") Python's client_address doesn't carry.
-    let name = String(cString: host).components(separatedBy: "%")[0]
-    return (name, UInt16(String(cString: service)) ?? 0)
+    let name = String(cChars: host).components(separatedBy: "%")[0]
+    return (name, UInt16(String(cChars: service)) ?? 0)
   }
 }
 
