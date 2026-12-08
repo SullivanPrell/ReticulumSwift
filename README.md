@@ -73,8 +73,9 @@ tested, not parity in every case.
 ### Interfaces
 
 TCP client/server · UDP · AutoInterface (mDNS) · Backbone · Local · RNode (LoRa) ·
-RNodeMulti · I2P (embedded i2pd) · Serial · KISS · AX.25 KISS · Weave · Pipe (macOS).
-Weave support is experimental because its wire protocol is still changing upstream. Backbone
+RNodeMulti · I2P (embedded i2pd) · Serial · KISS · AX.25 KISS · Pipe (macOS).
+Weave is disabled: its wire protocol is still changing upstream, so a `WeaveInterface` block
+logs an error and isn't created. Backbone
 runs as a client only on Apple platforms. `PipeInterface` runs on macOS only, because iOS,
 tvOS and watchOS can't start a child process.
 

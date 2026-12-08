@@ -5,6 +5,13 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- **`WeaveInterface` is disabled.** Its protocol is still changing upstream and isn't
+  documented well enough to port, so a `WeaveInterface` block in a config file now logs an
+  error and isn't created, like an unknown type. The rest of the config still comes up. The
+  Weave classes stay for when the protocol settles.
+
 ### Fixed
 
 - Registering or removing request handlers on a `Destination` from two threads at once raced
