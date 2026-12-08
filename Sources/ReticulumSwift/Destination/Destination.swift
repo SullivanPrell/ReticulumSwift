@@ -356,8 +356,9 @@ public final class Destination: @unchecked Sendable {
 
   /// Path-hash → handler entry.
   ///
-  /// Path hash is `truncatedHash(path.utf8)`.
-  public var requestHandlers: [Data: RequestHandlerEntry] = [:]
+  /// Path hash is `truncatedHash(path.utf8)`. Registration can run on any thread while a
+  /// link thread looks handlers up, so changes go through `$requestHandlers.withLock`.
+  @Locked public var requestHandlers: [Data: RequestHandlerEntry] = [:]
 
   /// Maximum accepted size, in bytes, of an inbound request served by this
   /// destination's registered request handlers. `nil` (the default) means
@@ -401,11 +402,12 @@ public final class Destination: @unchecked Sendable {
   ) {
     let key = Hashes.truncatedHash(Data(path.utf8))
     let hashes = Set(allowedList.map { $0.hash })
-    requestHandlers[key] = RequestHandlerEntry(
+    let entry = RequestHandlerEntry(
       path: path, handler: handler, nativeHandler: nil, responseGenerator: nil,
       allow: allow, allowedHashes: hashes,
       autoCompress: autoCompress
     )
+    $requestHandlers.withLock { $0[key] = entry }
   }
 
   /// Register a Python-compatible native-value handler keyed by `path`.
@@ -425,12 +427,13 @@ public final class Destination: @unchecked Sendable {
   ) {
     let key = Hashes.truncatedHash(Data(path.utf8))
     let hashes = Set(allowedList.map { $0.hash })
-    requestHandlers[key] = RequestHandlerEntry(
+    let entry = RequestHandlerEntry(
       path: path, handler: { _, _, _, _, _ in nil }, nativeHandler: handler,
       responseGenerator: nil,
       allow: allow, allowedHashes: hashes,
       autoCompress: autoCompress
     )
+    $requestHandlers.withLock { $0[key] = entry }
   }
 
   /// Register a handler that may answer with a file as well as with a value.
@@ -448,12 +451,13 @@ public final class Destination: @unchecked Sendable {
   ) {
     let key = Hashes.truncatedHash(Data(path.utf8))
     let hashes = Set(allowedList.map { $0.hash })
-    requestHandlers[key] = RequestHandlerEntry(
+    let entry = RequestHandlerEntry(
       path: path, handler: { _, _, _, _, _ in nil }, nativeHandler: nil,
       responseGenerator: generator,
       allow: allow, allowedHashes: hashes,
       autoCompress: autoCompress
     )
+    $requestHandlers.withLock { $0[key] = entry }
   }
 
   /// Remove the request handler registered for `path`, if any.
@@ -461,7 +465,7 @@ public final class Destination: @unchecked Sendable {
   /// Mirrors Python's `Destination.deregister_request_handler`.
   public func deregisterRequestHandler(path: String) {
     let key = Hashes.truncatedHash(Data(path.utf8))
-    requestHandlers.removeValue(forKey: key)
+    $requestHandlers.withLock { _ = $0.removeValue(forKey: key) }
   }
 
   /// Creates a destination for an application name and its aspects.
