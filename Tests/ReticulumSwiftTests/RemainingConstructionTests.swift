@@ -22,7 +22,8 @@ import XCTest
 /// them "Unsupported"—a daemon configured with any of them started healthy and had no presence
 /// on that medium. Weave is the aggravated case: this port's own discovery emits
 /// `type = WeaveInterface` config entries (`InterfaceDiscovery.swift`, mirroring
-/// `Discovery.py:380-392`) that its own config path then rejected.
+/// `Discovery.py:380-392`) that its own config path then rejected. Weave has since been
+/// disabled on purpose; its test below pins the skip.
 ///
 /// `PipeInterface` (`Reticulum.py:1154-1156`) builds from its block too, through the `pipe`
 /// transport factory, which exists only on macOS.
@@ -159,7 +160,10 @@ final class RemainingConstructionTests: XCTestCase {
     XCTAssertEqual(serial.parity, .even, "parity = E parses as Python's serial.PARITY_EVEN")
   }
 
-  func testAWeaveBlockConstructs() throws {
+  /// Weave is disabled: its WDCL protocol still churns on RNS `master` and isn't documented
+  /// well enough to port, so a `WeaveInterface` block takes the unknown-type path—an ERROR
+  /// log and no interface—while the rest of the config still comes up.
+  func testAWeaveBlockIsSkippedWhileWeaveIsDisabled() throws {
     let stack = makeStack()
     try stack.synthesizeInterfaces(
       from: parse(
@@ -168,12 +172,14 @@ final class RemainingConstructionTests: XCTestCase {
             type = WeaveInterface
             enabled = yes
             port = /dev/cu.usbserial-weave
+          [[Radio]]
+            type = SerialInterface
+            enabled = yes
+            port = /dev/cu.usbserial-radio
         """))
-    XCTAssertTrue(
-      stack.transport.interfaces.contains { $0.name == "Fabric" },
-      "a WeaveInterface block must construct (Reticulum.py:1049-1051) — this "
-        + "port's own discovery emits these entries, so rejecting them makes "
-        + "discovery self-defeating for Weave")
+    let names = stack.transport.interfaces.map(\.name)
+    XCTAssertFalse(names.contains("Fabric"), "a WeaveInterface block must not construct")
+    XCTAssertTrue(names.contains("Radio"), "the other interfaces still come up")
   }
 
   func testAnRNodeMultiBlockConstructsWithItsSubInterfaces() throws {

@@ -2475,19 +2475,14 @@ public final class Reticulum: @unchecked Sendable {
       iface = multi
 
     case "WeaveInterface":
-      // Python: `Reticulum.py:1049-1051` → `WeaveInterface.py:849-851`, where
-      // `c["port"]` is a KeyError when absent—a raise that panics the daemon. The
-      // WDCL fabric rides an ordinary serial device, so the serial factory serves it.
-      guard let device = ifCfg["port"] else {
-        throw InterfaceConstructionError.missingKey(interface: ifCfg.name, key: "port")
-      }
-      guard let serialFactory = InterfaceTransportFactories.serial else {
-        throw InterfaceTransportFactories.FactoryError.unavailable(
-          family: "serial", device: device,
-          hint: "no serial transport factory is registered on this platform")
-      }
-      iface = WeaveInterface(
-        name: ifCfg.name, port: device, transport: try serialFactory(device))
+      // Disabled: the WDCL protocol still churns on RNS `master` and isn't documented well
+      // enough to port, so the block is skipped like an unknown type. `WeaveInterface` itself
+      // is kept for when it stabilises.
+      Reticulum.log(
+        "WeaveInterface is disabled in this port while its protocol is unstable — "
+          + "interface '\(ifCfg.name)' will not be created",
+        level: .error)
+      iface = nil
 
     // Without a `pipe` factory (no subprocesses off macOS) the block takes the unknown-type path.
     case "PipeInterface" where InterfaceTransportFactories.pipe != nil:

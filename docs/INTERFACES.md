@@ -32,7 +32,7 @@ Two paths bring an interface up:
 | `SerialInterface` | ✅ | Raw serial links |
 | `KISSInterface` | ✅ | KISS TNCs |
 | `AX25KISSInterface` | ✅ | AX.25 over KISS |
-| `WeaveInterface` | ✅ | Weave links |
+| `WeaveInterface` | ⛔ disabled | Weave links. The protocol is still changing upstream, so the block logs an error and isn't created |
 | `PipeInterface` | ✅ macOS | HDLC frames over a child process's standard input and output. Elsewhere the block takes the unknown-type path |
 
 ## Common config example
