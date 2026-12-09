@@ -40,7 +40,7 @@ final class LinkTimingTests: XCTestCase {
   }
 
   private func makeTransports() -> (Transport, Transport) {
-    (Transport(), Transport())
+    (Transport.unenforced(), Transport.unenforced())
   }
 
   private func establishLink(
