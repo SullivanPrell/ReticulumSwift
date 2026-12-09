@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.35.1]—`WeaveInterface` disabled, request handlers locked
+
 ### Changed
 
 - **`WeaveInterface` is disabled.** Its protocol is still changing upstream and isn't
