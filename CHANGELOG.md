@@ -12,6 +12,13 @@ All notable changes to ReticulumSwift are documented here. This project follows
   error and isn't created, like an unknown type. The rest of the config still comes up. The
   Weave classes stay for when the protocol settles.
 
+### Fixed
+
+- Registering or removing request handlers on a `Destination` from two threads at once raced
+  on the handler table, which a link thread also reads. `requestHandlers` is now behind a lock,
+  and each register or deregister call changes it in one locked step. Its name and type are
+  unchanged.
+
 ## [1.35.0]—Swift 6.2 and strict memory safety
 
 ### Changed
