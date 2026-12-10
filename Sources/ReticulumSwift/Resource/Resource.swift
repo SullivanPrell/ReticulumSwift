@@ -232,56 +232,6 @@ public final class Resource {
     public let metadata: Data?
   }
 
-  /// Reconstruct a resource from the encrypted stream and advertisement fields.
-  ///
-  /// Decrypts, strips random hash, decompresses if needed, verifies hash,
-  /// and separates metadata from payload when `hasMetadata` is true.
-  ///
-  /// Mirrors Python `Resource.__assemble` + the metadata extraction path.
-  ///
-  /// Nothing in the package calls it. A received resource assembles in ``ResourceTransfer``,
-  /// which reads metadata from the first segment only (`Resource.py:709`).
-  @available(*, deprecated, message: "Receive through ResourceTransfer.")
-  public static func assemble(
-    encryptedParts: [Data],
-    randomHash: Data,
-    resourceHash: Data,
-    compressed: Bool,
-    hasMetadata: Bool = false,
-    maxDecompressedSize: Int = Resource.autoCompressMaxSize,
-    link: Link
-  ) -> AssemblyResult? {
-    let encryptedStream = encryptedParts.reduce(into: Data()) { $0.append($1) }
-    guard let decrypted = try? link.decrypt(encryptedStream) else { return nil }
-    guard decrypted.count > randomHashSize else { return nil }
-    let body = decrypted.dropFirst(randomHashSize)
-    let plaintext: Data
-    if compressed {
-      // Bounded decompression. Rejects decompression bombs that would
-      // produce more than `maxDecompressedSize` bytes. Mirrors Python
-      // commit 09b0469f's `BZ2Decompressor(max_length=...)` guard.
-      switch Resource.compressor.decompress(Data(body), maxLength: maxDecompressedSize) {
-      case .success(let d): plaintext = d
-      case .exceededMaxLength: return nil
-      case .error: return nil
-      }
-    } else {
-      plaintext = Data(body)
-    }
-    // Verify: sha256(plaintext + randomHash) == resourceHash
-    let computed = Hashes.fullHash(plaintext + randomHash)
-    guard computed == resourceHash else { return nil }
-
-    if hasMetadata && plaintext.count >= 3 {
-      let sz = Int(plaintext[0]) << 16 | Int(plaintext[1]) << 8 | Int(plaintext[2])
-      guard plaintext.count >= 3 + sz else { return nil }
-      let meta = Data(plaintext[3..<3 + sz])
-      let payload = Data(plaintext[(3 + sz)...])
-      return AssemblyResult(payload: payload, metadata: meta)
-    }
-    return AssemblyResult(payload: plaintext, metadata: nil)
-  }
-
   // MARK: - Advertisement inspection helpers (mirrors Python ResourceAdvertisement statics)
 
   /// Decode the advertisement in `packet.data` and return it, or nil on failure.
