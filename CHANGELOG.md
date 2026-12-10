@@ -5,6 +5,18 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.36.0]—test hooks and `Resource.assemble` removed
+
+RetiOS and the other Swift packages call none of these.
+
+### Removed
+
+- **Source-breaking:** `Resource.assemble(encryptedParts:…)`, deprecated since 1.26.0. Receive
+  through `ResourceTransfer`.
+- **Source-breaking:** four test hooks on `Transport` are no longer public: `testInjectReceipt(_:)`,
+  `testReceiptCount()`, `testInjectRateEntry(for:last:)`, and
+  `testInjectAnnounceQueue(interfaceName:)`.
+
 ## [1.35.1]—`WeaveInterface` disabled, request handlers locked
 
 ### Changed

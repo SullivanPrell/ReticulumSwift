@@ -2170,21 +2170,21 @@ public final class Transport: @unchecked Sendable {
   }
 
   /// Test helper: directly insert a rate table entry for testing getRateTable().
-  public func testInjectReceipt(_ receipt: PacketReceipt) {
+  func testInjectReceipt(_ receipt: PacketReceipt) {
     receiptsLock.lock()
     defer { receiptsLock.unlock() }
     receipts.append(receipt)
   }
 
   /// Test helper: number of packet receipts currently tracked.
-  public func testReceiptCount() -> Int {
+  func testReceiptCount() -> Int {
     receiptsLock.lock()
     defer { receiptsLock.unlock() }
     return receipts.count
   }
 
   /// Test helper: seeds the rate table with a single announce at `last`.
-  public func testInjectRateEntry(for destinationHash: Data, last: TimeInterval) {
+  func testInjectRateEntry(for destinationHash: Data, last: TimeInterval) {
     metricsLock.lock()
     defer { metricsLock.unlock() }
     announceRateTable[destinationHash] = AnnounceRateEntry(
@@ -2193,7 +2193,7 @@ public final class Transport: @unchecked Sendable {
   }
 
   /// Seed a named announce queue so tests can verify `dropAnnounceQueues()` clears it.
-  public func testInjectAnnounceQueue(interfaceName: String) {
+  func testInjectAnnounceQueue(interfaceName: String) {
     queueLock.lock()
     defer { queueLock.unlock() }
     if announceQueues[interfaceName] == nil {
