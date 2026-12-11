@@ -483,6 +483,7 @@ public enum RSG {
       case .int(let n): return n != 0
       case .uint(let n): return n != 0
       case .double(let d): return d != 0
+      case .ext: return true
       }
     }
 

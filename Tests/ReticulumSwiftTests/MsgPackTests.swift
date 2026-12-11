@@ -27,6 +27,32 @@ final class MsgPackTests: XCTestCase {
     try roundTrip(.int(-32))
   }
 
+  /// `RNS.vendor.umsgpack.packb` of `datetime(2026, 1, 2, 3, 4, 5, 678901)`, the type
+  /// `Examples/Channel.py` sends, and of `Ext` values in each width.
+  func testExtMatchesPython() throws {
+    let vectors: [(MsgPack.Value, [UInt8])] = [
+      (
+        .ext(type: -1, data: Data([0xA1, 0xDC, 0xD4, 0x20, 0x69, 0x57, 0x35, 0xA5])),
+        [0xD7, 0xFF, 0xA1, 0xDC, 0xD4, 0x20, 0x69, 0x57, 0x35, 0xA5]
+      ),
+      (.ext(type: 5, data: Data([1])), [0xD4, 0x05, 0x01]),
+      (.ext(type: 5, data: Data([1, 2])), [0xD5, 0x05, 0x01, 0x02]),
+      (.ext(type: -1, data: Data([1, 2, 3, 4])), [0xD6, 0xFF, 1, 2, 3, 4]),
+      (.ext(type: 5, data: Data(count: 16)), [0xD8, 0x05] + [UInt8](repeating: 0, count: 16)),
+      (.ext(type: -7, data: Data("abc".utf8)), [0xC7, 0x03, 0xF9, 0x61, 0x62, 0x63]),
+      (
+        .ext(type: 1, data: Data(count: 300)),
+        [0xC8, 0x01, 0x2C, 0x01] + [UInt8](repeating: 0, count: 300)
+      ),
+    ]
+    for (value, bytes) in vectors {
+      XCTAssertEqual(MsgPack.encode(value), Data(bytes))
+      XCTAssertEqual(try MsgPack.decode(Data(bytes)), value)
+    }
+    XCTAssertThrowsError(try MsgPack.decode(Data([0xD7, 0xFF, 0x00])))
+    XCTAssertThrowsError(try MsgPack.decode(Data([0xC9, 0xFF, 0xFF, 0xFF, 0xFF, 0x01])))
+  }
+
   func testIntWidthsRoundTrip() throws {
     try roundTrip(.uint(255))
     try roundTrip(.uint(256))

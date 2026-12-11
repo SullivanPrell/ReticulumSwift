@@ -932,7 +932,7 @@ public struct RNStatusRenderer {
     case .uint(let n): return "\(n)"
     case .double(let d): return pythonFloat(d)
     case .string(let s): return s
-    case .bytes(let d): return RNSUtilities.hexrep(d, delimit: false)
+    case .bytes(let d), .ext(_, let d): return RNSUtilities.hexrep(d, delimit: false)
     case .array, .map: return "\(value)"
     }
   }
@@ -949,6 +949,7 @@ public struct RNStatusRenderer {
     case .bytes(let d): return !d.isEmpty
     case .array(let a): return !a.isEmpty
     case .map(let m): return !m.isEmpty
+    case .ext: return true
     }
   }
 

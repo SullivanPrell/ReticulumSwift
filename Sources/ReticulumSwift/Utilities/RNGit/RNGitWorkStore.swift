@@ -182,6 +182,7 @@ public enum RNGitWorkStore {
         token += ":" + String(held.count) + ":" + held
       }
       return token
+    case .ext(let type, let data): return "e:" + String(type) + ":" + data.hexString
     case .map: return nil
     }
   }

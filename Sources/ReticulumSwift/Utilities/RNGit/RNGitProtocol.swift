@@ -226,6 +226,7 @@ extension MsgPack.Value {
     case .bytes(let data): return !data.isEmpty
     case .array(let items): return !items.isEmpty
     case .map(let fields): return !fields.isEmpty
+    case .ext: return true
     }
   }
 }
@@ -309,7 +310,7 @@ extension MsgPack.Value {
     case .bytes(let data): return data.count
     case .array(let items): return items.count
     case .map: return pythonKeys.count
-    case .nil, .bool, .int, .uint, .double: return nil
+    case .nil, .bool, .int, .uint, .double, .ext: return nil
     }
   }
 
@@ -323,7 +324,7 @@ extension MsgPack.Value {
     case .bytes(let data): return data.map { .uint(UInt64($0)) }
     case .array(let items): return items
     case .map: return pythonKeys
-    case .nil, .bool, .int, .uint, .double: return nil
+    case .nil, .bool, .int, .uint, .double, .ext: return nil
     }
   }
 
@@ -390,6 +391,8 @@ extension MsgPack.Value {
         $0.key.pythonRepresentation + ": " + $0.value.pythonRepresentation
       }
       return "{" + written.joined(separator: ", ") + "}"
+    case .ext(let type, let data):
+      return "Ext(" + String(type) + ", " + Self.quotedBytes(data) + ")"
     }
   }
 
@@ -648,7 +651,7 @@ extension MsgPack.Value {
     case .bytes(let data):
       guard let read = Self.pythonIntegerRead(data), !read.clamped else { return nil }
       return read.value
-    case .nil, .array, .map: return nil
+    case .nil, .array, .map, .ext: return nil
     }
   }
 

@@ -111,7 +111,7 @@ public enum RNStatusJSON {
     case .uint(let n): out += "\(n)"
     case .double(let d): out += float(d)
     case .string(let s): writeString(s, into: &out)
-    case .bytes(let d):
+    case .bytes(let d), .ext(_, let d):
       // Unreachable after normalisation; Python would raise TypeError here.
       writeString(RNSUtilities.hexrep(d, delimit: false), into: &out)
     case .array(let items):

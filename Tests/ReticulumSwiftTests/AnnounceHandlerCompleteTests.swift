@@ -45,6 +45,44 @@ final class AnnounceHandlerCompleteTests: XCTestCase {
     }
   }
 
+  final class ShortHandler: AnnounceHandler {
+    let aspectFilter: String? = nil
+    var received: [Data] = []
+
+    func receivedAnnounce(destinationHash: Data, identity: Identity, appData: Data?) {
+      received.append(destinationHash)
+    }
+  }
+
+  final class PathResponseHandler: AnnounceHandler {
+    let aspectFilter: String? = nil
+    var received: [Data] = []
+
+    func receivedAnnounce(
+      destinationHash: Data, identity: Identity, appData: Data?, isPathResponse: Bool
+    ) {
+      received.append(destinationHash)
+    }
+  }
+
+  // MARK: - Short callbacks
+
+  /// Python calls a handler with as many arguments as its callback takes (`Transport.py:3434`).
+  func testHandlerImplementingAShortCallbackReceivesAnnounces() throws {
+    let (tA, tB, _, _) = makeTransports()
+    let short = ShortHandler()
+    let pathResponse = PathResponseHandler()
+    tA.register(announceHandler: short)
+    tA.register(announceHandler: pathResponse)
+    let destination = try Destination(
+      identity: Identity(), direction: .in, kind: .single, appName: "app", aspects: [])
+
+    try tB.announce(destination: destination)
+
+    XCTAssertEqual(short.received, [destination.hash])
+    XCTAssertEqual(pathResponse.received, [destination.hash])
+  }
+
   // MARK: - Filter by aspect
 
   func testHandlerWithNilFilterReceivesAllAnnounces() throws {
