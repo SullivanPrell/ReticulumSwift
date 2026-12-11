@@ -1,11 +1,11 @@
 # Running ReticulumSwift locally
 
 This guide takes you from a fresh checkout to a running Reticulum node that
-talks to other nodes—including Python ones.
+talks to other nodes, including Python ones.
 
 ## 1. Prerequisites
 
-- **Xcode 16+** (or the Swift 6.0+ toolchain) on macOS 15 or later.
+- Xcode 16+ (or the Swift 6.0+ toolchain) on macOS 15 or later.
 - Clone the repo. The repository commits the prebuilt i2pd binary (~90 MB) directly, so a
   normal clone is all you need:
   ```sh
@@ -39,8 +39,8 @@ On first run, if no config exists at `~/.reticulum/config`, `rnsd` writes a
 default one and starts with sane defaults. It does the following:
 
 - create `~/.reticulum/storage/` for identity, path table, and ratchet state;
-- if `share_instance` is enabled, bind the **shared-instance** port `37428` and
-  the **RPC** port `37429` (same as Python—so a Python `rnsd` and a Swift
+- if `share_instance` is enabled, bind the shared-instance port `37428` and
+  the RPC port `37429` (same as Python, so a Python `rnsd` and a Swift
   `rnsd` won't both try to be the shared instance);
 - bring up every interface declared in the config file.
 
@@ -70,7 +70,7 @@ that joins the public testnet over TCP looks like:
     target_port = 4965
 ```
 
-- `AutoInterface` discovers peers on your LAN over IPv6 multicast—two nodes on
+- `AutoInterface` discovers peers on your LAN over IPv6 multicast. Two nodes on
   the same network find each other with no further config.
 - A `TCPClientInterface` reaches a remote hub or another node over the internet.
 
@@ -92,13 +92,13 @@ other. With `-v` you see announces propagate between them.
 ## 6. Talking to a Python node
 
 Because ReticulumSwift is wire-compatible, a Python `rnsd` and a Swift `rnsd`
-interoperate directly—put them on the same `AutoInterface` LAN, or connect one
-to the other over TCP. Announces, links, and resource transfers cross the
-boundary transparently. See [docs/INTEROP.md](INTEROP.md) for details and for how
+interoperate directly. Put them on the same `AutoInterface` LAN, or connect one
+to the other over TCP. Announces, links, and resource transfers all cross between
+the two. See [docs/INTEROP.md](INTEROP.md) for details and for how
 the project verifies this automatically.
 
 ## 7. Using the library instead of the daemon
 
 `rnsd` is a thin wrapper around the library. For embedding the stack in your own
-app, see the **Quick start** in the [README](../README.md) and
+app, see the Quick start in the [README](../README.md) and
 [docs/ARCHITECTURE.md](ARCHITECTURE.md).

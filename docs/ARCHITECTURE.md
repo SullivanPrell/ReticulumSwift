@@ -86,26 +86,26 @@ Sources/CI2PDCShims/          Clang module wrapping the i2pd C API (see Package.
 
 ## Key design choices
 
-- **No RPC process boundary.** Python Reticulum uses a multiprocessing RPC layer
+- Python Reticulum uses a multiprocessing RPC layer
   between the daemon and client tools. ReticulumSwift is in-process: callers use
   the `Reticulum` / `Transport` API directly. (`rnsd` still exposes the Python
   RPC port `37429` for compatibility with Python client tools.)
-- **Persistence lives on `Transport`.** Known destinations, path table, ratchets,
+- Persistence lives on `Transport`. Known destinations, path table, ratchets,
   and packet hashlists snapshot to `storagePath` on `stop()` / `checkpoint()` and
   rehydrate on `start()`. Identities and ratchet privates persist alongside them.
-- **IFAC uses deterministic Ed25519** (RFC 8032, pure Swift) so it's
+- IFAC uses deterministic Ed25519 (RFC 8032, pure Swift) so it's
   bit-for-bit compatible with Python's pure25519 signing. `ifac_size` in the
   config is in **bits** (so `ifac_size = 64` means an 8-byte field).
-- **Crypto is CryptoKit-only.** Curve25519, HMAC-SHA256, HKDF, SHA-256/512 come
-  from CryptoKit; AES-CBC from CommonCrypto. No third-party crypto libraries.
-- **Inbound packets queue by traffic class.** As in Python, each interface's reader
+- Curve25519, HMAC-SHA256, HKDF, and SHA-256/512 come from CryptoKit; AES-CBC comes
+  from CommonCrypto. The package uses no third-party crypto libraries.
+- Inbound packets queue by traffic class. As in Python, each interface's reader
   thread runs the packet filter and announce and path-request admission, then queues the
   packet as data, announce, path request or ingress-limited. One drain worker,
   started by `Transport.start()`, takes the lowest non-empty class first, so data
   never waits behind an announce flood. A full class drops the packet and counts it
   for `rnstatus -q`. Set `usesInboundQueue = false` before `start()` to handle every
   packet on its reader thread instead.
-- **Thread safety.** `Transport` isn't actor-isolated. Interface readers and the
+- `Transport` isn't actor-isolated. Interface readers and the
   drain worker call into it concurrently, so locks guard its tables. Callbacks such
   as `onPacketDelivered` run on the drain worker while it runs.
 
@@ -123,5 +123,5 @@ Sources/CI2PDCShims/          Clang module wrapping the i2pd C API (see Package.
 | `Cryptography.Token` | `RNS.Cryptography.Token` |
 | `Interfaces.*` | `RNS.Interfaces.*` |
 
-To trace a behavior against the reference, the corresponding Python file is the
-authoritative source—see <https://github.com/markqvist/Reticulum>.
+To trace a behavior against the reference, read the corresponding Python file, which
+is the authoritative source: <https://github.com/markqvist/Reticulum>.

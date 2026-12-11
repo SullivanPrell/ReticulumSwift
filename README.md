@@ -1,10 +1,10 @@
 # ReticulumSwift
 
 > **Reticulum is the work of [Mark Qvist](https://github.com/markqvist).** ReticulumSwift
-> is a community translation of his Python reference implementation into Swift. It's
-> **not an official Reticulum project** and **not a clean-room implementation**. The
+> is a community translation of his Python reference implementation into Swift. It isn't
+> an official Reticulum project or a clean-room implementation. The
 > canonical project, the protocol, and the reference implementation live at
-> **[github.com/markqvist/Reticulum](https://github.com/markqvist/Reticulum)**; start there
+> [github.com/markqvist/Reticulum](https://github.com/markqvist/Reticulum); start there
 > to understand Reticulum itself. See [Provenance](#provenance).
 
 A Swift port of the [Reticulum Network Stack](https://reticulum.network) for Apple
@@ -17,34 +17,30 @@ platforms, built to interoperate with the Python reference implementation.
 [![License](https://img.shields.io/badge/license-Reticulum-lightgrey)](LICENSE)
 
 Reticulum is a cryptography-based networking stack for building local and wide-area
-networks with readily available hardware—operable over anything from packet radio
+networks with readily available hardware. It runs over anything from packet radio
 and LoRa to TCP/IP and I2P. A self-certifying cryptographic address
 identifies every destination, and every packet carries end-to-end encryption by
 default.
 
-**ReticulumSwift** translates that stack into Swift. It tracks Python Reticulum
+ReticulumSwift translates that stack into Swift. It tracks Python Reticulum
 (RNS 1.5.5). The interoperability suite runs Swift and Python nodes on one network,
 where they exchange announces, establish links, and transfer resources.
-
----
 
 ## The ReticulumSwift stack
 
 This repository is the foundation. Four packages build on top of it, mirroring the
 Python ecosystem:
 
-| Package | What it's | Repo |
+| Package | What it is | Repo |
 |---------|-----------|------|
-| **ReticulumSwift** | Core stack: identity, transport, links, resources, interfaces, `rnsd` | *(this repo)* |
-| **LXMFSwift** | Lightweight Extensible Message Format—store-and-forward messaging | [LXMFSwift](https://github.com/SullivanPrell/LXMFSwift) |
-| **LXSTSwift** | Reticulum audio/video streaming (codec2 / opus, Telephone) | [LXSTSwift](https://github.com/SullivanPrell/LXSTSwift) |
-| **NomadNetSwift** | NomadNet: Micron pages, Browser, node, RRC chat rooms | [NomadNetSwift](https://github.com/SullivanPrell/NomadNetSwift) |
-| **RetiOS** | Reference iOS/macOS app consuming all four packages | [RetiOS](https://github.com/SullivanPrell/RetiOS) |
+| ReticulumSwift | Core stack: identity, transport, links, resources, interfaces, `rnsd` | *(this repo)* |
+| LXMFSwift | Lightweight Extensible Message Format: store-and-forward messaging | [LXMFSwift](https://github.com/SullivanPrell/LXMFSwift) |
+| LXSTSwift | Reticulum audio/video streaming (codec2 / opus, Telephone) | [LXSTSwift](https://github.com/SullivanPrell/LXSTSwift) |
+| NomadNetSwift | NomadNet: Micron pages, Browser, node, RRC chat rooms | [NomadNetSwift](https://github.com/SullivanPrell/NomadNetSwift) |
+| RetiOS | Reference iOS/macOS app consuming all four packages | [RetiOS](https://github.com/SullivanPrell/RetiOS) |
 
-The goal of the stack is a complete iOS/macOS Reticulum experience—think
-"Meshtastic for Reticulum"—that interoperates with every standard Reticulum node.
-
----
+The goal of the stack is a complete iOS/macOS Reticulum experience, something like
+Meshtastic for Reticulum, that interoperates with every standard Reticulum node.
 
 ## Status
 
@@ -66,7 +62,7 @@ wrong.
 | `rnsd` daemon + RPC + shared instance | ✅ config-compatible |
 
 An XCTest suite covers behavior (3,580 tests, ~78% line coverage), and a live
-interoperability suite tests wire compatibility against Python RNS—see
+interoperability suite tests wire compatibility against Python RNS. See
 [docs/INTEROP.md](docs/INTEROP.md). Passing tests show interoperation in the cases
 tested, not parity in every case.
 
@@ -81,15 +77,13 @@ tvOS and watchOS can't start a child process.
 
 See [docs/INTERFACES.md](docs/INTERFACES.md) for configuration of each.
 
----
-
 ## Requirements
 
 - Swift 6.2+ (Xcode 26+ on Apple platforms)
 - iOS 18+ / macOS 15+ / tvOS 18+ / watchOS 11+
 - SwiftPM fetches the embedded i2pd binary automatically from a GitHub Release
   (a checksummed `binaryTarget`), built from pinned source by the
-  *Build binaries* workflow—a normal `git clone` + `swift build` is all you need.
+  *Build binaries* workflow. A normal `git clone` + `swift build` is all you need.
 
 ## Installation
 
@@ -155,11 +149,9 @@ swift run rnsd -v         # info logging
 swift run rnsd --help
 ```
 
-For a full local-network walkthrough—toolchain setup, configuration, connecting
-to the public testnet, and pairing with a Python node—see
-**[docs/RUNNING-LOCALLY.md](docs/RUNNING-LOCALLY.md)**.
-
----
+[docs/RUNNING-LOCALLY.md](docs/RUNNING-LOCALLY.md) walks through a full local network:
+toolchain setup, configuration, connecting to the public testnet, and pairing with a
+Python node.
 
 ## Documentation
 
@@ -181,8 +173,6 @@ swift test --filter <TestSuiteName>     # a single suite
 
 If you hit `SwiftShims` module-cache errors: `rm -rf .build && swift test`.
 
----
-
 ## Provenance
 
 ReticulumSwift is a translation of the Python reference implementation of Reticulum,
@@ -196,11 +186,9 @@ license. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 Its authors wrote most of the code with machine assistance (Claude Code). Commits made
 that way carry a `Co-Authored-By: Claude` trailer.
 
----
-
 ## License
 
-ReticulumSwift is released under the **Reticulum License**—a permissive MIT-style
+ReticulumSwift is released under the Reticulum License, a permissive MIT-style
 license with two binding conditions inherited from upstream Reticulum: the software
 **may not be used in systems that can purposefully harm human beings**, and it **may
 not be used to create AI/ML/LLM training datasets**. See [LICENSE](LICENSE).

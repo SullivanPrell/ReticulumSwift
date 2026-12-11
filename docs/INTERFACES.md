@@ -7,9 +7,9 @@ wire-compatible with its Python counterpart, so a config that works with Python
 
 Two paths bring an interface up:
 
-- **From config**—declared in the `[interfaces]` section of the INI config and
+- From config: declared in the `[interfaces]` section of the INI config and
   synthesized by `rnsd` / `Reticulum.synthesizeInterfaces(from:)`.
-- **Programmatically**—instantiated and registered on `Transport`:
+- From code: instantiated and registered on `Transport`:
   ```swift
   let tcp = TCPClientInterface(name: "hub", host: "example.com", port: 4242)
   stack.transport.register(interface: tcp)
@@ -72,11 +72,11 @@ Every interface accepts the standard Reticulum knobs where applicable:
 
 ## Platform notes
 
-- **I2P** runs an embedded i2pd daemon (the `CI2PD` binary in `Resources/`).
+- I2P runs an embedded i2pd daemon (the `CI2PD` binary in `Resources/`).
   Outbound peer dialing (b32 / base64) is fully supported. The i2pd runtime
   initializes on macOS and iOS; see [docs/THIRD-PARTY.md](THIRD-PARTY.md) for the
   bundled-binary licensing.
-- **RNode** interfaces require an `RNodeTransport` adapter that the host app
+- RNode interfaces require an `RNodeTransport` adapter that the host app
   supplies (for example, a CoreBluetooth Nordic-UART transport, or a USB serial
   transport). The radio state machine lives in `RNodeInterface`; I/O is
   delegated to the transport, so the same interface drives BLE and USB radios.
