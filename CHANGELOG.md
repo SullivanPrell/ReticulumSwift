@@ -5,6 +5,13 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An `AutoInterface` could come up deaf. `start()` set `isOnline` after it queued the receive
+  loops, so a loop that ran first read `false` and exited for good. The interface
+  reported itself online but never received a beacon or a packet. This failed
+  `testDataOnlyFromPeersThatBeaconed` in three CI runs on `main` in the week to 2026-12-12.
+
 ## [1.37.0] - the reference examples, run against this package
 
 Every script in the reference implementation's `Examples/` now runs against ReticulumSwift, in
