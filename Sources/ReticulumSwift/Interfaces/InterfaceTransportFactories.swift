@@ -263,7 +263,7 @@ public final class SerialRNodeTransport: RNodeTransport, @unchecked Sendable {
 /// Until it existed, every serial-family interface could only ever be constructed with
 /// a test mock, which is half of how `bugs/031` stayed invisible: there was nothing a real
 /// config *could* construct.
-public final class POSIXSerialPort: SerialPortTransport {
+public final class POSIXSerialPort: SerialPortTransport, @unchecked Sendable {
 
   /// Errors raised by the POSIX serial port.
   public enum SerialError: Error, LocalizedError {
