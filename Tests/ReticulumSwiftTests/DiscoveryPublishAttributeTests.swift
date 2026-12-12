@@ -248,6 +248,12 @@ final class DiscoveryPublishConfigTests: XCTestCase {
     XCTAssertNil(iface.discoveryAnnounceInterval)
   }
 
+  /// Python reads `discovery_stamp_value` as a float (`Reticulum.py:1212`).
+  func testAFractionalStampValueIsKept() throws {
+    let iface = configured(["discoverable": "yes", "discovery_stamp_value": "18.5"])
+    XCTAssertEqual(iface.discoveryStampValue, 18.5)
+  }
+
   func testEveryKeyReachesTheInterface() throws {
     let iface = configured([
       "discoverable": "yes",

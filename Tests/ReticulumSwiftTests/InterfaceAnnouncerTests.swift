@@ -272,6 +272,22 @@ final class InterfaceAnnouncerTests: XCTestCase {
     XCTAssertEqual(InterfaceAnnouncer.defaultStampValue, 16)
   }
 
+  /// Python treats a cost of 0 as unset (`Discovery.py:135`), so it stamps at the default.
+  func testAZeroCostUsesTheDefault() throws {
+    let server = discoverableServer()
+    server.discoveryStampValue = 0
+    _ = try announcer().announceData(for: server)
+    XCTAssertEqual(generator.lastTargetCost, Double(InterfaceAnnouncer.defaultStampValue))
+  }
+
+  /// A fractional cost is stamped as configured.
+  func testAFractionalCostIsStampedAsConfigured() throws {
+    let server = discoverableServer()
+    server.discoveryStampValue = 18.5
+    _ = try announcer().announceData(for: server)
+    XCTAssertEqual(generator.lastTargetCost, 18.5)
+  }
+
   /// Identical info hashes to the same material, so the second announce reuses the first
   /// stamp instead of paying for the work again (`Discovery.py:210-212`).
   func testAnUnchangedAnnounceReusesItsStamp() throws {
@@ -318,6 +334,32 @@ final class InterfaceAnnouncerTests: XCTestCase {
     let server = discoverableServer()
     server.discoveryEncrypt = true
     XCTAssertNil(try announcer().announceData(for: server))
+  }
+
+  /// A node holding the network identity reads an encrypted announce; Python decrypts it with
+  /// `Transport.network_identity` (`Discovery.py:314-316`). The port dropped every one.
+  func testAnEncryptedAnnounceDecodesWithTheNetworkIdentity() throws {
+    let network = Identity()
+    transport.setNetworkIdentity(network)
+    let server = discoverableServer()
+    server.discoveryEncrypt = true
+    let data = try XCTUnwrap(try announcer().announceData(for: server))
+
+    func receive(holding identity: Identity?) -> DiscoveredInterfaceInfo? {
+      let received = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
+      let handler = InterfaceAnnounceHandler(
+        requiredValue: 16, stampValidator: AcceptAnyStamp(), hopsTo: { _ in 1 },
+        networkIdentity: { identity },
+        callback: { received.wrappedValue = $0 })
+      handler.receivedAnnounce(
+        destinationHash: Data(repeating: 0x01, count: 16), identity: Identity(), appData: data,
+        announcePacketHash: Data(repeating: 0x02, count: 32), isPathResponse: false)
+      return received.wrappedValue
+    }
+
+    XCTAssertEqual(receive(holding: network)?.name, "Example hub")
+    XCTAssertNil(receive(holding: nil), "decoded without the network identity")
+    XCTAssertNil(receive(holding: Identity()), "decoded with another identity")
   }
 
   // MARK: - The job

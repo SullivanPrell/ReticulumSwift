@@ -4294,6 +4294,7 @@ public final class Transport: @unchecked Sendable {
         identity: identity, direction: .in, kind: .single,
         appName: "rnstransport", aspects: ["info", "blackhole"])
     {
+      blackhole.setLinkCost(5.25)  // `Transport.py:517`
       blackhole.registerNativeRequestHandler(path: "/list", allow: .all) {
         [weak self] _, _, _, _, _ in self?.blackholeListValue()
       }
