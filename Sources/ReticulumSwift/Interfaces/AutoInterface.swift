@@ -193,10 +193,11 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     }
     try setupDataSocket()
     try setupDiscoverySocket(joining: ifnames)
+    // Before the loops: a receive loop that reads `false` exits and never restarts.
+    isOnline = true
     startBeaconLoops(for: ifnames)
     startPeerJobLoop()
     startReceiveLoops()
-    isOnline = true
   }
 
   /// Takes the interface offline and releases its resources.
