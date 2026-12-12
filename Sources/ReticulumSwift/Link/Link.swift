@@ -479,9 +479,31 @@ public final class Link: @unchecked Sendable {
 
   /// Fires when the link transitions to `.active`.
   ///
-  /// If the link is already active when the callback is set (synchronous loopback), it replays.
-  @Locked public var onEstablished: (@Sendable (Link) -> Void)? {
-    didSet { if status == .active { onEstablished?(self) } }
+  /// If the link has already announced it is active when the callback is set (synchronous
+  /// loopback), it replays. A callback set while the link is going active fires once, from the
+  /// link.
+  public var onEstablished: (@Sendable (Link) -> Void)? {
+    get { stateLock.withLock { unsafeOnEstablished } }
+    set {
+      stateLock.lock()
+      unsafeOnEstablished = newValue
+      let replay = unsafeEstablishedDelivered && unsafeStatus == .active
+      stateLock.unlock()
+      if replay { newValue?(self) }
+    }
+  }
+  /// Guarded by `stateLock`.
+  private var unsafeOnEstablished: (@Sendable (Link) -> Void)?
+  /// Whether the link has fired `onEstablished`. Guarded by `stateLock`.
+  private var unsafeEstablishedDelivered = false
+
+  /// Fires `onEstablished` once the link is active, and lets later setters replay it.
+  private func deliverEstablished() {
+    stateLock.lock()
+    unsafeEstablishedDelivered = true
+    let callback = unsafeOnEstablished
+    stateLock.unlock()
+    callback?(self)
   }
   /// Fires when the link closes, however it was torn down.
   @Locked public var onClosed: (@Sendable (Link) -> Void)?
@@ -1554,7 +1576,7 @@ public final class Link: @unchecked Sendable {
       data: rttCiphertext
     )
     try transportSnap?.send(rttPacket)
-    onEstablished?(self)
+    deliverEstablished()
   }
 
   // MARK: - Responder: receive RTT
@@ -1590,7 +1612,7 @@ public final class Link: @unchecked Sendable {
     // link's hop distance. Python (RNS 1.3.8): self.expected_hops = packet.hops
     self.unsafeExpectedHops = Int(packet.hops)
     stateLock.unlock()
-    onEstablished?(self)
+    deliverEstablished()
   }
 
   // MARK: - Crypto plumbing
