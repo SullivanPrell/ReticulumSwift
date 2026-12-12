@@ -300,6 +300,9 @@ public final class POSIXSerialPort: SerialPortTransport {
   private var readSource: DispatchSourceRead?
   private let queue = DispatchQueue(label: "rns.serial.read")
   private var readCallback: (@Sendable (Data) -> Void)?
+  /// Bytes read before a callback was set, which Python leaves in the OS buffer. Guarded by
+  /// `lock`.
+  private var heldBytes = Data()
   private let lock = NSLock()
   private var errorCallback: (@Sendable (Error) -> Void)?
 
@@ -384,6 +387,7 @@ public final class POSIXSerialPort: SerialPortTransport {
     }
 
     fd = descriptor
+    heldBytes = Data()
     let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: queue)
     source.setEventHandler { [weak self] in
       guard let self else { return }
@@ -406,6 +410,9 @@ public final class POSIXSerialPort: SerialPortTransport {
       let data = Data(buffer[0..<count])
       self.lock.lock()
       let callback = self.readCallback
+      // shortcut: past 64 KB with no reader the bytes are dropped; raise it if a slow
+      // attach loses a device's startup output.
+      if callback == nil && self.heldBytes.count < 65536 { self.heldBytes.append(data) }
       self.lock.unlock()
       callback?(data)
     }
@@ -464,10 +471,21 @@ public final class POSIXSerialPort: SerialPortTransport {
   }
 
   /// Sets the callback invoked with each batch of bytes read.
+  ///
+  /// Bytes read before the first callback was set are delivered to it on the read queue.
   public func setReadCallback(_ callback: @escaping @Sendable (Data) -> Void) {
     lock.lock()
     readCallback = callback
     lock.unlock()
+    queue.async { [weak self] in
+      guard let self else { return }
+      self.lock.lock()
+      let held = self.heldBytes
+      self.heldBytes = Data()
+      let current = self.readCallback
+      self.lock.unlock()
+      if !held.isEmpty { current?(held) }
+    }
   }
 
   private static func speedConstant(for baudRate: Int) -> speed_t? {
