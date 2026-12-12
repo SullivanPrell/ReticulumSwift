@@ -52,10 +52,14 @@ final class InterfacePropertyConcurrencyTests: XCTestCase {
           usleep(500)
         } else {
           peer.inboundHandler = { _, _ in }
-          _ = (peer.bitrate, peer.ifacKey, peer.ifacSize)
+          // Transport reads the IFAC settings on the receive thread (`preprocessRaw`).
+          peer.rawInboundHandler = { _, iface in _ = (iface.bitrate, iface.ifacKey, iface.ifacSize) }
+          peer.ifacKey = Data(repeating: 0x01, count: 32)
+          peer.ifacSize = 8
         }
       }
     }
+    peer.rawInboundHandler = nil
     peer.inboundHandler = { _, _ in delivered.fulfill() }
     try client.send(packet)
     wait(for: [delivered], timeout: 3)

@@ -5,8 +5,29 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Source-breaking:** `Interface.discoveryStampValue` is a `Double?`, as RNS 1.6.0's stamps
+  are (`Discovery.py:134`). A `discovery_stamp_value` of `12.5` was read as `nil`, and `0`
+  now means the default value of 16, as it does in Python.
+
 ### Fixed
 
+- Encrypted discovery announces were dropped. `InterfaceAnnounceHandler` now decrypts them
+  with the network identity (`Discovery.py:314-316`). A test decodes one that RNS 1.6.2
+  sealed.
+- The blackhole `/list` handler asks a link cost of 5.25 (`Transport.py:517`).
+- A local client dropped every frame the shared instance sent before `InstanceConnection`
+  registered it, such as forwarded announces. `LocalInterface` now holds those frames and
+  delivers them once Transport installs its handler.
+- `Link.onEstablished` fired twice when a callback was set while the link went active.
+- `POSIXSerialPort` dropped bytes that arrived between `open` and `setReadCallback`, which a
+  `SerialInterface`, `KISSInterface` or `AX25KISSInterface` might miss at startup.
+- An I2P stream could deliver bytes out of order, or run its handler on two threads at once,
+  when data arrived while `startStreaming` handed over the bytes buffered behind the STREAM
+  STATUS line.
+- `TCPServerInterface.stop()` and `PosixTCPServer.stop()` left open a client accepted while
+  they ran.
 - An `AutoInterface` could come up deaf. `start()` set `isOnline` after it queued the receive
   loops, so a loop that ran first read `false` and exited for good. The interface
   reported itself online but never received a beacon or a packet. This failed
