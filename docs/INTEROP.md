@@ -38,7 +38,10 @@ The shortest interop check:
 
 ## How the project verifies interop
 
-Beyond the in-package unit tests, a separate **live Python↔Swift test harness** exercises
+[`Compatibility/`](../Compatibility/README.md) runs every example from the reference
+implementation, unmodified, against ReticulumSwift. Run it with `make compatibility`.
+
+Beyond that and the in-package unit tests, a separate **live Python↔Swift test harness** exercises
 interoperability. It stands up a Python `TCPServer` backbone and runs both Python and
 Swift nodes as clients against it, then asserts end-to-end behavior across:
 

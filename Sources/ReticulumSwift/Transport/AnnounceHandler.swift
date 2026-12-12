@@ -46,6 +46,13 @@ public protocol AnnounceHandler: AnyObject {
   func receivedAnnounce(
     destinationHash: Data, identity: Identity, appData: Data?,
     announcePacketHash: Data, isPathResponse: Bool)
+
+  /// Called in place of the longer callback when a handler doesn't implement that one.
+  func receivedAnnounce(
+    destinationHash: Data, identity: Identity, appData: Data?, isPathResponse: Bool)
+
+  /// Called in place of the longer callbacks when a handler implements neither.
+  func receivedAnnounce(destinationHash: Data, identity: Identity, appData: Data?)
 }
 
 // The members below are default implementations of documented protocol requirements.

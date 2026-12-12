@@ -50,6 +50,25 @@ jobs:
           kill "$watchdog" 2>/dev/null || true
           exit $status
 
+  compatibility:
+    name: Reference examples (Python RNS)
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          echo "Selecting: $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          swift --version
+
+      # Clones the reference at `Reticulum.rnsProtocolVersion` and installs the same `rns`.
+      # A failure here is a compatibility bug in ReticulumSwift, not a flaky check.
+      - name: Run the reference examples
+        run: make compatibility
+
   style:
     name: Style (format, licenses, prose)
     runs-on: macos-15

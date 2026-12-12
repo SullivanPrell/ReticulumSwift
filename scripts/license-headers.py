@@ -84,7 +84,7 @@ def main():
     args = parser.parse_args()
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    roots = args.roots or [d for d in ("Sources", "Tests", "scripts") if os.path.isdir(os.path.join(root, d))]
+    roots = args.roots or [d for d in ("Sources", "Tests", "Compatibility/Tests", "scripts") if os.path.isdir(os.path.join(root, d))]
     header = template(root)
 
     changed = [path for path in sources(root, roots) if apply(path, header, args.check)]

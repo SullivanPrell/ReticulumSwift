@@ -169,6 +169,7 @@ to the public testnet, and pairing with a Python node—see
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module map and how it mirrors Python RNS |
 | [docs/INTERFACES.md](docs/INTERFACES.md) | Every interface and how to configure it |
 | [docs/INTEROP.md](docs/INTEROP.md) | Wire compatibility and testing against Python |
+| [Compatibility](Compatibility/README.md) | The reference examples, run against this package |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Dev workflow, conventions, rebuilding CI2PD |
 
 ## Testing

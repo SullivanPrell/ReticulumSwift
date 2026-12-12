@@ -15,8 +15,7 @@ import Foundation
 /// response envelopes—without pulling in a third-party dependency.
 ///
 /// Supported types: nil, bool, int (all widths, signed and unsigned),
-/// double, str, bin, array, map. Ext types and timestamp aren't
-/// implemented because Reticulum doesn't use them.
+/// double, str, bin, array, map, ext.
 public enum MsgPack {
 
   /// A decoded MessagePack value.
@@ -30,6 +29,8 @@ public enum MsgPack {
     case bytes(Data)
     case array([Value])
     case map([(Value, Value)])
+    /// An application-defined value. Type `-1` is a timestamp, which Python sends for a `datetime`.
+    case ext(type: Int8, data: Data)
 
     /// Returns whether two values carry equal contents.
     public static func == (lhs: Value, rhs: Value) -> Bool {
@@ -50,6 +51,7 @@ public enum MsgPack {
           return false
         }
         return true
+      case (.ext(let a, let x), .ext(let b, let y)): return a == b && x == y
       default: return false
       }
     }
@@ -101,6 +103,10 @@ public enum MsgPack {
         write(k, into: &out)
         write(v, into: &out)
       }
+    case .ext(let type, let data):
+      writeExtHeader(byteCount: data.count, into: &out)
+      out.append(UInt8(bitPattern: type))
+      out.append(data)
     }
   }
 
@@ -168,6 +174,25 @@ public enum MsgPack {
       appendBigEndian(UInt16(n), byteCount: 2, into: &out)
     } else {
       out.append(0xC6)
+      appendBigEndian(UInt32(n), byteCount: 4, into: &out)
+    }
+  }
+
+  private static func writeExtHeader(byteCount n: Int, into out: inout Data) {
+    switch n {
+    case 1: out.append(0xD4)
+    case 2: out.append(0xD5)
+    case 4: out.append(0xD6)
+    case 8: out.append(0xD7)
+    case 16: out.append(0xD8)
+    case ...0xFF:
+      out.append(0xC7)
+      out.append(UInt8(n))
+    case ...0xFFFF:
+      out.append(0xC8)
+      appendBigEndian(UInt16(n), byteCount: 2, into: &out)
+    default:
+      out.append(0xC9)
       appendBigEndian(UInt32(n), byteCount: 4, into: &out)
     }
   }
@@ -249,6 +274,17 @@ public enum MsgPack {
     case 0xC6:
       return try readBin(
         byteCount: Int(try readUInt(32, data, &cursor)), data: data, cursor: &cursor)
+    case 0xC7:
+      return try readExt(
+        byteCount: Int(try readUInt(8, data, &cursor)), data: data, cursor: &cursor)
+    case 0xC8:
+      return try readExt(
+        byteCount: Int(try readUInt(16, data, &cursor)), data: data, cursor: &cursor)
+    case 0xC9:
+      return try readExt(
+        byteCount: Int(try readUInt(32, data, &cursor)), data: data, cursor: &cursor)
+    case 0xD4...0xD8:
+      return try readExt(byteCount: 1 << Int(tag - 0xD4), data: data, cursor: &cursor)
     case 0xCA:
       let bits = UInt32(try readUInt(32, data, &cursor))
       return .double(Double(Float(bitPattern: bits)))
@@ -320,6 +356,14 @@ public enum MsgPack {
     let slice = data.subdata(in: cursor..<(cursor + byteCount))
     cursor += byteCount
     return .bytes(slice)
+  }
+
+  private static func readExt(byteCount: Int, data: Data, cursor: inout Int) throws -> Value {
+    let type = Int8(bitPattern: UInt8(try readUInt(8, data, &cursor)))
+    guard cursor + byteCount <= data.endIndex else { throw Error.truncated }
+    let slice = data.subdata(in: cursor..<(cursor + byteCount))
+    cursor += byteCount
+    return .ext(type: type, data: slice)
   }
 
   private static func readArray(count: Int, data: Data, cursor: inout Int, depth: Int) throws

@@ -4,7 +4,7 @@
 SWIFT               ?= swift
 BUILD_CONFIGURATION ?= debug
 WARNINGS_AS_ERRORS  ?= true
-SWIFT_SRC            = Sources Tests Benchmarks/Benchmarks
+SWIFT_SRC            = Sources Tests Benchmarks/Benchmarks Compatibility/Tests
 
 ifeq ($(WARNINGS_AS_ERRORS),true)
 SWIFT_FLAGS += -Xswiftc -warnings-as-errors
@@ -17,7 +17,7 @@ endif
 
 .DEFAULT_GOAL := build
 .PHONY: build release test fmt check swift-fmt swift-fmt-check \
-        update-licenses check-licenses lint-docs pre-commit clean bench
+        update-licenses check-licenses lint-docs pre-commit clean bench compatibility
 
 build:
 	$(SWIFT) build -c $(BUILD_CONFIGURATION) $(SWIFT_FLAGS)
@@ -48,7 +48,7 @@ check-licenses:
 
 ## Google developer documentation style, over comments and Markdown.
 lint-docs:
-	vale $(SWIFT_SRC) docs *.md
+	vale $(SWIFT_SRC) docs *.md Compatibility/README.md
 
 pre-commit: check build test
 
@@ -56,6 +56,20 @@ pre-commit: check build test
 BENCHMARK_DISABLE_JEMALLOC ?= true
 bench:
 	cd Benchmarks && BENCHMARK_DISABLE_JEMALLOC=$(BENCHMARK_DISABLE_JEMALLOC) $(SWIFT) package --disable-sandbox benchmark $(BENCH_ARGS)
+
+## The reference implementation's examples, run unmodified against ReticulumSwift.
+RNS_VERSION    = $(shell sed -n 's/.*rnsProtocolVersion = "\(.*\)"/\1/p' Sources/ReticulumSwift/Reticulum.swift)
+RNS_REFERENCE ?= $(CURDIR)/Compatibility/.build/Reticulum-$(RNS_VERSION)
+RNS_PYTHON    ?= $(CURDIR)/Compatibility/.build/python-$(RNS_VERSION)/bin/python
+compatibility: $(RNS_REFERENCE) $(RNS_PYTHON)
+	cd Compatibility && RNS_REFERENCE="$(RNS_REFERENCE)" RNS_PYTHON="$(RNS_PYTHON)" $(SWIFT) test
+
+$(RNS_REFERENCE):
+	git clone --depth 1 --branch $(RNS_VERSION) https://github.com/markqvist/Reticulum $@
+
+$(RNS_PYTHON):
+	python3 -m venv $(@D)/..
+	$(@D)/pip install rns==$(RNS_VERSION) || { rm -f $@; exit 1; }
 
 clean:
 	$(SWIFT) package clean

@@ -5,6 +5,20 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- `Compatibility/`, a separate package that runs the reference implementation's examples,
+  unmodified, against ReticulumSwift. Run it with `make compatibility`.
+- **Source-breaking:** `MsgPack.Value.ext(type:data:)`. MessagePack's `ext` types decode and
+  encode, so a Swift program can read what `Examples/Channel.py` sends: a `datetime`, which
+  Python packs as a timestamp. Decoding one used to throw `unsupportedType`. A `switch` over
+  `MsgPack.Value` with no `default` needs the new case.
+
+### Fixed
+
+- An `AnnounceHandler` that implemented one of the two shorter `receivedAnnounce` callbacks
+  compiled but never heard an announce. Both are now protocol requirements.
+
 ## [1.36.0]—test hooks and `Resource.assemble` removed
 
 RetiOS and the other Swift packages call none of these.

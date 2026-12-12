@@ -494,7 +494,7 @@ public final class RNIDOperations {
     case .int, .uint: typeTag = "i"
     case .double: typeTag = "f"
     case .nil: typeTag = "N"
-    case .bool: typeTag = "u"  // Python: bool isn't `type(entry) == int`
+    case .bool, .ext: typeTag = "u"  // Python: bool isn't `type(entry) == int`
     }
 
     // Python: `if key == "note" and entry == None: return`—checked AFTER etype
@@ -536,7 +536,7 @@ public final class RNIDOperations {
       }
       return String(number)
     case .string(let text): return text
-    case .bytes(let data): return RNSUtilities.hexrep(data, delimit: false)
+    case .bytes(let data), .ext(_, let data): return RNSUtilities.hexrep(data, delimit: false)
     case .array(let items):
       return "["
         + items.map { element -> String in

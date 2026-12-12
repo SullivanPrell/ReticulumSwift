@@ -192,7 +192,7 @@ public struct RNGitPushHandler {
     switch bundle {
     case .string(let text): return Data(text.utf8)
     case .bytes(let data): return data
-    case .nil, .bool, .int, .uint, .double, .array, .map: return nil
+    case .nil, .bool, .int, .uint, .double, .array, .map, .ext: return nil
     }
   }
 
