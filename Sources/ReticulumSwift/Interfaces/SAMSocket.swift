@@ -191,18 +191,20 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
     _ handler: @escaping @Sendable (Data) -> Void,
     onClose: @escaping @Sendable () -> Void
   ) {
-    cond.lock()
-    streamHandler = handler
-    closeHandler = onClose
-    // Bytes pipelined by the remote right behind the STREAM STATUS line
-    // must not be lost—drain them into the data phase first.
-    let leftover = buffer
-    buffer.removeAll()
-    let alreadyClosed = closed && !locallyClosed
-    cond.unlock()
+    // On the receive queue, so the bytes pipelined behind the STREAM STATUS line go out first
+    // and no later chunk runs the handler alongside them.
+    queue.async { [self] in
+      cond.lock()
+      streamHandler = handler
+      closeHandler = onClose
+      let leftover = buffer
+      buffer.removeAll()
+      let alreadyClosed = closed && !locallyClosed
+      cond.unlock()
 
-    if !leftover.isEmpty { handler(leftover) }
-    if alreadyClosed { onClose() }
+      if !leftover.isEmpty { handler(leftover) }
+      if alreadyClosed { onClose() }
+    }
   }
 
   /// Closes the socket.
