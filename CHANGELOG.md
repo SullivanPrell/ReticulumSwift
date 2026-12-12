@@ -5,7 +5,7 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
-## [1.37.0]—the reference examples, run against this package
+## [1.37.0] - the reference examples, run against this package
 
 Every script in the reference implementation's `Examples/` now runs against ReticulumSwift, in
 CI and with `make compatibility`. It found the two bugs fixed here.
@@ -24,7 +24,7 @@ CI and with `make compatibility`. It found the two bugs fixed here.
 - An `AnnounceHandler` that implemented one of the two shorter `receivedAnnounce` callbacks
   compiled but never heard an announce. Both are now protocol requirements.
 
-## [1.36.0]—test hooks and `Resource.assemble` removed
+## [1.36.0] - test hooks and `Resource.assemble` removed
 
 RetiOS and the other Swift packages call none of these.
 
@@ -36,7 +36,7 @@ RetiOS and the other Swift packages call none of these.
   `testReceiptCount()`, `testInjectRateEntry(for:last:)`, and
   `testInjectAnnounceQueue(interfaceName:)`.
 
-## [1.35.1]—`WeaveInterface` disabled, request handlers locked
+## [1.35.1] - `WeaveInterface` disabled, request handlers locked
 
 ### Changed
 
@@ -52,7 +52,7 @@ RetiOS and the other Swift packages call none of these.
   and each register or deregister call changes it in one locked step. Its name and type are
   unchanged.
 
-## [1.35.0]—Swift 6.2 and strict memory safety
+## [1.35.0] - Swift 6.2 and strict memory safety
 
 ### Changed
 
@@ -70,7 +70,7 @@ RetiOS and the other Swift packages call none of these.
   `InterfaceState` and `KnownDestinationsStore` are `@safe`: they keep a lock and an SQLite
   handle behind their own API.
 
-## [1.34.1]—Builds with Swift 6.0
+## [1.34.1] - Builds with Swift 6.0
 
 ### Fixed
 
@@ -79,7 +79,7 @@ RetiOS and the other Swift packages call none of these.
   macOS 15.0 SDK doesn't mark `Sendable`, and Swift 6.0 didn't infer `@Sendable` for `Transport`'s raw inbound
   handler. CI now builds the library with the oldest Xcode on the runner image.
 
-## [1.34.0]—Swift 6 language mode, Sendable callbacks and an iOS 18 floor
+## [1.34.0] - Swift 6 language mode, Sendable callbacks and an iOS 18 floor
 
 ### Added
 
@@ -227,7 +227,7 @@ RetiOS and the other Swift packages call none of these.
 - `InterfaceDiscovery.initialAutoconnectRan` and `reenableBootstrapInterfaces` are `@Locked`.
   The startup reconnect pass sets the first on its own thread while the monitor job reads it.
 
-## [1.33.0]—RNS 1.6.2: enforced stamps and stamped link requests
+## [1.33.0] - RNS 1.6.2: enforced stamps and stamped link requests
 
 ### Reference parity moves to RNS 1.6.2
 
@@ -267,7 +267,7 @@ which this port already had), same-second announce deferral (bd1024ff, 1.32.0), 
 discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media input cap
 (840eb369, 1.31.0).
 
-## [1.32.1]—resource retries and stamped announces follow Python
+## [1.32.1] - resource retries and stamped announces follow Python
 
 ### Fixed
 
@@ -287,7 +287,7 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
   later announce for that destination replaces one still waiting (`Transport.py:111-115`,
   `:1529-1561`). Two announces made before the stamp was ready sent the second 2.5 s late.
 
-## [1.32.0]—resource timing, same-second announces and Channel timeouts follow Python
+## [1.32.0] - resource timing, same-second announces and Channel timeouts follow Python
 
 ### Fixed
 
@@ -327,7 +327,7 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
   `.rejected`. Python's `_rejected` acts only below COMPLETE (`Resource.py:1148-1149`).
 - Channel retransmit timeouts now scale by the send ring's size plus 1.5, as Python's
   `_get_packet_timeout_time` has since 0.5.9 (`RNS/Channel.py:456`, commit `8c8affc8`), not
-  plus 1. Swift retried channel messages 20–33% sooner than Python, so on a slow link it
+  plus 1. Swift retried channel messages 20 to 33% sooner than Python, so on a slow link it
   reached the five-try teardown sooner. The formula is now `Channel.packetTimeout`, pinned
   against values Python computes.
 
@@ -336,7 +336,7 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
 - `ResourceTransfer.retryTimeout`. Python has no such setting. `senderGraceTime`
   (Python `sender_grace_time`, `Resource.py:353`) replaces it as the sender's adjustable slack.
 
-## [1.31.1]—link requests grind their stamped key on every core
+## [1.31.1] - link requests grind their stamped key on every core
 
 ### Fixed
 
@@ -346,7 +346,7 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
   15 s `LINK_STAMP_TIMEOUT` on a phone, so the page never loaded. The grind also runs at
   `.userInitiated` rather than `.utility`.
 
-## [1.31.0]—rngit media conversion hardened (RNS 1.6.1 security hotpatch)
+## [1.31.0] - rngit media conversion hardened (RNS 1.6.1 security hotpatch)
 
 ### Security
 
@@ -369,12 +369,12 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
 - A `discoverable = yes` interface on a non-transport instance no longer switches the
   transport identity to static. The interface's `discoverable` is turned off instead, with
   Python's six-line warning, unless `static_transport_identity = yes` is set in `[reticulum]`.
-  Before, one discoverable block, even a disabled one, quietly gave up the ephemeral identity's
+  Before, one discoverable block, even a disabled one, gave up the ephemeral identity's
   unlinkability. This ports upstream RNS commit `606a1691` (2026-11-20,
   `Reticulum.py:1195-1203`), which is in no released RNS tag yet. The new
   `Reticulum.staticTransportIdentity()` mirrors Python's `Reticulum.static_transport_identity()`.
 
-## [1.30.0]—Links bound to their interface, BSD socket listeners, and bounded resource memory
+## [1.30.0] - Links bound to their interface, BSD socket listeners, and bounded resource memory
 
 ### Tests
 
@@ -507,7 +507,7 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
   Swift daemon started on a Python 1.6 directory restores no path until announces return.
   reticulum-interop's `test_python_state_read_by_swift` is a strict xfail for it.
 
-## [1.29.0]—RNS 1.6.1 parity: default stamps, tunnel synthesis v2, and inbound accounting
+## [1.29.0] - RNS 1.6.1 parity: default stamps, tunnel synthesis v2, and inbound accounting
 
 ### Reference parity moves to RNS 1.6.1
 
@@ -561,7 +561,7 @@ discoverable-interface identity rule (606a1691, 1.31.0) and the `rngit` media in
 - `rnpath --capture` is parsed and dropped. It feeds only the reference's unfinished analysis.
 - The `rnsh` log change. There is no Swift `rnsh`.
 
-## [1.28.0]—RNS 1.6.0 parity: stamps, type filters and the known-destinations database
+## [1.28.0] - RNS 1.6.0 parity: stamps, type filters and the known-destinations database
 
 ### Reference parity moves to RNS 1.6.0
 
@@ -791,7 +791,7 @@ cells, which need the Swift and Go nodes built.
 - A failed `rnstatus --attach` logs the error and answers false. Python's `_synthesize_interface`
   calls `RNS.panic()` there too (`Reticulum.py:1219`), so a broken block stops the daemon.
 
-## [1.27.0]—client interfaces start as Python's do, and Backbone clients redial a refused peer
+## [1.27.0] - client interfaces start as Python's do, and Backbone clients redial a refused peer
 
 `TCPClientInterface.start()` and `BackboneInterface.start()` wait up to 5 s for the first dial,
 as Python's constructors do, so a packet sent right after `start()` reaches the wire. A Backbone
@@ -848,7 +848,7 @@ it passed 1 of 5, then 0 of 3.
   had accepted one. `testRedialsAfterAnEstablishedConnectionDrops` could then pass without a
   drop happening. Both now wait for the accept.
 
-## [1.26.0]—hostile peer input, and HDLC recovery after a lost FLAG
+## [1.26.0] - hostile peer input, and HDLC recovery after a lost FLAG
 
 A peer can no longer stop the process with an integer past `Int.max`, or hold hundreds of
 megabytes with a few kilobytes of compressed resource data. A TCP, backbone, or local interface
@@ -886,7 +886,7 @@ of 4 chains and the matrix 7 of 9 cases. The two failing matrix cells failed the
   Nothing in the package calls it, and it reads metadata from every segment, where Python reads
   it from the first (`Resource.py:709`). Receive through `ResourceTransfer`.
 
-## [1.25.0]—idle links that stay up, PipeInterface, and parity moves to 1.5.7
+## [1.25.0] - idle links that stay up, PipeInterface, and parity moves to 1.5.7
 
 An idle link to a Python or Go peer stays up: keepalives travel unencrypted, as Python sends
 them. `PipeInterface` runs on macOS. Interface discovery follows the RNS 1.5.6 rules, which
@@ -990,7 +990,7 @@ Under both, `make test-utilities` passed 154 tests with 1 expected failure, and
   teardown (`_dp_ec_reset`, `BackboneInterface.py:411-417`, called at `:445`). This port has no
   `TransmitBuffer`, `tx_stalled` gate or egress-control job, so there's nothing to reset.
 
-## [1.24.0]—inbound queues, and hop counts as Python counts them
+## [1.24.0] - inbound queues, and hop counts as Python counts them
 
 Inbound packets queue by traffic class for one drain worker, as they do in Python since RNS
 1.5.0. A flood of announces or path requests now fills its own bounded queue and drops there.
@@ -1352,7 +1352,7 @@ the destination announces again. A node without transport restores no paths and 
 - Path-request admission takes only a data packet for the plain path-request destination.
   Python admits any packet other than an announce for that hash (`Transport.py:1827`). A
   packet that nothing answers then spends a tag and holds its target's in-flight gate until
-  `PATH_REQUEST_GATE_TIMEOUT`, so genuine requests for that target batch behind it.
+  `PATH_REQUEST_GATE_TIMEOUT`, so real requests for that target batch behind it.
 - The data-queue high-water mark that throttles `BackboneInterface`'s server-side dataplane
   (`Transport.py:59-60`) isn't ported, because this port's Backbone is client-only.
 - The ingress hold counts this node's own destinations as known, as this port did before.
@@ -1372,7 +1372,7 @@ the destination announces again. A node without transport restores no paths and 
 - A local client's answer to a waiting path request goes out as it arrives. Python queues it
   for the next jobs pass (`Transport.py:2384-2395`).
 
-## [1.23.0]—interface management, and parity moves to 1.5.5
+## [1.23.0] - interface management, and parity moves to 1.5.5
 
 A running instance attaches, detaches and reloads a configured interface on request, over RPC
 and through `rnstatus --attach`, `--detach` and `--reload`. Discovery announces name the
@@ -1543,7 +1543,7 @@ output, the file and the directory tree with Python's.
   1.5.5 removed. Use `detachInterface(named:)` and `attachInterface(named:)`.
   `Transport.halt(interfaceName:)` and `resume(interfaceName:)` stay as this port's own API.
 
-## [1.22.1]—six fixes from the RNS spec scenarios
+## [1.22.1] - six fixes from the RNS spec scenarios
 
 reticulum-interop's RNS spec scenarios, with Python 1.5.4 as the oracle, found six places where
 this port departed from the reference. A `SINGLE` packet now encrypts to the recalled ratchet,
@@ -1577,7 +1577,7 @@ resource sender answers a hashmap request that carries no part hashes.
   (`Link.py:1081-1088`, `Resource.request`). It dropped the request, so a receiver that held
   every part of a segment before asking for the next one stalled, and the transfer failed.
 
-## [1.22.0]—rngit serves its pages, and parity moves to 1.5.4
+## [1.22.0] - rngit serves its pages, and parity moves to 1.5.4
 
 `rngit` serves its Nomad Network pages: the stats, releases, work, and file pages join the ones
 1.21.0 rendered, and the node answers them on `nomadnetwork.node`. That completes what RNS 1.5.3
@@ -1716,7 +1716,7 @@ Four things the reference does are kept as it does them:
 - Where a work document's text is bytes, the download is counted and nothing is sent.
 - `serveMedia` answers `false` to a request it cannot serve, and counts nothing.
 
-## [1.21.0]—Git repositories over Reticulum
+## [1.21.0] - Git repositories over Reticulum
 
 The `rngit` utility RNS 1.5.3 added: the client, the repository node and its request handlers,
 `git-remote-rns`, and `rngcs`. The node does not serve its NomadNet pages yet. The front,
@@ -1756,35 +1756,34 @@ including a token that Python built with X.923 padding and decrypted.
 `LocalInterfaceReadinessTests` picked a throwaway port at random out of a fixed range and
 asserted that connecting to it fails. Nothing checked the pick, so a collision with any
 listener on the machine made the connect succeed and the test report `XCTAssertThrowsError
-failed: did not throw an error`, a failure about the host rather than about the interface.
+failed: did not throw an error`.
 Six consecutive full-suite runs on one tree scored 0, 5, 0, 2, 0, 0 failures, and both
 failing runs were that test.
 
 `freeLoopbackPort()` asks the kernel for a port instead. It binds to port 0, reads back what
 the kernel assigned, and then proves that port: a candidate comes back only once a connect to
 it draws a reset. A port something listens on is rejected, and so is one a socket holds without
-listening—macOS drops the segment there rather than resetting it, so a connect hangs until its
-own timeout instead of failing fast, which turns a wrong answer into a slow one. Running out of
-candidates skips the test rather than handing back a port in use. The fixture is shared, so the
+listening, because macOS drops the segment there and a connect hangs until its own timeout. Running
+out of candidates skips the test. The fixture is shared, so the
 other suites that take a throwaway port can move onto it.
 
 ### Writing a page into its template
 
 `RNGitPageTemplates` carries the fifteen templates a node ships and the base every page is
-written into. A template of the same name standing in the node's template directory is taken
-instead, and one the system can execute is run and what it printed taken; trailing whitespace is
+written into. A template of the same name in the node's template directory replaces
+a shipped one, and an executable one is run and its output used. Trailing whitespace is
 dropped either way, and a directory is not a template. A name the node neither ships nor finds a
-file for leaves the page as it stands, and a page asked for under no name at all is written into
-the base on its own.
+file for leaves the page unchanged, and a page with no template name is written straight into
+the base.
 
 The base carries the node's name, the version, the navigation and the page, and says how long the
-page took to make or that it does not know. The time is written as a fraction (`12.0s`, not `12s`),
+page took to make, if known. The time is written as a fraction (`12.0s`, not `12s`),
 because Python's `prettytime` prints whichever its argument's type calls for and the time
 a page took is always a float.
 
 ### Counting thanks
 
-`RNGitPageThanks` counts what a repository and a release have been thanked for, in
+`RNGitPageThanks` counts the thanks a repository or a release has received, in
 `<repository>.thanks` and `<release>/THANKS` as msgpack. The last 256 additions are held, keyed
 by the reader and the path together, so thanking the same thing twice is counted once. One
 addition past that forgets the first.
@@ -1811,12 +1810,12 @@ the character with no gap between them, so a half that resolves to nothing is a 
 character is empty. Measured over 20,000 random stacks against the reference's own resolver:
 147,383 characters with both halves resolved, none with one.
 
-### What a reader may see
+### Page access
 
 `RNGitPageAccess` resolves a reader who has not identified against a standing identity recovered
-from a key of nothing but zeroes, which no grant names, so a page can be asked for without
-identifying. Groups a reader may read carry only the repositories that reader may read, and a
-group holding none of them is not among them.
+from a key of nothing but zeroes, which no grant names, so a reader can ask for a page without
+identifying. A group lists only the repositories the reader may read, and a group with none of
+those isn't listed.
 
 Behavior is pinned by 67 tests recorded from Python RNS 1.5.4. An 85-mutant sweep leaves three
 survivors, each of which is the same program: both single-half branches of the combined chart, as
@@ -1824,7 +1823,7 @@ measured above; refusing a template that is a directory, because a directory is 
 running one answers nothing either way; and substituting a group for one the node does not hold,
 because the grant resolver refuses a group name it does not hold before reading anything from it.
 
-### Reading a repository for a page
+### Repository data for a page
 
 `RNGitRepositoryReader` runs `git` and answers what a page needs from it: what the repository
 says it is, its branches and tags with the subject and any tag message each points at, the object
@@ -1832,9 +1831,8 @@ a ref names, what a directory holds, what is known about a file, what that file 
 readme under whichever of eleven names it carries one, how many commits a ref has behind it, a
 page of those commits, everything a commit page prints, and what a commit's signature says.
 
-A signature is read as the signature it is: the envelope's namespace is not asked about, so one
-made for something other than `git` still reaches a verdict. The verdicts are the eight the
-reference reaches, down to their wording.
+The envelope's namespace isn't checked, so a signature made for something other than `git` still
+reaches a verdict. The eight verdicts and their wording match the reference.
 
 `RNGitCommandRunner` gained a second call that answers bytes rather than text, because a file is
 binary when its first 8 KiB carry a zero byte, and a run that could not start and a run whose
@@ -1843,20 +1841,20 @@ output is not text are not the same answer.
 A repository's description is read from its configuration, and from the file beside the
 repository rather than inside it where the configuration carries none.
 
-`get_blob_stream` and `get_webp_stream` are not part of this: both hand back an open handle whose
-lifetime belongs to the link that asked, which is the page server's to own.
+`get_blob_stream` and `get_webp_stream` are not included: both hand back an open handle whose
+lifetime belongs to the link that asked, which the page server owns.
 
-### What a page is made of
+### Page building blocks
 
-The micron a page is built out of, as pieces that join: headings, bold, italics, underlines,
-foreground color, dividers, alignment, escaping, and the three link forms—one bold, one drawn as
-body text, and one naming another node. A link's fields are carried in the order they are given
+The micron a page is built from: headings, bold, italics, underlines,
+foreground color, dividers, alignment, escaping, and the three link forms (one bold, one drawn as
+body text, and one naming another node). A link's fields are carried in the order they are given
 and written the way a query string writes them, a space as `+` and everything else outside
 letters, digits and `_.-~` as `%XX`, because a link is compared by the text it reads as.
 
-The paths of the seventeen things a node serves, the limits it serves them under—256 KiB before a
+The paths of the seventeen things a node serves, the limits it serves them under (256 KiB before a
 file is offered as a download rather than rendered, 1,000 directory entries and 100 commits to a
-page, 8 seconds for one `git` call, 100 columns wide, a tab drawn as three spaces—the colours a
+page, 8 seconds for one `git` call, 100 columns wide, a tab drawn as three spaces), the colours a
 page and a chart draw with, and the ten icons in both the Nerd Font and the plain Unicode
 tables.
 
@@ -1896,17 +1894,16 @@ failures.
 
 ### Stopping a conversion that could not be started
 
-A conversion whose producing process could not be started no longer waits for it. Both processes
-were waited for whatever had become of them, and on macOS 14 `Process.waitUntilExit` can stand
-without end on a process that never launched, so a producer that is not on the machine could
-leave the run where it was rather than answering that it could not be run. A process carrying no
-identifier is now left alone; one that started is still stopped and waited for, which two
-readings that count the processes a run waits for hold apart.
+A conversion whose producing process could not be started no longer waits for it. A run
+waited for both processes whether or not they had started, and on macOS 14
+`Process.waitUntilExit` can wait forever on a process that never launched, so a missing producer
+could hang the run. A process with no identifier is now left alone, and one that started is still
+stopped and waited for. Two readings that count the processes a run waits for tell the cases apart.
 
 ### The `rngit` executable
 
 A twelfth executable product, and the node behind it. `rngit node` brings a repository node up
-out of what stands in its configuration directory and serves repositories on a destination the
+from its configuration directory and serves repositories on a destination the
 node's own identity names; every other subcommand asks a node to do one thing and stops.
 
 A node keeps four files: the log `server_log`, the configuration `config`, the identity
@@ -1916,8 +1913,8 @@ under `~/.rngit/reticulum` where a client's own configuration stands at `~/.conf
 A directory holding no configuration is given the shipped one, and one holding no identity is
 given a new one.
 
-Eleven request paths are served on an inbound single destination, each to any peer, with every
-handler settling for itself what the peer that asked may do. The node holds the one store, the
+Eleven request paths are served on an inbound single destination, each to any peer, with each
+handler deciding what the peer may do. The node holds the one store, the
 one set of statistics and the one set of temporary directories the handlers read and write, so
 what a handler changed is read back before its answer goes out. A peer is held from the moment it
 identifies until its link is no longer up, and the directories made for a link go with it.
@@ -1943,7 +1940,7 @@ on different statuses, and the helper's had been carried across to both; the hel
 255. A client configuration that does not parse stops the run with 255, where it had stopped
 with 1.
 
-A sync request is written to the node's log as an upstream sync, which is what it is.
+A sync request is written to the node's log as an upstream sync.
 
 Behavior is pinned by the eleven recorded request-handler registrations and the 26-row task
 dispatch, both recorded from Python RNS 1.5.4, and by the shipped configuration file's text. An
@@ -2037,11 +2034,11 @@ move a document between scopes. Each opens a link, sends one request on the node
 operator writes, and `view` validates that signature over the document's content and prints
 the signer's hash in place of the author the node claims.
 
-Where a node answers with a value that cannot stand where it sent it—a listing that is no map,
-a title that is no text, content that is no text under a signature—the client refuses the
+Where a node answers with a value of the wrong type (a listing that is no map,
+a title that is no text, or content that is no text under a signature), the client refuses the
 answer and closes the link. Python RNS 1.5.4 reads those answers without checking them and
-raises out of the interpreter, so the text it prints names CPython's own types and is no
-contract. What is pinned here is the refusal.
+raises out of the interpreter, so the text it prints names CPython's own types. The tests pin the
+refusal, not that text.
 
 Behavior is pinned by 323 runs recorded from Python RNS 1.5.4, and eight malformed answers
 recorded alongside them. A 33-mutant sweep over the commands leaves no survivors; three of the
@@ -2076,9 +2073,9 @@ No file under `Utilities/RNGit` calls `appendingPathComponent` with a literal at
 whole subsystem passed a guard that never looked at it.
 
 The scan now reads both forms. Thirty-three sites across the `rngit` node surface, and the two
-`<root>/rngit-<uuid>` scratch directories, are outside a Reticulum configuration directory—an
+`<root>/rngit-<uuid>` scratch directories, are outside a Reticulum configuration directory, because an
 `rngit` repository group is wherever the node configuration's `repositories` section puts it
-(`server.py:2246`)—so they are exempted by name, in two sets stating why, alongside the
+(`server.py:2246`). They're exempted by name, in two sets stating why, alongside the
 existing exemption for the components that find the configuration directory itself.
 
 ### The `rngit` node: eleven request handlers, its permission model, and its stores
@@ -2128,8 +2125,8 @@ per-segment seek (`Resource.py:307-322`). On the receiving side a resource that 
 metadata is delivered as a file response: its payload has no `[request_id, response]`
 envelope, because the request ID rode in the advertisement.
 
-`auto_compress` is polymorphic in the reference—a flag, or an integer byte ceiling
-(`Resource.py:372-376`)—and is now `Resource.AutoCompress` here, accepting both literal forms.
+`auto_compress` is a flag or an integer byte ceiling in the reference
+(`Resource.py:372-376`), and is now `Resource.AutoCompress` here, accepting both literal forms.
 
 ### A resource's advertised size counts its metadata
 
@@ -2154,7 +2151,7 @@ Named in `gpg.ssh.program`, it lets git sign a commit against a Reticulum identi
 than an SSH key (`Utilities/rngit/commitsigs.py`). All four operations git invokes are
 present: `sign`, `verify`, `find-principals` and `check-novalidate`.
 
-The signature is an `rsg`—the format `rnid` already produces—carried in the `signature` field
+The signature is an `rsg`, the format `rnid` already produces, carried in the `signature` field
 of an ordinary `SSHSIG` envelope, so git stores and hands back a blob it understands while the
 trust decision stays Reticulum's. `SSHSignature` builds and reads that envelope;
 `GitCommitSignature` is the four operations over it.
@@ -2165,8 +2162,8 @@ hash, or on a tag the tagger field, which is the convention `rngit` repositories
 
 Verified against the reference in both directions. A commit the Python `rngcs` signs verifies
 here and reports the same signer, one signed here verifies there, and the signed envelope is
-byte-identical across the two—only the Ed25519 signature differs, because CryptoKit randomises
-where the reference does not. A signature captured from Python 1.5.4 is pinned in the suite.
+byte-identical across the two except for the Ed25519 signature, which CryptoKit randomises
+and the reference does not. A signature captured from Python 1.5.4 is pinned in the suite.
 
 ### A failed RNode bring-up redials instead of parking the interface
 
@@ -2175,14 +2172,14 @@ down so the next attempt connects afresh instead of reusing a wedged one
 (`RNodeInterface.py:446-450`).
 
 The reference reaches its retry loop by closing the port, which ends the read loop and lands
-in `reconnect_port`—a 5 s ladder that re-runs the whole `configure_device` gate
+in `reconnect_port`, a 5 s ladder that re-runs the whole `configure_device` gate
 (`:1172-1187`). Every failed exit from a bring-up takes that path: no detect answer, a radio
 that cannot be configured, echoed parameters that do not match the configuration. This port
 closed the transport on all three and returned, leaving the interface offline until something
 called `start()` again, so an RNode that was slow to boot never joined at all.
 
 Both `RNodeInterface` and `RNodeMultiInterface` now redial on those exits, on the same ladder
-device loss already used, and `stop()` ends it—the reference gates its retry on `detached` for
+device loss already used, and `stop()` ends it. The reference gates its retry on `detached` for
 the same reason. `RNodeTransport.close()` is documented as releasing the device: a conformer
 that only pauses delivery hands the next attempt the same dead link.
 
@@ -2201,7 +2198,7 @@ The rest of the release is already present or does not apply:
 `Reticulum.rnsProtocolVersion` stays at 1.5.2 until the rest of `rngit` lands, which is the
 remainder of 1.5.3.
 
-## [1.20.0]—Interface discovery publishes, and path requests batch
+## [1.20.0] - Interface discovery publishes, and path requests batch
 
 The two areas 1.19.0 listed as outstanding are now ported. Nothing in the wire protocol
 changes for a node that leaves both switched off.
@@ -2214,7 +2211,7 @@ config carrying `discoverable = yes` moved from a Python node to a Swift one pro
 stack that read every key and announced nothing, and the interface it described stayed
 invisible to every peer looking for it.
 
-`InterfaceAnnouncer` closes that. It announces `rnstransport.discovery.interface` once per
+`InterfaceAnnouncer` adds one. It announces `rnstransport.discovery.interface` once per
 `discovery_announce_interval`, choosing the interface that has waited longest, and emits
 msgpack in upstream's field order so a Python peer decodes it field for field. The
 `discoverable` block now parses in full: `discovery_name`, `discovery_stamp_value`,
@@ -2256,10 +2253,10 @@ alone would drop those duplicates with nothing to answer them.
 ### Breaking
 
 `InterfaceAnnouncer` is now the interface-discovery announcer. The unrelated type that
-held the name—a periodic announcer for a single destination, which nothing in this package
-or its dependents constructed—is now `DestinationAnnouncer`.
+held the name, a periodic announcer for a single destination that nothing in this package
+or its dependents constructed, is now `DestinationAnnouncer`.
 
-## [1.19.0]—reference parity moves to RNS 1.5.2
+## [1.19.0] - reference parity moves to RNS 1.5.2
 
 `Reticulum.rnsProtocolVersion` names the Python RNS release whose wire protocol and
 behavior this port matches. It has read `1.4.2` since that audit. It now reads `1.5.2`.
@@ -2268,7 +2265,7 @@ The transport half of 1.5.0 through 1.5.2 landed over the preceding releases: pa
 validation and hop limits, the inclusive `optimise_mtu` ladder, the announce and
 path-request burst detectors with their trailing-edge hold and cooldown, ingress-limited
 path requests, and `medium_path_timeout` flooring every utility's path deadline. What held
-the constant back was observability, not transport. Python 1.5.2's `rnstatus` subscripts
+the constant back was the stats payload. Python 1.5.2's `rnstatus` subscripts
 `ifstat["txdrp"]` with no presence check, so a daemon that omits the key makes the
 operator's own tool raise `KeyError` instead of printing a listing.
 
@@ -2297,13 +2294,13 @@ line rather than the listing.
 
 ### Still outstanding
 
-Interface-discovery *publishing* stays unimplemented (`publishesInterfaceDiscovery` reads
+Interface-discovery publishing stays unimplemented (`publishesInterfaceDiscovery` reads
 `false`). The receive side is complete. `discovery_path_requests` batching needs an
 announce handler that replays to `requesting_interfaces`. Three areas stay unported on
 purpose because the seam differs, and a test pins each one: traffic classes, `ifac_handled`,
 and the adaptive dataplane controls.
 
-## [1.18.0]—the conditional half of the interface stats payload
+## [1.18.0] - the conditional half of the interface stats payload
 
 `get_interface_stats` publishes two kinds of key: the ones every interface has, and the
 ones it reaches through `hasattr(interface, …)` because only some types carry them
@@ -2330,7 +2327,7 @@ the listing that says which server, radio, or tunnel each row belongs to. Upstre
 it through `hasattr(interface, "parent_interface")` and publishes the name and hash
 (`:1412-1414`).
 
-Duck typing makes that uniform for free in Python. Here it needs a declaration, so this
+Python's duck typing needs no declaration for that. Swift does, so this
 release adds a `SpawnedInterface` protocol and conforms the four types that hold a parent:
 `TCPServerClientInterface`, `I2PInterfacePeer`, `RNodeSubInterface` and
 `WeaveInterfacePeer`. The payload makes one cast against the protocol rather than one cast
@@ -2357,7 +2354,7 @@ divides by zero upstream, so this port guards it: the field reads 0 rather than 
 `switch_id` and `endpoint_id` are properties of `WeaveInterface` (`:838-845`);
 `via_switch_id` is an attribute only `WeaveInterfacePeer` declares (`:1014`). This port
 published all three from the peer. That described each peer as the switch and left the
-interface actually attached to that switch reporting nothing, which is the row an operator
+interface attached to that switch reporting nothing, which is the row an operator
 reads the switch identity from (`rnstatus.py:543-553`).
 
 Each identifier also now goes through `RNSUtilities.hexrep`, matching `RNS.hexrep`, whose
@@ -2367,7 +2364,7 @@ Each identifier also now goes through `RNSUtilities.hexrep`, matching `RNS.hexre
 ### Four keys stay unemitted
 
 `interference_last_ts` and `interference_last_dbm` come from `r_interference_l`, which
-upstream initialises to `None` and never assigns—every write is commented out
+upstream initialises to `None` and never assigns, because every write is commented out
 (`RNodeInterface.py:281, 957-966`). The guard is `type(...) == list`, so upstream's own keys
 never appear either. Emitting them would put this port ahead of the reference for a field
 with no settled meaning.
@@ -2375,16 +2372,16 @@ with no settled meaning.
 `blocked_ips` and `blocked_ip_list` come from `BackboneInterface.blocked_ip_count`, which
 lives on upstream's server side. This port's Backbone support is client-only, so there is
 no ingress blocking to report. `RNStatusRenderer` already renders both keys when a Python
-daemon supplies them, which is the half that matters here.
+daemon supplies them.
 
 Tests pin all four as absent, so a later change that starts emitting one has to say why.
 
-## [1.17.0]—the rest of the protocol-violation sites, and three upstream never reaches
+## [1.17.0] - the rest of the protocol-violation sites, and three upstream never reaches
 
 1.16.0 landed the announce violation. This release finishes the survey of the other six
 sites in `Transport.py`: three land here, and three stay out with the reason recorded.
-Reading them also turned up a counter that isn't about violations at all: this port
-counted path requests on arrival rather than when the node acted on one.
+Reading them also showed that this port counted path requests on arrival instead of when
+the node acted on one.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2. As in 1.16.0, none of this is a 1.5.x
 delta. These are pre-existing divergences that reading 1.5.2's transport surfaced.
@@ -2405,9 +2402,9 @@ nothing (`:1830`). Both boundaries now have a test.
 
 Upstream truncates a tag longer than the hash length and counts
 `protocol_violation("Excessive path request tag size")` (`:1843-1845`). This port
-truncated and said nothing. The truncation is the part that matters for correctness—keyed
-on untruncated bytes, a sender defeats deduplication for free by varying a tail nothing
-reads—and this port already did it. The counter is the only trace a peer trying leaves behind.
+truncated and said nothing. The truncation matters for correctness, because
+a sender could defeat deduplication keyed on untruncated bytes by varying a tail nothing
+reads. This port already truncated. Only the counter shows that a peer is trying.
 
 ### The path-request counter counts requests this node acted on
 
@@ -2415,7 +2412,7 @@ reads—and this port already did it. The counter is the only trace a peer tryin
 duplicate check (`:1857`). This port called it on the opening line of the handler, so the
 path-request columns described path-request-shaped frames that arrived. On any interface
 seeing replays that's a different number: a request repeated ten times moved the counter
-ten times and provoked one lookup. Same shape as the announce counter in 1.16.0, same fix.
+ten times and provoked one lookup. The announce counter in 1.16.0 had the same fault.
 
 ### A transport node no longer relays link traffic before validation
 
@@ -2432,14 +2429,14 @@ packets for a link that may never complete.
 Upstream's condition exempts ANNOUNCE, LINKREQUEST and link-request proofs (`:2122`), and
 only the proof reaches this path. A test pins the exemption.
 
-Adding the gate also exposed an ordering assumption worth recording. This port marked a
+Adding the gate also exposed an ordering assumption. This port marked a
 route validated on the line after it relayed the proof, matching upstream's line order.
 Upstream can afford that order because its transmit leaves through a socket, so the
 initiator's answer arrives on a later pass. An in-process interface calls straight through:
-the initiator receives the proof and answers with a link RTT packet *inside* the forward,
+the initiator receives the proof and answers with a link RTT packet inside the forward,
 and that reply reached the new gate before the flag landed. Five relayed-link test
-classes broke. The flag now goes up before the transmit—the verification it records has happened
-either way, since the signature check precedes both.
+classes broke. The flag now goes up before the transmit, which is safe because the signature check
+precedes both.
 
 ### Three upstream counters stay unported
 
@@ -2456,17 +2453,17 @@ porting the counter would charge peers for frames that are fine.
 * **Invalid tunnel synthesis packet** (`:2808-2810`). Fires from the handler's `except`,
   and once the frame length matches nothing inside can raise. `load_public_key` swallows
   its own exception, and neither X25519 nor Ed25519 rejects a 32-byte value at
-  construction—Ed25519 defers point decoding to verification time. CryptoKit agrees, so
+  construction. Ed25519 defers point decoding to verification time. CryptoKit agrees, so
   degenerate key bytes load, fail verification, and go unremarked on both sides. A test
   pins that silence.
 
-## [1.16.0]—announce admission runs in upstream's order
+## [1.16.0] - announce admission runs in upstream's order
 
 The announce counter, the blackhole list and the protocol-violation counter all hang off
 one gate in Python (`Transport.py:1806-1811`). This port ran the three checks in three
 different places, in a different order, and dropped one of them entirely.
 
-`Reticulum.rnsProtocolVersion` stays at 1.4.2. Nothing here is a 1.5.x delta—these are
+`Reticulum.rnsProtocolVersion` stays at 1.4.2. Nothing here is a 1.5.x delta; these are
 pre-existing divergences that reading 1.5.2's transport surfaced.
 
 ### An unverifiable announce is now a protocol violation
@@ -2508,8 +2505,8 @@ packet was an announce at all, so a DATA packet whose payload happened to be a w
 announce body validated as an announce.
 
 Both now read the wire through `Announce.parse`, which mirrors the parse at the top of
-Python's `validate_announce` (`Identity.py:510-548`). That function was dead code until
-this release—the transport had never called it—which is how the drift went unnoticed.
+Python's `validate_announce` (`Identity.py:510-548`). The transport never called that
+function before this release, so the drift went unnoticed.
 
 ### A single signature verification per announce
 
@@ -2528,19 +2525,19 @@ announce should carry.
 ### Blackhole reporting reaches the API
 
 `Identity.validateAnnounce(_:onlyValidateSignature:isBlackholed:)` returns
-`AnnounceAdmission`—`.valid`, `.invalid` or `.blackholed`—mirroring the `"blackholed"`
+`AnnounceAdmission` (`.valid`, `.invalid` or `.blackholed`), mirroring the `"blackholed"`
 string upstream returns under `signal_blackholed=True` (`Identity.py:555`). Python reads a
 global blackhole list at that point. This port has a per-instance transport, so the caller
 passes the test in. The existing `Bool`-returning overload keeps its behaviour and reports
 a blackholed announcer as a plain failure, matching upstream without the flag.
 
-## [1.15.0]—the `packet_filter` surface matches upstream again
+## [1.15.0] - the `packet_filter` surface matches upstream again
 
 Found while reading `Transport.py` for the protocol-violation counters: the packet filter
 itself had drifted from the Python function it mirrors, in four places, none of them
 visible from outside.
 
-`Reticulum.rnsProtocolVersion` stays at 1.4.2. Nothing here is a 1.5.x delta—these are
+`Reticulum.rnsProtocolVersion` stays at 1.4.2. Nothing here is a 1.5.x delta; these are
 pre-existing divergences the 1.5.2 read surfaced.
 
 ### Six contexts no longer deduplicate
@@ -2554,10 +2551,10 @@ identically. That's what the exemption is for: every one of these contexts repea
 legitimately, and on shared media the copy a node must forward can arrive after a copy it
 has already seen.
 
-The cost was smaller than it looks, and the reason is worth stating plainly. A fresh random
+The cost was small. A fresh random
 IV encrypts every link packet, so an endpoint retransmitting its own keepalive or resource
-part produced a different ciphertext that the filter never caught. The exposure covered
-relayed link traffic over shared media—the case upstream's own comment names.
+part produced a different ciphertext that the filter never caught. The exposure was
+relayed link traffic over shared media, the case upstream's own comment names.
 
 ### PLAIN and GROUP packets are no longer deduplicated either
 
@@ -2593,13 +2590,13 @@ make this port's `Violatns.` column report events the daemon it mirrors reports 
 carrying none of these fixes and called by nothing but its own tests. Both spellings now run
 one implementation.
 
-## [1.14.0]—the `rnstatus` and `rnir` command surfaces at RNS 1.5.2
+## [1.14.0] - the `rnstatus` and `rnir` command surfaces at RNS 1.5.2
 
 1.13.0 taught the daemon to publish the traffic aggregates a Python `rnstatus` reads. This
 release is the other half: the client that renders them, and the flags that ask for them.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2. These are the `rnstatus` and `rnir` parts of
-RNS 1.5.2, not the whole release—the traffic-class queues, the path-request gate and the
+RNS 1.5.2, not the whole release: the traffic-class queues, the path-request gate and the
 `Reticulum.py` changes are still outstanding.
 
 ### `rnir` no longer advertises an option the real tool rejects
@@ -2620,14 +2617,14 @@ repeat the mistake. A string substitution had produced the `rnpkg` help expectat
 - `-p, --pps` appends the packet rates to both `-t` totals lines.
 - `-q, --queues` prints the five `Qu. Pressure` rows: total, data, announce, path request,
   and ingress limiter. Each row carries a depth and a drop count.
-- `-z, --profiling` parses. This port instruments nothing, so it prints nothing—the same
+- `-z, --profiling` parses. This port instruments nothing, so it prints nothing, the same
   output an uninstrumented Python daemon gives, because `RNS.Profiler.ran()` is false there
   too. The RPC server answers the `profiling_results` verb explicitly rather than letting it
   reach the unknown-verb warning.
 
 The `--sort` vocabulary was twelve keys short: `arxc`, `atxc`, `prxc`, `ptxc`, `pvs`, `ivs`,
 `flt`, `gravity` (and its `g` alias), `txdrp`, `txdrb` and `txbuf`, plus `anns` alongside
-`announces`. It also accepted `announce`, which Python has never had—`-s announce` sorted
+`announces`. It also accepted `announce`, which Python has never had: `-s announce` sorted
 here and left the order untouched there. This release removes that alias.
 
 ### The per-interface block was missing six of its lines
@@ -2638,16 +2635,16 @@ suffix on `Rate`, the `, gravity n` suffix on `Status`, and the `n↓ m↑ total
 block was missing the `% data` share, and the whole `Path Rqs.`/`Announces` aggregate
 blocks under `-P` and `-A`. The `-d`/`-D` details never rendered `LXMF address`.
 
-Two of these carried a hazard worth naming. Python builds `pc_str` and `rpc_str` with a
-**leading** space and interpolates them with one more. The port dropped the leading space
+Two of these carried a hazard. Python builds `pc_str` and `rpc_str` with a
+leading space and interpolates them with one more. The port dropped the leading space
 and compensated with a second literal space at each print site. The two errors cancelled
 while the string was always non-empty, and the announce and path-request percentage
 suffixes introduced here are the case where it isn't. The strings now carry the leading
 space, every print site uses one separator, and this release corrects the three goldens
 that had recorded the extra space.
 
-The other is a copy-and-paste in Python worth reproducing rather than fixing. Python guards
-the announce `% of flow` suffix on the **path-request** speed keys while its body reads the
+The other is a copy-and-paste error in Python that this port reproduces. Python guards
+the announce `% of flow` suffix on the path-request speed keys while its body reads the
 announce ones (`rnstatus.py:621-626`). An interface reporting `arxs` but not `prxs` prints
 no suffix on Python, and now prints none here.
 
@@ -2655,14 +2652,14 @@ Where Python subscripts a stats key without a presence test, the port reads it w
 default. `rnstatus -q` against a peer that predates these counters renders zeros here and
 raises a `KeyError` there.
 
-## [1.13.0]—Traffic aggregates a Python `rnstatus` reads without asking
+## [1.13.0] - Traffic aggregates a Python `rnstatus` reads without asking
 
 `Reticulum.get_interface_stats()` publishes thirty-one top-level fields this port never
 emitted: the announce and path-request byte, speed and frequency totals, packets per second,
 and the inbound queue depths and pressures.
 
 Presence isn't optional for most of them. `rnstatus` guards the per-interface fields with
-`if "key" in ifstat`, but subscripts the top-level ones bare—`stats['rxpps']` under `-p`,
+`if "key" in ifstat`, but subscripts the top-level ones bare: `stats['rxpps']` under `-p`,
 `stats['rxqt']` under `-q` (`rnstatus.py:740`, `:785`). An operator running their own Python
 `rnstatus` against a Swift daemon got a `KeyError` traceback and no output at all, which is
 the failure a missing `txdrp` produced in 1.11.0.
@@ -2670,7 +2667,7 @@ the failure a missing `txdrp` produced in 1.11.0.
 `sampleInterfaceSpeeds` derives the announce and path-request aggregates in the pass that
 already computes `rxs`/`txs` from the same per-interface counters, so `arxb` and `arxs` can
 never describe different traffic. Byte totals accumulate, and each pass reassigns the
-speeds and frequencies, matching `Transport.py:645-671`—an accumulating speed would keep
+speeds and frequencies, matching `Transport.py:645-671`. An accumulating speed would keep
 climbing after the traffic stopped.
 
 `rxpps` and `txpps` needed transport-level packet counters. The inbound one increments after
@@ -2683,13 +2680,12 @@ nineteenth ever calls an interface directly. Rates round half-to-even, the way P
 
 The queue depths and pressures report zero. This port has no traffic-class worker queues:
 `handleIncoming` runs each frame to completion on the receiving interface's thread, so the
-momentary depth really is zero and nothing is ever dropped for want of queue space. Zero is
-the accurate reading rather than a placeholder, and porting the queues turns these into reads
-of the snapshot.
+depth is zero and nothing is ever dropped for want of queue space. Porting the queues turns these
+into reads of the snapshot.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2.
 
-## [1.12.0]—relays now check the proofs they forward
+## [1.12.0] - relays now check the proofs they forward
 
 A transport node relaying a link-request proof forwarded it without looking at the signature.
 Python validates every one against the responder's recalled identity and branches hard on the
@@ -2699,8 +2695,8 @@ It also requires the proof to arrive on the link's next-hop interface, the side 
 responder, since that's the only direction a proof can legitimately travel.
 
 This port applied none of the three checks. A link endpoint still validates, so a forged proof
-could never establish a link. What the gap bought an attacker was a Swift transport node that
-would carry the forgery to the initiator for them, from either direction, and never count it.
+could never establish a link. But a Swift transport node would
+carry an attacker's forgery to the initiator, from either direction, and never count it.
 The gap dated back to 1.4.2.
 
 All three checks now sit together in `handleLinkRequestProof`, the only place this port can
@@ -2708,7 +2704,7 @@ examine a relayed proof. `Link.proofSignatureIsValid(_:responderIdentity:)` is t
 form of the terminus check. A transport node holds a routing entry and an identity from an
 earlier announce rather than a `Link`, and an LRPROOF's destination hash is the link ID, which
 makes the packet self-describing enough to verify without any link state. Python has the same
-split—`Link.validate_proof` at the terminus, an open-coded copy in `Transport.inbound`.
+split: `Link.validate_proof` at the terminus, an open-coded copy in `Transport.inbound`.
 
 A relay that can't recall the responder's identity drops the proof without raising a violation,
 matching the Python path where `recall` returns `None` and the enclosing `except Exception`
@@ -2727,18 +2723,18 @@ The count deliberately differs from upstream's. `sum(1 for e in (True for entry 
 Transport.link_table if entry[IDX_LT_VALIDATED]))` (`Transport.py:3215`) iterates a dict, so
 `entry` is a link ID and `entry[7]` is that ID's eighth byte rather than the validated flag. It
 reports roughly 255 of every 256 entries as active however many the relay verified. This port
-counts the entries that expression aimed at. Reproducing the bug would put a number
-in front of an operator that tracks nothing at all.
+counts the entries that expression aimed at. Reproducing the bug would show
+an operator a meaningless number.
 
 Nil and 0 both render no suffix, matching Python's truthiness guard, so a daemon predating the
 verb prints exactly what it printed before.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2.
 
-## [1.11.1]—`link_count` reported the wrong links
+## [1.11.1] - `link_count` reported the wrong links
 
 Python's `Transport.link_count()` is `len(Transport.link_table)` (`Transport.py:3211`). The
-link table holds one entry per link a node *relays*, so the count measures transit load. A
+link table holds one entry per link a node relays, so the count measures transit load. A
 link the node terminates never enters it. This port returned the number of active links it
 held an endpoint of, which is a different quantity and, on a transport node carrying traffic
 for others, an unrelated one.
@@ -2759,13 +2755,13 @@ RNS 1.5.0 added `Transport.active_link_count()` and an `rnstatus` suffix that re
 Upstream counts the wrong thing. `sum(1 for e in (True for entry in Transport.link_table if
 entry[IDX_LT_VALIDATED]))` (`Transport.py:3215`) iterates a dict, so `entry` is a link ID and
 `entry[7]` is that ID's eighth byte rather than the validated flag. The expression reports
-roughly 255 of every 256 table entries as active however many the relay actually validated.
+roughly 255 of every 256 table entries as active however many the relay validated.
 
-Counting the entries upstream *meant* to count needs a `validated` flag, and that flag is only
-honest where the proof signature is actually checked. This port forwards a relayed
-link-request proof without validating it, so it has nowhere truthful to set the flag. Adding
+Counting the entries upstream meant to count needs a `validated` flag, and that flag is only
+accurate where the proof signature is checked. This port forwards a relayed
+link-request proof without validating it, so it has nowhere to set the flag. Adding
 the validation is a change to what a relay forwards, and it belongs in its own change with its
-own interop run—see the note below.
+own interop run. See the note below.
 
 Python's `rnstatus` wraps the query in `try/except` and the unknown-verb path already answers
 `nil`, so a Python peer querying a Swift daemon omits the "(N active)" suffix rather than
@@ -2777,12 +2773,12 @@ Python validates the signature on every link-request proof it relays and, on fai
 the proof and raises a protocol violation (`Transport.py:2666-2669`). It also requires the
 proof to arrive on the link's next-hop interface specifically. This port forwards any
 well-formed proof whose link ID is in the table, from either side. Link endpoints do validate,
-so a forged proof can't establish a link—the gap is that a Swift transport node relays it
+so a forged proof can't establish a link. The gap is that a Swift transport node relays it
 instead of dropping and counting it. Present since 1.4.2, and unchanged here.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2.
 
-## [1.11.0]—the Python `rnstatus` couldn't display a Swift daemon at all
+## [1.11.0] - the Python `rnstatus` couldn't display a Swift daemon at all
 
 `rnstatus` reads most of the interface-stats dictionary defensively, guarding each lookup
 with `if "key" in ifstat`. It doesn't guard `ifstat["txdrp"]` (`rnstatus.py:495`), and the
@@ -2802,7 +2798,7 @@ KeyError: 'txdrp'
 
 Twenty-two of the keys Python emits unconditionally were missing. `rnstatus -j` serialises
 the dictionary with `json.dumps`, which preserves insertion order, so their positions are
-part of the output contract too—`mtu` belongs between `type` and `rxb`, and each burst
+part of the output contract too: `mtu` belongs between `type` and `rxb`, and each burst
 counter interleaves with its own pair rather than appending at the end. The payload now
 carries all fifty-two keys in Python's order, verified by pointing the real Python 1.5.2
 `rnstatus` at a Swift `rnsd`.
@@ -2841,28 +2837,27 @@ false: Python mutates them only from the `TransmitBuffer` dataplane in `LocalInt
 
 ## [1.10.3]
 
-### Regressions this day's own releases introduced, found by the post-release audit
+### Regressions from the same day's releases, found by the post-release audit
 
 - **The RNode redial loop decided success from state it couldn't yet have.** 1.10.1 made
   `start()` asynchronous; the redial predicate still read `isOnline` on the next line, so it
   always saw `false` and always fired a second, spurious bring-up over a radio that had
-  already recovered—`resetRadioState()` wiping the validated parameters mid-flight while
+  already recovered. `resetRadioState()` wiped the validated parameters mid-flight while
   `isOnline` was still true. Both RNode interfaces now wait for the outcome the attempt
-  actually produced.
+  produced.
 - **A config-constructed `RNodeMultiInterface` transmitted nothing.** 1.10.0 began
   registering the parent object with `Transport`, and the parent's `send(_:)` was an empty
-  body—100% silent outbound loss, the exact `bugs/013` shape inside the change that
+  body, so all outbound traffic was lost silently: the `bugs/013` defect again, in the change that
   closed `bugs/031`. Both `send` bodies now have a real transmit path.
-- **`Reticulum.version` reported 1.9.0 from a 1.10.2 build**—every `rn*` tool, `--version`
+- **`Reticulum.version` reported 1.9.0 from a 1.10.2 build** in every `rn*` tool, `--version`
   and the RetiOS About screen. Now pinned to this file's newest released heading by a test
   that reads the file, because all six existing version tests interpolate the constant
-  they're supposed to be checking and none of them can fail.
+  they check, so none can fail.
 
-## [1.10.2]—every idle low-RTT initiator link died after ten seconds
+## [1.10.2] - every idle low-RTT initiator link died after ten seconds
 
-
-`Link.watchdogMaxSleep = 5` was declared and **never used**—its only reference in the whole
-package was a test asserting its value. Python clamps *every* watchdog sleep to it
+`Link.watchdogMaxSleep = 5` was declared and never used; its only reference in the whole
+package was a test asserting its value. Python clamps every watchdog sleep to it
 (`RNS/Link.py:775`), so a status change is observed within five seconds no matter what the
 previous state scheduled. Without the clamp, a link that established scheduled its next tick at
 `requestTime + establishmentTimeout` (~10.4 s) and slept straight through the window in which
@@ -2871,56 +2866,54 @@ the first tick after establishment found the link idle past `stale_time` and tor
 immediately.
 
 Every idle initiator link on a low-RTT path therefore died at about ten seconds. It surfaced as
-`bugs/034`—intermittent RRC chat-message loss—because the receiver's link expired in the gap
+`bugs/034`, intermittent RRC chat-message loss, because the receiver's link expired in the gap
 between joining a room and the hub's fan-out, and the failure looked like message loss rather
 than link loss. The Go hub independently stale-closed both Swift clients at ~17 s idle, having
 received no keepalive from either.
 
 Three Python behaviours were missing alongside the clamp, and are ported with it:
 
-- The keepalive goes out **before** the stale check (`RNS/Link.py:749-751`), so a link crossing
+- The keepalive goes out before the stale check (`RNS/Link.py:749-751`), so a link crossing
   `stale_time` still probes its peer instead of being abandoned unasked.
-- Crossing `stale_time` **marks** the link stale and schedules a grace tick
+- Crossing `stale_time` marks the link stale and schedules a grace tick
   (`rtt * KEEPALIVE_TIMEOUT_FACTOR + STALE_GRACE`, `:753-755`) rather than tearing down on the
   spot; only the tick that follows tears down.
-- Inbound traffic on a stale link **recovers** it to active (`:939`). The port dropped all
+- Inbound traffic on a stale link recovers it to active (`:939`). The port dropped all
   inbound on a non-active link, so a link that went stale could never come back.
 
 A stale link now also emits `LINKCLOSE` on teardown, as Python does for every status but pending
-and closed—its peer is told rather than left to time out on its own.
+and closed, so the peer doesn't wait for its own timeout.
 
-Found by attributing `bugs/034` rather than by a failing test; the defect predates the initial
-public release.
+The defect predates the initial public release. The `bugs/034` investigation found it, not a
+failing test.
 
-## [1.10.1]—the RNode bring-up must not block its caller's thread
-
+## [1.10.1] - the RNode bring-up must not block its caller's thread
 
 1.10.0's bring-up gate (`bugs/057`) waited for the device's detect response on the thread that
-called `start()`. That's safe for a config-file interface, and **deadlocks** for the port's only
+called `start()`. That's safe for a config-file interface, but deadlocks for the port's only
 real BLE transport: `RNodeScannerController` hands `CBCentralManager` one serial queue and calls
-`start()` from `onGATTReady`, which arrives on it—so every subsequent delegate callback,
-including the `didUpdateValueFor` that sets `detected`, is queued behind the wait. The wait was
-starving the response it was waiting for: it could only ever time out, close the transport, and
-leave the interface offline for good.
+`start()` from `onGATTReady`, which arrives on it, so every subsequent delegate callback,
+including the `didUpdateValueFor` that sets `detected`, is queued behind the wait. The wait
+could only time out, close the transport, and leave the interface offline for good.
 
 `start()` now performs open and detect and returns; the rest of the sequence runs on a queue the
 interface owns, which by construction is never a transport's delivery queue. A caller that wants
-the reference's synchronous `__init__` semantics—`rnsd` bringing up a config-file radio—calls
+the reference's synchronous `__init__` semantics, such as `rnsd` bringing up a config-file radio, calls
 the new `waitUntilOnline(timeout:)` explicitly, and `synthesizeInterfaces` does. Same shape for
 `RNodeMultiInterface`.
 
-The fix is the same lesson `bugs/058` records, turned on the fix for `bugs/057`: a component must
+The `bugs/057` fix broke the rule `bugs/058` records: a component must
 not depend on a scheduling property its callers can't be relied on to have.
 
-## [1.10.0]—interface construction, bring-up, and device loss
+## [1.10.0] - interface construction, bring-up, and device loss
 
 ### Every documented interface type constructs from a config file (`bugs/031`)
 
 `RNodeInterface`, `KISSInterface`, `AX25KISSInterface` and `I2PInterface` fell through
-`synthesizeInterfaces` to `iface = nil`—no throw, no log—so an operator who uncommented a
+`synthesizeInterfaces` to `iface = nil` with no throw or log, so an operator who uncommented a
 documented radio block got a daemon that started, reported healthy, and had no radio.
 
-The four types construct through **`InterfaceTransportFactories`**: device strings resolve
+The four types construct through `InterfaceTransportFactories`: device strings resolve
 through per-platform factory registrations, so the construction switch carries no platform
 conditionals and the split (serial on macOS, BLE from the application, embedded i2pd
 everywhere) is expressed as which factories are registered. The unavailable path throws naming
@@ -2933,7 +2926,7 @@ real cause, matching the reference's retry posture.
 Ships the package's first concrete serial transport (`POSIXSerialPort`, termios, macOS), the
 serial-backed `RNodeTransport` adapter, RNode station identification
 (`id_callsign`/`id_interval`, the reference's `first_tx` machinery), and all 18 previously
-unread interface-block keys—including `device`, which now binds the named network device's
+unread interface-block keys, including `device`, which now binds the named network device's
 address on UDP and TCP server instead of the wildcard. An unknown interface type is a loud
 error naming the type, matching the current reference's external-module miss
 (`Reticulum.py:1055-1061`); it no longer silently vanishes.
@@ -2942,7 +2935,7 @@ New storage inventory entry: `storage/i2p` (`I2PInterface.py:90-91`), the embedd
 data directory when a config block constructs the interface.
 
 **The rest of the types followed.** `SerialInterface`, `RNodeMultiInterface` and
-`WeaveInterface` construct too—Weave being the aggravated case, since this port's own
+`WeaveInterface` construct too. Weave was the worst case, because this port's own
 discovery emits `type = WeaveInterface` entries its config path then rejected. The config
 parser gained configobj's third section level: a `[[[sub]]]` line begins with `[[` and ends
 with `]]`, so every RNodeMulti radio row had been leaking out as a *top-level* interface named
@@ -2952,11 +2945,11 @@ documented design (POSIX subprocess pipes, no mobile use case), now pinned by a 
 ### An RNode reports online only after a validated bring-up
 
 `start()` was `open(); isOnline = true`, with `detect`, `initRadio` and `validateRadioState`
-carrying **zero production callers**—only tests called them by hand. A host-mode RNode was
+called only from tests. A host-mode RNode was
 therefore never sent `CMD_FREQUENCY`/…/`CMD_RADIO_STATE ON`: its radio stayed off while
 `rnstatus` reported the interface Up and Transport routed packets into it. `start()` now runs
-the reference's `configure_device` gate (`RNodeInterface.py:424-467`)—detect, bounded wait,
-`initRadio`, validate the echoed parameters, and only then online; any failure closes the
+the reference's `configure_device` gate (`RNodeInterface.py:424-467`): detect, bounded wait,
+`initRadio`, validate the echoed parameters, and only then online. Any failure closes the
 transport and stays offline. `RNodeMultiInterface` gets the same gate. `validateRadioState`
 now `None`-guards only the frequency comparison as the reference does, because guarding all
 five made validation vacuously true against a device that answered nothing.
@@ -2966,10 +2959,10 @@ five made validation vacuously true against a device that answered nothing.
 Nothing in the port could observe a USB flap: the transport seams had no error surface,
 `POSIXSerialPort` discarded device-gone reads and never checked `write()`'s `-1`, and no
 serial-family interface went offline except an explicit `stop()`. The interface stayed Up with
-growing TX counters while every packet went into a dead descriptor—where a Python node
+growing TX counters while every packet went into a dead descriptor, where a Python node
 resumes within ~5 s. Both transport protocols now require `onTransportError`; one shared
 reconnect loop serves all five interfaces, re-running the full `start()` (an RNode re-runs its
-whole bring-up—a re-powered modem lost its configuration with its power); and a failed write
+whole bring-up, because a re-powered modem has lost its configuration); and a failed write
 is no longer counted as transmitted bytes.
 
 ### Hardware MTU follows bitrate
@@ -2983,13 +2976,13 @@ link crossing a Swift shared instance.
 
 ### Two attributes that were written but never read, and one never written
 
-- **`wants_tunnel`**: a TCP or Backbone client never requested tunnel synthesis, so the remote
+- `wants_tunnel`: a TCP or Backbone client never requested tunnel synthesis, so the remote
   transport never rebuilt the paths it held and every reconnect silently lost them. Requested
   on connect, served from the jobs loop.
-- **`announce_cap`**: parsed, validated, written onto the interface, inherited by spawned
-  clients—and then every rate computation divided by a hardcoded 2%. Both `AnnounceQueue`
+- `announce_cap`: parsed, validated, written onto the interface, inherited by spawned
+  clients, and then every rate computation divided by a hardcoded 2%. Both `AnnounceQueue`
   paths now use the interface's own cap.
-- **`packetFilter`** (`bugs/038`): keyed on the 16-byte truncated hash against a list of
+- `packetFilter` (`bugs/038`): keyed on the 16-byte truncated hash against a list of
   32-byte full hashes, so "seen" was always false. Reader and writer now share one key.
 
 ### Smaller corrections
@@ -2999,20 +2992,19 @@ link crossing a Swift shared instance.
 - A dialing backbone reports `BackboneClientInterface` in `ifstats["type"]`; it had been
   publishing the Python *listener*'s class name to every consumer keying on that field.
 - `prettyshorttime`'s integer-microsecond rounding is recorded as a deliberate divergence with
-  the reference's own float-artifact strings captured beside each pinned assertion, rather
-  than sitting under a file header claiming Python parity it never had.
+  the reference's own float-artifact strings captured beside each pinned assertion.
 
-## [1.9.0]—persisted state, and a node that listened to itself
+## [1.9.0] - persisted state, and a node that listened to itself
 
 A minor rather than a patch release: **every persisted state file changes name, encoding or
 both**, so a config directory written by 1.8.0 or earlier isn't read by this version. See
-*Upgrading* below—the cost is one cold start, and nothing is destroyed.
+Upgrading below. The cost is one cold start, and nothing is destroyed.
 
-### Changed—persisted state is now the reference's, byte for byte (`bugs/029`)
+### Changed: persisted state is now the reference's, byte for byte (`bugs/029`)
 
 A Reticulum config directory is a shared surface the moment `rnsd` can be either
 implementation, which is what the RetiOS macOS daemon probe and the interop suite already
-assume. Four files diverged from the Python reference in name *and* encoding for the whole
+assume. Four files diverged from the Python reference in name and encoding for the whole
 life of the port, and a fifth wasn't written at all. None of it was visible: the names
 resembled the reference's closely enough to read as correct in a directory listing, and
 3400 unit tests round-tripped the port's own shape through the port's own codec.
@@ -3026,11 +3018,11 @@ resembled the reference's closely enough to read as correct in a directory listi
 | `storage/cache/announces/<hash>` | unchanged name | umsgpack `[raw, interface_name]` (`Transport.py:2655`) |
 | `storage/ratchets/<hash>` | unchanged name | umsgpack `{ratchet, received}` (`Identity.py:424-434`) |
 
-The path table's *shape* changed as well as its encoding: an entry now references an
+The path table's shape changed as well as its encoding: an entry now references an
 announce packet in `storage/cache/announces/` instead of inlining the destination's public
 key and ratchet, which are resolved through `known_destinations` and `storage/ratchets/` as
 the reference does. Re-encoding the old shape under the reference's name would have produced
-a file Python still couldn't read—the worst available outcome, because it looks right.
+a file that looks right and that Python still can't read.
 
 Three fields of the known-destinations entry weren't being persisted at all and now are:
 the last-announce time (previously overwritten with "now" on every save, so
@@ -3039,10 +3031,10 @@ retention sentinel (so a pinned destination was eligible for the next sweep).
 
 `storage/ratchets/` is the one to note if you run both implementations: the port wrote JSON
 where the reference writes msgpack, at the same path under the same filename, and **both
-implementations delete what they can't parse there**—so each side was destroying the
+implementations delete what they can't parse there**, so each side was destroying the
 other's forward-secrecy state on every switch (`bugs/039`).
 
-### Fixed—the path table now actually restores (`bugs/041`)
+### Fixed: the path table now restores (`bugs/041`)
 
 `Reticulum.start()` reads the path table and resolves each entry's interface; `rnsd`
 synthesises the configured interfaces *after* `start()` returns. So the restore ran against
@@ -3051,10 +3043,10 @@ A Swift daemon had never restored a path table. Entries whose interface hasn't a
 are now held and installed as interfaces register, with a bounded give-up matching the
 reference's outcome for an interface that isn't there.
 
-This is why the format work above is necessary but not sufficient: with `029` fixed and this
-not, the daemon writes a perfectly correct `destination_table` and still starts with no paths.
+With only `029` fixed, the daemon writes a correct `destination_table` and still starts with no
+paths.
 
-### Fixed—a node acted on its own announces (`bugs/047`)
+### Fixed: a node acted on its own announces (`bugs/047`)
 
 A transport-enabled neighbour reflects announces back to the node that originated them, by
 design: `Transport.outbound`'s broadcast loop (`Transport.py:1197`) has no receiving-interface
@@ -3062,31 +3054,31 @@ exclusion, and the PATHFINDER_R retransmission re-sends with `attached_interface
 (`:604-637`). Every node hears its own announces come back, and every node is expected to ignore
 them.
 
-The reference ignores them with one test—`local_destination` is looked up in
-`destinations_map` and the **entire** announce block hangs off it being nil
+The reference ignores them with one test: it looks up `local_destination` in
+`destinations_map`, and the entire announce block runs only when that's nil
 (`Transport.py:1767-1772`), with the ownership check repeated at the path-table admission test
 (`:1806-1807`). This port had no equivalent anywhere in `handleAnnounce`. The one place it
-consulted `registeredDestinations` in that path was an ingress-limit *exemption*—the opposite
-polarity, making the node more eager to process its own announce, not less.
+consulted `registeredDestinations` in that path was an ingress-limit exemption, which
+made the node more eager to process its own announce.
 
 So a node learned a path to itself, re-cached its own identity from the wire, handed its own
 announce to every registered handler, and could relay it onward. For most destination types that
 is invisible: a delivery destination re-learning its own stamp cost changes nothing. It became
-visible only when a handler that *creates state* appeared—an LXMF propagation node, which
+visible only with a handler that creates state: an LXMF propagation node, which
 peers. A lone one, on a mesh with nobody else on it, ended with exactly one peer: itself.
 
 Three existing tests were passing only because the gate was missing; each registered the
 destination it then announced to itself, which was never what they were testing. A fourth
 asserted "the handler was NOT called" and would have started passing for the gate's reason rather
-than the path-response filter's—it's fixed too.
+than the path-response filter's; it's fixed too.
 
-### Fixed—a control listener that reported a bind it didn't achieve (`bugs/040`)
+### Fixed: a control listener that reported a bind it didn't achieve (`bugs/040`)
 
 `NWListener` reports bind failures asynchronously through `stateUpdateHandler`. None was set,
 so a listener that never bound still logged `RPC server started on port N`, and the caller
-discarded the errors that *were* raised. The daemon then ran normally while `rnstatus`,
+discarded the errors that were raised. The daemon then ran normally while `rnstatus`,
 `rnpath`, `rnprobe`, `rnid -r` and `rnx` all answered "Couldn't connect to instance control
-socket"—from the utility's side, indistinguishable from no daemon at all. The failure is
+socket" as if there were no daemon. The failure is
 now detected and logged at CRITICAL, naming what has become unreachable.
 
 ### Upgrading
@@ -3097,9 +3089,9 @@ empty replay window, relearning them from announces. That's exactly what the ref
 fresh install, and what it does for any file it can't find (`Identity.py:238-240`,
 `Transport.py:243`).
 
-There is deliberately **no migration reader**. A converter for the port's own earlier formats
-would be implementation-specific code on the one seam this change exists to make
-implementation-independent, and the reference has no counterpart to it.
+There is deliberately no migration reader. A converter for the port's own earlier formats
+would be implementation-specific code, which this change exists to remove, and the reference has no
+counterpart to it.
 
 **Three files are left behind as orphans and are safe to delete:**
 
@@ -3109,8 +3101,8 @@ implementation-independent, and the reference has no counterpart to it.
 ~/.reticulum/storage/packet_hashlist
 ```
 
-They aren't read, not written and not deleted—removing an operator's files to tidy up is
-not a decision this release makes. Learned peer ratchets under `storage/ratchets/` *are*
+They aren't read, written or deleted; whether to remove them is the operator's decision.
+Learned peer ratchets under `storage/ratchets/` are
 removed as they're encountered, because they sit at a name the reference uses and a Python
 daemon deletes them anyway.
 
@@ -3118,7 +3110,7 @@ Rolling back is symmetric: the reference-format files a rolled-back build leaves
 become orphans in their turn, and the older build starts empty. No data is destroyed in
 either direction.
 
-## [1.8.0]—the bugs/013 defect class: config, transport identity, delivery truth
+## [1.8.0] - the bugs/013 defect class: config, transport identity, delivery truth
 
 A minor rather than a patch release, for the same reason 1.7.0 was: `displayName` changes
 for eleven more interface types and `Interface.hash` is `fullHash(displayName)`, so
@@ -3127,66 +3119,65 @@ interface identity changes again.
 ### Corrections to 1.7.0
 
 Two claims in the 1.7.0 notes below were wrong when published. The 2026-07-29 audit
-falsified both. They're corrected here rather than edited out of history.
+falsified both. They're corrected here.
 
 - **"All config-directory resolution now goes through
-  `InstanceConnection.homeDirectory(environment:)`"**—it didn't. One resolver was
-  converted; **fourteen** other sites still reached a platform home API. `rnir` and `rnpkg`
+  `InstanceConnection.homeDirectory(environment:)`"**: it didn't. One resolver was
+  converted; fourteen other sites still reached a platform home API. `rnir` and `rnpkg`
   passed `FileManager.homeDirectoryForCurrentUser` into the config resolver;
-  `RNCopyDiskFileSystem.homeDirectoryPath`—which is where `rncp`'s `$HOME/.rncp` identity
-  and allow-list come from, and which the same 1.7.0 note describes as a problem—was still
+  `RNCopyDiskFileSystem.homeDirectoryPath` (which is where `rncp`'s `$HOME/.rncp` identity
+  and allow-list come from, and which the same 1.7.0 note describes as a problem) was still
   `NSHomeDirectory()`; and eleven `expandingTildeInPath` sites across `rnid`, `rnpath`,
   `rnstatus`, `rnx` and two library files resolved every user-supplied `~` against the
-  account's real home. So the failure the note describes—a utility under a relocated
+  account's real home. So the failure the note describes (a utility under a relocated
   `HOME` reading the real `~/.reticulum`, finding the live daemon's identity and
-  authenticating to the live daemon—remained reachable through all of them. Fixed below,
-  with a structural guard so the claim is now checkable rather than asserted.
+  authenticating to the live daemon) remained reachable through all of them. Fixed below,
+  with a structural guard that checks the claim.
 
 - **"Python sets `SO_KEEPALIVE` and the probe timers on every TCP socket it opens … this
-  port set none"**—the statement about Python is right; what shipped covered the two
-  *dialing* paths. `TCPServerInterface.start()` still passed `.tcp` to `NWListener`, so every
+  port set none"**: the statement about Python is right, but what shipped covered only the two
+  dialing paths. `TCPServerInterface.start()` still passed `.tcp` to `NWListener`, so every
   connection a listening interface accepted took Network.framework's defaults with keepalive
-  **off**—which is the case Python's own `connected_socket` branch exists to handle
+  off, which is the case Python's own `connected_socket` branch exists to handle
   (`TCPInterface.py:241`, `:259-261`, reached from `:591`). Three further sites were also
   never covered. Fixed below.
 
 ### Fixed
 
 - **A packet on an MTU-upgraded link couldn't be sent at all** (`bugs/033`). `pack()` capped
-  every packet at the global 500-byte MTU. Python carries a *per-packet* cap and takes it from
-  the destination—`self.MTU = destination.mtu` for LINK-typed packets (`Packet.py:153-154`)—so
+  every packet at the global 500-byte MTU. Python carries a per-packet cap and takes it from
+  the destination (`self.MTU = destination.mtu` for LINK-typed packets, `Packet.py:153-154`), so
   once MTU discovery raised a link, the resource parts `bugs/016` sizes from that negotiated
   MTU exceeded the global cap and every one of the thirteen interfaces refused to transmit
   them. The sender advertised a resource and then sent nothing; the peer timed out. This is the
   outbound half of `bugs/010`. `Packet.mtu` is now set from the link in `Transport.send`, and
   from the packet's own size in `unpack` so a relay forwards an upgraded link's traffic without
-  re-capping it. **Found by the interop suite, not by any unit test**—there was no
-  package-level test of an over-MDU request response, which is why it survived.
+  re-capping it. The interop suite found it. There was no
+  package-level test of an over-MDU request response.
 
 - **The path table and the link table routed by interface name** (`bugs/027`). Both stored
   `Interface.name` and resolved it with `first(where:)`, and every connection accepted by one
   `TCPServerInterface` is named `"Client on <server>"` by design (`TCPInterface.py:590`). With
-  two clients attached, every route resolved to whichever registered first—regardless of
-  which one heard the announce—so traffic went to the wrong peer while the table insisted it
+  two clients attached, every route resolved to whichever registered first, regardless of
+  which one heard the announce, so traffic went to the wrong peer while the table insisted it
   had a route. Both tables now hold weak references to the interface object, as the reference
   does (`Transport.py:1639`, `:1693`), and keep the name for display only (`Reticulum.py:1532`).
   Persistence stores `Interface.hash` and resolves it through the new
   `Transport.findInterface(fromHash:)`; an entry whose interface is gone isn't persisted
   (`:3374`) and one whose hash resolves to nothing is dropped on load rather than restored
-  unroutable. **The link-table half was found only by the new interop cell**: link
-  *establishment* routes through the path table, so a relayed link came up normally and only
-  the traffic afterwards was misrouted—it read as a resource bug.
+  unroutable. Only the new interop cell found the link-table half: link
+  establishment routes through the path table, so a relayed link came up normally and only
+  the traffic afterwards was misrouted, which looked like a resource bug.
 
 - **Shutdown never tore links down** (`bugs/028`). `Transport.detachInterfaces()` was a
   faithful port with zero callers, so a node exiting cleanly emitted no `LINK_CLOSE` and every
-  peer held the link ACTIVE until its own keepalive watchdog expired—up to 360 s—with the
-  sessions riding those links hanging rather than failing. `Reticulum.stop()` now calls it,
-  **before** `transport.stop()`: running it after would hand the closes to already-stopped
-  interfaces, satisfying "teardown was called" while emitting nothing.
+  peer held the link ACTIVE until its own keepalive watchdog expired, up to 360 s, while the
+  sessions on those links hung. `Reticulum.stop()` now calls it
+  before `transport.stop()`, because stopped interfaces would emit none of the closes.
 
 - **Discarding an unstarted dispatch source killed the process** (`bugs/032`). A source from
   `DispatchSource.make…Source` begins suspended, and libdispatch traps when a suspended
-  object's last reference is released—cancelled or not. `Link.rescheduleWatchdog` and
+  object's last reference is released, cancelled or not. `Link.rescheduleWatchdog` and
   `TCPClientInterface.scheduleReconnect` released one after only `cancel()`, on paths reached
   by ordinary link teardown and by a `stop()` landing during a failed dial. `SIGTRAP`, nothing
   thrown or logged. Both now use `DispatchSourceProtocol.cancelUnstarted()`.
@@ -3200,14 +3191,14 @@ falsified both. They're corrected here rather than edited out of history.
 
 - **Eleven interface types published a name Python doesn't** (`bugs/022`). `displayName`
   defaulted to the bare configured `name`, and 1.7.0 corrected it for the TCP and UDP
-  families by adding per-type overrides—so every type it didn't touch kept the wrong
+  families by adding per-type overrides, so every type it didn't touch kept the wrong
   shape. Since `Interface.hash` is `fullHash(displayName)` and `rnstatus` filters and hides
   rows by class prefix, each was a different interface identity on the wire than the Python
   interface beside it, and invisible to a class-name filter.
 
   The default is now the composed `"\(statsTypeName)[\(name)]"`, so a new interface type
   gets the correct shape by declaring nothing. Overrides remain only where the reference
-  string is genuinely a different shape:
+  string is a different shape:
 
   | | before | after |
   |---|---|---|
@@ -3220,7 +3211,7 @@ falsified both. They're corrected here rather than edited out of history.
   The last two weren't in the audit's list. `PosixTCPServer` built Python's literal
   `"Shared Instance[<port>]"` (`LocalInterface.py:496-498`) out of `name`, so it matched only
   because its one caller happens to pass that string. `WeaveInterfacePeer` published
-  undelimited hex where `RNS.hexrep` delimits with `:` (`RNS/__init__.py:176-183`)—a
+  undelimited hex where `RNS.hexrep` delimits with `:` (`RNS/__init__.py:176-183`), a
   correct-looking string with a different hash.
 
   `RNodeSubInterface` gained the `parentInterface` back-reference Python passes into its
@@ -3228,7 +3219,7 @@ falsified both. They're corrected here rather than edited out of history.
   sub-interfaces, since Swift constructs them before the parent exists.
 
 - **A non-connectable I2P interface was never hidden from status output** (`bugs/022`).
-  The suppression gate was a faithful port of `rnstatus.py:393-403` and its tests passed—against
+  The suppression gate was a faithful port of `rnstatus.py:393-403` and its tests passed, but against
   a hand-built stats dict named `"I2PInterface["`, the string the gate keys on. A
   real interface published its bare configured name, so the prefix never matched and the
   gate suppressed nothing. Fixed by the published-name change above; now asserted from a
@@ -3240,24 +3231,24 @@ falsified both. They're corrected here rather than edited out of history.
   single `RNSSocketOptions` factory, and a structural test fails if any other file
   constructs them. Six sites were bypassing it:
 
-  - `TCPServerInterface.start()`—the listener, and so every connection accepted from it.
-  - `LocalInterface.connect()`—missing the `TCP_NODELAY` Python sets at
+  - `TCPServerInterface.start()`: the listener, and so every connection accepted from it.
+  - `LocalInterface.connect()`: missing the `TCP_NODELAY` Python sets at
     `LocalInterface.py:147`.
-  - `TCPClientInterface`—built its own; now delegates.
-  - `RPCServer.start()`—`.tcp` on the loopback control listener.
-  - `SAMSocket.connect()`—`.tcp`, so a SAM bridge that stopped answering left the I2P peer
+  - `TCPClientInterface`: built its own; now delegates.
+  - `RPCServer.start()`: `.tcp` on the loopback control listener.
+  - `SAMSocket.connect()`: `.tcp`, so a SAM bridge that stopped answering left the I2P peer
     online forever. It now takes Python's **I2P** timing set (`I2P_USER_TIMEOUT` 45,
     `I2P_PROBE_AFTER` 10, `I2P_PROBE_INTERVAL` 9, `I2P_PROBES` 5), selected by
-    `i2p_tunneled = True` at `TCPInterface.py:190-194`—a distinction this port did not
-    previously have, and the direct-TCP timers would tear down a healthy tunnel.
-  - `PosixTCPServer.acceptOne()`—set only `SO_NOSIGPIPE` where Python sets `TCP_NODELAY`
+    `i2p_tunneled = True` at `TCPInterface.py:190-194`. This port didn't make that distinction
+    before, and the direct-TCP timers would tear down a healthy tunnel.
+  - `PosixTCPServer.acceptOne()`: set only `SO_NOSIGPIPE` where Python sets `TCP_NODELAY`
     on every accepted shared-instance socket (`LocalInterface.py:98-100`).
 
   The last three weren't in the audit's list. The shared-instance option set is
-  `TCP_NODELAY` **only**, matching Python: `LocalClientInterface` calls no `set_timeouts_*`
+  `TCP_NODELAY` only, matching Python: `LocalClientInterface` calls no `set_timeouts_*`
   on either direction, so enabling keepalive there would exceed the reference.
 
-- **Fourteen sites resolved a home path without honouring `$HOME`** (`bugs/024`)—see the
+- **Fourteen sites resolved a home path without honouring `$HOME`** (`bugs/024`). See the
   1.7.0 correction above. `InstanceConnection.expandTilde` is now the single expansion, with
   `posixpath.expanduser`'s semantics including the `rstrip('/')` on the home;
   `RNCopyDiskFileSystem` takes an injected environment. `rncp` already had a correct
@@ -3268,7 +3259,7 @@ falsified both. They're corrected here rather than edited out of history.
 ### Changed
 
 - **Resource part size, and every payload limit on a link, now derive from the negotiated
-  per-link MTU** rather than the base constant (`bugs/016`)—resource segmentation, channel
+  per-link MTU** rather than the base constant (`bugs/016`): resource segmentation, channel
   and buffer chunking, and request/response body limits. The receiver derives
   `total_parts = ceil(size / sdu)` itself instead of trusting the advertisement
   (`Resource.py:187`) and surfaces a disagreement at error level. **This is a wire change**: a
@@ -3283,26 +3274,26 @@ falsified both. They're corrected here rather than edited out of history.
   those paths and relearns them from announces. This mirrors the reference, which drops an
   entry whose interface hash is no longer active rather than misrouting it.
 - `Interface.displayName`'s default is the class-qualified form rather than `name`. Any
-  downstream conformer that relied on publishing a bare name—including test doubles—publishes
+  downstream conformer that relied on publishing a bare name, including test doubles, publishes
   `TypeName[name]` now.
 - `TCPClientInterface.tcpOptions()` / `.tcpParameters` and `BackboneInterface`'s equivalents
   are removed; use `RNSSocketOptions`.
 - `RNCopyDiskFileSystem.init()` gains an `environment:` parameter (defaulted, so existing
   callers are unaffected).
 
-## [1.7.0]—TCP interface naming, reconnection, and keepalive
+## [1.7.0] - TCP interface naming, reconnection, and keepalive
 
 A minor rather than a patch release: the fixes add public API (`reconnectWait`,
 `maxReconnectTries`, `bindIP`, `HDLC.FrameDecoder.reset()`) and change what every TCP and
-UDP interface calls itself—and therefore its `Interface.hash`, which is
+UDP interface calls itself, and therefore its `Interface.hash`, which is
 `fullHash(displayName)`.
 
 ### Fixed
 
 - **Configured TCP interfaces were invisible to `rnstatus`** (`bugs/013`).
   `TCPClientInterface.displayName` emitted `TCPInterface[Client on <host>:<port>]` for
-  every client. In Python that form belongs only to a *server-spawned* client—the
-  spawned interface's `name` is `"Client on "+servername` (`TCPInterface.py:590`)—and
+  every client. In Python that form belongs only to a server-spawned client, whose
+  `name` is `"Client on "+servername` (`TCPInterface.py:590`), and
   `rnstatus` hides every interface whose name starts with `TCPInterface[Client`
   (`rnstatus.py:397`), because those are per-connection sub-interfaces rather than
   anything an operator configured. So every interface from a config file was filtered out
@@ -3318,18 +3309,18 @@ UDP interface calls itself—and therefore its `Interface.hash`, which is
   | spawned client | `TCPInterface[Client on <name>[client-N]]` | `TCPInterface[Client on <name>/<peer_ip>:<peer_port>]` |
 
   `Interface.hash` is `fullHash(displayName)`, so this also aligns interface identity with
-  a Python daemon on the same network—previously the two disagreed for every TCP
+  a Python daemon on the same network. Previously the two disagreed for every TCP
   interface. `TCPServerInterface` gained a `bindIP` (default `0.0.0.0`), and interface
   synthesis now reads `listen_ip` for it.
 
 - **`TCPClientInterface` never reconnected** (`bugs/013`). It dialed once from `start()`;
-  on peer FIN the receive loop set `isOnline = false` and returned—no log line, no
-  `cancel()`, no redial. A peer that accepts and immediately hangs up (ordinary churn on
+  on peer FIN the receive loop set `isOnline = false` and returned without a log line, a
+  `cancel()` or a redial. A peer that accepts and immediately hangs up (ordinary churn on
   the public transit nodes) took the node permanently offline with nothing in the log,
   while the dead connection sat in `CLOSE_WAIT` for the life of the process. Python has
   retried since forever (`RECONNECT_WAIT = 5`, `RECONNECT_MAX_TRIES = None`,
   `TCPInterface.py:270-293`), and every other reconnecting interface in this port already
-  did too—the TCP client was the only one that didn't.
+  did too.
 
   Adds `reconnectWait` (default 5 seconds) and `maxReconnectTries` (default nil = unlimited,
   config key `max_reconnect_tries`), cancels the superseded connection before each redial,
@@ -3337,24 +3328,24 @@ UDP interface calls itself—and therefore its `Interface.hash`, which is
   `.waiting` is no longer swallowed: a refused peer is retried on Python's clock instead of
   silently inside `NWConnection`.
 
-- **No TCP keepalive on the dialing interfaces.** *(Corrected in 1.8.0—this covered the
+- **No TCP keepalive on the dialing interfaces.** *(Corrected in 1.8.0: this covered the
   two dialing paths only; the listener and three other sites still took framework defaults.)*
   Python sets `SO_KEEPALIVE` and the probe
   timers on every TCP socket it opens (`TCPInterface.set_timeouts_osx` /
   `set_timeouts_linux`, `BackboneInterface.py:655`); this port set none, because
   `NWConnection(to:using: .tcp)` takes Network.framework's defaults and those have keepalive
-  off. A peer that vanished *without sending FIN*—a machine that slept, a NAT that dropped
-  the mapping, a peer that was hard-killed—therefore left the connection `.ready` forever:
+  off. A peer that vanished without sending FIN (a machine that slept, a NAT that dropped
+  the mapping, a peer that was hard-killed) therefore left the connection `.ready` forever:
   no event fired, the interface kept reporting `Up`, and everything sent through it was
   silently discarded. Reported as "RetiOS doesn't reconnect to the mesh after the laptop
-  sleeps", and the reason the reconnect fix above couldn't cover that case on its own—nothing
+  sleeps", and the reason the reconnect fix above couldn't cover that case on its own: nothing
   ever triggered it.
 
   The values live in `TCPClientInterface.tcpOptions()`, separately from the `NWParameters`
   built around them, because that object is the only place they can be read back at all:
-  `NWParameters.defaultProtocolStack.transportProtocol` returns a *different*
-  `NWProtocolTCP.Options` instance than the one passed to `NWParameters(tls:tcp:)`—`===`
-  is false on every OS tested—and on macOS 14 that re-wrapped instance reports framework
+  `NWParameters.defaultProtocolStack.transportProtocol` returns a different
+  `NWProtocolTCP.Options` instance than the one passed to `NWParameters(tls:tcp:)` (`===`
+  is false on every OS tested), and on macOS 14 that re-wrapped instance reports framework
   defaults rather than the configured values. Network.framework publishes no getters for TCP
   options at the C level either, so no readback anywhere is authoritative. The tests
   therefore assert the object this port constructs and hands over, and additionally verify
@@ -3366,12 +3357,12 @@ UDP interface calls itself—and therefore its `Interface.hash`, which is
   `connectionDropTime = 24`, and `noDelay = true` (`TCP_NODELAY`, which Python sets on every
   socket on both platforms).
 
-- **Swift utilities ignored `$HOME`.** *(Corrected in 1.8.0—"all config-directory
+- **Swift utilities ignored `$HOME`.** *(Corrected in 1.8.0: "all config-directory
   resolution" was one resolver; fourteen other sites still reached a platform home API,
   including the `rncp` allow-list this very note describes.)*
   Python expands `~` with `os.path.expanduser`, which
-  returns `$HOME` when it's set; `NSHomeDirectory()`—and
-  `FileManager.homeDirectoryForCurrentUser`, which `rnsd` used—always reports the
+  returns `$HOME` when it's set; `NSHomeDirectory()` (and
+  `FileManager.homeDirectoryForCurrentUser`, which `rnsd` used) always reports the
   account's real home on macOS. A utility launched with `HOME` pointed at a sandbox
   therefore read and wrote the developer's actual `~/.reticulum`, picked up the real
   transport identity, and could authenticate to the real daemon on 37428. Utilities that
@@ -3380,7 +3371,7 @@ UDP interface calls itself—and therefore its `Interface.hash`, which is
   `InstanceConnection.homeDirectory(environment:)`.
 
 - **`UDPInterface` hardcoded `0.0.0.0` as its bind address** instead of reporting the
-  configured `listen_ip`, as Python does (`UDPInterface.py:63`, `:131-132`)—so a
+  configured `listen_ip`, as Python does (`UDPInterface.py:63`, `:131-132`), so a
   loopback-bound interface published a different name, and a different `Interface.hash`,
   than the Python interface beside it. Gained a `bindIP`, which synthesis now populates.
 
@@ -3388,53 +3379,53 @@ UDP interface calls itself—and therefore its `Interface.hash`, which is
   RNS interface class. Python builds a plain `TCPClientInterface` from the accepted socket
   (`TCPInterface.py:591`), so `type` now says that.
 
-- `HDLC.FrameDecoder.reset()`—drops a partially received frame, so a half-decoded frame
+- `HDLC.FrameDecoder.reset()` drops a partially received frame, so a half-decoded frame
   can't be prepended to the first bytes of a reconnected session.
 
-## [1.6.0]—the `rn*` command-line utilities
+## [1.6.0] - the `rn*` command-line utilities
 
 Ports of the tools in `RNS/Utilities`, each split into a testable library type under
 `Sources/ReticulumSwift/Utilities/` and a thin executable target that only parses
 arguments, prints, and sets an exit code. No SPM dependency was added; the `argparse`
 subset the tools need is implemented in-package.
 
-Every claim below was checked against the **installed Python tools**, not against the
+Every claim below was checked against the installed Python tools, not against the
 reference source alone: help text and error pages byte-for-byte, live rendering against a
-running daemon, and—for the payload fixes—a Swift `rnsd` on isolated ports driven by
+running daemon, and, for the payload fixes, a Swift `rnsd` on isolated ports driven by
 the real Python `rnstatus` and `rnpath`.
 
 ### Added
 
-- **`rnstatus`**—interface and transport status, JSON mode, sorting and filtering,
+- `rnstatus`: interface and transport status, JSON mode, sorting and filtering,
   monitor mode, and remote status over a management link.
-- **`rnpath`**—path table, announce-rate table, path requests, drop path / all-via /
+- `rnpath`: path table, announce-rate table, path requests, drop path / all-via /
   announce queues, and blackhole listing and management.
-- **`rnprobe`**—probe a destination and report round-trip time and physical-layer stats.
-- **`rncp`**—authenticated file transfer over the Resource API, both directions,
+- `rnprobe`: probe a destination and report round-trip time and physical-layer stats.
+- `rncp`: authenticated file transfer over the Resource API, both directions,
   including fetch mode.
-- **`rnid`**—identity generation, import/export, RSG signatures, signed messages, ASCII
+- `rnid`: identity generation, import/export, RSG signatures, signed messages, ASCII
   armour, and chunked file encryption and decryption.
-- **`rnx`**—remote command execution. The listener half executes commands and is
+- `rnx`: remote command execution. The listener half executes commands and is
   macOS-only.
-- **`rnsd`**—brought to parity with `rnsd.py`: service mode, log destinations, verbosity
+- `rnsd`: brought to parity with `rnsd.py`: service mode, log destinations, verbosity
   arithmetic, and `--exampleconfig` (byte-identical, 14,960 bytes).
-- **`rnir`, `rnpkg`**—the two placeholder tools, which only bring up an instance.
+- `rnir`, `rnpkg`: the two placeholder tools, which only bring up an instance.
 
 Supporting API:
 
-- `InstanceConnection`—resolves the config directory the way Python does, then either
+- `InstanceConnection`: resolves the config directory the way Python does, then either
   becomes the shared instance, attaches to a running one as a local client, or runs
   standalone. The Swift equivalent of `RNS.Reticulum(require_shared_instance=…)` plus the
   `is_connected_to_shared_instance` branch.
-- `RPCClient`—client for the instance-control channel, counterpart to `RPCServer`.
-- `MultiprocessingAuth`—CPython's `multiprocessing.connection` handshake, both the
+- `RPCClient`: client for the instance-control channel, counterpart to `RPCServer`.
+- `MultiprocessingAuth`: CPython's `multiprocessing.connection` handshake, both the
   pre-3.12 and 3.12+ generations.
-- `ArgumentParser`—the `argparse` subset the utilities need, including `allow_abbrev`.
-- `UtilityFormatting`—the utilities' own `size_str` / `speed_str` / `pretty_date`, which
+- `ArgumentParser`: the `argparse` subset the utilities need, including `allow_abbrev`.
+- `UtilityFormatting`: the utilities' own `size_str` / `speed_str` / `pretty_date`, which
   differ from the `RNSUtilities` helpers in ways that show up in output.
-- `InterfaceStatsPayload`—the `get_interface_stats()` dictionary, shared by the RPC
+- `InterfaceStatsPayload`: the `get_interface_stats()` dictionary, shared by the RPC
   server, the `/status` request handler, and `rnstatus` running in-process.
-- `Interface.statsTypeName` / `statsShortName`—what a Python peer should be told this
+- `Interface.statsTypeName` / `statsShortName`: what a Python peer should be told this
   interface is called.
 - `MsgPack.Value` scalar accessors (`asInt`, `asDouble`, `asString`, `asData`, `asBool`,
   `asArray`, `asDictionary`, `isNil`) are now public.
@@ -3446,19 +3437,19 @@ These are interop defects that predate the utilities: Swift produced something a
 client indexes directly, so the Python side raised rather than degrading.
 
 - **Instance-control authentication rejected CPython 3.12 and newer.** `RPCServer` only
-  implemented the legacy handshake—a 20-byte challenge answered with a bare HMAC-MD5
-  digest—and hard-rejected anything that wasn't exactly `#CHALLENGE#` plus 20 bytes.
+  implemented the legacy handshake (a 20-byte challenge answered with a bare HMAC-MD5
+  digest) and hard-rejected anything that wasn't exactly `#CHALLENGE#` plus 20 bytes.
   CPython 3.12 changed the format to `{digest}` plus 40 random bytes, with the MAC covering
   the whole prefixed message, so a modern `rnstatus` or `rnpath` couldn't authenticate
-  against a Swift `rnsd` **at all**. Both generations now work in both directions.
+  against a Swift `rnsd` at all. Both generations now work in both directions.
 - **Blackhole source files were written as JSON where Python writes msgpack.** Python's
   `reload_blackhole` unpacks each file with msgpack, so it couldn't read a Swift-written
   list, and Swift silently ignored every list Python published.
 - **`Transport.isConnectedToSharedInstance` was never assigned.** It was declared and read
   in three places but set nowhere, so it was false in every process. A stack attached as a
   local client therefore redid work the shared instance had already done: `filterAndRecord`
-  re-ran the HEADER_2 transport-id filter and dropped packets that had been forwarded *to
-  us*, `shouldApplyDelta` applied the local hops delta a second time, and `rnprobe` took the
+  re-ran the HEADER_2 transport-id filter and dropped packets that had been forwarded to
+  us, `shouldApplyDelta` applied the local hops delta a second time, and `rnprobe` took the
   standalone branch and never reported RSSI, SNR, or Link Quality.
 - **`blackholed_identities` returned `{hash: true}`.** Python returns the entry dictionary
   `{"source", "until", "reason"}` verbatim, and `rnpath -b` reads all three fields.
@@ -3470,7 +3461,7 @@ client indexes directly, so the Python side raised rather than degrading.
   `remote_status_handler` appends `get_interface_stats()` verbatim; this returned a list of
   `{name, rxb, txb}`, leaving `rnstatus -R` with nothing to read.
 - **`ifac_signature` reported the IFAC key.** Python reports
-  `ifac_identity.sign(full_hash(ifac_key))`—different bytes, whose last five `rnstatus`
+  `ifac_identity.sign(full_hash(ifac_key))`, different bytes whose last five `rnstatus`
   prints as the network's "Access" fingerprint. A Swift node and a Python node on the same
   IFAC network displayed different access codes.
 - **`drop:path` over RPC returned nil** instead of the bool from `expire_path`, which
@@ -3496,17 +3487,17 @@ client indexes directly, so the Python side raised rather than degrading.
   accepted non-numeric values and silently fell back to defaults.
 - **`rnpath` couldn't be interrupted.** `signal(SIGINT, SIG_IGN)` disabled the default
   terminate action while the `DispatchSource` meant to replace it was scheduled on the main
-  queue, which `rnpath`'s blocking wait never services—so Ctrl-C was a complete no-op.
+  queue, which `rnpath`'s blocking wait never services, so Ctrl-C did nothing.
 - **A short option's value may be attached to it.** `argparse` accepts `-s16` as `-s 16`,
   and accepts it at the end of a bundle (`-vvs16` is verbose twice plus size 16). The
   in-package parser only understood bundles of pure flags, so every attached value was
-  rejected as an unrecognized argument, exit 2—across `rnprobe -s`/`-n`, `rnpath -m`/`-w`,
+  rejected as an unrecognized argument, exit 2, across `rnprobe -s`/`-n`, `rnpath -m`/`-w`,
   `rncp -b`, `rnx -w` and `rnstatus -w`. A cluster now resolves left to right and the first
   value-taking option in it claims the remainder of the token, which is `argparse`'s rule.
 - **`--help` and `--version` are reached by abbreviation.** `rnprobe` scans `argv` for those
   two before parsing, to reproduce `argparse` firing their actions the moment it reaches
-  them. The scan compared exact tokens, so `--hel` and `--vers`—both unambiguous, both
-  expanded by `allow_abbrev`—fell through to the ordinary parse and took a different code
+  them. The scan compared exact tokens, so `--hel` and `--vers` (both unambiguous, both
+  expanded by `allow_abbrev`) fell through to the ordinary parse and took a different code
   path entirely, printing the help page in place of the version.
 - **`rnsd --exampleconfig` was 25 lines short of Python's.** RNS 1.4.1 added
   `default_gravity`, `autoconnect_interface_mode`, `autoconnect_announces_to_internal` and
@@ -3519,13 +3510,13 @@ client indexes directly, so the Python side raised rather than degrading.
 
 ### RNS 1.4.2
 
-Audited, no port required—`rnsProtocolVersion` moves to `1.4.2` on that basis rather than
+Audited, no port required: `rnsProtocolVersion` moves to `1.4.2` on that basis rather than
 on a changeset. The release is three core diffs against 1.4.1 plus `rnsh`, which isn't
 ported:
 
 - `Transport.py:3126` began skipping offline interfaces when fanning a recursive path
   request out. Every fan-out loop here already filtered on `isOnline`, so the port was
-  ahead of Python rather than behind. Now pinned by a test.
+  already ahead of Python. Now pinned by a test.
 - `Transport.py:1841` moved a gravity-replacement log line from `LOG_DEBUG` to
   `LOG_PATHING`. This port doesn't emit that line.
 - `Discovery.py` began caching the blackholed identity set for 60 s inside
@@ -3540,8 +3531,8 @@ ported:
   has started a stack, the code it asks for is discarded and the process exits 0. The cause
   is `Reticulum.exit_handler`, registered with `atexit` (`Reticulum.py:369`): isolated by
   unregistering it, after which the very same `sys.exit(2)` exits 2. It applies to every
-  post-stack exit in every tool—`rnstatus`'s `exit(2)` on `Could not get RNS status`,
-  `rnpath`'s `exit(1)` and `exit(20)`—so `rnstatus; echo $?` reports success when the
+  post-stack exit in every tool (`rnstatus`'s `exit(2)` on `Could not get RNS status`,
+  `rnpath`'s `exit(1)` and `exit(20)`), so `rnstatus; echo $?` reports success when the
   status was never fetched. Matching that would mean no Swift utility could signal failure
   to a script either, so the codes each tool's own source asks for are used instead.
   `argparse` errors agree exactly (exit 2), because those are raised before the stack
@@ -3555,25 +3546,25 @@ ported:
   output; Swift's server handles clients internally, so `rnstatus` against a Swift daemon
   lists fewer interfaces. The client count itself is reported correctly.
 
-## [1.5.0]—RNS 1.4.1 parity: interface gravity and dynamic path re-balancing
+## [1.5.0] - RNS 1.4.1 parity: interface gravity and dynamic path re-balancing
 
 Brings the port up to Python RNS 1.4.1 (released 2026-07-24). The two headline
 features both change how paths are chosen, so a mixed Swift/Python mesh
-converges differently than before—in the same direction Python now does.
+converges differently than before, in the same direction Python now does.
 
 ### Added
 
 - **Interface gravity.** Every interface carries an integer `gravity`
   (default 0, negative values allowed) expressing routing preference. When an
-  announce arrives that's *the same announce* already recorded for a
-  destination—same emission timebase, equal or fewer hops—the path now
+  announce arrives that's the same announce already recorded for a
+  destination (same emission timebase, equal or fewer hops), the path now
   moves to the interface with the strictly higher gravity. Configurable per
   interface (`gravity`) and globally (`default_gravity`), and inherited by
   spawned child interfaces (TCP server clients, I2P peers, Weave peers), which
   is essential because the child, not the parent, is what Transport records as
   a path's receiving interface.
 
-  A gravity takeover deliberately does **not** reset the path's responsiveness
+  A gravity takeover deliberately doesn't reset the path's responsiveness
   state; Python's gravity branch is the one place that omits
   `mark_path_unknown_state`, so a working path keeps its known-good status
   across the swap.
@@ -3581,7 +3572,7 @@ converges differently than before—in the same direction Python now does.
   different number of hops than the path table predicted now corrects both
   `Link.expectedHops` and the path table's hop count, once the proof's
   signature has validated. A link request is the first real round-trip to a
-  destination, so its proof is the earliest trustworthy hop measurement—previously
+  destination, so its proof is the earliest trustworthy hop measurement. Previously
   the port waited for the next announce to converge. Latched by the
   new `Link.rebalanced` timestamp so each link re-balances at most once, and
   gated by `Transport.allowLinkPathRebalance`.
@@ -3608,7 +3599,7 @@ converges differently than before—in the same direction Python now does.
 
 - **Ingress burst control could latch on indefinitely.** Clearing the burst
   flag required 6 samples (`IC_BURST_MIN_SAMPLES`) in a frequency deque that a
-  *subsiding* burst never refills—so the flag could only clear if new
+  subsiding burst never refills, so the flag could only clear if new
   announces arrived, which is exactly what it was suppressing. It now needs 2
   (`IC_DEQUE_MIN_SAMPLE`), matching the upstream fix.
 - **Ingress limiting released one call early.** The call that clears the burst
@@ -3617,17 +3608,17 @@ converges differently than before—in the same direction Python now does.
   announce and path-request limiting.
 - **Egress path-request limiting triggered far too easily**, using the 2-sample
   minimum that merely makes a frequency computable instead of
-  `IC_BURST_MIN_SAMPLES` (6)—throttling ordinary discovery bursts.
+  `IC_BURST_MIN_SAMPLES` (6), which throttled ordinary discovery bursts.
 - **Channel accepted arbitrarily far-future sequence numbers**, letting a peer
   make the receive ring buffer grow on its say-so. Sequences beyond
   `nextRxSequence + WINDOW_MAX` are now dropped.
 - **Channel's stale-sequence wraparound test was inverted and used the wrong
   constant** (`SEQ_MODULUS/2` instead of `WINDOW_MAX`), so near the top of the
-  sequence space it dropped legitimate wrapped-*future* frames and accepted
-  genuinely stale ones.
+  sequence space it dropped legitimate wrapped-future frames and accepted
+  stale ones.
 - **Discovered peers were dialled as `BackboneInterface` on Apple platforms.**
-  Upstream excludes Darwin from backbone support—the client side relies on
-  polling semantics that don't hold there—so a discovered
+  Upstream excludes Darwin from backbone support, because the client side relies on
+  polling semantics that don't hold there, so a discovered
   Backbone/TCPServer peer must be connected as a `TCPClientInterface`. Since
   Darwin is this port's whole target, every discovered peer was taking the
   wrong path.
@@ -3640,17 +3631,17 @@ converges differently than before—in the same direction Python now does.
   fell back to the default instead of saturating. The cap is now 8, matching
   RNS 1.4.1 raising it from 7 so `LOG_EXTREME` is reachable from a config file.
 
-#### Resource progress reporting was entirely inert
+#### Resource progress was never reported
 
 - **`ResourceTransfer.onProgress` was never called from anywhere.** It was
   declared, public, forwarded by `Link.request(progressCallback:)` into
-  `RequestReceipt`, and consumed downstream—but nothing invoked it, so every
+  `RequestReceipt`, and consumed downstream, but nothing invoked it, so every
   progress observer in the stack silently read zero forever. Python fires it for
   each newly accepted part on the receiver and once per outgoing batch on the
   sender; both now do.
 - **`progress` measured received parts for senders too**, so a sender reported
   0.0 for an entire transfer and then jumped to 1.0. Python's `get_progress`
-  branches on `initiator` and counts parts *sent*.
+  branches on `initiator` and counts parts sent.
 - **`RequestReceipt.responseSize` was unreadable mid-transfer.** It's now
   populated from the response advertisement as soon as one arrives, which is the
   only window in which a progress display can use it.
@@ -3660,7 +3651,7 @@ converges differently than before—in the same direction Python now does.
 - **The sender stalled after the first segment.** Each segment is a distinct
   Resource with its own hashmap, but the per-segment part-serving cursors
   (`sentMapHashes`, the collision-guard window's lower bound) carried the
-  previous segment's progress forward—so for a two-segment transfer the search
+  previous segment's progress forward. For a two-segment transfer the search
   window started past the shorter second segment's part count, `handleRequest`
   matched nothing, and zero parts were served.
 - **The receiver misparsed every segment after the first.** Metadata rides only
@@ -3670,7 +3661,7 @@ converges differently than before—in the same direction Python now does.
 - **A completed transfer was reported under the wrong advertisement.** The
   concluding callback passed the *first* segment's advertisement while the
   receiver's resource hash had advanced to the last, so a listener matching on
-  that hash missed—the file arrived intact and was discarded as invalid.
+  that hash missed, and the file arrived intact but was discarded as invalid.
 
 #### Other
 
@@ -3681,7 +3672,7 @@ converges differently than before—in the same direction Python now does.
   concurrent transfer onto one key.
 - **A transport header was stamped on zero-hop paths.** A destination zero hops
   away is directly reachable and must go out as `HEADER_1`, even when a next-hop
-  transport ID is on file—which happens for exactly one topology, a shared
+  transport ID is on file, which happens in one topology: a shared
   instance's own local clients seen from a sibling client. The stray transport
   header made a Python peer drop the packet, so a Swift client behind a shared
   instance could never open a link to one.
@@ -3694,7 +3685,7 @@ converges differently than before—in the same direction Python now does.
   `socket.connect()`.
 - **An embedded i2pd crashed the host process at exit.** i2pd's router lives on
   dylib-scope C++ singletons served by its own threads, so any `exit()` that had
-  not called `I2PDaemon.stop()` destroyed them underneath live threads—a
+  not called `I2PDaemon.stop()` destroyed them underneath live threads, with a
   reproducible `SIGSEGV` in `i2p::tunnel::Tunnels`, and a router that never
   flushed its netDb or dropped its leaseSets. An `atexit` handler registered on
   first start now performs the ordered shutdown.
@@ -3705,7 +3696,7 @@ converges differently than before—in the same direction Python now does.
   a specific error; `I2PDaemon.isTerminatedForProcess` lets a caller check first.
 - **`BackboneInterface` config ignored the `remote`/`port` aliases** that Python
   normalises before constructing the interface, so a config written the
-  documented way—including the one RNS's own discovery emits—parsed to
+  documented way, including the one RNS's own discovery emits, parsed to
   nothing and the interface was silently skipped.
 - **`interface_discovery_sources` was only enforced when pruning stored
   records**, leaving an unauthorised peer discoverable and dialable until the
@@ -3713,36 +3704,36 @@ converges differently than before—in the same direction Python now does.
 - **A split request or response resource delivered only its last segment.**
   Segments 2..N carry the same request/response flags and request ID as segment
   1, so the advertisement dispatch built a fresh transfer for each one. The
-  caller received the tail chunk *as a successful response*—a truncated
-  payload merely fails to decode as the `[request_id, response]` envelope and
+  caller received the tail chunk as a successful response. A truncated
+  payload fails to decode as the `[request_id, response]` envelope and
   falls back to raw bytes, so this was silent corruption rather than an error,
   on the LXMF propagation-sync and NomadNet file-fetch paths. Continuation
   advertisements are now routed to the transfer holding the earlier segments.
 - **A receiver parked between segments adopted unrelated advertisements.** It
   stays registered so the next segment reaches it, but the link hands every
-  advertisement to every registered receiver—so a different resource
+  advertisement to every registered receiver, so a different resource
   advertised in that window was downloaded into the segment buffer and spliced
   into the middle of the delivered payload, bypassing `resourceStrategy` and
   never firing `onResourceStarted`. A transfer now accepts only its own next
   segment.
 - **Sender progress was measured per segment**, so a split transfer reported
-  0→1 once per segment—reaching 1.0 while still running, then going
+  0→1 once per segment, reaching 1.0 while still running, then going
   backwards. Python folds the segment position in; the per-segment figure is a
   separate method there (`get_segment_progress`).
 - **`LocalInterface.start()` stalled for the full connect timeout when nothing
   was listening.** A refused connection surfaces as `.waiting`, not `.failed`,
-  and only `.failed`/`.cancelled` released the caller—so the normal
+  and only `.failed`/`.cancelled` released the caller, so the normal
   standalone launch paid 5 s, serialized ahead of every later interface, on the
   main thread if that's where the caller ran. `.waiting` on the initial connect
   now fails fast, as Python's blocking `socket.connect()` does.
 - **A superseded connection could take down its replacement.** After any
   `stop()`/`start()`, the old connection's terminal callback still ran, marked
-  the *healthy* new connection offline and scheduled a reconnect that abandoned
-  it uncancelled—a leaked socket the shared instance still counted as an
+  the healthy new connection offline and scheduled a reconnect that abandoned
+  it uncancelled. That left a leaked socket the shared instance still counted as an
   attached client, and two concurrent receive loops on one HDLC decoder. State
   callbacks now ignore a connection that's no longer the current one.
 
-### Added—public API
+### Added: public API
 
 `InterfaceMode.init?(configName:)`, `InterfaceMode.defaultGravity`,
 `InterfaceMode.boundarySearchModes`, `IngressControlState.icBurstMinSamples`,
@@ -3760,16 +3751,16 @@ this minor version adds a case.
 - A Swift shared instance still can't relay between two of its own local
   clients: every client is served by one interface, and both relay paths refuse
   to send back out the interface a packet arrived on. Client-to-client traffic
-  across a *Python* shared instance is unaffected.
+  across a Python shared instance is unaffected.
 - Announces forwarded to local clients pass their hop count through unchanged,
-  matching Python's `new_announce.hops = packet.hops`—but Python's value has
+  matching Python's `new_announce.hops = packet.hops`, but Python's value has
   already been incremented on inbound and this port does no inbound increment.
   A destination one hop beyond a Swift shared instance therefore reads as
   directly reachable to a sibling client. Harmless with the default
   `allowLinkPathRebalance` (the first link re-balances and proceeds); with it
   disabled, such a link stays pending.
 
-## [1.4.3]—thread-safe traffic counters and packet-handle state
+## [1.4.3] - thread-safe traffic counters and packet-handle state
 
 Data races only, no wire-format or behavioural change. Every reported number is
 computed exactly as before; the difference is that reading one no longer races
@@ -3780,19 +3771,19 @@ full suite.
 
 - **Interface traffic counters raced their readers.** `rxBytes` / `txBytes` /
   `rxPackets` / `txPackets` are written from whichever queue an interface's I/O
-  runs on—CoreBluetooth's queue for `BLEMeshInterface`, an `NWConnection` queue
-  for the TCP/UDP family, a serial read thread for `SerialInterface`—and read
+  runs on (CoreBluetooth's queue for `BLEMeshInterface`, an `NWConnection` queue
+  for the TCP/UDP family, a serial read thread for `SerialInterface`) and read
   from another (an app polls them to draw its interface list; `rnstatus`-style
   reporting reads them from the caller's thread). `Int` isn't atomic and
   `counter += 1` is a load-modify-store, so concurrent increments silently lost
-  updates and a concurrent read could observe a torn value: undefined behaviour
-  under the Swift memory model, not merely an inaccurate statistic.
+  updates and a concurrent read could observe a torn value, which is undefined
+  behaviour under the Swift memory model.
 
-  This affected **thirteen** interfaces, not one. The counters now live in a
+  This affected thirteen interfaces. The counters now live in a
   single lock-guarded `InterfaceCounters` type that every interface holds, so
-  the next interface added inherits the fix instead of rediscovering the bug.
+  the next interface added inherits the fix.
   `I2PInterfacePeer` previously took a lock on write only, which left every
-  *reader* racing regardless—it's fixed too.
+  reader racing; it's fixed too.
 - **`Link` traffic statistics raced their readers.** `tx` / `rx` / `txBytes` /
   `rxBytes` were written under `stateLock` but exposed as stored properties, so
   a reader on another thread raced every write. Now routed through the same
@@ -3800,7 +3791,7 @@ full suite.
 - **`Link.establishmentTimeout` and `Link.onTimeout` raced the watchdog.**
   `Link.initiate` starts the watchdog before returning, so the watchdog thread
   was already reading both by the time the caller assigned them on the very next
-  line—which is the normal usage pattern. Both are now guarded by `stateLock`,
+  line, which is the normal usage pattern. Both are now guarded by `stateLock`,
   matching how `status` and `teardownReason` already worked.
 - **`ChannelPacketHandle.state` raced its readers.** `markDelivered()` /
   `markFailed()` wrote it under a lock, but `state` was a stored property that
@@ -3809,26 +3800,25 @@ full suite.
   directly by outlets while the delivery thread cleared them under the lock;
   those now go through guarded setters.
 - **`I2PInterface` always reported zero traffic.** It declared all four counters
-  but never incremented them—the parent performs no I/O of its own, and every
-  byte moves through a dialed or accepted peer. It now sums its peers, which is
-  what the numbers were always meant to show.
+  but never incremented them: the parent performs no I/O of its own, and every
+  byte moves through a dialed or accepted peer. It now sums its peers.
 - **`Interface.isOnline` raced its readers.** Every interface flips it from its
   own I/O queue (an `NWConnection` state handler, a CoreBluetooth callback, a
   serial reader) while `Transport` consults it before routing and apps read it
   for every row of an interface list. All 20 declarations across 16 files now
-  sit over a lock-guarded `LockedFlag`. Because they became *computed*
+  sit over a lock-guarded `LockedFlag`. Because they became computed
   properties keeping the same access level, all 51 assignment sites are
-  unchanged—the setter is simply guarded now.
+  unchanged and only the setter is guarded.
 
 ### Known remaining race
 
 - **`RNodeInterface` radio telemetry** (`rStatRssi`, `rStatSnr`,
   `rBatteryState`, `rFrequency`, …) is written on the radio read thread and read
-  by UI. Deferred rather than rushed: it's entangled with the radio state
+  by UI. Deferred, because it's entangled with the radio state
   machine, and verifying a fix needs real RNode hardware. It's also why the
   radio-parameter readout on a connected RNode can show stale values.
 
-## [1.4.2]—bz2 compression on by default; request-timeout fix
+## [1.4.2] - bz2 compression on by default; request-timeout fix
 
 ### Fixed
 
@@ -3836,9 +3826,9 @@ full suite.
   `Resource.compressor` defaulted to `NoCompressor`, whose `decompress` returns
   `nil`. Python RNS bz2-compresses any resource-sized payload and sets the
   per-resource `compressed` flag, so every compressed Resource a peer sent (large
-  NomadNet pages, large LXMF messages, RRC notices—anything over the link MDU)
+  NomadNet pages, large LXMF messages, RRC notices, anything over the link MDU)
   failed to assemble and tore the link down. The default is now `BZip2Compressor`,
-  matching Python. On send, a resource is compressed only when bz2 actually
+  matching Python. On send, a resource is compressed only when bz2
   shrinks it (the `compressed` flag records the choice), so **the wire format is
   unchanged** and stays compatible with every RNS implementation. `StreamDataMessage.compressor`
   (Buffer streams) likewise defaults to `BZip2Compressor`; compression on send
@@ -3846,7 +3836,7 @@ full suite.
 - **A request whose response arrived as a Resource could time out mid-transfer.**
   A link request armed a single fixed-timeout timer that fired `fail("timeout")`
   unconditionally at `sentAt + timeout`; when the response came back as a Resource
-  (any multi-KB payload—for example, a real NomadNet page), the timer fired while the
+  (any multi-KB payload, such as a real NomadNet page), the timer fired while the
   transfer was still in flight and tore the link down. Following Python
   (`RequestReceipt.response_resource_progress`), the request timeout is now
   disarmed the moment the response enters RECEIVING, handing the transfer's
@@ -3854,7 +3844,7 @@ full suite.
   receipt via the transfer's failure hook. Fixes NomadNet "pages won't load" for
   real pages over slower / multi-hop meshes.
 
-## [1.4.1]—correct the reported library version
+## [1.4.1] - correct the reported library version
 
 ### Fixed
 
@@ -3862,28 +3852,28 @@ full suite.
   past the initial value, so `rnsd --version` and RetiOS's Settings ▸ About both
   reported "ReticulumSwift 0.1.0" despite the package being released through
   1.4.0. It now reports the real release version. (`version` is informational
-  only—it never travels on the wire.)
+  only; it never travels on the wire.)
 
 ### Added
 
-- **`Reticulum.rnsProtocolVersion`**—the Python RNS release whose wire protocol
+- `Reticulum.rnsProtocolVersion`: the Python RNS release whose wire protocol
   this port matches (currently `"1.4.0"`), kept distinct from the library's own
   release `version`. Mirrors Python's single `RNS.__version__` as a parity
   reference.
 
-## [1.4.0]—large link packets, response Resources & RNS 1.4.0 parity
+## [1.4.0] - large link packets, response Resources & RNS 1.4.0 parity
 
 ### Fixed
 
 - **Inbound link packets larger than the base MTU were silently dropped.**
   `Packet.pack()` enforces a 500-byte (`Constants.mtu`) transmit cap, and
-  `Packet.hashablePart()` computed the packet hash through `pack()`—so hashing
+  `Packet.hashablePart()` computed the packet hash through `pack()`, so hashing
   threw for any packet over 500 B, and `Transport.filterAndRecord()` treated the
   failed hash as a duplicate and dropped the packet before it reached
   `Link.receive`. Because links negotiate their MTU upward (a TCP link commonly
   reaches 8192), a peer legitimately sends single link packets far larger than
-  500 B—for example, a NomadNet node serving any real page. **Every such packet was
-  discarded**, so browsing NomadNet pages timed out. Packet identity and byte
+  500 B, as a NomadNet node serving any real page does. Every such packet was
+  discarded, so browsing NomadNet pages timed out. Packet identity and byte
   accounting are now MTU-independent (new `Packet.packedBytes()`), matching Python
   (`get_hashable_part` slices the already-packed bytes; only `pack()` checks the
   MTU). (bugs/010)
@@ -3891,12 +3881,12 @@ full suite.
   The responder resourced the bare response value and the initiator delivered it
   un-decoded, so a large response either arrived msgpack-wrapped (Swift↔Swift) or
   timed out (a Python fetcher's `unpackb([id, response])` threw). Both sides now
-  use the `[request_id, response]` envelope—identical to the single-packet path—matching
+  use the `[request_id, response]` envelope, identical to the single-packet path, matching
   Python `Link.handle_request` / `response_resource_concluded`. (bugs/011)
 
-### Changed—RNS 1.4.0 parity
+### Changed: RNS 1.4.0 parity
 
-- **Link keepalive** is now sent when *either* the inbound *or* the outbound
+- Link keepalive is now sent when either the inbound or the outbound
   direction has been idle for `keepalive` (previously inbound only), so a
   receive-only initiator no longer has its link torn down as stale by the peer.
   The responder rate-limits its `0xFE` keepalive echo (skips it when it has sent
@@ -3911,27 +3901,27 @@ full suite.
   matrix over a ~2 KB page) closes the blind spot where the suites only ever served
   a 20-byte page.
 
-## [1.0.0]—initial public release
+## [1.0.0] - initial public release
 
-First public release of ReticulumSwift—a from-scratch Swift port of the
+First public release of ReticulumSwift, a from-scratch Swift port of the
 [Reticulum Network Stack](https://reticulum.network), wire-compatible with the
 Python reference implementation (RNS 1.3.0).
 
 ### Highlights
 
-- **Cryptography**—Curve25519 (X25519 + Ed25519), HMAC-SHA256, HKDF, SHA-256/512
+- Cryptography: Curve25519 (X25519 + Ed25519), HMAC-SHA256, HKDF, SHA-256/512
   via CryptoKit; AES-CBC + PKCS#7 via CommonCrypto; Reticulum Token.
-- **Identity / Destination / Packet / Announce**—byte-identical wire format.
-- **Transport**—routing, path table, announce relaying and dedup, ratchet
+- Identity / Destination / Packet / Announce: byte-identical wire format.
+- Transport: routing, path table, announce relaying and dedup, ratchet
   rotation/learning, blackholing, announce rate-limiting, multi-hop links.
-- **Link**—full handshake, keepalive, MTU signalling, request/response.
-- **Resource**—segmented transfers with hashmap-windowed retransmit.
-- **Channel / Buffer**—reliable ordered messaging and stream wrappers.
-- **Interfaces**—TCP client/server, UDP, AutoInterface (mDNS), Backbone,
+- Link: full handshake, keepalive, MTU signalling, request/response.
+- Resource: segmented transfers with hashmap-windowed retransmit.
+- Channel / Buffer: reliable ordered messaging and stream wrappers.
+- Interfaces: TCP client/server, UDP, AutoInterface (mDNS), Backbone,
   Local, RNode (+ RNodeMulti), I2P (embedded i2pd), Serial, KISS, AX.25 KISS,
   Weave. (PipeInterface is intentionally out of scope on Apple platforms.)
-- **`rnsd`**—a Reticulum daemon executable, config-compatible with Python's.
-- **IFAC**—deterministic Ed25519, wire-compatible with Python's pure25519.
+- `rnsd`: a Reticulum daemon executable, config-compatible with Python's.
+- IFAC: deterministic Ed25519, wire-compatible with Python's pure25519.
 
 Covered by 2,145 unit tests (~78% line coverage) plus a live Python↔Swift
 interoperability suite.
