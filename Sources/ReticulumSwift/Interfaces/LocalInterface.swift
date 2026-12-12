@@ -68,7 +68,20 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// Called with each packet decoded from an inbound frame.
   @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each inbound frame, before packet decoding.
-  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
+  ///
+  /// Frames that arrive before a handler is installed are held and delivered to it, in order,
+  /// on the interface's queue.
+  @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil {
+    didSet { queue.async { [weak self] in self?.deliverHeldFrames() } }
+  }
+  /// Frames received before any handler was installed. Touched only on `queue`.
+  ///
+  /// The instance forwards announces to a client from the moment it accepts it, and
+  /// `InstanceConnection` registers the client only after `Reticulum.start()`. Python holds
+  /// such frames until Transport is ready (`Transport.py:2067-2073`).
+  nonisolated(unsafe) private var heldFrames: [Data] = []
+  /// shortcut: frames past this many are dropped; raise it if a client misses startup traffic.
+  private static let heldFrameLimit = 1024
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
   @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
@@ -363,6 +376,25 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     receive(on: conn, decoder: decoder)
   }
 
+  /// Hands `frame` to the installed handler, or holds it until one is installed. Runs on `queue`.
+  private func deliver(_ frame: Data) {
+    if let h = rawInboundHandler {
+      h(frame, self)
+    } else if let handler = inboundHandler {
+      if let packet = try? Packet.unpack(frame) { handler(packet, self) }
+    } else if unsafe heldFrames.count < Self.heldFrameLimit {
+      unsafe heldFrames.append(frame)
+    }
+  }
+
+  /// Delivers the frames held before a handler was installed. Runs on `queue`.
+  private func deliverHeldFrames() {
+    guard rawInboundHandler != nil || inboundHandler != nil else { return }
+    let frames = unsafe heldFrames
+    unsafe heldFrames = []
+    for frame in frames { deliver(frame) }
+  }
+
   /// Reads `conn` until it ends, with its own decoder, so a superseded connection never feeds
   /// the live one's decoder or starts a second receive on it.
   private func receive(on conn: NWConnection, decoder: HDLC.FrameDecoder) {
@@ -375,11 +407,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         let frames = unsafe decoder.feed(data)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)
-          if let h = self.rawInboundHandler {
-            h(frame, self)
-          } else if let packet = try? Packet.unpack(frame) {
-            self.inboundHandler?(packet, self)
-          }
+          self.deliver(frame)
         }
       }
       if error != nil || isComplete {
