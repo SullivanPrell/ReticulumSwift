@@ -23,13 +23,13 @@ identifies every destination, and every packet carries end-to-end encryption by
 default.
 
 ReticulumSwift translates that stack into Swift. It tracks Python Reticulum
-(RNS 1.5.5). The interoperability suite runs Swift and Python nodes on one network,
+(RNS 1.6.2). The interoperability suite runs Swift and Python nodes on one network,
 where they exchange announces, establish links, and transfer resources.
 
 ## The ReticulumSwift stack
 
-This repository is the foundation. Four packages build on top of it, mirroring the
-Python ecosystem:
+This repository is the foundation. Three packages build on top of it, mirroring the
+Python ecosystem, and the RetiOS app uses all four:
 
 | Package | What it is | Repo |
 |---------|-----------|------|
@@ -44,7 +44,7 @@ Meshtastic for Reticulum, that interoperates with every standard Reticulum node.
 
 ## Status
 
-ReticulumSwift is **experimental**. It covers the core layers of Reticulum 1.5.5 and
+ReticulumSwift is **experimental**. It covers the core layers of Reticulum 1.6.2 and
 the standard interfaces listed below, but it hasn't had an independent security review
 and isn't a substitute for the reference implementation. The Python implementation is
 the authority on how Reticulum behaves. Where this port differs from it, the port is
@@ -61,7 +61,7 @@ wrong.
 | IFAC (deterministic Ed25519) | ✅ wire-compatible |
 | `rnsd` daemon + RPC + shared instance | ✅ config-compatible |
 
-An XCTest suite covers behavior (3,580 tests, ~78% line coverage), and a live
+An XCTest suite covers behavior (about 78% line coverage), and a live
 interoperability suite tests wire compatibility against Python RNS. See
 [docs/INTEROP.md](docs/INTEROP.md). Passing tests show interoperation in the cases
 tested, not parity in every case.
@@ -167,7 +167,7 @@ Python node.
 ## Testing
 
 ```sh
-swift test                              # 2358 tests
+swift test                              # the full suite
 swift test --filter <TestSuiteName>     # a single suite
 ```
 

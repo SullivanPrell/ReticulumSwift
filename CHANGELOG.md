@@ -1352,7 +1352,7 @@ the destination announces again. A node without transport restores no paths and 
 - Path-request admission takes only a data packet for the plain path-request destination.
   Python admits any packet other than an announce for that hash (`Transport.py:1827`). A
   packet that nothing answers then spends a tag and holds its target's in-flight gate until
-  `PATH_REQUEST_GATE_TIMEOUT`, so genuine requests for that target batch behind it.
+  `PATH_REQUEST_GATE_TIMEOUT`, so real requests for that target batch behind it.
 - The data-queue high-water mark that throttles `BackboneInterface`'s server-side dataplane
   (`Transport.py:59-60`) isn't ported, because this port's Backbone is client-only.
 - The ingress hold counts this node's own destinations as known, as this port did before.
@@ -2354,7 +2354,7 @@ divides by zero upstream, so this port guards it: the field reads 0 rather than 
 `switch_id` and `endpoint_id` are properties of `WeaveInterface` (`:838-845`);
 `via_switch_id` is an attribute only `WeaveInterfacePeer` declares (`:1014`). This port
 published all three from the peer. That described each peer as the switch and left the
-interface actually attached to that switch reporting nothing, which is the row an operator
+interface attached to that switch reporting nothing, which is the row an operator
 reads the switch identity from (`rnstatus.py:543-553`).
 
 Each identifier also now goes through `RNSUtilities.hexrep`, matching `RNS.hexrep`, whose
@@ -2755,7 +2755,7 @@ RNS 1.5.0 added `Transport.active_link_count()` and an `rnstatus` suffix that re
 Upstream counts the wrong thing. `sum(1 for e in (True for entry in Transport.link_table if
 entry[IDX_LT_VALIDATED]))` (`Transport.py:3215`) iterates a dict, so `entry` is a link ID and
 `entry[7]` is that ID's eighth byte rather than the validated flag. The expression reports
-roughly 255 of every 256 table entries as active however many the relay actually validated.
+roughly 255 of every 256 table entries as active however many the relay validated.
 
 Counting the entries upstream meant to count needs a `validated` flag, and that flag is only
 accurate where the proof signature is checked. This port forwards a relayed
@@ -2844,7 +2844,7 @@ false: Python mutates them only from the `TransmitBuffer` dataplane in `LocalInt
   always saw `false` and always fired a second, spurious bring-up over a radio that had
   already recovered. `resetRadioState()` wiped the validated parameters mid-flight while
   `isOnline` was still true. Both RNode interfaces now wait for the outcome the attempt
-  actually produced.
+  produced.
 - **A config-constructed `RNodeMultiInterface` transmitted nothing.** 1.10.0 began
   registering the parent object with `Transport`, and the parent's `send(_:)` was an empty
   body, so all outbound traffic was lost silently: the `bugs/013` defect again, in the change that
@@ -3034,7 +3034,7 @@ where the reference writes msgpack, at the same path under the same filename, an
 implementations delete what they can't parse there**, so each side was destroying the
 other's forward-secrecy state on every switch (`bugs/039`).
 
-### Fixed: the path table now actually restores (`bugs/041`)
+### Fixed: the path table now restores (`bugs/041`)
 
 `Reticulum.start()` reads the path table and resolves each entry's interface; `rnsd`
 synthesises the configured interfaces *after* `start()` returns. So the restore ran against
@@ -3198,7 +3198,7 @@ falsified both. They're corrected here.
 
   The default is now the composed `"\(statsTypeName)[\(name)]"`, so a new interface type
   gets the correct shape by declaring nothing. Overrides remain only where the reference
-  string is genuinely a different shape:
+  string is a different shape:
 
   | | before | after |
   |---|---|---|
@@ -3828,7 +3828,7 @@ full suite.
   per-resource `compressed` flag, so every compressed Resource a peer sent (large
   NomadNet pages, large LXMF messages, RRC notices, anything over the link MDU)
   failed to assemble and tore the link down. The default is now `BZip2Compressor`,
-  matching Python. On send, a resource is compressed only when bz2 actually
+  matching Python. On send, a resource is compressed only when bz2
   shrinks it (the `compressed` flag records the choice), so **the wire format is
   unchanged** and stays compatible with every RNS implementation. `StreamDataMessage.compressor`
   (Buffer streams) likewise defaults to `BZip2Compressor`; compression on send

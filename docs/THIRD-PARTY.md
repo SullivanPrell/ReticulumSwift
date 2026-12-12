@@ -63,7 +63,7 @@ The `CI2PD.xcframework` static library also embeds:
 | zlib      | zlib License (linked from the platform SDK) | https://zlib.net |
 
 To rebuild the xcframework from source, and produce your own attribution for
-the exact versions you link, see [`CONTRIBUTING.md`](../CONTRIBUTING.md#rebuilding-ci2pd).
+the exact versions you link, see [`CONTRIBUTING.md`](../CONTRIBUTING.md#the-ci2pd-i2pd-binary).
 
 ## CryptoKit / libbz2 / libz
 

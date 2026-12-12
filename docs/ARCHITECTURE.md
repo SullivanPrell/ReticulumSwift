@@ -68,7 +68,7 @@ Sources/ReticulumSwift/
 │   └── Compression.swift        Compression type enum
 └── Interfaces/
     ├── Interface.swift          Interface protocol + base types
-    ├── IfacStore.swift          Per-interface state
+    ├── InterfaceState.swift     Per-interface mutable configuration
     ├── IngressControlState.swift Ingress burst / rate control
     ├── InterfaceFreqTracker.swift Announce / path-request frequency tracking
     ├── HDLC.swift / KISS framing
