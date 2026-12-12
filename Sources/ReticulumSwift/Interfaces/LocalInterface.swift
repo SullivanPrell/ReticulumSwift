@@ -74,9 +74,9 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil {
     didSet { queue.async { [weak self] in self?.deliverHeldFrames() } }
   }
-  /// Frames received before any handler was installed. Touched only on `queue`.
+  /// Frames received before any handler was installed.
   ///
-  /// The instance forwards announces to a client from the moment it accepts it, and
+  /// Touched only on `queue`. The instance forwards announces to a client from the moment it accepts it, and
   /// `InstanceConnection` registers the client only after `Reticulum.start()`. Python holds
   /// such frames until Transport is ready (`Transport.py:2067-2073`).
   nonisolated(unsafe) private var heldFrames: [Data] = []
@@ -376,7 +376,9 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     receive(on: conn, decoder: decoder)
   }
 
-  /// Hands `frame` to the installed handler, or holds it until one is installed. Runs on `queue`.
+  /// Hands `frame` to the installed handler, or holds it until one is installed.
+  ///
+  /// Runs on `queue`.
   private func deliver(_ frame: Data) {
     if let h = rawInboundHandler {
       h(frame, self)
@@ -387,7 +389,9 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     }
   }
 
-  /// Delivers the frames held before a handler was installed. Runs on `queue`.
+  /// Delivers the frames held before a handler was installed.
+  ///
+  /// Runs on `queue`.
   private func deliverHeldFrames() {
     guard rawInboundHandler != nil || inboundHandler != nil else { return }
     let frames = unsafe heldFrames

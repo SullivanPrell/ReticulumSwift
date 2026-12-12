@@ -53,7 +53,8 @@ final class InterfacePropertyConcurrencyTests: XCTestCase {
         } else {
           peer.inboundHandler = { _, _ in }
           // Transport reads the IFAC settings on the receive thread (`preprocessRaw`).
-          peer.rawInboundHandler = { _, iface in _ = (iface.bitrate, iface.ifacKey, iface.ifacSize) }
+          peer.rawInboundHandler = { _, iface in _ = (iface.bitrate, iface.ifacKey, iface.ifacSize)
+          }
           peer.ifacKey = Data(repeating: 0x01, count: 32)
           peer.ifacSize = 8
         }

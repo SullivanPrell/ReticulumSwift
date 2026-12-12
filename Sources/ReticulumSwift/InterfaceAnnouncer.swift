@@ -360,7 +360,8 @@ public final class InterfaceAnnouncer {
     let packed = MsgPack.encode(.map(info))
     let infohash = Hashes.fullHash(packed)
     // Python treats a cost of 0 as unset (`Discovery.py:135`).
-    let cost = interface.discoveryStampValue.flatMap { $0 == 0 ? nil : $0 }
+    let cost =
+      interface.discoveryStampValue.flatMap { $0 == 0 ? nil : $0 }
       ?? Double(Self.defaultStampValue)
 
     let stamp: Data

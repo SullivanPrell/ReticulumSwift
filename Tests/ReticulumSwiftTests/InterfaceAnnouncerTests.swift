@@ -336,8 +336,10 @@ final class InterfaceAnnouncerTests: XCTestCase {
     XCTAssertNil(try announcer().announceData(for: server))
   }
 
-  /// A node holding the network identity reads an encrypted announce; Python decrypts it with
-  /// `Transport.network_identity` (`Discovery.py:314-316`). The port dropped every one.
+  /// A node holding the network identity reads an encrypted announce.
+  ///
+  /// Python decrypts it with `Transport.network_identity` (`Discovery.py:314-316`). The port
+  /// dropped every one.
   func testAnEncryptedAnnounceDecodesWithTheNetworkIdentity() throws {
     let network = Identity()
     transport.setNetworkIdentity(network)
@@ -363,6 +365,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
   }
 
   /// An announce Python 1.6.2 sealed to its network identity decodes here, stamp and all.
+  ///
   /// Printed by `scripts/capture-encrypted-discovery-vectors.py`.
   func testAPythonEncryptedAnnounceDecodes() throws {
     let networkKey: String =

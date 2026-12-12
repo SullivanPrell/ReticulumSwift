@@ -494,7 +494,9 @@ public final class Link: @unchecked Sendable {
   }
   /// Guarded by `stateLock`.
   private var unsafeOnEstablished: (@Sendable (Link) -> Void)?
-  /// Whether the link has fired `onEstablished`. Guarded by `stateLock`.
+  /// Whether the link has fired `onEstablished`.
+  ///
+  /// Guarded by `stateLock`.
   private var unsafeEstablishedDelivered = false
 
   /// Fires `onEstablished` once the link is active, and lets later setters replay it.

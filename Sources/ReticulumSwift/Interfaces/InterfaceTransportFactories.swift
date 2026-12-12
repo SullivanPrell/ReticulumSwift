@@ -300,8 +300,9 @@ public final class POSIXSerialPort: SerialPortTransport {
   private var readSource: DispatchSourceRead?
   private let queue = DispatchQueue(label: "rns.serial.read")
   private var readCallback: (@Sendable (Data) -> Void)?
-  /// Bytes read before a callback was set, which Python leaves in the OS buffer. Guarded by
-  /// `lock`.
+  /// Bytes read before a callback was set, which Python leaves in the OS buffer.
+  ///
+  /// Guarded by `lock`.
   private var heldBytes = Data()
   private let lock = NSLock()
   private var errorCallback: (@Sendable (Error) -> Void)?

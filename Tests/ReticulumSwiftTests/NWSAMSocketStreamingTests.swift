@@ -74,7 +74,9 @@ final class NWSAMSocketStreamingTests: XCTestCase {
         if inside.withLock({ value -> Int in
           value += 1
           return value
-        }) > 1 { overlapped.wrappedValue = true }
+        }) > 1 {
+          overlapped.wrappedValue = true
+        }
         let text = String(decoding: data, as: UTF8.self)
         if text == "early" {
           sendLater.signal()

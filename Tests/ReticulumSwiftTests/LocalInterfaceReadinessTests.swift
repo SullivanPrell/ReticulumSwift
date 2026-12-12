@@ -96,7 +96,9 @@ final class LocalInterfaceReadinessTests: XCTestCase {
   }
 
   /// Frames the instance sends before Transport installs the client's handler are held, not
-  /// dropped. The instance forwards every announce to its local clients (`Transport.py:2789-2808`)
+  /// dropped.
+  ///
+  /// The instance forwards every announce to its local clients (`Transport.py:2789-2808`)
   /// from the moment it accepts one, while `InstanceConnection` registers the client only after
   /// `Reticulum.start()`. Python holds such frames until Transport is ready
   /// (`Transport.py:2067-2073`).
