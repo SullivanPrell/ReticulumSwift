@@ -5,6 +5,11 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.37.0]—the reference examples, run against this package
+
+Every script in the reference implementation's `Examples/` now runs against ReticulumSwift, in
+CI and with `make compatibility`. It found the two bugs fixed here.
+
 ### Added
 
 - `Compatibility/`, a separate package that runs the reference implementation's examples,
