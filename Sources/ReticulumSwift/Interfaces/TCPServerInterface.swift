@@ -182,11 +182,14 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
     let closed = acceptClosed
     acceptSource = nil
     acceptClosed = nil
-    let all = spawned
-    spawned.removeAll()
     lock.unlock()
     source?.cancel()
     closed?.wait()
+    // Taken after the cancel, so a client an accept in flight added is closed too.
+    lock.lock()
+    let all = spawned
+    spawned.removeAll()
+    lock.unlock()
     for c in all { c.cancel() }
     isOnline = false
   }

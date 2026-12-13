@@ -261,8 +261,10 @@ final class ResourceWatchdogTests: XCTestCase {
     sender.cancel()
   }
 
-  /// An awaited HMU restores the retries and restarts the activity clock before its
-  /// hashes are read (`Resource.py:491-495`); the watchdog's retry touches neither clock.
+  /// An awaited HMU restores the retries before its hashes are read (`Resource.py:491-495`).
+  ///
+  /// The HMU also restarts the activity clock, but the request it triggers writes the same
+  /// instant (`ResourceTransfer.sendRequest`), so that half is not pinned on its own.
   func testAHashmapUpdateRestoresTheRetriesAndTheActivityClock() throws {
     let env = try establishLink()
     env.bI.drops = { $0.context == .resourceHashmapUpdate }

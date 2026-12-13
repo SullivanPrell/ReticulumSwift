@@ -95,6 +95,35 @@ final class LocalInterfaceReadinessTests: XCTestCase {
     wait(for: [received], timeout: 5)
   }
 
+  /// Frames the instance sends before Transport installs the client's handler are held, not
+  /// dropped.
+  ///
+  /// The instance forwards every announce to its local clients (`Transport.py:2789-2808`)
+  /// from the moment it accepts one, while `InstanceConnection` registers the client only after
+  /// `Reticulum.start()`. Python holds such frames until Transport is ready
+  /// (`Transport.py:2067-2073`).
+  func testFramesBeforeAHandlerIsInstalledAreDelivered() throws {
+    let server = try startServer()
+    server.onClientConnected = { connection in
+      DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) {
+        let packet = Packet(
+          destinationType: .plain, packetType: .data,
+          destinationHash: Data(repeating: 0xCD, count: 16), data: Data("early".utf8))
+        try? connection.send(packet)
+      }
+    }
+
+    let client = makeClient(port: server.port)
+    try client.start()
+    Thread.sleep(forTimeInterval: 0.5)
+
+    let received = expectation(description: "the early frame reached the handler")
+    client.rawInboundHandler = { frame, _ in
+      if (try? Packet.unpack(frame))?.data == Data("early".utf8) { received.fulfill() }
+    }
+    wait(for: [received], timeout: 2)
+  }
+
   /// Python raises out of `connect()` when the shared instance isn't there;
   /// `InstanceConnection.attach` already documents that outcome as
   /// `couldNotConnect`, which was unreachable while `start()` couldn't fail.

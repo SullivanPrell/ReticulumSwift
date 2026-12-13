@@ -320,7 +320,7 @@ public protocol Interface: AnyObject, Sendable {
 
   /// Proof-of-work cost for this interface's announces.
   /// Mirrors Python's `interface.discovery_stamp_value`.
-  var discoveryStampValue: Int? { get set }
+  var discoveryStampValue: Double? { get set }
 
   /// Path to an executable printing `latitude,longitude,height` for each announce.
   /// Mirrors Python's `interface.discovery_location`.
@@ -737,7 +737,7 @@ extension Interface {
     get { interfaceState.discoveryEncrypt }
     set { interfaceState.discoveryEncrypt = newValue }
   }
-  public var discoveryStampValue: Int? {
+  public var discoveryStampValue: Double? {
     get { interfaceState.discoveryStampValue }
     set { interfaceState.discoveryStampValue = newValue }
   }

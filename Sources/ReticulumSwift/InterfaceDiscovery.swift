@@ -446,6 +446,8 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
   private let stampValidator: DiscoveryStampValidator
   /// Hop count to a destination, as `RNS.Transport.hops_to` returns it.
   private let hopsTo: @Sendable (Data) -> Int
+  /// The network identity, as `RNS.Transport.network_identity` gives it.
+  private let networkIdentity: @Sendable () -> Identity?
   /// Called with each accepted interface announce.
   public var callback: (@Sendable (DiscoveredInterfaceInfo) -> Void)?
 
@@ -455,16 +457,19 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
   ///
   /// `hopsTo` gives the hop count an accepted announce reports (`Discovery.py:373`). The
   /// default is `Transport.PATHFINDER_M`, the count `hops_to` returns for a destination
-  /// with no path (`Transport.py:3141-3142`).
+  /// with no path (`Transport.py:3141-3142`). `networkIdentity` decrypts encrypted
+  /// announces (`Discovery.py:314-316`).
   public init(
     requiredValue: Double = defaultRequiredValue,
     stampValidator: DiscoveryStampValidator,
     hopsTo: @escaping @Sendable (Data) -> Int = { _ in Transport.pathfinderM },
+    networkIdentity: @escaping @Sendable () -> Identity? = { nil },
     callback: (@Sendable (DiscoveredInterfaceInfo) -> Void)? = nil
   ) {
     self.requiredValue = requiredValue
     self.stampValidator = stampValidator
     self.hopsTo = hopsTo
+    self.networkIdentity = networkIdentity
     self.callback = callback
   }
 
@@ -489,16 +494,18 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
     }
     guard let appData, appData.count > stampValidator.stampSize + 1 else { return }
     let flags = appData[0]
-    let payload = appData.dropFirst()
+    var payload = Data(appData.dropFirst())
     // An announce from beyond the path finder's reach is ignored (`Discovery.py:292-296`).
     let hops = hopsTo(destinationHash)
     guard hops <= Transport.pathfinderM - 1 else { return }
 
     let encrypted = (flags & Self.flagEncrypted) != 0
     if encrypted {
-      // Encrypted discovery announces require the network identity for decryption;
-      // without it decoding is impossible, so silently skip.
-      return
+      // Python skips the announce without a network identity, or when it doesn't decrypt.
+      guard let network = networkIdentity(), let plain = try? network.decrypt(payload),
+        !plain.isEmpty
+      else { return }
+      payload = plain
     }
 
     guard payload.count > stampValidator.stampSize else { return }

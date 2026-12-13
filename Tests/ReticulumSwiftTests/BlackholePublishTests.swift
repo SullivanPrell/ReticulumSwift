@@ -49,6 +49,13 @@ final class BlackholePublishTests: XCTestCase {
     XCTAssertTrue(transport.registeredDestinations[destination.hash] === destination)
   }
 
+  /// Python asks 5.25 for a link to the list (`Transport.py:517`), not the default `lr_cost`.
+  func testTheListAsksALinkCostOf525() throws {
+    try transport.start()
+    let destination = try XCTUnwrap(transport.blackholeDestination)
+    XCTAssertEqual(destination.getLinkCost(transport.stamps), 5.25)
+  }
+
   func testListAnswersAnyoneWithEveryEntry() throws {
     try transport.start()
     let banned = Data(repeating: 0xB1, count: 16)

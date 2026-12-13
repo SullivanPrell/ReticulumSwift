@@ -1953,7 +1953,7 @@ public final class Reticulum: @unchecked Sendable {
       interface.discoveryAnnounceInterval = TimeInterval(6 * 60 * 60)
     }
 
-    interface.discoveryStampValue = block.int("discovery_stamp_value")
+    interface.discoveryStampValue = block.double("discovery_stamp_value")  // `Reticulum.py:1212`
     interface.discoveryName = block["discovery_name"]
     interface.discoveryEncrypt = block.bool("discovery_encrypt") ?? false
     interface.reachableOn = block["reachable_on"]

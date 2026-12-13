@@ -175,12 +175,11 @@ final class LinkConcurrencyStressTests: XCTestCase {
       "link should be terminal after concurrent teardown/close")
   }
 
-  /// An app replaces a link's and its destination's callbacks and settings while packets arrive.
+  /// An app replaces a link's callbacks and settings while packets arrive.
   ///
   /// Run under `--sanitize=thread`: an unguarded property reports a data race.
   func testCallbacksReplacedWhileTrafficArrives() throws {
     let (aLink, bLink) = try establishLink()
-    let destination = try XCTUnwrap(bDest)
     let until = Date().addingTimeInterval(0.5)
     DispatchQueue.concurrentPerform(iterations: 2) { worker in
       while Date() < until {
@@ -193,8 +192,6 @@ final class LinkConcurrencyStressTests: XCTestCase {
           bLink.trackPhyStats = true
           bLink.resourceStrategy = .acceptNone
           _ = (bLink.rssi, bLink.snr, bLink.quality)
-          destination.onPacketReceived = { _, _ in }
-          destination.proofStrategy = .proveNone
         }
       }
     }
@@ -228,5 +225,34 @@ final class LinkConcurrencyStressTests: XCTestCase {
         }
       }
     }
+  }
+  /// An app replaces a destination's callback and proof strategy while packets for it arrive.
+  ///
+  /// Link data never reaches a destination's callbacks, so these packets are sealed to the
+  /// destination itself. Nothing else is written in the loop: a locked setter there would order
+  /// these writes before the receive path's reads.
+  func testDestinationCallbacksReplacedWhileTrafficArrives() throws {
+    _ = try establishLink()
+    let sender = try XCTUnwrap(aT)
+    let destination = try XCTUnwrap(bDest)
+    let identity = try XCTUnwrap(destination.identity)
+    let received = Locked(wrappedValue: 0)
+    let until = Date().addingTimeInterval(0.5)
+    DispatchQueue.concurrentPerform(iterations: 2) { worker in
+      while Date() < until {
+        if worker == 0 {
+          guard let sealed = try? identity.encrypt(Data(repeating: 0x42, count: 24)) else { return }
+          let packet = Packet(
+            destinationType: .single, packetType: .data,
+            destinationHash: destination.hash, data: sealed)
+          _ = try? sender.send(packet, generateReceipt: false)
+          usleep(200)
+        } else {
+          destination.proofStrategy = .proveNone
+          destination.onPacketReceived = { _, _ in received.withLock { $0 += 1 } }
+        }
+      }
+    }
+    XCTAssertGreaterThan(received.wrappedValue, 0, "no packet reached the destination")
   }
 }

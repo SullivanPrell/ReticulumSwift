@@ -272,6 +272,22 @@ final class InterfaceAnnouncerTests: XCTestCase {
     XCTAssertEqual(InterfaceAnnouncer.defaultStampValue, 16)
   }
 
+  /// Python treats a cost of 0 as unset (`Discovery.py:135`), so it stamps at the default.
+  func testAZeroCostUsesTheDefault() throws {
+    let server = discoverableServer()
+    server.discoveryStampValue = 0
+    _ = try announcer().announceData(for: server)
+    XCTAssertEqual(generator.lastTargetCost, Double(InterfaceAnnouncer.defaultStampValue))
+  }
+
+  /// A fractional cost is stamped as configured.
+  func testAFractionalCostIsStampedAsConfigured() throws {
+    let server = discoverableServer()
+    server.discoveryStampValue = 18.5
+    _ = try announcer().announceData(for: server)
+    XCTAssertEqual(generator.lastTargetCost, 18.5)
+  }
+
   /// Identical info hashes to the same material, so the second announce reuses the first
   /// stamp instead of paying for the work again (`Discovery.py:210-212`).
   func testAnUnchangedAnnounceReusesItsStamp() throws {
@@ -318,6 +334,68 @@ final class InterfaceAnnouncerTests: XCTestCase {
     let server = discoverableServer()
     server.discoveryEncrypt = true
     XCTAssertNil(try announcer().announceData(for: server))
+  }
+
+  /// A node holding the network identity reads an encrypted announce.
+  ///
+  /// Python decrypts it with `Transport.network_identity` (`Discovery.py:314-316`). The port
+  /// dropped every one.
+  func testAnEncryptedAnnounceDecodesWithTheNetworkIdentity() throws {
+    let network = Identity()
+    transport.setNetworkIdentity(network)
+    let server = discoverableServer()
+    server.discoveryEncrypt = true
+    let data = try XCTUnwrap(try announcer().announceData(for: server))
+
+    func receive(holding identity: Identity?) -> DiscoveredInterfaceInfo? {
+      let received = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
+      let handler = InterfaceAnnounceHandler(
+        requiredValue: 16, stampValidator: AcceptAnyStamp(), hopsTo: { _ in 1 },
+        networkIdentity: { identity },
+        callback: { received.wrappedValue = $0 })
+      handler.receivedAnnounce(
+        destinationHash: Data(repeating: 0x01, count: 16), identity: Identity(), appData: data,
+        announcePacketHash: Data(repeating: 0x02, count: 32), isPathResponse: false)
+      return received.wrappedValue
+    }
+
+    XCTAssertEqual(receive(holding: network)?.name, "Example hub")
+    XCTAssertNil(receive(holding: nil), "decoded without the network identity")
+    XCTAssertNil(receive(holding: Identity()), "decoded with another identity")
+  }
+
+  /// An announce Python 1.6.2 sealed to its network identity decodes here, stamp and all.
+  ///
+  /// Printed by `scripts/capture-encrypted-discovery-vectors.py`.
+  func testAPythonEncryptedAnnounceDecodes() throws {
+    let networkKey: String =
+      "909425674b1f5ed14d822f02490e23a87e340df53afd72f6efb459c105e9b8b2"
+      + "4a0e2253bfdf874966ce793ebe7dbef57ff0fba11b80644d4b0948e63b7e3ef3"
+    let sealed: [String] = [
+      "024b08510789cf62264b41233120784069f76e66744c921a6255b115bf2e99d000bc1801a7aaf8d2",
+      "fe10a8d3269ddab17c1e8639de62ddb52811dad68c7961ff9f6695cdf902503e15514aa230176fc5",
+      "8c9b630100543a8267b8b63dad5f551c0f76f1c7dc0f095372fa94dda87edee9f628ae72716850b4",
+      "7493b55685b6960ebc177980eae1bcc02ff2ef046671031485b8670d4991e8ed64ec13bb9d9144ed",
+      "67a5b75a50f1d3555638b4d65c04785848ef448466cbe356bd7e03069b0d61d0bbb4b7060a8a6206",
+      "1bc0481f4bb216a6a5615df4dc3975003c35dd0aea5d89ce4aad6e847c44ac3b17d73914dcaa31b902",
+    ]
+    let network = try Identity(privateKeyBytes: try XCTUnwrap(Data(hex: networkKey)))
+    let announce = try XCTUnwrap(Data(hex: sealed.joined()))
+    let received = Locked<DiscoveredInterfaceInfo?>(wrappedValue: nil)
+    let handler = InterfaceAnnounceHandler(
+      requiredValue: 2, stampValidator: DiscoveryStamper(), hopsTo: { _ in 1 },
+      networkIdentity: { network },
+      callback: { received.wrappedValue = $0 })
+    handler.receivedAnnounce(
+      destinationHash: Data(repeating: 0x01, count: 16), identity: Identity(),
+      appData: announce, announcePacketHash: Data(repeating: 0x02, count: 32),
+      isPathResponse: false)
+
+    let info = try XCTUnwrap(received.wrappedValue, "rejected Python's encrypted announce")
+    XCTAssertEqual(info.name, "Python hub")
+    XCTAssertEqual(info.reachableOn, "python.example.net")
+    XCTAssertEqual(info.port, 4242)
+    XCTAssertEqual(info.transportID, "71433084c66b895397cd67b3f9b40bba")
   }
 
   // MARK: - The job

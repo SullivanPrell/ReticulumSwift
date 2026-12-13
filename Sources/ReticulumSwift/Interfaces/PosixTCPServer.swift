@@ -255,8 +255,6 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     acceptSource = nil
     acceptClosed = nil
     listenFD = -1
-    let all = clients
-    clients.removeAll()
     lock.unlock()
     if let source {
       source.cancel()
@@ -264,6 +262,11 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     } else if fd >= 0 {
       Darwin.close(fd)
     }
+    // Taken after the cancel, so a client an accept in flight added is stopped too.
+    lock.lock()
+    let all = clients
+    clients.removeAll()
+    lock.unlock()
     isOnline = false
     for client in all { client.stop() }
   }

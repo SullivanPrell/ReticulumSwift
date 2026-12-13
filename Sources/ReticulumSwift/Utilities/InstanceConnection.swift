@@ -344,8 +344,8 @@ public final class InstanceConnection: Sendable {
 
     // Someone else owns the port: connect to it, and run standalone when that fails too
     // (`Reticulum.py:422-450`). Python connects before `Transport.start`. The interface is
-    // registered only after `start()`, which would otherwise start it a second time. The
-    // instance sends a new client nothing unprompted (`LocalInterface.py:416-458`).
+    // registered only after `start()`, which would otherwise start it a second time. Frames the
+    // instance sends before then, such as forwarded announces, wait in the interface.
     var localInterface: LocalInterface?
     if !isSharedInstance {
       let client = LocalInterface(host: "127.0.0.1", port: sharedPort)

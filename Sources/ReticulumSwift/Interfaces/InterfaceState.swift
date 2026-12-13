@@ -142,7 +142,7 @@ import Foundation
     var discoveryName: String?
     var discoveryLxmfAddress: Data?
     var discoveryEncrypt: Bool = false
-    var discoveryStampValue: Int?
+    var discoveryStampValue: Double?
     var discoveryLocation: String?
     var discoveryLatitude: Double?
     var discoveryLongitude: Double?
@@ -464,7 +464,7 @@ import Foundation
 
   /// Python: `interface.discovery_stamp_value`—proof-of-work cost for this interface's
   /// announces, falling back to `InterfaceAnnouncer.DEFAULT_STAMP_VALUE` of 16.
-  public var discoveryStampValue: Int? {
+  public var discoveryStampValue: Double? {
     get { read(\.discoveryStampValue) }
     set { write(\.discoveryStampValue, newValue) }
   }

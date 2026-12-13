@@ -319,5 +319,39 @@ final class SerialReconnectTests: XCTestCase {
     wait(for: [lost], timeout: 3.0)
     XCTAssertFalse(port.isOpen, "a lost device must leave the port closed, ready to redial")
   }
+
+  /// Bytes the device sends between `open` and `setReadCallback` reach the callback.
+  ///
+  /// `SerialInterface` opens the port and only then installs its reader. Python's read loop
+  /// leaves unread bytes in the OS buffer, so none are lost there.
+  func testBytesReadBeforeTheCallbackIsSetAreDelivered() throws {
+    let master = posix_openpt(O_RDWR | O_NOCTTY)
+    try XCTSkipIf(master < 0, "no pty available")
+    defer { close(master) }
+    grantpt(master)
+    unlockpt(master)
+    guard let slavePath = ptsname(master).map({ String(cString: $0) }) else {
+      throw XCTSkip("could not resolve pty slave path")
+    }
+
+    let port = POSIXSerialPort()
+    defer { port.close() }
+    try port.open(port: slavePath, baudRate: 9600, dataBits: 8, parity: .none, stopBits: 1)
+    let early: [UInt8] = [0xC0, 0x01, 0x02, 0xC0]
+    _ = write(master, early, early.count)
+    Thread.sleep(forTimeInterval: 0.3)
+
+    let received = Locked(wrappedValue: Data())
+    let all = expectation(description: "the early bytes arrived")
+    port.setReadCallback { data in
+      let total = received.withLock { buffer in
+        buffer.append(data)
+        return buffer
+      }
+      if total.count >= early.count { all.fulfill() }
+    }
+    wait(for: [all], timeout: 2)
+    XCTAssertEqual(received.wrappedValue, Data(early))
+  }
   #endif
 }

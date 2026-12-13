@@ -359,7 +359,10 @@ public final class InterfaceAnnouncer {
 
     let packed = MsgPack.encode(.map(info))
     let infohash = Hashes.fullHash(packed)
-    let cost = interface.discoveryStampValue ?? Self.defaultStampValue
+    // Python treats a cost of 0 as unset (`Discovery.py:135`).
+    let cost =
+      interface.discoveryStampValue.flatMap { $0 == 0 ? nil : $0 }
+      ?? Double(Self.defaultStampValue)
 
     let stamp: Data
     lock.lock()
@@ -370,7 +373,7 @@ public final class InterfaceAnnouncer {
     } else {
       guard
         let found = stampGenerator.generateStamp(
-          material: infohash, targetCost: Double(cost),
+          material: infohash, targetCost: cost,
           expandRounds: Self.workblockExpandRounds)
       else { return nil }
       stamp = found
