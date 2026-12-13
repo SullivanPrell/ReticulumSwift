@@ -5,6 +5,20 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- The shared instance can run over a Unix stream socket at a filesystem path:
+  `InstanceConnection.attach(localSocketPath:)`, `PosixTCPServer(socketPath:)` and
+  `LocalInterface(socketPath:)`. Python does the same on Linux and Android, in the abstract
+  namespace (`Reticulum.py:874-885`). An iOS packet tunnel can't host a network listener
+  (TN3120), so an app reaches an instance in its network extension this way, through the App
+  Group container. No config key sets the path: Python on Apple ignores `shared_instance_type`
+  and always uses TCP, and a Swift daemon that honoured it would strand Python clients. The
+  names follow Python's: `Shared Instance[<path>]`, `LocalInterface[<path>]`, and
+  `<n>@<path>` for each accepted connection. A socket file nothing answers on is replaced;
+  one a running instance answers on is left alone, and the second process attaches as its
+  client. TCP behaviour is unchanged.
+
 ## [1.38.0] - encrypted discovery and start-order races
 
 Fixes from the 2026-12-12 parity and bug sweep, and an `AutoInterface` that could come up deaf.

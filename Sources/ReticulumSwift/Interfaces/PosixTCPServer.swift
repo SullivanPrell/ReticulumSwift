@@ -41,8 +41,14 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
 
   /// Interface name as it appears in configuration and status output.
   public let name: String
-  /// TCP port the server listens on.
+  /// TCP port the server listens on, unused when ``socketPath`` is set.
   public let port: UInt16
+  /// Filesystem path of the Unix stream socket the server listens on instead of the port.
+  ///
+  /// Python's shared instance takes `AF_UNIX` on Linux and Android, in the abstract namespace
+  /// (`Reticulum.py:874-885`, `LocalInterface.py:374-381`). Apple has none, so this is a file,
+  /// and nothing reads it from a config file: Python on Apple always uses TCP.
+  public let socketPath: String?
   /// Nominal interface bitrate in bits per second.
   @Locked public var bitrate: Int = 1_000_000_000
   private let onlineFlag = LockedFlag(false)
@@ -134,7 +140,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   /// (`InstanceConnection.swift:208`)—correct by coincidence at a single call site, which is
   /// the `bugs/013` shape. Found by the enumerate-every-conformer test in `bugs/022`; not in
   /// the audit's list of nine.
-  public var displayName: String { "Shared Instance[\(port)]" }
+  public var displayName: String { "Shared Instance[\(socketPath ?? String(port))]" }
 
   /// This class is Python's `LocalServerInterface`; only the Swift name differs.
   ///
@@ -159,10 +165,11 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     return clients.count
   }
 
-  /// Creates a server interface listening on a TCP port.
-  public init(name: String, port: UInt16) {
+  /// Creates a server interface listening on a TCP port, or on `socketPath` when given.
+  public init(name: String, port: UInt16 = 0, socketPath: String? = nil) {
     self.name = name
     self.port = port
+    self.socketPath = socketPath
     self.queue = DispatchQueue(
       label: "ReticulumSwift.PosixTCPServer.\(name)", attributes: .concurrent)
   }
@@ -180,6 +187,10 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
 
   private func bindLocked() throws {
     guard listenFD < 0 else { return }
+    if let socketPath {
+      listenFD = try Self.listenUnix(at: socketPath)
+      return
+    }
     let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
     guard fd >= 0 else {
       throw PosixError.errno(Darwin.errno, "socket()")
@@ -218,6 +229,70 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     }
 
     listenFD = fd
+  }
+
+  /// Binds and listens on a Unix stream socket at `path`.
+  ///
+  /// A file at the path whose socket refuses a connection was left by an instance that died, so
+  /// it's replaced. One that accepts belongs to a running instance and keeps the path: the bind
+  /// fails with `EADDRINUSE`, which `attach` reads as "another process is the shared instance".
+  static func listenUnix(at path: String) throws -> Int32 {
+    var addr = try unixAddress(path)
+    for attempt in 0..<2 {
+      let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+      guard fd >= 0 else { throw PosixError.errno(Darwin.errno, "socket()") }
+      var one: Int32 = 1
+      unsafe Darwin.setsockopt(
+        fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+      let rc = unsafe withUnsafePointer(to: &addr) {
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+          unsafe Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+        }
+      }
+      let bindErrno = Darwin.errno
+      if rc == 0 {
+        guard Darwin.listen(fd, 16) == 0 else {
+          let listenErrno = Darwin.errno
+          Darwin.close(fd)
+          unlink(path)
+          throw PosixError.errno(listenErrno, "listen()")
+        }
+        return fd
+      }
+      Darwin.close(fd)
+      guard bindErrno == EADDRINUSE, attempt == 0, !isAnswering(&addr) else {
+        throw PosixError.errno(bindErrno, "bind(\(path))")
+      }
+      unlink(path)
+    }
+    throw PosixError.errno(EADDRINUSE, "bind(\(path))")
+  }
+
+  /// The address of the Unix socket at `path`, or `ENAMETOOLONG` when it doesn't fit
+  /// `sun_path`, rather than a truncated path that names another file.
+  static func unixAddress(_ path: String) throws -> sockaddr_un {
+    var addr = sockaddr_un()
+    let bytes = Array(path.utf8)
+    guard bytes.count < MemoryLayout.size(ofValue: addr.sun_path) else {
+      throw PosixError.errno(ENAMETOOLONG, "socket path \(path)")
+    }
+    addr.sun_family = sa_family_t(AF_UNIX)
+    addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+    unsafe withUnsafeMutableBytes(of: &addr.sun_path) { unsafe $0.copyBytes(from: bytes) }
+    return addr
+  }
+
+  /// Whether a listener accepts a connection at `addr`.
+  private static func isAnswering(_ addr: inout sockaddr_un) -> Bool {
+    let fd = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+    guard fd >= 0 else { return false }
+    defer { Darwin.close(fd) }
+    let rc = unsafe withUnsafePointer(to: &addr) {
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+      }
+    }
+    return rc == 0
   }
 
   /// Brings the interface online, binding first unless ``bind()`` already has.
@@ -262,6 +337,9 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     } else if fd >= 0 {
       Darwin.close(fd)
     }
+    // The path is this server's only while it held the descriptor; Python's abstract-namespace
+    // socket leaves no file to remove.
+    if fd >= 0, let socketPath { unlink(socketPath) }
     // Taken after the cancel, so a client an accept in flight added is stopped too.
     lock.lock()
     let all = clients
@@ -282,6 +360,13 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   // MARK: - Accept loop
 
   private func acceptOne(on listenFD: Int32) {
+    if let socketPath {
+      let clientFD = unsafe Darwin.accept(listenFD, nil, nil)
+      guard clientFD >= 0 else { return }
+      // `interface_name = f"{self.clients}@{self.socket_path}"` (`LocalInterface.py:419`).
+      adopt(clientFD, name: "\(clientCount)@\(socketPath)", peerHost: "", peerPort: 0)
+      return
+    }
     var clientAddr = sockaddr_in()
     var addrLen = socklen_t(MemoryLayout<sockaddr_in>.size)
     let clientFD = unsafe withUnsafeMutablePointer(to: &clientAddr) {
@@ -305,8 +390,13 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     // `interface_name = str(handler.client_address[1])` (`LocalInterface.py:448`).
     let peerHost = unsafe String(cString: inet_ntoa(clientAddr.sin_addr))
     let peerPort = UInt16(bigEndian: clientAddr.sin_port)
+    adopt(clientFD, name: String(peerPort), peerHost: peerHost, peerPort: peerPort)
+  }
+
+  /// Wraps an accepted descriptor in its own interface and starts reading it.
+  private func adopt(_ clientFD: Int32, name: String, peerHost: String, peerPort: UInt16) {
     let spawned = LocalServerClientInterface(
-      name: String(peerPort), parentServer: self, peerHost: peerHost, peerPort: peerPort)
+      name: name, parentServer: self, peerHost: peerHost, peerPort: peerPort)
     let connection = PosixClient(
       fd: clientFD,
       queue: DispatchQueue(label: "ReticulumSwift.PosixTCPServer.client", target: queue),
@@ -367,7 +457,7 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   /// `_force_bitrate` onto the connection (`LocalInterface.py:450-456`).
   public let interfaceState = InterfaceState()
 
-  /// The client's port, as Python names the connection.
+  /// The client's port, as Python names the connection, or `"<n>@<path>"` on a Unix socket.
   public let name: String
   /// Interface bitrate in bits per second, copied from the server.
   @Locked public var bitrate: Int
@@ -414,7 +504,7 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
 
   /// `"LocalInterface["+str(self.target_port)+"]"` (`LocalInterface.py:351-353`), the prefix
   /// `rnstatus` hides unless asked for every interface.
-  public var displayName: String { "LocalInterface[\(peerPort)]" }
+  public var displayName: String { "LocalInterface[\(name)]" }
   /// Python builds a plain `LocalClientInterface` for each connection.
   public var statsTypeName: String { "LocalClientInterface" }
 

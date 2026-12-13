@@ -40,6 +40,10 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   public let host: String
   /// TCP port the shared instance listens on.
   public let port: UInt16
+  /// Unix stream socket the shared instance listens on, used instead of `host` and `port`.
+  ///
+  /// See ``PosixTCPServer/socketPath``.
+  public let socketPath: String?
   /// Nominal interface bitrate in bits per second.
   @Locked public var bitrate: Int = 1_000_000_000  // rnsd local = effectively unlimited
 
@@ -119,13 +123,16 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// to be running, but it couldn't be connected".
   public enum ConnectionError: Error, CustomStringConvertible {
     case couldNotConnect(host: String, port: UInt16)
+    case couldNotConnectToSocket(path: String)
 
     /// Human-readable description of the connection failure.
     public var description: String {
-      if case .couldNotConnect(let host, let port) = self {
+      switch self {
+      case .couldNotConnect(let host, let port):
         return "could not connect to shared instance at \(host):\(port)"
+      case .couldNotConnectToSocket(let path):
+        return "could not connect to shared instance at \(path)"
       }
-      return "could not connect to shared instance"
     }
   }
 
@@ -157,7 +164,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
 
   /// Python `LocalClientInterface.__str__` returns `"LocalInterface[<port>]"`.
   /// `rnstatus` uses this to filter out the client-side local interface.
-  public var displayName: String { "LocalInterface[\(port)]" }
+  public var displayName: String { "LocalInterface[\(socketPath ?? String(port))]" }
 
   /// This class is Python's `LocalClientInterface`—the client half of the shared
   /// instance.
@@ -166,15 +173,18 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// class name, so the stats payload would otherwise publish the wrong kind.
   public var statsTypeName: String { "LocalClientInterface" }
 
-  /// Creates an interface connecting to a shared Reticulum instance.
+  /// Creates an interface connecting to a shared Reticulum instance, over TCP or, when
+  /// `socketPath` is given, over that Unix stream socket.
   public init(
     name: String = "LocalInterface",
     host: String = "127.0.0.1",
-    port: UInt16 = 37428
+    port: UInt16 = 37428,
+    socketPath: String? = nil
   ) {
     self.name = name
     self.host = host
     self.port = port
+    self.socketPath = socketPath
     self.queue = DispatchQueue(label: "ReticulumSwift.LocalInterface.\(name)")
   }
 
@@ -195,6 +205,12 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     reconnectCount = 0
     stateLock.unlock()
 
+    let failure: ConnectionError =
+      socketPath.map { .couldNotConnectToSocket(path: $0) }
+      ?? .couldNotConnect(host: host, port: port)
+    // Network.framework doesn't check that the path fits `sun_path`.
+    if let socketPath, (try? PosixTCPServer.unixAddress(socketPath)) == nil { throw failure }
+
     let ready = DispatchSemaphore(value: 0)
     connect(signalling: ready)
 
@@ -203,7 +219,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       // leave nothing running: a caller that got an error must not later
       // find itself silently online through a background reconnect.
       stop()
-      throw ConnectionError.couldNotConnect(host: host, port: port)
+      throw failure
     }
   }
 
@@ -246,10 +262,9 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     // Touched on `queue`, which is serial, once the state handler below is installed.
     nonisolated(unsafe) var pendingReady = readySignal
 
-    let endpoint = NWEndpoint.hostPort(
-      host: NWEndpoint.Host(host),
-      port: .orAny(port)
-    )
+    let endpoint =
+      socketPath.map { NWEndpoint.unix(path: $0) }
+      ?? .hostPort(host: NWEndpoint.Host(host), port: .orAny(port))
     // Re-check `stopped` and publish the new connection atomically so a
     // concurrent stop() either wins (this path bails) or cancels the connection
     // just assigned (the .cancelled handler then reads stopped and bails).
