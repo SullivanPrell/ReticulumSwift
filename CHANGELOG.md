@@ -5,11 +5,16 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.38.0] - encrypted discovery and start-order races
+
+Fixes from the 2026-12-12 parity and bug sweep, and an `AutoInterface` that could come up deaf.
+
 ### Changed
 
 - **Source-breaking:** `Interface.discoveryStampValue` is a `Double?`, as RNS 1.6.0's stamps
   are (`Discovery.py:134`). A `discovery_stamp_value` of `12.5` was read as `nil`, and `0`
   now means the default value of 16, as it does in Python.
+- `POSIXSerialPort` is `Sendable`. Its state was already guarded by its lock.
 
 ### Fixed
 
