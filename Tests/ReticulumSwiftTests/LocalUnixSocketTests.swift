@@ -1,0 +1,232 @@
+//===----------------------------------------------------------------------===//
+// Copyright (c) 2026 ReticulumSwift contributors.
+//
+// Licensed under the Reticulum License. See LICENSE in the repository root for
+// the full license text, and NOTICE for attribution of the upstream project
+// this file is derived from.
+//
+// SPDX-License-Identifier: LicenseRef-Reticulum
+//===----------------------------------------------------------------------===//
+
+import Darwin
+import XCTest
+
+@testable import ReticulumSwift
+
+/// The shared instance over a Unix stream socket at a filesystem path.
+///
+/// Python runs its shared instance over `AF_UNIX` on Linux and Android, in the abstract
+/// namespace (`Reticulum.py:874-885`, `LocalInterface.py:134-136`, `:374-381`). Apple has no
+/// abstract namespace, so the Swift path is a file; the HDLC framing is the same. An iOS packet
+/// tunnel can't host a network listener (TN3120), so this is how an app reaches an instance
+/// running in its network extension, through the App Group container.
+final class LocalUnixSocketTests: XCTestCase {
+
+  private var paths: [String] = []
+  private var servers: [PosixTCPServer] = []
+  private var clients: [LocalInterface] = []
+  private var connections: [InstanceConnection] = []
+  private var directories: [URL] = []
+
+  override func tearDown() {
+    for connection in connections { connection.stop() }
+    for client in clients { client.stop() }
+    for server in servers { server.stop() }
+    for path in paths { unlink(path) }
+    for directory in directories { try? FileManager.default.removeItem(at: directory) }
+    super.tearDown()
+  }
+
+  private func makePath() -> String {
+    let path = FileManager.default.temporaryDirectory
+      .appendingPathComponent("rs-\(UUID().uuidString.prefix(8)).sock").path
+    paths.append(path)
+    return path
+  }
+
+  private func startServer(at path: String) throws -> PosixTCPServer {
+    let server = PosixTCPServer(name: "Shared Instance", socketPath: path)
+    servers.append(server)
+    try server.start()
+    return server
+  }
+
+  private func makeClient(at path: String) -> LocalInterface {
+    let client = LocalInterface(socketPath: path)
+    clients.append(client)
+    return client
+  }
+
+  private func packet(_ text: String) -> Packet {
+    Packet(
+      destinationType: .plain, packetType: .data,
+      destinationHash: Data(repeating: 0xAB, count: 16), data: Data(text.utf8))
+  }
+
+  // MARK: - Frames
+
+  func testClientAndServerExchangeFramesOverAPath() throws {
+    let path = makePath()
+    let server = try startServer(at: path)
+    let atServer = expectation(description: "server received the client's frame")
+    let spawnedBox = LockedBox<(any Interface)?>(nil)
+    server.onClientConnected = { connection in
+      spawnedBox.value = connection
+      connection.rawInboundHandler = { frame, _ in
+        if (try? Packet.unpack(frame))?.data == Data("up".utf8) { atServer.fulfill() }
+      }
+    }
+
+    let client = makeClient(at: path)
+    let atClient = expectation(description: "client received the server's frame")
+    client.rawInboundHandler = { frame, _ in
+      if (try? Packet.unpack(frame))?.data == Data("down".utf8) { atClient.fulfill() }
+    }
+    try client.start()
+    XCTAssertTrue(client.isOnline)
+
+    try client.send(packet("up"))
+    wait(for: [atServer], timeout: 5)
+    try XCTUnwrap(spawnedBox.value).send(packet("down"))
+    wait(for: [atClient], timeout: 5)
+  }
+
+  // MARK: - Who owns the path
+
+  /// A live instance keeps its path, and a second bind fails.
+  ///
+  /// `attach` reads the failure as "someone else is the shared instance". Unlinking a live
+  /// socket would orphan its clients.
+  func testBindFailsWhileAnotherServerListensOnThePath() throws {
+    let path = makePath()
+    _ = try startServer(at: path)
+    let second = PosixTCPServer(name: "Shared Instance", socketPath: path)
+    servers.append(second)
+    XCTAssertThrowsError(try second.bind())
+
+    let client = makeClient(at: path)
+    XCTAssertNoThrow(try client.start(), "the first server must still own the path")
+  }
+
+  /// A socket file left by an instance that died is replaced, because nothing answers on it.
+  func testBindReplacesAStaleSocketFile() throws {
+    let path = makePath()
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    var addr = sockaddr_un()
+    addr.sun_family = sa_family_t(AF_UNIX)
+    _ = withUnsafeMutableBytes(of: &addr.sun_path) { buf in
+      path.utf8CString.withUnsafeBytes { buf.copyMemory(from: $0) }
+    }
+    let rc = withUnsafePointer(to: &addr) {
+      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+      }
+    }
+    XCTAssertEqual(rc, 0)
+    close(fd)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: path), "stale file should remain")
+
+    _ = try startServer(at: path)
+    XCTAssertNoThrow(try makeClient(at: path).start())
+  }
+
+  func testStopRemovesTheSocketFile() throws {
+    let path = makePath()
+    let server = try startServer(at: path)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: path))
+    server.stop()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: path))
+  }
+
+  func testPathLongerThanSunPathIsRejected() {
+    let path = "/tmp/" + String(repeating: "x", count: 120)
+    XCTAssertThrowsError(try PosixTCPServer(name: "Shared Instance", socketPath: path).bind())
+    XCTAssertThrowsError(try LocalInterface(socketPath: path).start())
+  }
+
+  func testClientStartFailsFastWithNoServer() {
+    let client = makeClient(at: makePath())
+    let began = Date()
+    XCTAssertThrowsError(try client.start()) { error in
+      XCTAssertTrue("\(error)".contains("rs-"), "the error names the path: \(error)")
+    }
+    XCTAssertLessThan(Date().timeIntervalSince(began), 2, "start() waited out its timeout")
+    XCTAssertFalse(client.isOnline)
+  }
+
+  // MARK: - Names Python prints
+
+  /// `"Shared Instance["+socket_path+"]"`, `"LocalInterface["+socket_path+"]"` and the
+  /// accepted connection's `f"{clients}@{socket_path}"` (`LocalInterface.py:349`, `:419`, `:483`).
+  func testDisplayNamesUseThePathAsPythonDoes() throws {
+    let path = makePath()
+    let server = try startServer(at: path)
+    XCTAssertEqual(server.displayName, "Shared Instance[\(path)]")
+    let connected = expectation(description: "accepted")
+    let spawnedBox = LockedBox<(any Interface)?>(nil)
+    server.onClientConnected = {
+      spawnedBox.value = $0
+      connected.fulfill()
+    }
+
+    let client = makeClient(at: path)
+    XCTAssertEqual(client.displayName, "LocalInterface[\(path)]")
+    try client.start()
+    wait(for: [connected], timeout: 5)
+    let spawned = try XCTUnwrap(spawnedBox.value)
+    XCTAssertEqual(spawned.name, "0@\(path)")
+    XCTAssertEqual(spawned.displayName, "LocalInterface[0@\(path)]")
+  }
+
+  // MARK: - attach
+
+  /// Two attaches on one path: the first becomes the shared instance, the second its client,
+  /// and neither touches the TCP shared-instance port.
+  func testAttachWithASocketPathSharesOverThePath() throws {
+    let ports = try freeLoopbackPorts(2)
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("unixattach-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    directories.append(directory)
+    try """
+    [reticulum]
+    enable_transport = False
+    share_instance = Yes
+    shared_instance_port = \(ports[0])
+    instance_control_port = \(ports[1])
+
+    [logging]
+    loglevel = 1
+
+    [interfaces]
+    """.write(to: directory.appendingPathComponent("config"), atomically: true, encoding: .utf8)
+    let path = makePath()
+
+    let first = try InstanceConnection.attach(
+      configDirectory: directory, synthesizeInterfaces: false, localSocketPath: path)
+    connections.append(first)
+    XCTAssertEqual(first.role, .sharedInstance)
+    XCTAssertTrue(FileManager.default.fileExists(atPath: path))
+
+    let second = try InstanceConnection.attach(
+      configDirectory: directory, synthesizeInterfaces: false, localSocketPath: path)
+    connections.append(second)
+    XCTAssertEqual(second.role, .localClient)
+
+    // The TCP shared-instance port stayed free: binding it here succeeds.
+    let probe = PosixTCPServer(name: "probe", port: ports[0])
+    XCTAssertNoThrow(try probe.bind())
+    probe.stop()
+  }
+}
+
+/// A value a test's callbacks set from another queue.
+private final class LockedBox<Value>: @unchecked Sendable {
+  private let lock = NSLock()
+  private var stored: Value
+  init(_ value: Value) { stored = value }
+  var value: Value {
+    get { lock.withLock { stored } }
+    set { lock.withLock { stored = newValue } }
+  }
+}

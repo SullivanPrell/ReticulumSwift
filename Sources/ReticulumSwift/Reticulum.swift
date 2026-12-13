@@ -1129,7 +1129,7 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// The stack starts with no interfaces and never joins a shared instance.
   /// `RNS.Reticulum(configdir=...)` does both; for the stack it builds, use
-  /// ``InstanceConnection/attach(configDirectory:requireSharedInstance:logLevel:synthesizeInterfaces:)``.
+  /// ``InstanceConnection/attach(configDirectory:requireSharedInstance:logLevel:synthesizeInterfaces:localSocketPath:)``.
   @available(
     *, deprecated,
     message:

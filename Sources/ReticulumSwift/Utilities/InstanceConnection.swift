@@ -264,6 +264,10 @@ public final class InstanceConnection: Sendable {
   ///   - synthesizeInterfaces: whether to bring up the interfaces named in the config
   ///     file. A utility attaching as a local client must not, since the shared instance
   ///     already owns them—this mirrors Python only adding the `LocalClientInterface`.
+  ///   - localSocketPath: share the instance over a Unix stream socket at this path instead of
+  ///     the TCP `shared_instance_port`, as Python does on Linux (`Reticulum.py:874-885`). An
+  ///     iOS app reaches an instance in its network extension this way. Swift-only: no config
+  ///     key sets it, because Python on Apple ignores `shared_instance_type`.
   /// - Returns: A connection owning the stack the utility runs against.
   /// - Throws: `InstanceError.noSharedInstance` when one is required and none runs, or the
   ///   error that stopped the stack starting.
@@ -271,7 +275,8 @@ public final class InstanceConnection: Sendable {
     configDirectory explicitConfigDirectory: URL? = nil,
     requireSharedInstance: Bool = false,
     logLevel: Reticulum.LogLevel = .error,
-    synthesizeInterfaces: Bool = true
+    synthesizeInterfaces: Bool = true,
+    localSocketPath: String? = nil
   ) throws -> InstanceConnection {
 
     installDefaultLogDestination()
@@ -325,7 +330,8 @@ public final class InstanceConnection: Sendable {
     // port, or connects to the instance holding it, before `Transport.start`
     // (`Reticulum.py:754` → `:399-458`, then `:353`), and treats the bind failure as "someone
     // else is already the shared instance".
-    let server = PosixTCPServer(name: "Shared Instance", port: sharedPort)
+    let server = PosixTCPServer(
+      name: "Shared Instance", port: sharedPort, socketPath: localSocketPath)
     let isSharedInstance: Bool
     do {
       try server.bind()
@@ -348,7 +354,7 @@ public final class InstanceConnection: Sendable {
     // instance sends before then, such as forwarded announces, wait in the interface.
     var localInterface: LocalInterface?
     if !isSharedInstance {
-      let client = LocalInterface(host: "127.0.0.1", port: sharedPort)
+      let client = LocalInterface(host: "127.0.0.1", port: sharedPort, socketPath: localSocketPath)
       do {
         try client.start()
         localInterface = client
@@ -428,7 +434,7 @@ public final class InstanceConnection: Sendable {
 
   // MARK: - Teardown
 
-  /// Tear down whatever ``attach(configDirectory:requireSharedInstance:logLevel:synthesizeInterfaces:)`` brought up.
+  /// Tear down whatever ``attach(configDirectory:requireSharedInstance:logLevel:synthesizeInterfaces:localSocketPath:)`` brought up.
   public func stop() {
     localInterface?.stop()
     sharedInstanceServer?.stop()
