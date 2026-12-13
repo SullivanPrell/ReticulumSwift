@@ -254,7 +254,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
         guard Darwin.listen(fd, 16) == 0 else {
           let listenErrno = Darwin.errno
           Darwin.close(fd)
-          unlink(path)
+          try? FileManager.default.removeItem(atPath: path)
           throw PosixError.errno(listenErrno, "listen()")
         }
         return fd
@@ -263,7 +263,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
       guard bindErrno == EADDRINUSE, attempt == 0, !isAnswering(&addr) else {
         throw PosixError.errno(bindErrno, "bind(\(path))")
       }
-      unlink(path)
+      try? FileManager.default.removeItem(atPath: path)
     }
     throw PosixError.errno(EADDRINUSE, "bind(\(path))")
   }
@@ -339,7 +339,7 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     }
     // The path is this server's only while it held the descriptor; Python's abstract-namespace
     // socket leaves no file to remove.
-    if fd >= 0, let socketPath { unlink(socketPath) }
+    if fd >= 0, let socketPath { try? FileManager.default.removeItem(atPath: socketPath) }
     // Taken after the cancel, so a client an accept in flight added is stopped too.
     lock.lock()
     let all = clients
@@ -361,7 +361,13 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
 
   private func acceptOne(on listenFD: Int32) {
     if let socketPath {
-      let clientFD = unsafe Darwin.accept(listenFD, nil, nil)
+      var clientAddr = sockaddr_un()
+      var addrLen = socklen_t(MemoryLayout<sockaddr_un>.size)
+      let clientFD = unsafe withUnsafeMutablePointer(to: &clientAddr) {
+        unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+          unsafe Darwin.accept(listenFD, $0, &addrLen)
+        }
+      }
       guard clientFD >= 0 else { return }
       // `interface_name = f"{self.clients}@{self.socket_path}"` (`LocalInterface.py:419`).
       adopt(clientFD, name: "\(clientCount)@\(socketPath)", peerHost: "", peerPort: 0)
