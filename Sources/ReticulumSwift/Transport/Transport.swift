@@ -1253,6 +1253,12 @@ public final class Transport: @unchecked Sendable {
   @Locked public var onPacketDelivered: (@Sendable (Packet, Destination, any Interface) -> Void)?
   /// Called when a link to a local destination reaches the established state.
   @Locked public var onLinkEstablished: (@Sendable (Link) -> Void)?
+  /// Called with the destination hash and link ID of each link request no local destination
+  /// answers, before it's relayed or dropped.
+  ///
+  /// Python has no counterpart. A host relaying for a suspended shared-instance client uses it
+  /// to see a call that client can't answer, and ``linkRoute(for:)`` to see whether it was.
+  @Locked public var onLinkRequest: (@Sendable (Data, Data) -> Void)?
 
   /// Fires when a path request lands on a locally registered
   /// destination.
@@ -5793,14 +5799,6 @@ public final class Transport: @unchecked Sendable {
       return
     }
 
-    // Not for this node—forward toward the responder if a path is known, and
-    // remember the link's two-sided routing so the proof/RTT/close
-    // packets that come back addressed to link_id can be steered.
-    guard let path, relays(packet, from: interface, along: path) else { return }
-    guard packet.hops < propagationLimit else { return }
-    guard let outbound = path.nextHopInterface, outbound.isOnline else { return }
-    guard outbound !== interface else { return }
-
     // link_id derives from the LRR packet's hashable part with signalling bytes
     // stripped—mirrors Python's Link.link_id_from_lr_packet so all nodes
     // (initiator, relay, responder) agree on the same link_id value.
@@ -5809,6 +5807,15 @@ public final class Transport: @unchecked Sendable {
       return
     }
     let linkID = Hashes.truncatedHash(linkIDHashable)
+    onLinkRequest?(packet.destinationHash, linkID)
+
+    // Not for this node—forward toward the responder if a path is known, and
+    // remember the link's two-sided routing so the proof/RTT/close
+    // packets that come back addressed to link_id can be steered.
+    guard let path, relays(packet, from: interface, along: path) else { return }
+    guard packet.hops < propagationLimit else { return }
+    guard let outbound = path.nextHopInterface, outbound.isOnline else { return }
+    guard outbound !== interface else { return }
     let now = Date()
     // `proof_timeout = extra_link_proof_timeout(outbound_interface) + now +
     // ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, remaining_hops)` (`Transport.py:2061-2062`).

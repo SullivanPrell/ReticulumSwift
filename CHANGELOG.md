@@ -5,6 +5,17 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.40.0] - link-request hook
+
+Lets a packet tunnel notice a call to its suspended app.
+
+### Added
+
+- `Transport.onLinkRequest` reports the destination hash and link ID of each link request no
+  local destination answers, before it's relayed or dropped. Python has no counterpart. A
+  packet tunnel relaying for its suspended app uses it to post a missed-call notice, and
+  `linkRoute(for:)` to see whether the call was answered. Relaying is unchanged.
+
 ## [1.39.0] - shared instance over a Unix socket
 
 Lets an iOS app reach a Reticulum instance running in its packet-tunnel extension.
