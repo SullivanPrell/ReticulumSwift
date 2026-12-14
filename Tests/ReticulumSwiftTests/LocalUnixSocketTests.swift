@@ -178,7 +178,9 @@ final class LocalUnixSocketTests: XCTestCase {
     wait(for: [connected], timeout: 5)
     let spawned = try XCTUnwrap(spawnedBox.value)
     XCTAssertEqual(spawned.name, "0@\(path)")
-    XCTAssertEqual(spawned.displayName, "LocalInterface[0@\(path)]")
+    // Every Unix client takes the server's path, as Python's `__str__` reads `socket_path`
+    // (`LocalInterface.py:349`, set at `:436`).
+    XCTAssertEqual(spawned.displayName, "LocalInterface[\(path)]")
   }
 
   // MARK: - attach

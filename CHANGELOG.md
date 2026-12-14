@@ -14,8 +14,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
   (TN3120), so an app reaches an instance in its network extension this way, through the App
   Group container. No config key sets the path: Python on Apple ignores `shared_instance_type`
   and always uses TCP, and a Swift daemon that honoured it would strand Python clients. The
-  names follow Python's: `Shared Instance[<path>]`, `LocalInterface[<path>]`, and
-  `<n>@<path>` for each accepted connection. A socket file nothing answers on is replaced;
+  names follow Python's: `Shared Instance[<path>]`, and `LocalInterface[<path>]` for the
+  client and for each accepted connection, whose `name` is `<n>@<path>`. A socket file nothing answers on is replaced;
   one a running instance answers on is left alone, and the second process attaches as its
   client. TCP behaviour is unchanged.
 - With a socket path, the instance-control channel moves off `instance_control_port` too, to
