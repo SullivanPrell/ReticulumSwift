@@ -32,7 +32,10 @@ final class LocalUnixSocketTests: XCTestCase {
     for connection in connections { connection.stop() }
     for client in clients { client.stop() }
     for server in servers { server.stop() }
-    for path in paths { unlink(path) }
+    for path in paths {
+      unlink(path)
+      unlink(path + ".rpc")
+    }
     for directory in directories { try? FileManager.default.removeItem(at: directory) }
     super.tearDown()
   }
@@ -213,10 +216,53 @@ final class LocalUnixSocketTests: XCTestCase {
     connections.append(second)
     XCTAssertEqual(second.role, .localClient)
 
-    // The TCP shared-instance port stayed free: binding it here succeeds.
-    let probe = PosixTCPServer(name: "probe", port: ports[0])
-    XCTAssertNoThrow(try probe.bind())
-    probe.stop()
+    // The control channel is a file beside the shared socket, and the client's calls reach it:
+    // with nothing on the TCP control port, a call there would answer false.
+    XCTAssertTrue(FileManager.default.fileExists(atPath: path + ".rpc"))
+    XCTAssertNotNil(second.rpc)
+    XCTAssertNoThrow(try second.rpc?.interfaceStats())
+    XCTAssertTrue(
+      second.reticulum.wantsDestinationType(
+        "unixattach.wanted", requester: Data(repeating: 1, count: 16)))
+
+    // Neither TCP port was bound: binding each here succeeds.
+    for port in ports {
+      let probe = PosixTCPServer(name: "probe", port: port)
+      XCTAssertNoThrow(try probe.bind())
+      probe.stop()
+    }
+  }
+
+  // MARK: - Control channel
+
+  /// One RPC call over a path: the handshake, the request and the answer.
+  func testRPCCallTravelsOverAPath() throws {
+    let path = makePath()
+    let key = Data(repeating: 7, count: 32)
+    let server = RPCServer(port: 0, authkey: key, socketPath: path)
+    server.transport = Transport()
+    try server.start()
+    defer { server.stop() }
+
+    let client = RPCClient(authkey: key, socketPath: path)
+    XCTAssertEqual(try client.get("active_link_count").asInt, 0)
+  }
+
+  func testRPCStopRemovesTheSocketFile() throws {
+    let path = makePath()
+    let server = RPCServer(port: 0, authkey: Data(repeating: 7, count: 32), socketPath: path)
+    try server.start()
+    XCTAssertTrue(FileManager.default.fileExists(atPath: path))
+    server.stop()
+    XCTAssertFalse(FileManager.default.fileExists(atPath: path))
+  }
+
+  func testRPCClientReportsTheMissingPath() {
+    let path = makePath()
+    let client = RPCClient(authkey: Data(repeating: 7, count: 32), socketPath: path)
+    XCTAssertThrowsError(try client.get("active_link_count")) { error in
+      XCTAssertTrue("\(error)".contains(path), "\(error)")
+    }
   }
 }
 

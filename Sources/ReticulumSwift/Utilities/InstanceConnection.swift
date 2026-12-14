@@ -267,7 +267,8 @@ public final class InstanceConnection: Sendable {
   ///   - localSocketPath: share the instance over a Unix stream socket at this path instead of
   ///     the TCP `shared_instance_port`, as Python does on Linux (`Reticulum.py:874-885`). An
   ///     iOS app reaches an instance in its network extension this way. Swift-only: no config
-  ///     key sets it, because Python on Apple ignores `shared_instance_type`.
+  ///     key sets it, because Python on Apple ignores `shared_instance_type`. The control
+  ///     channel moves off `instance_control_port` too, to this path with `.rpc` appended.
   /// - Returns: A connection owning the stack the utility runs against.
   /// - Throws: `InstanceError.noSharedInstance` when one is required and none runs, or the
   ///   error that stopped the stack starting.
@@ -299,13 +300,14 @@ public final class InstanceConnection: Sendable {
     }
 
     Reticulum.globalLogLevel = logLevel
-    let reticulum = Reticulum(
-      configuration: Reticulum.Configuration(
-        storagePath: storagePath,
-        configPath: configPath,
-        shareInstance: config.reticulum.shareInstance,
-        logLevel: logLevel
-      ))
+    var configuration = Reticulum.Configuration(
+      storagePath: storagePath,
+      configPath: configPath,
+      shareInstance: config.reticulum.shareInstance,
+      logLevel: logLevel
+    )
+    configuration.localSocketPath = localSocketPath
+    let reticulum = Reticulum(configuration: configuration)
 
     let sharedPort = config.reticulum.sharedInstancePort
     let controlPort = config.reticulum.instanceControlPort
@@ -384,7 +386,9 @@ public final class InstanceConnection: Sendable {
 
     if let localInterface {
       reticulum.transport.register(interface: localInterface)
-      let rpc = try? RPCClient.forInstance(storagePath: storagePath, port: controlPort)
+      let rpc = try? RPCClient.forInstance(
+        storagePath: storagePath, port: controlPort,
+        socketPath: configuration.controlSocketPath)
       return InstanceConnection(
         reticulum: reticulum, config: config,
         configDirectory: configDirectory, role: .localClient,

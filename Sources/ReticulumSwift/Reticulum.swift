@@ -291,6 +291,17 @@ public final class Reticulum: @unchecked Sendable {
     /// link-request stamps (`Reticulum.py:359-362`).
     public var enforceStamps = false
 
+    /// The Unix socket the shared instance listens on in place of its TCP port, when set.
+    ///
+    /// Set only in code, never from the config file: Python reads `shared_instance_type` and
+    /// `instance_name` only on Linux and Android, so a Swift daemon that honoured them on a Mac
+    /// would strand the Python clients beside it. The control channel is the file
+    /// ``controlSocketPath``, as Python puts it at `rns/<instance>/rpc` (`Reticulum.py:393`).
+    public var localSocketPath: String?
+
+    /// The control channel's Unix socket: ``localSocketPath`` with `.rpc` appended.
+    public var controlSocketPath: String? { localSocketPath.map { $0 + ".rpc" } }
+
     /// Creates a configuration with the built-in ``DiscoveryStamper`` as both discovery
     /// stamp hooks, as RNS 1.6.0 stamps with `RNS.Stamps` (`Discovery.py:52`).
     public init(
@@ -1171,7 +1182,8 @@ public final class Reticulum: @unchecked Sendable {
     guard let authkey = rpcAuthenticationKey() else {
       throw ReticulumError.missingIdentity
     }
-    let server = RPCServer(port: port, authkey: authkey)
+    let server = RPCServer(
+      port: port, authkey: authkey, socketPath: configuration.controlSocketPath)
     server.transport = transport
     server.reticulum = self
     try server.start()
@@ -1237,7 +1249,7 @@ public final class Reticulum: @unchecked Sendable {
           rpcAuthenticationKey().flatMap { authkey in
             try? RPCClient(
               port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
-              authkey: authkey
+              authkey: authkey, socketPath: configuration.controlSocketPath
             ).knownDestinations()
           } ?? [:]
         transport.restore(knownDestinations: rows)
@@ -1683,7 +1695,7 @@ public final class Reticulum: @unchecked Sendable {
     guard let authkey = rpcAuthenticationKey() else { return false }
     let client = RPCClient(
       port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
-      authkey: authkey)
+      authkey: authkey, socketPath: configuration.controlSocketPath)
     let request = MsgPack.Value.map([
       (.string(key), value), (.string("requester"), .bytes(requester)),
       (.string("signature"), .nil),

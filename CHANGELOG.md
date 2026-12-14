@@ -18,6 +18,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
   `<n>@<path>` for each accepted connection. A socket file nothing answers on is replaced;
   one a running instance answers on is left alone, and the second process attaches as its
   client. TCP behaviour is unchanged.
+- With a socket path, the instance-control channel moves off `instance_control_port` too, to
+  the same path with `.rpc` appended, as Python puts it at `rns/<instance>/rpc` on Linux
+  (`Reticulum.py:392-397`). `RPCServer(socketPath:)`, `RPCClient(socketPath:)` and
+  `Reticulum.Configuration.localSocketPath` carry it; `attach` sets all three, so a local
+  client's `rpc` and its destination-type filter calls reach the instance over the file. A
+  packet tunnel then binds no TCP port at all.
 
 ## [1.38.0] - encrypted discovery and start-order races
 

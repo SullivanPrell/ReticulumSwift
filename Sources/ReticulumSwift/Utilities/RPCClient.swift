@@ -53,22 +53,27 @@ public final class RPCClient: Sendable {
   private let port: UInt16
   private let authkey: Data
   private let timeout: TimeInterval
+  private let socketPath: String?
 
   /// - Parameters:
   ///   - host: control-socket host. Python only ever binds `127.0.0.1`.
   ///   - port: control-socket port (`instance_control_port` in the config file).
   ///   - authkey: shared secret—see ``authkey(storagePath:)``.
   ///   - timeout: per-operation socket timeout in seconds.
+  ///   - socketPath: the Unix socket a ``RPCServer`` given the same path listens on; when set,
+  ///     `host` and `port` are unused.
   public init(
     host: String = "127.0.0.1",
     port: UInt16 = RPCClient.defaultControlPort,
     authkey: Data,
-    timeout: TimeInterval = 5
+    timeout: TimeInterval = 5,
+    socketPath: String? = nil
   ) {
     self.host = host
     self.port = port
     self.authkey = authkey
     self.timeout = timeout
+    self.socketPath = socketPath
   }
 
   // MARK: - Auth key derivation
@@ -97,10 +102,12 @@ public final class RPCClient: Sendable {
     storagePath: URL,
     host: String = "127.0.0.1",
     port: UInt16 = RPCClient.defaultControlPort,
-    timeout: TimeInterval = 5
+    timeout: TimeInterval = 5,
+    socketPath: String? = nil
   ) throws -> RPCClient {
     RPCClient(
-      host: host, port: port, authkey: try authkey(storagePath: storagePath), timeout: timeout)
+      host: host, port: port, authkey: try authkey(storagePath: storagePath), timeout: timeout,
+      socketPath: socketPath)
   }
 
   // MARK: - Shared-instance detection
@@ -128,7 +135,9 @@ public final class RPCClient: Sendable {
   /// - Returns: The decoded response.
   /// - Throws: `RPCClientError` when the socket, handshake or response decoding fails.
   public func call(_ request: MsgPack.Value) throws -> MsgPack.Value {
-    let fd = try RPCClient.openSocket(host: host, port: port, timeout: timeout)
+    let fd =
+      try socketPath.map { try RPCClient.openUnixSocket(at: $0, timeout: timeout) }
+      ?? RPCClient.openSocket(host: host, port: port, timeout: timeout)
     defer { close(fd) }
 
     try handshake(fd)
@@ -427,6 +436,28 @@ public final class RPCClient: Sendable {
     throw RPCClientError.connectionFailed(host, port, errno: failure)
   }
 
+  private static func openUnixSocket(at path: String, timeout: TimeInterval) throws -> Int32 {
+    guard var addr = try? PosixTCPServer.unixAddress(path) else {
+      throw RPCClientError.connectionFailed(path, 0, errno: ENAMETOOLONG)
+    }
+    let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+    guard fd >= 0 else { throw RPCClientError.connectionFailed(path, 0, errno: errno) }
+    var one: Int32 = 1
+    unsafe setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+    setTimeout(fd, timeout)
+    let connected = unsafe withUnsafePointer(to: &addr) {
+      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        unsafe connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+      }
+    }
+    guard connected == 0 else {
+      let failure = errno
+      close(fd)
+      throw RPCClientError.connectionFailed(path, 0, errno: failure)
+    }
+    return fd
+  }
+
   private static func setTimeout(_ fd: Int32, _ seconds: TimeInterval) {
     var tv = timeval(
       tv_sec: Int(seconds),
@@ -503,8 +534,8 @@ public final class RPCClient: Sendable {
 public enum RPCClientError: Error, CustomStringConvertible {
   /// No `transport_identity` in the given storage directory, so no auth key can be derived.
   case noInstanceIdentity(URL)
-  /// Couldn't open a TCP connection to the control socket; `errno` is the last socket error,
-  /// 0 when the address didn't resolve.
+  /// Couldn't connect to the control socket; `errno` is the last socket error, 0 when the
+  /// address didn't resolve. A Unix socket's path is the host, with port 0.
   case connectionFailed(String, UInt16, errno: Int32 = 0)
   /// The peer closed the connection mid-exchange.
   case connectionClosed
@@ -521,7 +552,8 @@ public enum RPCClientError: Error, CustomStringConvertible {
     case .noInstanceIdentity(let url):
       return "No instance identity at \(url.path) — is a Reticulum instance configured here?"
     case .connectionFailed(let host, let port, _):
-      return "Could not connect to instance control socket at \(host):\(port)"
+      let address = port == 0 ? host : "\(host):\(port)"
+      return "Could not connect to instance control socket at \(address)"
     case .connectionClosed:
       return "Instance closed the control connection unexpectedly"
     case .handshakeFailed(let detail):
