@@ -508,9 +508,16 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   /// The client's port.
   public let peerPort: UInt16
 
-  /// `"LocalInterface["+str(self.target_port)+"]"` (`LocalInterface.py:351-353`), the prefix
-  /// `rnstatus` hides unless asked for every interface.
-  public var displayName: String { "LocalInterface[\(name)]" }
+  /// The server's Unix socket path, which names the connection in place of the port.
+  let socketPath: String?
+
+  /// The server's socket path or the client's port in `LocalInterface[...]`.
+  ///
+  /// Python's `"LocalInterface["+socket_path+"]"`, or `"LocalInterface["+str(self.target_port)+"]"`
+  /// without one (`LocalInterface.py:348-350`, `socket_path` set at `:436`): the prefix
+  /// `rnstatus` hides unless asked for every interface. Every Unix client of one server has
+  /// this name and so the same hash, as in Python.
+  public var displayName: String { "LocalInterface[\(socketPath ?? String(peerPort))]" }
   /// Python builds a plain `LocalClientInterface` for each connection.
   public var statsTypeName: String { "LocalClientInterface" }
 
@@ -527,6 +534,7 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
     self.parentServer = parentServer
     self.peerHost = peerHost
     self.peerPort = peerPort
+    self.socketPath = parentServer.socketPath
     self.bitrate = parentServer.bitrate
   }
 
