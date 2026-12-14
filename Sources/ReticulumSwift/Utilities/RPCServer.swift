@@ -28,6 +28,8 @@ import Foundation
 public final class RPCServer: @unchecked Sendable {
   private let port: UInt16
   private let authkey: Data
+  /// The Unix socket the server listens on in place of `127.0.0.1:port`, when set.
+  public let socketPath: String?
   /// Reads the listening descriptor; its cancel handler closes the descriptor.
   private var acceptSource: DispatchSourceRead?
   /// Signalled once the accept source's cancel handler has closed the descriptor.
@@ -65,10 +67,17 @@ public final class RPCServer: @unchecked Sendable {
   private static let welcomeMessage = MultiprocessingAuth.welcomeMessage
   private static let failureMessage = MultiprocessingAuth.failureMessage
 
-  /// Creates a server bound to `port` and authenticated with `authkey`.
-  public init(port: UInt16, authkey: Data) {
+  /// Creates a server bound to `port`, or to the Unix socket at `socketPath` when one is
+  /// given, and authenticated with `authkey`.
+  ///
+  /// Python listens on `AF_UNIX` only on Linux and Android, at the abstract name
+  /// `rns/<instance>/rpc` (`Reticulum.py:392-397`). Apple has no abstract namespace, so the
+  /// path is a file, and only a caller that passes one gets it: a packet-tunnel extension
+  /// can't host a network listener (TN3120).
+  public init(port: UInt16, authkey: Data, socketPath: String? = nil) {
     self.port = port
     self.authkey = authkey
+    self.socketPath = socketPath
   }
 
   /// Starts listening for control connections on `127.0.0.1:port`.
@@ -86,6 +95,15 @@ public final class RPCServer: @unchecked Sendable {
   public func start() throws {
     lock.lock()
     defer { lock.unlock() }
+    if let socketPath {
+      do {
+        try listen(on: PosixTCPServer.listenUnix(at: socketPath))
+      } catch PosixTCPServer.PosixError.errno(let code, _) {
+        throw RPCError.listenerFailed(POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO))
+      }
+      Reticulum.log("RPC server started on \(socketPath)", level: .info)
+      return
+    }
     let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
     guard fd >= 0 else { throw RPCError.listenerFailed(Self.currentPOSIXError()) }
     var one: Int32 = 1
@@ -107,7 +125,14 @@ public final class RPCServer: @unchecked Sendable {
       Darwin.close(fd)
       throw RPCError.listenerFailed(error)
     }
+    listen(on: fd)
+    Reticulum.log("RPC server started on port \(port)", level: .info)
+  }
 
+  /// Accepts connections on the listening descriptor `fd`.
+  ///
+  /// Called with `lock` held.
+  private func listen(on fd: Int32) {
     listenFD = fd
     let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: connectionQueue)
     source.setEventHandler { [weak self] in self?.acceptOne(from: fd) }
@@ -119,7 +144,6 @@ public final class RPCServer: @unchecked Sendable {
     source.resume()
     acceptSource = source
     acceptClosed = closed
-    Reticulum.log("RPC server started on port \(port)", level: .info)
   }
 
   /// Stops listening and releases the socket.
@@ -138,6 +162,7 @@ public final class RPCServer: @unchecked Sendable {
     acceptSource = nil
     acceptClosed = nil
     listenFD = -1
+    if let socketPath { try? FileManager.default.removeItem(atPath: socketPath) }
   }
 
   // MARK: - Connection lifecycle
@@ -162,8 +187,10 @@ public final class RPCServer: @unchecked Sendable {
     unsafe Darwin.setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, timeoutSize)
     unsafe Darwin.setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, timeoutSize)
 
-    let host = unsafe String(cString: inet_ntoa(peer.sin_addr))
-    let endpoint = "\(host):\(UInt16(bigEndian: peer.sin_port))"
+    // A Unix peer's address doesn't fit `sockaddr_in` and is unnamed anyway; log the path.
+    let endpoint =
+      socketPath
+      ?? "\(unsafe String(cString: inet_ntoa(peer.sin_addr))):\(UInt16(bigEndian: peer.sin_port))"
     connectionQueue.async { [weak self] in
       defer { Darwin.close(fd) }
       self?.serve(RPCSocket(fd: fd, endpoint: endpoint))
