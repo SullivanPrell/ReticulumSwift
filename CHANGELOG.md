@@ -5,6 +5,10 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.39.0] - shared instance over a Unix socket
+
+Lets an iOS app reach a Reticulum instance running in its packet-tunnel extension.
+
 ### Added
 
 - The shared instance can run over a Unix stream socket at a filesystem path:
