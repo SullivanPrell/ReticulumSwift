@@ -147,6 +147,17 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   private var reconnectTimer: DispatchSourceTimer?
   private var reconnectCount: Int = 0
   private var stopped = false
+  /// Whether a connection ever reached `.ready`, so the next one is a reconnect.
+  private var everConnected = false
+  /// Whether the current connection reached `.ready` and hasn't been lost since.
+  private var connectionUp = false
+
+  /// Called when an established connection to the shared instance closes. ``Transport`` sets
+  /// it to Python's `shared_connection_disappeared()` (`LocalInterface.py:258,284`).
+  @Locked public var onSharedConnectionDisappeared: (@Sendable () -> Void)?
+  /// Called `reconnectWait + 2` s after a reconnect. ``Transport`` sets it to Python's
+  /// `shared_connection_reappeared()` (`LocalInterface.py:177-180`).
+  @Locked public var onSharedConnectionReappeared: (@Sendable () -> Void)?
   /// Guards `stopped`, `connection`, `decoder`, `reconnectCount` and `reconnectTimer`, which
   /// are touched both from the caller thread (start/stop/send) and the interface's serial queue
   /// (connect/stateUpdate/scheduleReconnect/receive).
@@ -321,8 +332,17 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       case .ready:
         self.stateLock.lock()
         self.reconnectCount = 0
+        let reconnected = self.everConnected
+        self.everConnected = true
+        self.connectionUp = true
         self.stateLock.unlock()
         self.isOnline = true
+        if reconnected {
+          self.queue.asyncAfter(deadline: .now() + self.reconnectWait + 2) { [weak self] in
+            guard let self, self.isOnline else { return }
+            self.onSharedConnectionReappeared?()
+          }
+        }
         // Release start() only after `isOnline` is set, so send() works
         // for the caller the instant start() returns.
         unsafe pendingReady?.signal()
@@ -338,13 +358,17 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         // UI if the caller is on the main thread). Python's blocking
         // socket.connect() gets ECONNREFUSED back in milliseconds.
         //
-        // Only the *initial* connect bails. A reconnect legitimately sits
-        // in .waiting until the shared instance comes back.
+        // A redial nothing answers is cancelled too, and the `.cancelled` arm below schedules
+        // the next on `reconnectWait`. Left in .waiting, Network.framework retries it only on a
+        // network path change, which a socket file never has, so a client whose instance
+        // restarted late stayed offline for good.
         if let waiter = unsafe pendingReady {
           unsafe pendingReady = nil
           self.isOnline = false
           conn.cancel()
           waiter.signal()
+        } else {
+          conn.cancel()
         }
       case .failed, .cancelled:
         self.isOnline = false
@@ -358,6 +382,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         let count = self.reconnectCount
         self.stateLock.unlock()
         guard !stopped else { return }
+        self.noteLost()
         if let max = self.maxReconnectTries, count >= max { return }
         self.scheduleReconnect()
       default:
@@ -365,6 +390,15 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       }
     }
     conn.start(queue: queue)
+  }
+
+  /// Reports the loss of an established connection once, however many paths notice it.
+  private func noteLost() {
+    stateLock.lock()
+    let wasUp = connectionUp
+    connectionUp = false
+    stateLock.unlock()
+    if wasUp { onSharedConnectionDisappeared?() }
   }
 
   private func scheduleReconnect() {
@@ -437,6 +471,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         guard isCurrent else { return }
         self.isOnline = false
         if !self.isStopped {
+          self.noteLost()
           self.scheduleReconnect()
         }
         return

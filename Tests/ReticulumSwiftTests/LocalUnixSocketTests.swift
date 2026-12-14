@@ -94,6 +94,81 @@ final class LocalUnixSocketTests: XCTestCase {
     wait(for: [atClient], timeout: 5)
   }
 
+  /// A client whose instance restarts comes back once the new one listens.
+  ///
+  /// A packet tunnel restarts its instance on its own schedule, and its app's redial can land
+  /// before the new instance binds. Network.framework parks a refused dial in `.waiting` and
+  /// retries it only on a network path change, which a socket file never has.
+  func testAClientRedialsAnInstanceThatRestartsLate() throws {
+    let path = makePath()
+    let first = try startServer(at: path)
+    let client = makeClient(at: path)
+    client.reconnectWait = 0.2
+    try client.start()
+    XCTAssertTrue(client.isOnline)
+
+    first.stop()
+    let deadline = Date().addingTimeInterval(5)
+    while client.isOnline, Date() < deadline { usleep(20_000) }
+    XCTAssertFalse(client.isOnline)
+    // Several redials find nothing listening.
+    usleep(1_000_000)
+
+    _ = try startServer(at: path)
+    let back = Date().addingTimeInterval(5)
+    while !client.isOnline, Date() < back { usleep(20_000) }
+    XCTAssertTrue(client.isOnline, "the client never redialed the restarted instance")
+  }
+
+  /// A client of a restarted instance forgets what the old one routed, then announces its own
+  /// destinations to the new one: Python's `shared_connection_disappeared()` and
+  /// `shared_connection_reappeared()` (`Transport.py:4404-4423`), called from
+  /// `LocalInterface.py:180,258`.
+  func testARestartedInstanceLearnsTheClientsDestinationsAgain() throws {
+    let path = makePath()
+    let first = try startServer(at: path)
+    let transport = Transport.unenforced()
+    transport.isConnectedToSharedInstance = true
+    transport.stamps.stampDestinations = false
+    let client = makeClient(at: path)
+    client.reconnectWait = 0.2
+    transport.register(interface: client)
+    try client.start()
+    let destination = try Destination(
+      identity: Identity(), direction: .in, kind: .single, appName: "test", aspects: ["back"])
+    transport.register(destination: destination)
+    var route = Transport.LinkRoute(
+      linkID: Data(repeating: 1, count: 16), initiatorSideInterface: client,
+      responderSideInterface: client, initiatorSideInterfaceName: client.name,
+      responderSideInterfaceName: client.name, destinationHash: Data(repeating: 2, count: 16),
+      lastHeard: Date(), remainingHops: 1)
+    route.validated = true
+    transport.restore(linkRoute: route)
+
+    first.stop()
+    let gone = Date().addingTimeInterval(5)
+    while transport.linkRoute(for: route.linkID) != nil, Date() < gone { usleep(20_000) }
+    XCTAssertNil(transport.linkRoute(for: route.linkID), "the old instance's routes survived")
+
+    // The handler goes on before the bind: the client redials every 0.2 s.
+    let second = PosixTCPServer(name: "Shared Instance", socketPath: path)
+    servers.append(second)
+    let announced = expectation(description: "the new instance heard the client's announce")
+    announced.assertForOverFulfill = false
+    second.onClientConnected = { connection in
+      connection.rawInboundHandler = { frame, _ in
+        if let packet = try? Packet.unpack(frame), packet.packetType == .announce,
+          packet.destinationHash == destination.hash
+        {
+          announced.fulfill()
+        }
+      }
+    }
+    try second.start()
+    // Python waits RECONNECT_WAIT + 2 s after the reconnect.
+    wait(for: [announced], timeout: 8)
+  }
+
   // MARK: - Who owns the path
 
   /// A live instance keeps its path, and a second bind fails.

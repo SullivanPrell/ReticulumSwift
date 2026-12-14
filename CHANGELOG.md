@@ -5,6 +5,19 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A shared-instance client whose instance restarted could stay offline for good. A redial
+  nothing answered sat in Network.framework's `.waiting`, which retries only on a network path
+  change, and a socket file never has one. The client now cancels it and redials every
+  `reconnectWait`, as Python's `LocalClientInterface.reconnect()` loops.
+- A client of a restarted instance kept the old instance's links and routes, and the new one
+  never learned the client's destinations. Ported Python's `shared_connection_disappeared()`
+  and `shared_connection_reappeared()` (`Transport.py:4404-4423`) as
+  `Transport.sharedConnectionDisappeared()` and `sharedConnectionReappeared()`, called from
+  `LocalInterface` as `LocalInterface.py:180,258` calls them. Python's `held_announces` has no
+  counterpart here, so there's nothing to clear for it.
+
 ## [1.40.0] - link-request hook
 
 Lets a packet tunnel notice a call to its suspended app.
