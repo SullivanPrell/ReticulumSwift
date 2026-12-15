@@ -134,6 +134,13 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   // Locked: the receive loops read these on their own threads while `stop()` closes them.
   @Locked private var discoverySocket: Int32 = -1
   @Locked private var dataSocket: Int32 = -1
+  /// Which pair of sockets is current: a closed descriptor's number gets reused, so the
+  /// number can't tell a receive loop that its socket is gone.
+  @Locked private var socketGeneration = 0
+  /// The generation a receive loop gave up on, for `peerJob` to bind again.
+  @Locked private var failedGeneration: Int?
+  /// Held while `start()`, `stop()` and the peer job open or close the sockets.
+  private let lifecycleLock = NSLock()
   private let queue = DispatchQueue(label: "AutoInterface", attributes: .concurrent)
   /// Guarded by `peersLock`.
   private var announceTimers: [DispatchSourceTimer] = []
@@ -180,6 +187,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
   /// Brings the interface online.
   public func start() throws {
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
     let scanned = scanLinkLocalAddresses()
     peersLock.lock()
     for (ifname, addr) in scanned {
@@ -202,6 +211,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
   /// Takes the interface offline and releases its resources.
   public func stop() {
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
     isOnline = false
     peersLock.lock()
     let timers = announceTimers + [peerJobTimer].compactMap { $0 }
@@ -209,6 +220,11 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     peerJobTimer = nil
     peersLock.unlock()
     for timer in timers { timer.cancel() }
+    closeSockets()
+  }
+
+  private func closeSockets() {
+    _socketGeneration.withLock { $0 += 1 }
     if discoverySocket >= 0 {
       Darwin.close(discoverySocket)
       discoverySocket = -1
@@ -408,25 +424,52 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   // MARK: - Receive loops
 
   private func startReceiveLoops() {
+    let generation = socketGeneration
+    let (discovery, data) = (discoverySocket, dataSocket)
     // Discovery socket—receive peer beacons.
     queue.async { [weak self] in
-      self?.discoveryReceiveLoop()
+      self?.discoveryReceiveLoop(on: discovery, generation: generation)
     }
     // Data socket—receive packet datagrams.
     queue.async { [weak self] in
-      self?.dataReceiveLoop()
+      self?.dataReceiveLoop(on: data, generation: generation)
     }
   }
 
-  private func discoveryReceiveLoop() {
+  /// Binds both sockets again after a receive loop gave up on one.
+  ///
+  /// iOS reclaims a suspended app's sockets, and every later read on them fails at once. Python
+  /// has no counterpart: a desktop system doesn't do this.
+  private func rebindFailedSockets() {
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
+    guard isOnline, failedGeneration == socketGeneration else { return }
+    closeSockets()
+    peersLock.lock()
+    let ifnames = Array(adoptedInterfaces.keys)
+    peersLock.unlock()
+    do {
+      try setupDataSocket()
+      try setupDiscoverySocket(joining: ifnames)
+      startReceiveLoops()
+    } catch {
+      failedGeneration = socketGeneration  // The next peer job tries again.
+    }
+  }
+
+  private func discoveryReceiveLoop(on socket: Int32, generation: Int) {
     var buf = [UInt8](repeating: 0, count: 64)
     var src = sockaddr_in6()
     var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
-    while isOnline, discoverySocket >= 0 {
+    while isOnline, generation == socketGeneration {
       let n = unsafe withUnsafeMutablePointer(to: &src) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-          unsafe recvfrom(discoverySocket, &buf, buf.count, 0, sa, &srcLen)
+          unsafe recvfrom(socket, &buf, buf.count, 0, sa, &srcLen)
         }
+      }
+      if n < 0, errno != EINTR {
+        failedGeneration = generation
+        return
       }
       guard n == 32 else { continue }
       let addrStr = Self.descopedAddress(of: &src, length: srcLen)
@@ -439,15 +482,19 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     }
   }
 
-  private func dataReceiveLoop() {
+  private func dataReceiveLoop(on socket: Int32, generation: Int) {
     var buf = [UInt8](repeating: 0, count: 65536)
     var src = sockaddr_in6()
     var srcLen = socklen_t(MemoryLayout<sockaddr_in6>.size)
-    while isOnline, dataSocket >= 0 {
+    while isOnline, generation == socketGeneration {
       let n = unsafe withUnsafeMutablePointer(to: &src) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-          unsafe recvfrom(dataSocket, &buf, buf.count, 0, sa, &srcLen)
+          unsafe recvfrom(socket, &buf, buf.count, 0, sa, &srcLen)
         }
+      }
+      if n < 0, errno != EINTR {
+        failedGeneration = generation
+        return
       }
       guard n > 0 else { continue }
       // Data counts only from a peer that beaconed (`AutoInterface.py:613-615`); the socket
@@ -516,6 +563,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   }
 
   private func peerJob() {
+    rebindFailedSockets()
     followLinkLocalAddresses(scanLinkLocalAddresses())
     let now = Date()
     peersLock.lock()

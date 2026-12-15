@@ -194,19 +194,13 @@ final class SharedInstanceClientReadTests: XCTestCase {
     XCTAssertEqual(count, 1, "one hang-up was reported \(count) times, once per outstanding read")
   }
 
-  /// Stopping the server hangs up on its clients.
-  ///
-  /// `DispatchIO.close()` without `.stop` lets pending operations finish first, and the one
-  /// outstanding read finishes only when the client hangs up. So the server has to cancel
-  /// it, or a stopped shared instance leaves every client connected.
-  func testStoppingTheServerHangsUpOnItsClients() throws {
-    let server = try startServer()
+  /// A connected client the test reads by hand.
+  private func connectedSocket(toPort port: UInt16) -> Int32 {
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     XCTAssertGreaterThanOrEqual(fd, 0)
-    defer { close(fd) }
     var addr = sockaddr_in()
     addr.sin_family = sa_family_t(AF_INET)
-    addr.sin_port = server.port.bigEndian
+    addr.sin_port = port.bigEndian
     inet_aton("127.0.0.1", &addr.sin_addr)
     let rc = withUnsafePointer(to: &addr) {
       $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
@@ -214,6 +208,54 @@ final class SharedInstanceClientReadTests: XCTestCase {
       }
     }
     XCTAssertEqual(rc, 0)
+    return fd
+  }
+
+  /// A client that stops reading, as a suspended app does, can't fill the server's memory.
+  ///
+  /// Python drops a frame past `tx_hwm`, 4 MiB (`Interface.py:190`, `LocalInterface.py:219`).
+  func testAClientThatStopsReadingHoldsABoundedQueue() throws {
+    let server = try startServer()
+    let connected = expectation(description: "the client attached")
+    let connection = Locked<(any Interface)?>(wrappedValue: nil)
+    server.onClientConnected = {
+      connection.wrappedValue = $0
+      connected.fulfill()
+    }
+    let fd = connectedSocket(toPort: server.port)
+    defer { close(fd) }
+    wait(for: [connected], timeout: 5)
+    let spawned = try XCTUnwrap(connection.wrappedValue)
+
+    let limit = 4 * 1024 * 1024
+    for index in 0..<(4 * limit / 400) { try spawned.send(frame(index, size: 400)) }
+
+    var timeout = timeval(tv_sec: 1, tv_usec: 0)
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
+    var buffer = [UInt8](repeating: 0, count: 65536)
+    func drain() -> Int {
+      var total = 0
+      while case let n = recv(fd, &buffer, buffer.count, 0), n > 0 { total += n }
+      return total
+    }
+    let held = drain()
+    XCTAssertGreaterThan(held, limit / 2)
+    // The kernel's socket buffers hold some on top of the queue.
+    XCTAssertLessThan(held, 2 * limit, "the server queued without a limit")
+
+    try spawned.send(frame(1, size: 400))
+    XCTAssertGreaterThan(drain(), 400, "a client that reads again gets nothing")
+  }
+
+  /// Stopping the server hangs up on its clients.
+  ///
+  /// `DispatchIO.close()` without `.stop` lets pending operations finish first, and the one
+  /// outstanding read finishes only when the client hangs up. So the server has to cancel
+  /// it, or a stopped shared instance leaves every client connected.
+  func testStoppingTheServerHangsUpOnItsClients() throws {
+    let server = try startServer()
+    let fd = connectedSocket(toPort: server.port)
+    defer { close(fd) }
     let deadline = Date().addingTimeInterval(5)
     while server.clientCount != 1, Date() < deadline { usleep(20_000) }
     XCTAssertEqual(server.clientCount, 1)
