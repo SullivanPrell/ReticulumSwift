@@ -554,7 +554,7 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
   public func send(_ packet: Packet) throws {
     guard isOnline, let connection else { return }
     let framed = HDLC.frame(wrapIfac(try packet.pack()))
-    connection.write(framed)
+    guard connection.write(framed) else { return }
     counters.addTx(bytes: framed.count)
     parentServer?.noteTx(bytes: framed.count)
   }
@@ -575,8 +575,8 @@ public final class LocalServerClientInterface: Interface, LocalClientServingInte
 
 // MARK: - Per-connection client
 
-/// `@unchecked Sendable`: `ioLock` guards the channel, and only the read handler feeds the
-/// decoder.
+/// `@unchecked Sendable`: `ioLock` guards the channel and its byte count, and only the read
+/// handler feeds the decoder.
 private final class PosixClient: @unchecked Sendable {
   private let fd: Int32
   private let queue: DispatchQueue
@@ -651,10 +651,25 @@ private final class PosixClient: @unchecked Sendable {
     }
   }
 
-  func write(_ data: Data) {
-    guard let channel = io else { return }
+  /// Python's `tx_hwm` (`Interface.py:190`).
+  private static let txHighWaterMark = 4 * 1024 * 1024
+  /// Bytes handed to the channel and not yet written out, guarded by `ioLock`.
+  private var pendingBytes = 0
+
+  /// Queues one frame, or returns false and drops it when the client has stopped reading and
+  /// the queue is full, as `process_outgoing` does (`LocalInterface.py:219-222`).
+  func write(_ data: Data) -> Bool {
+    let channel: DispatchIO? = ioLock.withLock {
+      guard pendingBytes + data.count <= Self.txHighWaterMark else { return nil }
+      if ioChannel != nil { pendingBytes += data.count }
+      return ioChannel
+    }
+    guard let channel else { return false }
     let dd = unsafe data.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
-    channel.write(offset: 0, data: dd, queue: queue) { _, _, _ in }
+    channel.write(offset: 0, data: dd, queue: queue) { done, _, _ in
+      if done { self.ioLock.withLock { self.pendingBytes -= data.count } }
+    }
+    return true
   }
 
   /// Hangs up on the client.

@@ -5,6 +5,19 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+Stops the battery drain after iOS suspends an app.
+
+### Fixed
+
+- `AutoInterface` used two CPU cores without stopping after iOS suspended and resumed the app.
+  iOS reclaims a suspended app's sockets, and the receive loops retried the failed read at once,
+  forever. They now stop, and the peer job binds new sockets within 4 s, so discovery comes back
+  too.
+- `UDPInterface` had the same fault through its read source. It now binds a new socket.
+- A shared instance queued without a limit for a local client that stopped reading, such as a
+  suspended app. It now holds 4 MiB per client and drops frames past that, as Python's `tx_hwm`
+  does (`Interface.py:190`, `LocalInterface.py:219-222`).
+
 ## [1.41.0] - shared-instance reconnect
 
 A client of a restarted shared instance comes back and resyncs with it.

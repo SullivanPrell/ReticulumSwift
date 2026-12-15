@@ -194,3 +194,14 @@ func readyLoopbackListener(
   throw XCTSkip(
     "no loopback listener reached ready in \(attempts) attempts", file: file, line: line)
 }
+
+/// Reclaims every socket this process has open, as iOS does to an app it suspends.
+func reclaimThisProcessesSockets() throws {
+  let everyLibrary = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+  let symbol = dlsym(everyLibrary, "pid_shutdown_sockets")
+  let shutdownSockets = try XCTUnwrap(symbol, "this system can't reclaim sockets")
+  let call = unsafeBitCast(
+    shutdownSockets, to: (@convention(c) (Int32, Int32) -> Int32).self)
+  // 2 is `SHUTDOWN_SOCKET_LEVEL_DISCONNECT_ALL` (XNU `bsd/sys/socketvar.h`).
+  XCTAssertEqual(call(getpid(), 2), 0)
+}

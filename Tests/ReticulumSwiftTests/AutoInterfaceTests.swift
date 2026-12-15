@@ -89,6 +89,38 @@ final class AutoInterfaceTests: XCTestCase {
     XCTAssertEqual(Set(frames.wrappedValue), [Data("peer".utf8)])
   }
 
+  /// A socket the system reclaimed is bound again instead of read in a spin.
+  ///
+  /// iOS reclaims a suspended app's sockets, and every later read fails at once.
+  func testReclaimedSocketsAreReboundWithoutSpinning() throws {
+    let group = Data("reclaimed-\(UUID())".utf8)
+    let ports = try freeLoopbackPorts(2)
+    let iface = AutoInterface(
+      name: "reclaimed", groupID: group, discoveryPort: ports[0], dataPort: ports[1])
+    let frames = Locked(wrappedValue: 0)
+    iface.rawInboundHandler = { _, _ in frames.withLock { $0 += 1 } }
+    try iface.start()
+    defer { iface.stop() }
+    try XCTSkipUnless(iface.isOnline, "no IPv6 link-local interface on this host")
+    Thread.sleep(forTimeInterval: 0.2)
+
+    try reclaimThisProcessesSockets()
+
+    let before = clock()
+    Thread.sleep(forTimeInterval: 1)
+    let busy = Double(clock() - before) / Double(CLOCKS_PER_SEC)
+    XCTAssertLessThan(busy, 0.5, "the receive loops spun on the dead sockets")
+
+    let deadline = Date().addingTimeInterval(3 * AutoInterface.peerJobInterval)
+    while frames.wrappedValue == 0, Date() < deadline {
+      Self.udpSend(Hashes.fullHash(group + Data("::1".utf8)), toPort: ports[0])
+      Thread.sleep(forTimeInterval: 0.1)
+      Self.udpSend(Data("peer".utf8), toPort: ports[1])
+      Thread.sleep(forTimeInterval: 0.1)
+    }
+    XCTAssertGreaterThan(frames.wrappedValue, 0, "discovery stayed dead after the sockets died")
+  }
+
   /// `stop()` closes the sockets while the receive loops read them, without a race.
   ///
   /// Run under `--sanitize=thread`: the loops read `discoverySocket` and `dataSocket` on their

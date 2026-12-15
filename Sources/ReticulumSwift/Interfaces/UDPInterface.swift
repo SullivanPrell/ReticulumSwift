@@ -79,6 +79,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   /// Guards `socketFD` and `readSource`; `send` holds it across `sendto` so `stop` can't
   /// close the descriptor, and the system reuse it, mid-send.
   private let socketLock = NSLock()
+  /// Held by `start()`, `stop()` and `rebind(_:)`, which calls both.
+  private let lifecycleLock = NSRecursiveLock()
   private let queue: DispatchQueue
   /// Touched only on `queue`.
   private var receiveBuffer = [UInt8](repeating: 0, count: 65_535)
@@ -120,6 +122,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
 
   /// Brings the interface online.
   public func start() throws {
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
     let s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
     guard s >= 0 else { throw UDPInterfaceError.socket(errno) }
     var on: Int32 = 1
@@ -155,6 +159,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
 
   /// Takes the interface offline and releases its resources.
   public func stop() {
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
     isOnline = false
     socketLock.lock()
     defer { socketLock.unlock() }
@@ -190,9 +196,31 @@ public final class UDPInterface: Interface, @unchecked Sendable {
     if sent >= 0 { counters.addTx(bytes: raw.count) }
   }
 
+  /// Replaces a socket the system reclaimed, which the read source would fire on forever.
+  ///
+  /// iOS does this to a suspended app. Python has no counterpart.
+  private func rebind(_ reclaimed: Int32) {
+    lifecycleLock.lock()
+    defer { lifecycleLock.unlock() }
+    guard socketLock.withLock({ socketFD == reclaimed }) else { return }
+    stop()
+    // The cancel handler closes the old descriptor later; this frees its port for `start()` now.
+    let placeholder = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+    dup2(placeholder, reclaimed)
+    close(placeholder)
+    do {
+      try start()
+    } catch {
+      Reticulum.log("\(displayName) lost its socket and can't bind again: \(error)", level: .error)
+    }
+  }
+
   private func receive(on s: Int32) {
     let n = unsafe recv(s, &receiveBuffer, receiveBuffer.count, 0)
-    guard n > 0 else { return }
+    guard n > 0 else {
+      if n < 0, errno == ENOTCONN { rebind(s) }
+      return
+    }
     let data = Data(receiveBuffer[0..<n])
     counters.addRx(bytes: data.count)
     if let h = rawInboundHandler {

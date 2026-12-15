@@ -61,6 +61,33 @@ final class UDPInterfaceTests: XCTestCase {
     XCTAssertEqual(got.wrappedValue?.destinationHash, pkt.destinationHash)
   }
 
+  /// A socket the system reclaimed is bound again instead of firing its read source forever.
+  func testReclaimedSocketIsReboundWithoutSpinning() throws {
+    let port = try freeLoopbackPorts(1)[0]
+    let listener = UDPInterface(name: "L", listenPort: port)
+    let sender = UDPInterface(name: "S", forwardHost: "127.0.0.1", forwardPort: port)
+    let received = expectation(description: "the listener hears a packet again")
+    received.assertForOverFulfill = false
+    listener.rawInboundHandler = { _, _ in received.fulfill() }
+    try listener.start()
+    defer { listener.stop() }
+
+    try reclaimThisProcessesSockets()
+    let before = clock()
+    Thread.sleep(forTimeInterval: 1)
+    let busy = Double(clock() - before) / Double(CLOCKS_PER_SEC)
+    XCTAssertLessThan(busy, 0.5, "the read source fired on the dead socket")
+
+    try sender.start()
+    defer { sender.stop() }
+    try sender.send(
+      Packet(
+        destinationType: .plain, packetType: .data,
+        destinationHash: Data(repeating: 0xBB, count: Constants.truncatedHashLength),
+        data: Data("again".utf8)))
+    wait(for: [received], timeout: 2)
+  }
+
   /// Transport sends while the owner restarts the interface.
   ///
   /// Run under ThreadSanitizer.
