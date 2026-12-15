@@ -1886,6 +1886,41 @@ public final class Transport: @unchecked Sendable {
     reverseTableLock.unlock()
   }
 
+  /// Tears down every link and forgets what the shared instance routed, once its connection
+  /// closes.
+  ///
+  /// Mirrors Python's `Transport.shared_connection_disappeared()` (`Transport.py:4404-4417`).
+  /// Python's `held_announces` has no counterpart here.
+  public func sharedConnectionDisappeared() {
+    lock.lock()
+    let allLinks = Array(links.values)
+    lock.unlock()
+    for link in allLinks { try? link.teardown() }
+    lock.lock()
+    announceTable.removeAll()
+    paths.removeAll()
+    linkRoutes.removeAll()
+    tunnels.removeAll()
+    lock.unlock()
+    reverseTableLock.lock()
+    reverseTable.removeAll()
+    reverseTableLock.unlock()
+  }
+
+  /// Announces every SINGLE destination, as a path response, to a shared instance the client
+  /// reconnected to.
+  ///
+  /// Mirrors Python's `Transport.shared_connection_reappeared()` (`Transport.py:4419-4423`).
+  public func sharedConnectionReappeared() {
+    guard isConnectedToSharedInstance else { return }
+    lock.lock()
+    let destinations = Array(registeredDestinations.values)
+    lock.unlock()
+    for destination in destinations where destination.kind == .single {
+      _ = try? announce(destination: destination, isPathResponse: true)
+    }
+  }
+
   /// Tear down all active and pending links, then stop all interfaces.
   ///
   /// Mirrors Python `Transport.detach_interfaces()`. After tearing down
@@ -3368,6 +3403,17 @@ public final class Transport: @unchecked Sendable {
     // pre-parsed packets directly (they don't use rawInboundHandler).
     interface.inboundHandler = { [weak self] packet, sourceInterface in
       self?.inbound(packet, from: sourceInterface)
+    }
+    // A shared-instance client forgets the instance's routes when it goes, and announces its
+    // own destinations when it's back (`LocalInterface.py:180,258`).
+    if let local = interface as? LocalInterface {
+      // Python gates this on the interface being the shared-instance connection
+      // (`LocalInterface.py:256`); a config-built `LocalInterface` isn't one.
+      local.onSharedConnectionDisappeared = { [weak self] in
+        guard let self, self.isConnectedToSharedInstance else { return }
+        self.sharedConnectionDisappeared()
+      }
+      local.onSharedConnectionReappeared = { [weak self] in self?.sharedConnectionReappeared() }
     }
     // TCPServerInterface spawns per-client sub-interfaces (mirrors Python's
     // TCPServerInterfaceClient model). Wire up the client connect/disconnect
