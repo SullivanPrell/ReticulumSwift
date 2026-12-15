@@ -3407,7 +3407,12 @@ public final class Transport: @unchecked Sendable {
     // A shared-instance client forgets the instance's routes when it goes, and announces its
     // own destinations when it's back (`LocalInterface.py:180,258`).
     if let local = interface as? LocalInterface {
-      local.onSharedConnectionDisappeared = { [weak self] in self?.sharedConnectionDisappeared() }
+      // Python gates this on the interface being the shared-instance connection
+      // (`LocalInterface.py:256`); a config-built `LocalInterface` isn't one.
+      local.onSharedConnectionDisappeared = { [weak self] in
+        guard let self, self.isConnectedToSharedInstance else { return }
+        self.sharedConnectionDisappeared()
+      }
       local.onSharedConnectionReappeared = { [weak self] in self?.sharedConnectionReappeared() }
     }
     // TCPServerInterface spawns per-client sub-interfaces (mirrors Python's

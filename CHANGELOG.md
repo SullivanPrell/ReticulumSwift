@@ -5,6 +5,10 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.41.0] - shared-instance reconnect
+
+A client of a restarted shared instance comes back and resyncs with it.
+
 ### Fixed
 
 - A shared-instance client whose instance restarted could stay offline for good. A redial
