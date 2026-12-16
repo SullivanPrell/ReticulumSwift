@@ -11,14 +11,12 @@
 import Darwin
 import Foundation
 
-/// A TCP server bound with a raw POSIX socket—deliberately doesn't set SO_REUSEADDR.
+/// A TCP server bound to exactly `127.0.0.1` with a raw POSIX socket.
 ///
-/// On macOS, NWListener sets SO_REUSEADDR internally. That allows Python's
-/// `LocalServerInterface` (which also uses SO_REUSEADDR) to rebind the same port,
-/// making Python become the shared-instance server instead of a client.
-/// By using a raw socket without SO_REUSEADDR, this holds the port exclusively:
-/// Python's `bind()` call fails with EADDRINUSE → Python falls back to
-/// `LocalClientInterface` (client mode) and doesn't synthesize interfaces.
+/// That holds the port against Python's `LocalServerInterface`, which binds the same address:
+/// its `bind()` fails with EADDRINUSE → Python falls back to `LocalClientInterface` (client
+/// mode) and doesn't synthesize interfaces. A wildcard bind, such as NWListener's, wouldn't:
+/// on macOS, SO_REUSEADDR lets Python bind `127.0.0.1` beside it and become a second server.
 ///
 /// Used only for the shared-instance port (37428). All other server interfaces
 /// can continue to use `TCPServerInterface` + `NWListener`.
@@ -201,8 +199,10 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     unsafe Darwin.setsockopt(
       fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
 
-    // Explicitly don't set SO_REUSEADDR—this is intentional.
-    // Without it, Python's SO_REUSEADDR bind attempt fails → client mode.
+    // As Python's `allow_reuse_address`: bind over the connections a stopped daemon left in
+    // TIME_WAIT. A live instance still keeps the port, because both bind 127.0.0.1 exactly.
+    unsafe Darwin.setsockopt(
+      fd, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
 
     var addr = sockaddr_in()
     addr.sin_family = sa_family_t(AF_INET)
