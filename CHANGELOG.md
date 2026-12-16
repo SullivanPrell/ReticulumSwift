@@ -5,6 +5,10 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.41.2] - shared-instance restart
+
+A restarted `rnsd` opens its shared-instance port again.
+
 ### Fixed
 
 - An `rnsd` started within about 30 s of one that had clients attached ran without a shared
