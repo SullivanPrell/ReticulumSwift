@@ -5,6 +5,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.41.1] - reclaimed sockets
+
 Stops the battery drain after iOS suspends an app.
 
 ### Fixed
