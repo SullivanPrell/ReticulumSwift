@@ -5,6 +5,12 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An `rnsd` started within about 30 s of one that had clients attached ran without a shared
+  instance until restarted. The old connections in `TIME_WAIT` blocked the bind on port 37428.
+  The listener now sets `SO_REUSEADDR`, as Python's `allow_reuse_address` does.
+
 ## [1.41.1] - reclaimed sockets
 
 Stops the battery drain after iOS suspends an app.
