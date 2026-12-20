@@ -18,9 +18,18 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - `RNSHStreamDataMessage` ignored the compressed flag, so output that Python's `rnsh` server
   bz2-compressed reached the reader as raw bz2. It now decodes through `StreamDataMessage`,
   with the same size cap.
+
+## [1.41.2] - shared-instance restart
+
+A restarted `rnsd` opens its shared-instance port again, and the utilities use `rpc_key`.
+
+### Fixed
+
 - An `rnsd` started within about 30 s of one that had clients attached ran without a shared
   instance until restarted. The old connections in `TIME_WAIT` blocked the bind on port 37428.
   The listener now sets `SO_REUSEADDR`, as Python's `allow_reuse_address` does.
+- `rnstatus`, `rnpath`, `rnprobe` and the other utilities ignored a configured `rpc_key`, so
+  the instance refused them. They now present it, as Python does (`Reticulum.py:616-622`).
 
 ## [1.41.1] - reclaimed sockets
 
