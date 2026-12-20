@@ -33,7 +33,8 @@ final class InstanceConnectionTests: XCTestCase {
   /// Create a throwaway config directory containing a config file that pins the
   /// shared-instance and control ports well away from the real 37428/37429.
   private func makeConfigDirectory(
-    shareInstance: Bool, sharedPort: UInt16, controlPort: UInt16, interfaces: String = ""
+    shareInstance: Bool, sharedPort: UInt16, controlPort: UInt16, interfaces: String = "",
+    extra: String = ""
   ) throws -> URL {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("instconn-\(UUID().uuidString)")
@@ -46,6 +47,7 @@ final class InstanceConnectionTests: XCTestCase {
       share_instance = \(shareInstance ? "Yes" : "No")
       shared_instance_port = \(sharedPort)
       instance_control_port = \(controlPort)
+      \(extra)
 
       [logging]
       loglevel = 1
@@ -340,6 +342,27 @@ final class InstanceConnectionTests: XCTestCase {
     XCTAssertNotNil(
       stats.asDictionary?["interfaces"],
       "RPC channel should reach the shared instance we just started")
+  }
+
+  /// A configured `rpc_key` replaces the key derived from the identity (`Reticulum.py:616-622`).
+  ///
+  /// It exists for a program that can't read the instance's config directory, so the client here
+  /// has its own directory and therefore its own identity.
+  func testAttach_localClient_usesTheConfiguredRPCKey() throws {
+    let previous = Reticulum.rpcKey
+    defer { Reticulum.rpcKey = previous }
+    let (shared, control) = try freePortPair()
+    let key = "rpc_key = e5c032d3ec4e64a6aca9927ba8ab73336780f6d71790"
+    _ = try attach(
+      makeConfigDirectory(
+        shareInstance: true, sharedPort: shared, controlPort: control, extra: key))
+    let client = try attach(
+      makeConfigDirectory(
+        shareInstance: true, sharedPort: shared, controlPort: control, extra: key))
+
+    XCTAssertEqual(client.role, .localClient)
+    let rpc = try XCTUnwrap(client.rpc, "local client should hold an RPC channel")
+    XCTAssertNotNil(try rpc.interfaceStats().asDictionary?["interfaces"])
   }
 
   func testAttach_requireShared_succeedsAgainstRunningInstance() throws {
