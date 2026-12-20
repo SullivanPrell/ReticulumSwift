@@ -129,15 +129,20 @@ final class RNCopyLinkOpener: @unchecked Sendable {
   private let destinationHash: Data
   private let timeout: TimeInterval
   private let tick: TimeInterval
+  private let appName: String
+  private let aspects: [String]
 
   init(
     transport: Transport, destinationHash: Data,
-    timeout: TimeInterval, tick: TimeInterval = 0.1
+    timeout: TimeInterval, tick: TimeInterval = 0.1,
+    appName: String = RNCopyApp.appName, aspects: [String] = [RNCopyApp.receiveAspect]
   ) {
     self.transport = transport
     self.destinationHash = destinationHash
     self.timeout = timeout
     self.tick = tick
+    self.appName = appName
+    self.aspects = aspects
   }
 
   func open(onStage: ((RNCopyStage) -> Void)?, onTick: (() -> Void)?) -> Outcome {
@@ -166,8 +171,8 @@ final class RNCopyLinkOpener: @unchecked Sendable {
         identity: listenerIdentity,
         direction: .out,
         kind: .single,
-        appName: RNCopyApp.appName,
-        aspects: [RNCopyApp.receiveAspect])
+        appName: appName,
+        aspects: aspects)
       let link = try Link.initiate(destination: listenerDestination, transport: transport)
       while link.status != .active, Date().timeIntervalSince1970 < deadline {
         Thread.sleep(forTimeInterval: tick)

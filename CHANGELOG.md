@@ -5,6 +5,24 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.42.0] - rnsh client
+
+Apps can open a remote shell on an `rnsh` server.
+
+### Added
+
+- `RNSHClient` and `RNSHClientSession`, the initiator half of `rnsh` (`rnsh/initiator.py`), for
+  apps. `connect` opens the link, identifies and starts a command or the server's default
+  shell; the session carries keystrokes, output and window sizes. The command always gets a
+  pseudo-terminal: on macOS Python's server reported no output or exit for an all-pipes
+  command. The listener and an `rnsh` executable aren't ported.
+
+### Fixed
+
+- `RNSHStreamDataMessage` ignored the compressed flag, so output that Python's `rnsh` server
+  bz2-compressed reached the reader as raw bz2. It now decodes through `StreamDataMessage`,
+  with the same size cap.
+
 ## [1.41.2] - shared-instance restart
 
 A restarted `rnsd` opens its shared-instance port again, and the utilities use `rpc_key`.

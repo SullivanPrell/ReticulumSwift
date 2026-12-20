@@ -218,7 +218,8 @@ public final class RNSHExecuteCommandMessage: MessageBase {
 ///
 /// Wire format: 2-byte big-endian header + payload bytes
 ///   bit 15 (0x8000): EOF flag
-///   bit 14 (0x4000): compressed flag (reserved; not used by rnsh)
+///   bit 14 (0x4000): compressed flag; the bz2 payload is decompressed on receipt, as
+///     Python's server compresses any output chunk that shrinks (`session.py:227-276`)
 ///   bits 0-13: stream_id
 public final class RNSHStreamDataMessage: MessageBase {
   public override class var typeID: UInt16 { RNSHProtocol.makeMessageType(4) }
@@ -242,11 +243,12 @@ public final class RNSHStreamDataMessage: MessageBase {
   }
 
   public override func unpack(_ raw: Data) throws {
-    guard raw.count >= 2 else { throw ChannelError.invalidMsgType }
-    let header = UInt16(raw[0]) << 8 | UInt16(raw[1])
-    eof = (header & 0x8000) != 0
-    streamID = header & RNSHStreamDataMessage.streamIDMax
-    data = raw.count > 2 ? Data(raw.dropFirst(2)) : Data()
+    // Same header and decompression as the Buffer message Python's class inherits from.
+    let decoded = StreamDataMessage()
+    try decoded.unpack(raw)
+    streamID = decoded.streamID
+    data = decoded.data
+    eof = decoded.eof
   }
 }
 
