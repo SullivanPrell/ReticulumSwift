@@ -5,6 +5,10 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.42.0] - rnsh client
+
+Apps can open a remote shell on an `rnsh` server.
+
 ### Added
 
 - `RNSHClient` and `RNSHClientSession`, the initiator half of `rnsh` (`rnsh/initiator.py`), for
