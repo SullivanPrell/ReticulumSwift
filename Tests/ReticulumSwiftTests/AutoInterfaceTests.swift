@@ -104,12 +104,8 @@ final class AutoInterfaceTests: XCTestCase {
     try XCTSkipUnless(iface.isOnline, "no IPv6 link-local interface on this host")
     Thread.sleep(forTimeInterval: 0.2)
 
-    try reclaimThisProcessesSockets()
-
-    let before = clock()
-    Thread.sleep(forTimeInterval: 1)
-    let busy = Double(clock() - before) / Double(CLOCKS_PER_SEC)
-    XCTAssertLessThan(busy, 0.5, "the receive loops spun on the dead sockets")
+    XCTAssertLessThan(
+      try coresBusiedByReclaimingSockets(), 0.5, "the receive loops spun on the dead sockets")
 
     let deadline = Date().addingTimeInterval(3 * AutoInterface.peerJobInterval)
     while frames.wrappedValue == 0, Date() < deadline {
