@@ -18,7 +18,9 @@ CPU times are per operation, measured on an M1 Pro. The wire format is unchanged
 - `Data.hexString`, `Identity.hexHash`, `Destination.hexHash` and `prettyhexrep` use a digit table.
   A 16-byte hash takes 14.6 µs before and 0.3 µs after.
 - Announce cache files are written in place, as Python writes them, and no longer to a temporary
-  file that is then renamed. A partial file reads as a cache miss.
+  file that is then renamed. A partial file reads as a cache miss. With a cache directory,
+  a new announce takes 402 µs before and 233 µs after.
+- Forwarding a packet takes 9.2 µs before and 6.4 µs after.
 
 ## [1.42.1] - background memory
 
