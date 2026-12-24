@@ -109,6 +109,29 @@ final class BackgroundMemoryTests: XCTestCase {
       "a frame sent while the client was catching up was dropped")
   }
 
+  /// Frames a client has read leave nothing behind, however many pass.
+  func testFramesTheClientReadAreFreed() throws {
+    let (server, client, fd) = try connectedClient()
+    defer {
+      Darwin.close(fd)
+      server.stop()
+    }
+    var buffer = [UInt8](repeating: 0, count: 65_536)
+    let decoder = HDLC.FrameDecoder()
+    let before = heap().size_in_use
+    // About 8 MB, read in batches so that none of it waits long.
+    for batch in 0..<100 {
+      for index in 0..<1_000 { try client.send(packet(index)) }
+      var received = 0
+      while received < 1_000 {
+        let read = Darwin.read(fd, &buffer, buffer.count)
+        guard read > 0 else { return XCTFail("batch \(batch) stopped at frame \(received)") }
+        received += decoder.feed(Data(buffer[..<read])).count
+      }
+    }
+    XCTAssertLessThan(Int(heap().size_in_use) - Int(before), 3_000_000, "bytes kept after 8 MB")
+  }
+
   /// The packet filter remembers up to a million hashes; Python packs them at 32 bytes each.
   ///
   /// Counts allocations, since the size of the set's one block varies with what ran before.
