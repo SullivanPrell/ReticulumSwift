@@ -653,23 +653,42 @@ private final class PosixClient: @unchecked Sendable {
 
   /// Python's `tx_hwm` (`Interface.py:190`).
   private static let txHighWaterMark = 4 * 1024 * 1024
-  /// Bytes handed to the channel and not yet written out, guarded by `ioLock`.
-  private var pendingBytes = 0
+  /// Frames waiting for the write in progress, guarded by `ioLock`.
+  ///
+  /// One flat buffer, as Python's `TransmitBuffer` is. A suspended app leaves thousands of
+  /// small frames here, and a channel write for each held about 1 KB on top of its bytes.
+  private var pending = Data()
+  /// Size of the write in progress, guarded by `ioLock`.
+  private var writingBytes = 0
 
   /// Queues one frame, or returns false and drops it when the client has stopped reading and
   /// the queue is full, as `process_outgoing` does (`LocalInterface.py:219-222`).
   func write(_ data: Data) -> Bool {
-    let channel: DispatchIO? = ioLock.withLock {
-      guard pendingBytes + data.count <= Self.txHighWaterMark else { return nil }
-      if ioChannel != nil { pendingBytes += data.count }
-      return ioChannel
+    ioLock.withLock {
+      guard ioChannel != nil,
+        writingBytes + pending.count + data.count <= Self.txHighWaterMark
+      else { return false }
+      pending.append(data)
+      if writingBytes == 0 { writePendingLocked() }
+      return true
     }
-    guard let channel else { return false }
-    let dd = unsafe data.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
-    channel.write(offset: 0, data: dd, queue: queue) { done, _, _ in
-      if done { self.ioLock.withLock { self.pendingBytes -= data.count } }
+  }
+
+  /// Hands every waiting frame to the channel as one write.
+  ///
+  /// The caller holds `ioLock`.
+  private func writePendingLocked() {
+    guard let ioChannel, !pending.isEmpty else { return }
+    let data = unsafe pending.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
+    writingBytes = pending.count
+    pending = Data()
+    ioChannel.write(offset: 0, data: data, queue: queue) { done, _, _ in
+      guard done else { return }
+      self.ioLock.withLock {
+        self.writingBytes = 0
+        self.writePendingLocked()
+      }
     }
-    return true
   }
 
   /// Hangs up on the client.

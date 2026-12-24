@@ -192,4 +192,36 @@ final class PathRequestTests: XCTestCase {
       Constants.truncatedHashLength * 3
     )
   }
+
+  /// With a cache directory, an announce is kept on disk only, and a path request is answered
+  /// from there, as Python reads it back with `get_cached_packet` (`Transport.py:4026`).
+  func testAPathRequestIsAnsweredFromTheAnnounceOnDisk() throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("rs-\(UUID().uuidString.prefix(8))")
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let transport = Transport.unstamped()
+    transport.transportEnabled = true
+    transport.cacheDirectory = directory
+    let near = RecordingInterface(name: "near")
+    let far = RecordingInterface(name: "far")
+    transport.register(interface: near)
+    transport.register(interface: far)
+
+    let destination = try Destination(
+      identity: Identity(), direction: .in, kind: .single, appName: "lxmf", aspects: ["delivery"])
+    let announce = try Announce.make(for: destination, appData: Data("hi".utf8))
+    far.inboundHandler?(announce, far)
+    XCTAssertTrue(transport.hasPath(to: destination.hash))
+    XCTAssertTrue(transport.cachedAnnounces.isEmpty, "the announce is also held in memory")
+
+    near.inboundHandler?(
+      Packet(
+        destinationType: .plain, packetType: .data,
+        destinationHash: Transport.pathRequestDestinationHash,
+        data: destination.hash + Data(repeating: 9, count: 16) + Data(repeating: 7, count: 16)),
+      near)
+    let answers = near.sent.filter { $0.context == .pathResponse }
+    XCTAssertEqual(answers.map(\.destinationHash), [destination.hash])
+    XCTAssertEqual(answers.first?.data, announce.data)
+  }
 }
