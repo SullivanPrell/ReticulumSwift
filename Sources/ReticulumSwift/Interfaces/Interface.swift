@@ -824,7 +824,6 @@ extension Interface {
 
     // Python RNS verifies IFAC by re-signing and comparing, which requires
     // deterministic Ed25519 (the seed = last 32 bytes of the 64-byte ifacKey).
-    // DeterministicEd25519 is wire-compatible with Python's pure25519 library.
     let sig = DeterministicEd25519.sign(raw, seed: Data(key.suffix(32)))
     let ifac = sig.suffix(ifacSize)
 

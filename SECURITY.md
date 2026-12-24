@@ -27,7 +27,9 @@ in scope.
 
 ## Cryptography
 
-Apple CryptoKit provides all cryptographic primitives (Curve25519,
-HMAC-SHA256, HKDF, SHA-256/512) except AES-CBC, which comes from CommonCrypto.
-This project uses no third-party crypto libraries. If you believe a primitive is
+[libsodium](https://doc.libsodium.org) provides the Curve25519 operations: Ed25519 signatures
+and X25519 key agreement. It comes prebuilt in the
+[swift-sodium](https://github.com/jedisct1/swift-sodium) package. Apple's CryptoKit,
+CommonCrypto and Security provide everything else: SHA-256/512, HMAC-SHA256, HKDF's HMAC,
+AES-CBC and random bytes. If you believe a primitive is
 wrong for its purpose, please report it.

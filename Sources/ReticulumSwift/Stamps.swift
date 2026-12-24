@@ -272,7 +272,6 @@ public enum Stamps {
   ) -> (privateKey: Data, publicKey: Data, value: Double)? {
     guard stampCost >= 0, stampCost <= Double(Transport.stampCostCap) else { return nil }
     let target = targetFromFP(costToFP(stampCost))
-    // Raw bytes: the macOS 15.0 SDK doesn't mark the key types `Sendable`.
     let found = Mutex<(privateKey: Data, publicKey: Data)?>(nil)
     // Every core, as Python grinds on Linux and Android (`Stamps.py:410-414`).
     DispatchQueue.concurrentPerform(iterations: ProcessInfo.processInfo.activeProcessorCount) { _ in
@@ -281,12 +280,12 @@ public enum Stamps {
       base.update(data: material)
       while true {
         if found.withLock({ $0 != nil }) || isCancelled() { return }
-        let key = Curve25519.KeyAgreement.PrivateKey()
-        let publicKey = key.publicKey.rawRepresentation
+        let privateKey = SecureRandom.bytes(Constants.halfKeySize)
+        let publicKey = Sodium.agreementPublicKey(privateKey: privateKey)
         var hasher = base
         hasher.update(data: publicKey)
         if meets(hasher.finalize(), target) {
-          let pair = (privateKey: key.rawRepresentation, publicKey: publicKey)
+          let pair = (privateKey: privateKey, publicKey: publicKey)
           found.withLock { if $0 == nil { $0 = pair } }
           return
         }

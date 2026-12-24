@@ -153,11 +153,11 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   /// to embed in the next announce.
   @discardableResult
   public func rotateRatchet() -> Data {
-    let prv = Curve25519.KeyAgreement.PrivateKey()
+    let prv = SecureRandom.bytes(Constants.halfKeySize)
     ratchetLock.lock()
-    rotateRatchetLocked(to: prv.rawRepresentation)
+    rotateRatchetLocked(to: prv)
     ratchetLock.unlock()
-    return prv.publicKey.rawRepresentation
+    return Sodium.agreementPublicKey(privateKey: prv)
   }
 
   /// Perform the rotation bookkeeping.
@@ -192,9 +192,9 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
     } else if let last = unsafeActiveRatchetTime, now.timeIntervalSince(last) < ratchetInterval {
       publicBytes = activeRatchetPublicKeyLocked()
     } else {
-      let prv = Curve25519.KeyAgreement.PrivateKey()
-      rotateRatchetLocked(to: prv.rawRepresentation)
-      publicBytes = prv.publicKey.rawRepresentation
+      let prv = SecureRandom.bytes(Constants.halfKeySize)
+      rotateRatchetLocked(to: prv)
+      publicBytes = Sodium.agreementPublicKey(privateKey: prv)
     }
     ratchetLock.unlock()
     return publicBytes
@@ -232,10 +232,9 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   ///
   /// Caller must hold `ratchetLock`.
   private func activeRatchetPublicKeyLocked() -> Data? {
-    guard let prvBytes = unsafeActiveRatchetPrivateKey,
-      let prv = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: prvBytes)
+    guard let prv = unsafeActiveRatchetPrivateKey, prv.count == Constants.halfKeySize
     else { return nil }
-    return prv.publicKey.rawRepresentation
+    return Sodium.agreementPublicKey(privateKey: prv)
   }
 
   /// Combined private-key pool used during decrypt: the active
@@ -595,12 +594,15 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   /// Signs `message` with the Ed25519 private key.
   public func sign(_ message: Data) throws -> Data {
     guard let signingPrivateKey else { throw IdentityError.missingPrivateKey }
-    return try signingPrivateKey.signature(for: message)
+    return Sodium.sign(
+      message, seed: signingPrivateKey.rawRepresentation,
+      publicKey: signingPublicKey.rawRepresentation)
   }
 
   /// Returns whether `signature` is valid over `message`.
   public func validate(signature: Data, for message: Data) -> Bool {
-    signingPublicKey.isValidSignature(signature, for: message)
+    Sodium.isValidSignature(
+      signature, for: message, publicKey: signingPublicKey.rawRepresentation)
   }
 
   // MARK: - Encrypt / decrypt
@@ -617,15 +619,9 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
 
   /// Encrypts `plaintext` to this identity, optionally using a ratchet public key.
   public func encrypt(_ plaintext: Data, ratchetPublicKey: Data? = nil) throws -> Data {
-    let ephemeral = Curve25519.KeyAgreement.PrivateKey()
-    let targetPub: Curve25519.KeyAgreement.PublicKey
-    if let ratchetPublicKey {
-      targetPub = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: ratchetPublicKey)
-    } else {
-      targetPub = encryptionPublicKey
-    }
-    let shared = try ephemeral.sharedSecretFromKeyAgreement(with: targetPub)
-    let sharedData = unsafe shared.withUnsafeBytes { unsafe Data($0) }
+    let ephemeral = SecureRandom.bytes(Constants.halfKeySize)
+    let sharedData = try Sodium.sharedSecret(
+      privateKey: ephemeral, publicKey: ratchetPublicKey ?? encryptionPublicKey.rawRepresentation)
 
     let derived = HKDF.derive(
       length: Constants.derivedKeyLength,
@@ -636,7 +632,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
 
     let token = try Token(key: derived)
     let ciphertext = try token.encrypt(plaintext)
-    return ephemeral.publicKey.rawRepresentation + ciphertext
+    return Sodium.agreementPublicKey(privateKey: ephemeral) + ciphertext
   }
 
   /// Decrypts `token` addressed to this identity.
@@ -672,15 +668,12 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
 
     let peerPubRaw = token.prefix(Constants.halfKeySize)
     let ciphertext = token.suffix(token.count - Constants.halfKeySize)
-    let peerPub = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: peerPubRaw)
 
     for ratchetRaw in ratchetPrivateKeys {
-      guard let prv = try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: ratchetRaw)
-      else { continue }
       if let plaintext = try? decryptWithKey(
-        privateKey: prv, peerPub: peerPub, ciphertext: ciphertext
+        privateKey: ratchetRaw, peerPub: peerPubRaw, ciphertext: ciphertext
       ) {
-        let pub = prv.publicKey.rawRepresentation
+        let pub = Sodium.agreementPublicKey(privateKey: ratchetRaw)
         return DecryptResult(plaintext: plaintext, ratchetID: Identity.ratchetID(forPublicKey: pub))
       }
     }
@@ -690,7 +683,8 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
     }
 
     let plaintext = try decryptWithKey(
-      privateKey: encryptionPrivateKey, peerPub: peerPub, ciphertext: ciphertext
+      privateKey: encryptionPrivateKey.rawRepresentation, peerPub: peerPubRaw,
+      ciphertext: ciphertext
     )
     return DecryptResult(plaintext: plaintext, ratchetID: nil)
   }
@@ -701,12 +695,11 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   }
 
   private func decryptWithKey(
-    privateKey: Curve25519.KeyAgreement.PrivateKey,
-    peerPub: Curve25519.KeyAgreement.PublicKey,
+    privateKey: Data,
+    peerPub: Data,
     ciphertext: Data
   ) throws -> Data {
-    let shared = try privateKey.sharedSecretFromKeyAgreement(with: peerPub)
-    let sharedData = unsafe shared.withUnsafeBytes { unsafe Data($0) }
+    let sharedData = try Sodium.sharedSecret(privateKey: privateKey, publicKey: peerPub)
     let derived = HKDF.derive(
       length: Constants.derivedKeyLength,
       derivedFrom: sharedData,

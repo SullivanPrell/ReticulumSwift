@@ -313,9 +313,9 @@ public final class Link: @unchecked Sendable {
   public let sigPrv: Curve25519.Signing.PrivateKey
 
   /// Public key agreement key, as wire bytes.
-  public var pubBytes: Data { prv.publicKey.rawRepresentation }
+  public var pubBytes: Data { Sodium.agreementPublicKey(privateKey: prv.rawRepresentation) }
   /// Public signing key, as wire bytes.
-  public var sigPubBytes: Data { sigPrv.publicKey.rawRepresentation }
+  public let sigPubBytes: Data
 
   /// Key agreement key of the far end.
   @Locked public private(set) var peerPub: Curve25519.KeyAgreement.PublicKey?
@@ -1276,7 +1276,8 @@ public final class Link: @unchecked Sendable {
     // the same value (Python `prove`: `signalling_bytes(self.mtu, self.mode)`).
     let sig = Link.mtuSignallingBytes(mtu: establishedMtu)
     let signedData = linkID + pubBytes + sigPubBytes + sig
-    let signature = try sigPrv.signature(for: signedData)
+    let signature = Sodium.sign(
+      signedData, seed: sigPrv.rawRepresentation, publicKey: sigPubBytes)
     let proof = Packet(
       destinationType: .link,
       packetType: .proof,
@@ -1323,7 +1324,8 @@ public final class Link: @unchecked Sendable {
   /// can advance its send window.
   func proveLinkPacket(_ packetHash: Data) {
     guard status == .active, let linkID, let transport else { return }
-    guard let signature = try? sigPrv.signature(for: packetHash) else { return }
+    let signature = Sodium.sign(
+      packetHash, seed: sigPrv.rawRepresentation, publicKey: sigPubBytes)
     let proofData = packetHash + signature
     let proof = Packet(
       destinationType: .link,
@@ -1394,7 +1396,9 @@ public final class Link: @unchecked Sendable {
     let handle = channelProofWaiters[hash]
     stateLock.unlock()
     guard let peer, let handle else { return false }
-    guard peer.isValidSignature(signature, for: hash) else { return false }
+    guard
+      Sodium.isValidSignature(signature, for: hash, publicKey: peer.rawRepresentation)
+    else { return false }
     stateLock.lock()
     // Drop every hash pointing at this handle (the matched one plus any stale
     // retransmission hashes) so the map stays tight.
@@ -1420,7 +1424,9 @@ public final class Link: @unchecked Sendable {
     stateLock.lock()
     let peer = peerSigPub
     stateLock.unlock()
-    guard let peer, peer.isValidSignature(signature, for: hash) else { return }
+    guard let peer,
+      Sodium.isValidSignature(signature, for: hash, publicKey: peer.rawRepresentation)
+    else { return }
     transport?.concludeLinkReceipt(packetHash: hash, proofPacket: packet)
   }
 
@@ -1430,7 +1436,9 @@ public final class Link: @unchecked Sendable {
     self.role = role
     self.destination = destination
     self.prv = Curve25519.KeyAgreement.PrivateKey()
-    self.sigPrv = Curve25519.Signing.PrivateKey()
+    let sigPrv = Curve25519.Signing.PrivateKey()
+    self.sigPrv = sigPrv
+    self.sigPubBytes = Sodium.signingPublicKey(seed: sigPrv.rawRepresentation)
   }
 
   private init(
@@ -1443,6 +1451,7 @@ public final class Link: @unchecked Sendable {
     self.destination = destination
     self.prv = prv
     self.sigPrv = sigPrv
+    self.sigPubBytes = Sodium.signingPublicKey(seed: sigPrv.rawRepresentation)
   }
 
   // MARK: - Initiator: validate proof
@@ -1487,7 +1496,8 @@ public final class Link: @unchecked Sendable {
     let signedData =
       packet.destinationHash + responderPubBytes
       + responderSigPub.rawRepresentation + signallingBytes
-    return responderSigPub.isValidSignature(signature, for: signedData)
+    return Sodium.isValidSignature(
+      signature, for: signedData, publicKey: responderSigPub.rawRepresentation)
   }
 
   func proofSignatureIsValid(_ packet: Packet) -> Bool {
@@ -1504,7 +1514,8 @@ public final class Link: @unchecked Sendable {
     let signedData =
       linkID + responderPubBytes
       + responderSigPub.rawRepresentation + signallingBytes
-    return responderSigPub.isValidSignature(signature, for: signedData)
+    return Sodium.isValidSignature(
+      signature, for: signedData, publicKey: responderSigPub.rawRepresentation)
   }
 
   /// Validates a link-request proof and completes the handshake.
@@ -1535,7 +1546,9 @@ public final class Link: @unchecked Sendable {
 
     guard let linkID else { throw LinkError.invalidState }
     let signedData = linkID + responderPubBytes + responderSigPubBytes + signallingBytes
-    guard responderSigPub.isValidSignature(signature, for: signedData) else {
+    guard
+      Sodium.isValidSignature(signature, for: signedData, publicKey: responderSigPubBytes)
+    else {
       throw LinkError.invalidSignature
     }
 
@@ -1621,8 +1634,8 @@ public final class Link: @unchecked Sendable {
 
   private func deriveSharedKey() throws {
     guard let peerPub, let linkID else { throw LinkError.invalidState }
-    let shared = try prv.sharedSecretFromKeyAgreement(with: peerPub)
-    let sharedData = unsafe shared.withUnsafeBytes { unsafe Data($0) }
+    let sharedData = try Sodium.sharedSecret(
+      privateKey: prv.rawRepresentation, publicKey: peerPub.rawRepresentation)
     // Mirrors RNS.Link.handshake: salt = link_id, no context.
     // MODE_AES256_CBC (default) → 64-byte derived key → Token AES-256-CBC mode.
     // Python: HKDF(length=64) when mode == MODE_AES256_CBC.

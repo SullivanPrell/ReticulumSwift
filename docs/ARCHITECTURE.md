@@ -93,11 +93,12 @@ Sources/CI2PDCShims/          Clang module wrapping the i2pd C API (see Package.
 - Persistence lives on `Transport`. Known destinations, path table, ratchets,
   and packet hashlists snapshot to `storagePath` on `stop()` / `checkpoint()` and
   rehydrate on `start()`. Identities and ratchet privates persist alongside them.
-- IFAC uses deterministic Ed25519 (RFC 8032, pure Swift) so it's
-  bit-for-bit compatible with Python's pure25519 signing. `ifac_size` in the
+- IFAC uses libsodium's deterministic Ed25519 (RFC 8032), so its codes match
+  Python's bit for bit. `ifac_size` in the
   config is in **bits** (so `ifac_size = 64` means an 8-byte field).
-- Curve25519, HMAC-SHA256, HKDF, and SHA-256/512 come from CryptoKit; AES-CBC comes
-  from CommonCrypto. The package uses no third-party crypto libraries.
+- Curve25519 operations run on libsodium, which is faster at them than CryptoKit. The public
+  API keeps CryptoKit's key types. Hashing, HMAC, AES-CBC and random bytes stay on CryptoKit,
+  CommonCrypto and Security, which are faster at those.
 - Inbound packets queue by traffic class. As in Python, each interface's reader
   thread runs the packet filter and announce and path-request admission, then queues the
   packet as data, announce, path request or ingress-limited. One drain worker,
