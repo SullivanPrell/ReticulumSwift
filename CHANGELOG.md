@@ -3,7 +3,7 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.42.2] - faster stamps, crypto and hashing
 
 ### Changed
 
