@@ -818,7 +818,8 @@ public final class Transport: @unchecked Sendable {
   /// Most-recent validated announce packet keyed by destination hash.
   ///
   /// Used to answer path requests on behalf of remote destinations this
-  /// node has a path to.
+  /// node has a path to. Filled only without a `cacheDirectory`: with one, the packet is on
+  /// disk and is read back when a request needs it, as Python does (`Transport.py:4026`).
   public private(set) var cachedAnnounces: [Data: Packet] = [:]
 
   /// Path responsiveness state per destination hash.
@@ -1291,9 +1292,10 @@ public final class Transport: @unchecked Sendable {
   /// Packet hashlist for replay/loop prevention.
   ///
   /// Two-generation rolling
-  /// set—mirrors Python's `packet_hashlist` / `packet_hashlist_prev`.
-  private var packetHashlist: Set<Data> = []
-  private var packetHashlistPrev: Set<Data> = []
+  /// set—mirrors Python's `packet_hashlist` / `packet_hashlist_prev`. The hashes sit inline in
+  /// the set, as Python packs them in byte arrays: each `Data` took about 150 bytes.
+  private var packetHashlist: Set<SIMD4<UInt64>> = []
+  private var packetHashlistPrev: Set<SIMD4<UInt64>> = []
   private let hashlistLock = NSLock()
   /// Rotate the current hashlist into the previous slot when it reaches
   /// this size.
@@ -6588,7 +6590,7 @@ public final class Transport: @unchecked Sendable {
       knownDestinationStamps[decoded.destinationHash] = (
         decoded.stamp, decoded.stampValue, decoded.lrCost
       )
-      cachedAnnounces[decoded.destinationHash] = packet
+      if cacheDirectory == nil { cachedAnnounces[decoded.destinationHash] = packet }
       // `Identity.py:538`: an identical ratchet keeps its received time.
       if let ratchet = decoded.ratchet, knownRatchets[decoded.destinationHash] != ratchet {
         let now = Date()
@@ -7181,7 +7183,7 @@ public final class Transport: @unchecked Sendable {
     let ingressLimited = admittedAsLimited || shouldIngressLimitPR(on: interface)
 
     lock.lock()
-    let cachedAnnounce = cachedAnnounces[target]
+    let announceInMemory = cachedAnnounces[target]
     let isLocal = registeredDestinations[target] != nil
     let pathEntry = paths[target]
     lock.unlock()
@@ -7231,7 +7233,10 @@ public final class Transport: @unchecked Sendable {
       // simply doesn't answer (get_cached_packet == None, 2974-2975); it
       // doesn't fall through to the forward branches. Mirror that: return
       // without answering rather than dropping into recursive discovery.
-      guard let cached = cachedAnnounce else { return }
+      guard
+        let cached = announceInMemory
+          ?? entry.cachedAnnounceHash.flatMap({ try? getCachedAnnounce(hash: $0) })
+      else { return }
       // "Not answering path request on roaming-mode interface, since next hop is on same
       // roaming-mode interface" (`Transport.py:3468-3469`).
       if interface.mode == .roaming, entry.nextHopInterface === interface { return }
@@ -7504,7 +7509,7 @@ public final class Transport: @unchecked Sendable {
   /// Adds `hash` to the current generation, rotating when it fills.
   ///
   /// Caller holds the lock.
-  private func insertPacketHashLocked(_ hash: Data) {
+  private func insertPacketHashLocked(_ hash: SIMD4<UInt64>) {
     packetHashlist.insert(hash)
     if packetHashlist.count >= hashlistMaxSize {
       packetHashlistPrev = packetHashlist
@@ -7546,25 +7551,7 @@ public final class Transport: @unchecked Sendable {
     hashlistLock.unlock()
     var raw = Data()
     raw.reserveCapacity(snapshot.count * Constants.fullHashLength)
-    var skipped = 0
-    for hash in snapshot {
-      // A record of the wrong width isn't a short record, it's a shifted file: every
-      // hash after it decodes as two halves of its neighbours. The live filter only ever
-      // inserts `fullHash(hashablePart())`, so this can't fire from the network—but it
-      // is reported rather than dropped in silence, since a silent drop here reads on disk
-      // exactly like a hashlist that was simply smaller.
-      guard hash.count == Constants.fullHashLength else {
-        skipped += 1
-        continue
-      }
-      raw.append(hash)
-    }
-    if skipped > 0 {
-      Reticulum.log(
-        "Skipped \(skipped) packet hashlist entr(ies) that are not "
-          + "\(Constants.fullHashLength) bytes; the file is framed by hash "
-          + "length alone (Transport.py:3323)", level: .error)
-    }
+    for hash in snapshot { unsafe withUnsafeBytes(of: hash) { unsafe raw.append(contentsOf: $0) } }
     try raw.write(to: url, options: .atomic)
   }
 
@@ -7582,7 +7569,7 @@ public final class Transport: @unchecked Sendable {
     var cursor = raw.startIndex
     while raw.distance(from: cursor, to: raw.endIndex) >= Constants.fullHashLength {
       let next = raw.index(cursor, offsetBy: Constants.fullHashLength)
-      packetHashlist.insert(Data(raw[cursor..<next]))
+      if let hash = Self.packedHash(raw[cursor..<next]) { packetHashlist.insert(hash) }
       cursor = next
     }
   }
@@ -7594,20 +7581,27 @@ public final class Transport: @unchecked Sendable {
   /// Every reader and writer of the hashlist must go
   /// through this—`bugs/038` was the public filter computing the 16-byte truncated hash
   /// against a list of 32-byte entries, so "seen" was always false.
-  private static func packetHashlistKey(_ packet: Packet) -> Data? {
+  private static func packetHashlistKey(_ packet: Packet) -> SIMD4<UInt64>? {
     guard let hashable = try? packet.hashablePart() else { return nil }
-    return Hashes.fullHash(hashable)
+    return packedHash(Hashes.fullHash(hashable))
+  }
+
+  /// A full hash as the hashlist stores it, or nil for any other length.
+  private static func packedHash(_ hash: Data) -> SIMD4<UInt64>? {
+    guard hash.count == Constants.fullHashLength else { return nil }
+    return unsafe hash.withUnsafeBytes { unsafe $0.loadUnaligned(as: SIMD4<UInt64>.self) }
   }
 
   /// Test helper: directly insert a hash into the packet hashlist.
   func testInsertPacketHash(_ hash: Data) {
     hashlistLock.lock()
-    packetHashlist.insert(hash)
+    if let hash = Self.packedHash(hash) { packetHashlist.insert(hash) }
     hashlistLock.unlock()
   }
 
   /// Test helper: check if a hash is in the packet hashlist (current or previous).
   func testContainsPacketHash(_ hash: Data) -> Bool {
+    guard let hash = Self.packedHash(hash) else { return false }
     hashlistLock.lock()
     defer { hashlistLock.unlock() }
     return packetHashlist.contains(hash) || packetHashlistPrev.contains(hash)

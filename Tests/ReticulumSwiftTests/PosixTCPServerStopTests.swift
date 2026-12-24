@@ -82,7 +82,7 @@ final class PosixTCPServerStopTests: XCTestCase {
     XCTAssertThrowsError(try PosixTCPServer(name: "Shared Instance", port: port).bind())
   }
 
-  private static func connect(to port: UInt16) throws -> Int32 {
+  static func connect(to port: UInt16) throws -> Int32 {
     let fd = socket(AF_INET, SOCK_STREAM, 0)
     var addr = sockaddr_in()
     addr.sin_family = sa_family_t(AF_INET)

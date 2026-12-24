@@ -653,23 +653,52 @@ private final class PosixClient: @unchecked Sendable {
 
   /// Python's `tx_hwm` (`Interface.py:190`).
   private static let txHighWaterMark = 4 * 1024 * 1024
-  /// Bytes handed to the channel and not yet written out, guarded by `ioLock`.
+  /// Python's `COALESCE_TARGET` (`TransmitBuffer.py:37`).
+  private static let chunkSize = 65_536
+  /// Frames waiting for the write in progress, guarded by `ioLock`.
+  ///
+  /// Packed into chunks, as in Python's `TransmitBuffer`. A suspended app leaves thousands of
+  /// small frames here, and a channel write for each held about 1 KB on top of its bytes.
+  private var chunks: [Data] = []
+  /// Bytes accepted and not yet written out, guarded by `ioLock`.
   private var pendingBytes = 0
+  /// Whether a chunk is with the channel, guarded by `ioLock`.
+  private var isWriting = false
 
   /// Queues one frame, or returns false and drops it when the client has stopped reading and
   /// the queue is full, as `process_outgoing` does (`LocalInterface.py:219-222`).
   func write(_ data: Data) -> Bool {
-    let channel: DispatchIO? = ioLock.withLock {
-      guard pendingBytes + data.count <= Self.txHighWaterMark else { return nil }
-      if ioChannel != nil { pendingBytes += data.count }
-      return ioChannel
+    ioLock.withLock {
+      guard ioChannel != nil, pendingBytes + data.count <= Self.txHighWaterMark else {
+        return false
+      }
+      pendingBytes += data.count
+      if let last = chunks.indices.last, chunks[last].count + data.count <= Self.chunkSize {
+        chunks[last].append(data)
+      } else {
+        chunks.append(data)
+      }
+      if !isWriting { writeNextLocked() }
+      return true
     }
-    guard let channel else { return false }
-    let dd = unsafe data.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
-    channel.write(offset: 0, data: dd, queue: queue) { done, _, _ in
-      if done { self.ioLock.withLock { self.pendingBytes -= data.count } }
+  }
+
+  /// Hands the oldest chunk to the channel.
+  ///
+  /// The caller holds `ioLock`.
+  private func writeNextLocked() {
+    isWriting = ioChannel != nil && !chunks.isEmpty
+    guard isWriting, let ioChannel else { return }
+    let chunk = chunks.removeFirst()
+    let count = chunk.count
+    let data = unsafe chunk.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
+    ioChannel.write(offset: 0, data: data, queue: queue) { done, _, _ in
+      guard done else { return }
+      self.ioLock.withLock {
+        self.pendingBytes -= count
+        self.writeNextLocked()
+      }
     }
-    return true
   }
 
   /// Hangs up on the client.
