@@ -19,15 +19,15 @@ public enum RNSUtilities {
   ///
   /// Mirrors Python `RNS.prettyhexrep(data)`.
   public static func prettyhexrep(_ data: Data) -> String {
-    "<" + data.map { unsafe String(format: "%02x", $0) }.joined() + ">"
+    "<" + data.hexString + ">"
   }
 
   /// Colon-delimited (or plain) hex string.
   ///
   /// Mirrors Python `RNS.hexrep(data, delimit=True)`.
   public static func hexrep(_ data: Data, delimit: Bool = true) -> String {
-    let hex = data.map { unsafe String(format: "%02x", $0) }
-    return delimit ? hex.joined(separator: ":") : hex.joined()
+    delimit
+      ? data.map { unsafe String(format: "%02x", $0) }.joined(separator: ":") : data.hexString
   }
 
   // MARK: - Size / speed formatting (1000-based SI, matching Python)

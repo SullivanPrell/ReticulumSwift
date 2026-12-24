@@ -4375,7 +4375,7 @@ public final class Transport: @unchecked Sendable {
   public func setupNetworkDestinations() -> [Destination] {
     guard let netIdentity = networkIdentity else { return [] }
     var built: [Destination] = []
-    let hexHash = netIdentity.hash.map { unsafe String(format: "%02x", $0) }.joined()
+    let hexHash = netIdentity.hash.hexString
     if let instanceDest = try? Destination(
       identity: netIdentity, direction: .in, kind: .single,
       appName: "rnstransport",
@@ -5681,11 +5681,11 @@ public final class Transport: @unchecked Sendable {
   ) -> TrafficClass? {
     // Cache packet PHY stats under `metricsLock`: Python's local_client_rssi/snr/q caches
     // (LOCAL_CLIENT_CACHE_MAXSIZE = 512). Preprocessing runs concurrently across interfaces,
-    // so the hash is computed outside the lock. hashablePart-based hashing, not pack(): an
-    // inbound link packet may exceed the base MTU once a larger link MTU is negotiated.
-    let pktHash = try? packet.truncatedPacketHash()
-    metricsLock.lock()
-    if let pktHash {
+    // so the hash is computed outside the lock.
+    if packet.rssi != nil || packet.snr != nil || packet.quality != nil,
+      let pktHash = try? packet.truncatedPacketHash()
+    {
+      metricsLock.lock()
       if let rssi = packet.rssi {
         packetRssiCache.append((hash: pktHash, rssi: rssi))
         if packetRssiCache.count > Transport.localClientCacheMaxSize {
@@ -5700,8 +5700,8 @@ public final class Transport: @unchecked Sendable {
         packetQCache.append((hash: pktHash, quality: quality))
         if packetQCache.count > Transport.localClientCacheMaxSize { packetQCache.removeFirst() }
       }
+      metricsLock.unlock()
     }
-    metricsLock.unlock()
 
     // `if interface.hop_limiter and not packet.hops < interface.hop_limiter` and
     // `if not packet.hops < Transport.HOP_LIMITER` (`Transport.py:2108-2109`).
@@ -6585,8 +6585,8 @@ public final class Transport: @unchecked Sendable {
       knownDestinationAnnouncedAt[decoded.destinationHash] = Date()
       // `Identity.remember(packet.get_hash(), …)`—Identity.py:577, stored at field 1 of
       // the known-destinations entry (`:107`).
-      knownDestinationPacketHash[decoded.destinationHash] =
-        (try? Hashes.fullHash(packet.hashablePart())) ?? Data()
+      let announceHash = (try? packet.packetHash()) ?? Data()
+      knownDestinationPacketHash[decoded.destinationHash] = announceHash
       knownDestinationStamps[decoded.destinationHash] = (
         decoded.stamp, decoded.stampValue, decoded.lrCost
       )
@@ -6697,7 +6697,6 @@ public final class Transport: @unchecked Sendable {
           && isAnnounceRateBlocked(destinationHash: decoded.destinationHash, interface: interface)
         // Cache the announce packet to disk so the path table survives restarts.
         // Mirrors Python: `Transport.cache(packet, force_cache=True, packet_type="announce")`
-        let announceHash = (try? Hashes.fullHash(packet.hashablePart())) ?? Data()
         var updatedEntry = entry
         updatedEntry.cachedAnnounceHash = announceHash
         // Record this announce's random blob (newest last, capped) so future

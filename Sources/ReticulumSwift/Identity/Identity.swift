@@ -266,7 +266,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   /// Truncated SHA-256 of the public keys, 16 bytes.
   public var hash: Data { Hashes.truncatedHash(publicKeyBytes) }
   /// Hexadecimal rendering of the identity hash.
-  public var hexHash: String { hash.map { unsafe String(format: "%02x", $0) }.joined() }
+  public var hexHash: String { hash.hexString }
 
   /// Create a fresh identity with both key pairs randomly generated.
   public init() {

@@ -76,6 +76,26 @@ final class CacheRequestTests: XCTestCase {
     XCTAssertTrue(served, "cache_request_packet returns True for a cached packet (:3108)")
   }
 
+  // The write isn't atomic, so a process that dies mid-write leaves a partial file.
+  func testPartialCacheFileIsAMiss() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let t = Transport()
+    t.cacheDirectory = dir
+    let ann = try Announce.make(
+      for: Destination(
+        identity: Identity(), direction: .in, kind: .single, appName: "creq", aspects: ["test"]))
+    try t.cache(ann)
+    let hash = try ann.packetHash()
+    XCTAssertNotNil(t.getCachedPacket(hash: hash))
+    let file = dir.appendingPathComponent(hash.hexString)
+    let whole = try Data(contentsOf: file)
+    for count in 0..<whole.count {
+      try whole.prefix(count).write(to: file)
+      XCTAssertNil(t.getCachedPacket(hash: hash), "\(count) of \(whole.count) bytes")
+    }
+  }
+
   // MARK: - Returns false for unknown hash
 
   func testCacheRequestPacketReturnsFalseWhenNotCached() throws {

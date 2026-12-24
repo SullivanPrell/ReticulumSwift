@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: LicenseRef-Reticulum
 //===----------------------------------------------------------------------===//
 
+import CommonCrypto
 import CryptoKit
 import Foundation
 import Synchronization
@@ -225,7 +226,7 @@ public enum Stamps {
 
   /// Python: `generate_stamp`.
   ///
-  /// Searches random `size`-byte stamps until one meets `stampCost`.
+  /// Counts up from a random `size`-byte stamp until one meets `stampCost`.
   ///
   /// - Returns: `nil` for a cost outside `0...stampCostCap`, or when `isCancelled` turns true.
   public static func generateStamp(
@@ -235,15 +236,26 @@ public enum Stamps {
     guard stampCost >= 0, stampCost <= Double(Transport.stampCostCap) else { return nil }
     let workblock = stampWorkblock(messageID, expandRounds: expandRounds)
     let target = targetFromFP(costToFP(stampCost))
-    var base = SHA256()
-    base.update(data: workblock)
+    // CommonCrypto: copying a CryptoKit `SHA256` allocates, which costs more than the hash.
+    var base = CC_SHA256_CTX()
+    unsafe CC_SHA256_Init(&base)
+    unsafe workblock.withUnsafeBytes {
+      _ = unsafe CC_SHA256_Update(&base, $0.baseAddress, CC_LONG($0.count))
+    }
+    var stamp = [UInt8](SecureRandom.bytes(size))
+    var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
     var rounds = 0
     while true {
-      let stamp = SecureRandom.bytes(size)
       var hasher = base
-      hasher.update(data: stamp)
-      if meets(hasher.finalize(), target) {
-        return (stamp, stampValue(workblock: workblock, stamp: stamp))
+      unsafe CC_SHA256_Update(&hasher, stamp, CC_LONG(stamp.count))
+      unsafe CC_SHA256_Final(&digest, &hasher)
+      if meets(digest, target) {
+        return (Data(stamp), stampValue(workblock: workblock, stamp: Data(stamp)))
+      }
+      // Counts up from the random start: a stamp needs to be untried, not random.
+      for i in stamp.indices {
+        stamp[i] &+= 1
+        if stamp[i] != 0 { break }
       }
       rounds += 1
       if rounds % 64 == 0, isCancelled() { return nil }  // Python: STOP_CHECK_INTERVAL
