@@ -5,14 +5,16 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+## [1.42.1] - background memory
+
 Keeps a shared instance small enough for an iOS network extension.
 
 ### Fixed
 
 - A shared instance used about 1 KB for each frame waiting for a client that had stopped
   reading, such as an app iOS suspended, so the 4 MiB queue limit allowed tens of MB. The
-  frames now wait in one buffer, as in Python's `TransmitBuffer`. A client asleep for 90,000
-  path requests took the instance to 98 MB before and 50 MB after.
+  frames now wait in one buffer, written 64 KB at a time, as in Python's `TransmitBuffer`. A
+  client asleep for 90,000 path requests took the instance to 98 MB before and 50 MB after.
 - Each remembered packet hash took about 155 bytes. The hashes now sit inline in the set.
 - With a cache directory, an announce is no longer also held in memory. A path request is
   answered from the copy on disk, as in Python (`Transport.py:4026`).

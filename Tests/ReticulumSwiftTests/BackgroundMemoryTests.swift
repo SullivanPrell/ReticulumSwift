@@ -16,10 +16,10 @@ import XCTest
 /// traffic has to cost about what Python's packed buffers do.
 final class BackgroundMemoryTests: XCTestCase {
 
-  private func heapInUse() -> Int {
+  private func heap() -> malloc_statistics_t {
     var stats = malloc_statistics_t()
     malloc_zone_statistics(nil, &stats)
-    return stats.size_in_use
+    return stats
   }
 
   private func packet(_ index: Int) -> Packet {
@@ -29,13 +29,10 @@ final class BackgroundMemoryTests: XCTestCase {
       data: Data("\(index)".utf8) + Data(repeating: 0x55, count: 56))
   }
 
-  /// Frames waiting for a suspended app cost their own bytes, not an operation each.
-  ///
-  /// They arrive in order once it reads its socket again.
-  func testFramesWaitingForAClientThatStoppedReadingStaySmall() throws {
+  /// A server, its side of one client, and that client's socket, which gives up a read after 2 s.
+  private func connectedClient() throws -> (PosixTCPServer, any Interface, Int32) {
     let port = try freeLoopbackPort()
     let server = PosixTCPServer(name: "Shared Instance", port: port)
-    defer { server.stop() }
     let connected = expectation(description: "client connected")
     let spawned = Locked<(any Interface)?>(wrappedValue: nil)
     server.onClientConnected = {
@@ -44,18 +41,28 @@ final class BackgroundMemoryTests: XCTestCase {
     }
     try server.start()
     let fd = try PosixTCPServerStopTests.connect(to: port)
-    defer { Darwin.close(fd) }
+    var timeout = timeval(tv_sec: 2, tv_usec: 0)
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
     wait(for: [connected], timeout: 5)
-    let client = try XCTUnwrap(spawned.wrappedValue)
+    return (server, try XCTUnwrap(spawned.wrappedValue), fd)
+  }
+
+  /// Frames waiting for a suspended app cost their own bytes, not an operation each.
+  ///
+  /// They arrive in order once it reads its socket again.
+  func testFramesWaitingForAClientThatStoppedReadingStaySmall() throws {
+    let (server, client, fd) = try connectedClient()
+    defer {
+      Darwin.close(fd)
+      server.stop()
+    }
 
     let count = 20_000
-    let before = heapInUse()
+    let before = heap().size_in_use
     for index in 0..<count { try client.send(packet(index)) }
-    let grown = heapInUse() - before
+    let grown = heap().size_in_use - before
     XCTAssertLessThan(grown, 6_000_000, "\(grown / count) bytes a frame for 80-byte frames")
 
-    var timeout = timeval(tv_sec: 5, tv_usec: 0)
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
     let decoder = HDLC.FrameDecoder()
     var buffer = [UInt8](repeating: 0, count: 65_536)
     var received: [Data] = []
@@ -71,14 +78,47 @@ final class BackgroundMemoryTests: XCTestCase {
     XCTAssertTrue(inOrder, "the client got the frames out of order or damaged")
   }
 
+  /// A client that wakes to a full queue gets new frames again as soon as it has read some of it.
+  func testAFullQueueTakesNewFramesWhileTheClientCatchesUp() throws {
+    let (server, client, fd) = try connectedClient()
+    defer {
+      Darwin.close(fd)
+      server.stop()
+    }
+    // About 5 MB, more than the 4 MiB limit and the socket buffers hold together.
+    for index in 0..<60_000 { try? client.send(packet(index)) }
+
+    let decoder = HDLC.FrameDecoder()
+    var buffer = [UInt8](repeating: 0, count: 65_536)
+    var bytes = 0
+    var lastFrame = Data()
+    func readOnce() -> Bool {
+      let read = Darwin.read(fd, &buffer, buffer.count)
+      guard read > 0 else { return false }
+      bytes += read
+      lastFrame = decoder.feed(Data(buffer[..<read])).last ?? lastFrame
+      return true
+    }
+    while bytes < 1_500_000, readOnce() {}
+    usleep(200_000)
+    // About 0.8 MB, less than the client has read.
+    for index in 100_000..<110_000 { try? client.send(packet(index)) }
+    while readOnce() {}
+    XCTAssertEqual(
+      try Packet.unpack(lastFrame).data, packet(109_999).data,
+      "a frame sent while the client was catching up was dropped")
+  }
+
   /// The packet filter remembers up to a million hashes; Python packs them at 32 bytes each.
+  ///
+  /// Counts allocations, since the size of the set's one block varies with what ran before.
   func testRememberedPacketHashesArePacked() {
     let transport = Transport()
     let count = 50_000
-    let before = heapInUse()
+    let before = Int(heap().blocks_in_use)
     for index in 0..<count { _ = transport.filterAndRecord(packet: packet(index)) }
-    let grown = heapInUse() - before
-    XCTAssertLessThan(grown / count, 100, "bytes for each remembered hash")
+    let grown = Int(heap().blocks_in_use) - before
+    XCTAssertLessThan(grown, count / 10, "allocations for \(count) remembered hashes")
     XCTAssertFalse(transport.filterAndRecord(packet: packet(0)), "a repeat is still dropped")
   }
 }

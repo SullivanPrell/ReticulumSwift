@@ -653,6 +653,11 @@ private final class PosixClient: @unchecked Sendable {
 
   /// Python's `tx_hwm` (`Interface.py:190`).
   private static let txHighWaterMark = 4 * 1024 * 1024
+  /// Python's `COALESCE_TARGET` (`TransmitBuffer.py:37`).
+  ///
+  /// A write frees its bytes only when it ends, so one of the whole queue would keep the queue
+  /// full while a woken client catches up.
+  private static let writeSize = 65_536
   /// Frames waiting for the write in progress, guarded by `ioLock`.
   ///
   /// One flat buffer, as Python's `TransmitBuffer` is. A suspended app leaves thousands of
@@ -674,14 +679,15 @@ private final class PosixClient: @unchecked Sendable {
     }
   }
 
-  /// Hands every waiting frame to the channel as one write.
+  /// Hands the next `writeSize` waiting bytes to the channel as one write.
   ///
   /// The caller holds `ioLock`.
   private func writePendingLocked() {
     guard let ioChannel, !pending.isEmpty else { return }
-    let data = unsafe pending.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
-    writingBytes = pending.count
-    pending = Data()
+    let next = pending.prefix(Self.writeSize)
+    let data = unsafe next.withUnsafeBytes { unsafe DispatchData(bytes: $0) }
+    writingBytes = next.count
+    pending.removeFirst(next.count)
     ioChannel.write(offset: 0, data: data, queue: queue) { done, _, _ in
       guard done else { return }
       self.ioLock.withLock {
