@@ -17,8 +17,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           lfs: true
-      - name: Show toolchain
-        run: swift --version
+      # Package.swift declares tools 6.2. The image defaults to an older Xcode, as in ci.yml.
+      - name: Select newest Xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          echo "Selecting: $newest"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          swift --version
       # A pty line-buffers the test output, as in ci.yml, so a hang names its test.
       - name: Test
         env:

@@ -196,7 +196,16 @@ func readyLoopbackListener(
 }
 
 /// Reclaims every socket this process has open, as iOS does to an app it suspends.
-func reclaimThisProcessesSockets() throws {
+///
+/// - Returns: How many more cores the process keeps busy afterwards, about 1 for a loop spinning on
+///   a dead socket. An earlier test's stamp search can outlast it, so the total says nothing.
+func coresBusiedByReclaimingSockets() throws -> Double {
+  func busyCores() -> Double {
+    let before = clock()
+    Thread.sleep(forTimeInterval: 1)
+    return Double(clock() - before) / Double(CLOCKS_PER_SEC)
+  }
+  let earlier = busyCores()
   let everyLibrary = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
   let symbol = dlsym(everyLibrary, "pid_shutdown_sockets")
   let shutdownSockets = try XCTUnwrap(symbol, "this system can't reclaim sockets")
@@ -204,4 +213,5 @@ func reclaimThisProcessesSockets() throws {
     shutdownSockets, to: (@convention(c) (Int32, Int32) -> Int32).self)
   // 2 is `SHUTDOWN_SOCKET_LEVEL_DISCONNECT_ALL` (XNU `bsd/sys/socketvar.h`).
   XCTAssertEqual(call(getpid(), 2), 0)
+  return busyCores() - earlier
 }

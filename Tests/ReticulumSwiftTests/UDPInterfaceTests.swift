@@ -72,11 +72,8 @@ final class UDPInterfaceTests: XCTestCase {
     try listener.start()
     defer { listener.stop() }
 
-    try reclaimThisProcessesSockets()
-    let before = clock()
-    Thread.sleep(forTimeInterval: 1)
-    let busy = Double(clock() - before) / Double(CLOCKS_PER_SEC)
-    XCTAssertLessThan(busy, 0.5, "the read source fired on the dead socket")
+    XCTAssertLessThan(
+      try coresBusiedByReclaimingSockets(), 0.5, "the read source fired on the dead socket")
 
     try sender.start()
     defer { sender.stop() }
