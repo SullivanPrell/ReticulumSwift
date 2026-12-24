@@ -16,8 +16,9 @@ reference implementation is a regression, even if the Swift tests pass.
 - If a tool generated part of a change, say so in the pull request and add a
   `Co-Authored-By` trailer. The pull request's author answers for all of it.
 - The full `swift test` suite must pass before any commit.
-- Don't add crypto dependencies. All cryptography goes through Apple CryptoKit
-  (Curve25519, HMAC-SHA256, HKDF, SHA-256/512) and CommonCrypto (AES-CBC).
+- Don't write crypto primitives by hand. Curve25519 goes through libsodium, and everything
+  else through Apple's CryptoKit, CommonCrypto and Security. Use another library only if it's
+  audited, open source, and does something Apple's can't or measures faster.
 
 ## Setup
 

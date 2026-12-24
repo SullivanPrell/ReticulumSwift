@@ -21,6 +21,10 @@ This distribution includes a prebuilt static library of the i2pd daemon
   BSD 3-Clause License
   https://github.com/PurpleI2P/i2pd
 
-The full text of the i2pd license is reproduced in docs/THIRD-PARTY.md.
+  libsodium — Copyright (c) 2013-2026, Frank Denis
+  ISC License
+  https://github.com/jedisct1/libsodium
+
+The full text of both licenses is reproduced in docs/THIRD-PARTY.md.
 The CI2PD binary also statically links Boost and OpenSSL; see
 docs/THIRD-PARTY.md for their license references.

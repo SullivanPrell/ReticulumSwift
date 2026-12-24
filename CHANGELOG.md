@@ -3,6 +3,31 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- Curve25519 runs on libsodium 1.0.22, from the swift-sodium package, where it measured faster than
+  CryptoKit. The public API keeps CryptoKit's key types, and the wire format is unchanged. CPU
+  times per operation, on an M1 Pro:
+
+  | Operation | Before | After |
+  |---|---|---|
+  | IFAC signature | 47 ms | 0.02 ms |
+  | Ed25519 signature | 93 µs | 42 µs |
+  | Ed25519 verification | 41 µs | 36 µs |
+  | X25519 agreement | 37 µs | 30 µs |
+  | X25519 key pair | 37 µs | 11 µs |
+
+  An interface with a network name or passphrase signs every packet each way, as Python does
+  (`Transport.py:1598`, `2053`). The stamp on a link request searches through key pairs.
+- `Identity.sign` gives the same signature each time for the same message, as Python's does.
+  CryptoKit's Ed25519 adds random bytes.
+
+### Removed
+
+- The Ed25519 written in Swift behind `DeterministicEd25519`. The type stays, on libsodium.
+
 ## [1.42.2] - faster stamps, crypto and hashing
 
 ### Changed

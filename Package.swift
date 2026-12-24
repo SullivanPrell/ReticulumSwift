@@ -25,8 +25,9 @@ let package = Package(
         .executable(name: "rngit", targets: ["rngit"])
     ],
     dependencies: [
-        // CryptoKit ships with Apple platforms; for portability we may add
-        // swift-crypto here in the future.
+        // libsodium, for Curve25519. Apple's libraries do the rest: see `Sodium.swift`.
+        .package(
+            url: "https://github.com/jedisct1/swift-sodium.git", .upToNextMinor(from: "0.12.0"))
     ],
     targets: [
         // CBZip2: thin system-library module that exposes Apple's libbz2 to Swift.
@@ -74,6 +75,7 @@ let package = Package(
             name: "ReticulumSwift",
             dependencies: [
                 "CBZip2",
+                .product(name: "Clibsodium", package: "swift-sodium"),
                 // CI2PD (binary .a) and CI2PDCShims (its Clang module).
                 // Platforms: macOS arm64 always; iOS arm64 after running build_ci2pd_ios.sh.
                 // The build script updates these conditions automatically once the iOS slice exists.
