@@ -66,7 +66,9 @@ extension Transport {
       .bytes(raw),
       interfaceName.map(MsgPack.Value.string) ?? .nil,
     ])
-    try MsgPack.encode(entry).write(to: dir.appendingPathComponent(hexName), options: .atomic)
+    // Not `.atomic`, which doubles the cost of an announce: `readCacheEntry` treats a partial
+    // file as a miss, and Python's `Transport.cache` writes in place too.
+    try MsgPack.encode(entry).write(to: dir.appendingPathComponent(hexName))
   }
 
   // MARK: - Read

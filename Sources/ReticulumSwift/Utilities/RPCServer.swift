@@ -272,7 +272,7 @@ public final class RPCServer: @unchecked Sendable {
       case .map(let pairs) = call
     else {
       Reticulum.log(
-        "RPC: failed to decode MsgPack payload (\(payload.count) bytes) \(payload.prefix(16).map { unsafe String(format: "%02x", $0) }.joined())",
+        "RPC: failed to decode MsgPack payload (\(payload.count) bytes) \(payload.prefix(16).hexString)",
         level: .warning)
       return msgpack(.nil)
     }
@@ -392,7 +392,7 @@ public final class RPCServer: @unchecked Sendable {
     }
 
     Reticulum.log(
-      "RPC: unrecognised call (\(payload.count) bytes) \(payload.prefix(32).map { unsafe String(format: "%02x", $0) }.joined())",
+      "RPC: unrecognised call (\(payload.count) bytes) \(payload.prefix(32).hexString)",
       level: .warning)
     return msgpack(.nil)
   }

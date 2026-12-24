@@ -427,7 +427,17 @@ public struct PathStore {
 
 extension Data {
   /// The bytes as lowercase hexadecimal, two characters per byte.
-  public var hexString: String { map { unsafe String(format: "%02x", $0) }.joined() }
+  public var hexString: String {
+    // A digit table: `String(format:)` per byte is about 50 times slower.
+    let digits = Array("0123456789abcdef".utf8)
+    var hex: [UInt8] = []
+    hex.reserveCapacity(count * 2)
+    for byte in self {
+      hex.append(digits[Int(byte >> 4)])
+      hex.append(digits[Int(byte & 0x0F)])
+    }
+    return String(decoding: hex, as: UTF8.self)
+  }
 
   /// Creates a value from a hexadecimal string, or `nil` if the length is odd or a character
   /// is not a hexadecimal digit.

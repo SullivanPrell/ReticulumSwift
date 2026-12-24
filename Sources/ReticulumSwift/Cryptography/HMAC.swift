@@ -8,16 +8,25 @@
 // SPDX-License-Identifier: LicenseRef-Reticulum
 //===----------------------------------------------------------------------===//
 
-import CryptoKit
+import CommonCrypto
 import Foundation
 
 /// HMAC-SHA256 authentication and constant-time verification.
 public enum HMACSHA256 {
   /// Returns the HMAC-SHA256 of `data` under `key`.
   public static func authenticate(_ data: Data, key: Data) -> Data {
-    let symmetric = SymmetricKey(data: key)
-    let mac = CryptoKit.HMAC<SHA256>.authenticationCode(for: data, using: symmetric)
-    return Data(mac)
+    // CommonCrypto: CryptoKit's per-call setup costs more than the hash at packet sizes.
+    var mac = Data(count: Int(CC_SHA256_DIGEST_LENGTH))
+    unsafe mac.withUnsafeMutableBytes { mac in
+      unsafe data.withUnsafeBytes { data in
+        unsafe key.withUnsafeBytes { key in
+          unsafe CCHmac(
+            CCHmacAlgorithm(kCCHmacAlgSHA256), key.baseAddress, key.count, data.baseAddress,
+            data.count, mac.baseAddress)
+        }
+      }
+    }
+    return mac
   }
 
   /// Returns whether `expected` is the HMAC-SHA256 of `data` under `key`.

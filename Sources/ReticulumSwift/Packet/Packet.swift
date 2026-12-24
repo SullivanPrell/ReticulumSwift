@@ -245,7 +245,7 @@ public struct Packet: Equatable {
   /// already-packed `self.raw` and only `Packet.pack()` raises on
   /// `len(self.raw) > self.MTU`.
   public func packedBytes() throws -> Data {
-    var raw = Data()
+    var raw = Data(capacity: rawByteCount)
     raw.append(packedFlagsByte)
     raw.append(hops)
 
@@ -369,20 +369,17 @@ public struct Packet: Equatable {
   ///
   /// Mirrors `Packet.get_hashable_part` in Python.
   public func hashablePart() throws -> Data {
-    // Use packedBytes(), NOT pack(): a packet's hash is independent of the
-    // transmit MTU. Routing a link packet that legitimately exceeds the base
-    // MTU (larger negotiated link MTU) must still hash/dedup correctly on
-    // receive—pack()'s MTU guard here would throw and cause Transport's
-    // dedup (filterAndRecord) to silently drop every oversize inbound packet.
-    let raw = try packedBytes()
-    var part = Data()
-    part.append(raw[raw.startIndex] & 0b0000_1111)
-    switch headerType {
-    case .type1:
-      part.append(raw.suffix(from: raw.startIndex + 2))
-    case .type2:
-      part.append(raw.suffix(from: raw.startIndex + 2 + Constants.truncatedHashLength))
+    // No MTU check, unlike `pack()`: a link packet past the base MTU must still hash.
+    if headerType == .type2, transportID?.count != Constants.truncatedHashLength {
+      throw PackError.missingTransportID
     }
+    // The same for both header types: the flags' low nibble, then all that follows the
+    // hop count and transport ID.
+    var part = Data(capacity: 2 + destinationHash.count + data.count)
+    part.append(packedFlagsByte & 0b0000_1111)
+    part.append(destinationHash)
+    part.append(contextByte)
+    part.append(data)
     return part
   }
 

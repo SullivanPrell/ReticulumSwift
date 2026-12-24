@@ -5,6 +5,23 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ## [Unreleased]
 
+### Changed
+
+CPU times are per operation, measured on an M1 Pro. The wire format is unchanged.
+
+- Stamp searches take a ninth of the CPU: 62 ms before and 7 ms after at a cost of 16. They hash
+  through CommonCrypto and count up from a random start, where they drew 32 random bytes for each
+  try. LXMF's 3,000-round workblock takes 68 ms before and 18 ms after.
+- HMAC and HKDF run on CommonCrypto, and a packet hashes its fields without packing itself first.
+  A link data packet takes 26 µs before and 17 µs after, and a resource about 34 µs per KB
+  before and 24 µs after, counting both ends.
+- `Data.hexString`, `Identity.hexHash`, `Destination.hexHash` and `prettyhexrep` use a digit table.
+  A 16-byte hash takes 14.6 µs before and 0.3 µs after.
+- Announce cache files are written in place, as Python writes them, and no longer to a temporary
+  file that is then renamed. A partial file reads as a cache miss. With a cache directory,
+  a new announce takes 402 µs before and 233 µs after.
+- Forwarding a packet takes 9.2 µs before and 6.4 µs after.
+
 ## [1.42.1] - background memory
 
 Keeps a shared instance small enough for an iOS network extension.

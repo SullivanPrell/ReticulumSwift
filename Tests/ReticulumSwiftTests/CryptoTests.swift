@@ -100,6 +100,45 @@ final class CryptoTests: XCTestCase {
     XCTAssertEqual(derived, expected)
   }
 
+  // Vectors from RNS 1.6.2's `RNS.Cryptography.HKDF.hkdf`.
+  func testHKDFMatchesPythonWithoutSaltAndPastTheCounterWrap() {
+    let ikm = Data(0..<32)
+    XCTAssertEqual(
+      HKDF.derive(length: 100, derivedFrom: ikm).hexString,
+      "37ad29109f43265287804b674e2653d0a513718907f97fca97c95bded8104bbf9601b7e7a7d5a882b151679d"
+        + "3bba7d1ecf9681ad0509bfa68434e1bfa767a51db8133e691b64d477f96d6e4d4b8b04c01d397fec72be35"
+        + "7d45e84855aeba402e6f572d9e")
+    let long = HKDF.derive(
+      length: 8224, derivedFrom: ikm, salt: Data(0..<100), context: Data("ctx".utf8))
+    XCTAssertEqual(
+      Hashes.fullHash(long).hexString,
+      "9e683d570cb1627f9ec69e6a33733487fcb909b6609651495c76db328725d9b5")
+  }
+
+  // Vector from RNS 1.6.2's `RNS.Stamps.stamp_workblock`.
+  func testStampWorkblockMatchesPython() {
+    XCTAssertEqual(
+      Hashes.fullHash(Stamps.stampWorkblock(Data(0..<32))).hexString,
+      "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd")
+  }
+
+  func testGeneratedStampsAreValidDistinctAndTheRequestedSize() throws {
+    let material = Data("material".utf8)
+    let workblock = Stamps.stampWorkblock(material, expandRounds: 2)
+    // One byte holds 256 stamps, so a cost of 3 makes the search carry and wrap.
+    for size in [1, 16, 32] {
+      let found = try XCTUnwrap(
+        Stamps.generateStamp(material, stampCost: 3, expandRounds: 2, size: size))
+      XCTAssertEqual(found.stamp.count, size)
+      XCTAssertTrue(Stamps.stampValid(stamp: found.stamp, targetCost: 3, workblock: workblock))
+      XCTAssertEqual(found.value, Stamps.stampValue(workblock: workblock, stamp: found.stamp))
+    }
+    let stamps = (0..<20).compactMap { _ in
+      Stamps.generateStamp(material, stampCost: 1, expandRounds: 2)?.stamp
+    }
+    XCTAssertEqual(Set(stamps).count, 20)
+  }
+
   // MARK: HMAC
 
   func testHMACSHA256TestVector() {
@@ -112,6 +151,12 @@ final class CryptoTests: XCTestCase {
       0x3d, 0xa7, 0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7,
     ])
     XCTAssertEqual(HMACSHA256.authenticate(data, key: key), expected)
+    XCTAssertEqual(
+      HMACSHA256.authenticate((Data([1]) + data).dropFirst(), key: (Data([1]) + key).dropFirst()),
+      expected, "a slice hashes as its own bytes")
+    XCTAssertEqual(
+      HMACSHA256.authenticate(Data(), key: Data()).hexString,
+      "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad")
   }
 
   // MARK: Token

@@ -176,6 +176,8 @@ final class WireFormatTests: XCTestCase {
     XCTAssertEqual(
       hash1, hash2,
       "hashable part must be identical for type1 and type2 (hop count and transport ID excluded)")
+    let raw = try type1.packedBytes()
+    XCTAssertEqual(try type1.hashablePart(), Data([raw[0] & 0x0F]) + raw.dropFirst(2))
   }
 
   // MARK: - MTU and MDU values

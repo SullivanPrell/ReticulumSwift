@@ -56,7 +56,7 @@ public struct Token {
 
   /// Returns `plaintext` encrypted and signed as a token.
   public func encrypt(_ plaintext: Data, iv overrideIV: Data? = nil) throws -> Data {
-    let iv = overrideIV ?? Data((0..<16).map { _ in UInt8.random(in: 0...255) })
+    let iv = overrideIV ?? SecureRandom.bytes(16)
     let padded = PKCS7.pad(plaintext)
     let ciphertext = try AESCBC.encrypt(plaintext: padded, key: encryptionKey, iv: iv)
     var signedParts = Data()
