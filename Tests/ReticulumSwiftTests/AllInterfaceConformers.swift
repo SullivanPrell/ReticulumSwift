@@ -38,6 +38,7 @@ enum InterfaceConformers {
     "AX25KISSInterface",
     "BackboneInterface",
     "BLEMeshInterface",
+    "BLEMeshPeerInterface",
     "I2PInterface",
     "I2PInterfacePeer",
     "KISSInterface",
@@ -65,7 +66,9 @@ enum InterfaceConformers {
 
     all.append(AutoInterface(name: "auto0"))
     all.append(BackboneInterface(name: "backbone0", host: "10.0.0.1", port: 4242))
-    all.append(BLEMeshInterface(name: "ble0", transport: RegistryBLEMeshTransport()))
+    let mesh = BLEMeshInterface(name: "ble0", transport: RegistryBLEMeshTransport())
+    all.append(mesh)
+    all.append(BLEMeshPeerInterface(peerID: "0102030405060708", parentInterface: mesh))
     all.append(LocalInterface(name: "local0", port: 37428))
     let sharedInstance = PosixTCPServer(name: "posix0", port: 4243)
     all.append(sharedInstance)
@@ -151,6 +154,7 @@ final class RegistryBLEMeshTransport: BLEMeshTransport {
   var connectedPeers: [BLEMeshPeerID] = []
   func start() throws {}
   func stop() {}
+  func maximumPayloadLength(for peer: BLEMeshPeerID) -> Int { 185 }
   func send(_ data: Data, to peer: BLEMeshPeerID) throws {}
 }
 

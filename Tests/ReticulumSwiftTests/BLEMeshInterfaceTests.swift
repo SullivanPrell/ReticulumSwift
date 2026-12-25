@@ -32,12 +32,15 @@ private final class MockBLEMeshTransport: BLEMeshTransport {
   private(set) var sent: [(peer: BLEMeshPeerID, data: Data)] = []
 
   var sendError: Error?
+  var payloadLength = 185
 
   func start() throws { startCalled = true }
   func stop() {
     stopCalled = true
     connectedPeers.removeAll()
   }
+
+  func maximumPayloadLength(for peer: BLEMeshPeerID) -> Int { payloadLength }
 
   func send(_ data: Data, to peer: BLEMeshPeerID) throws {
     if let sendError { throw sendError }
@@ -56,11 +59,10 @@ private final class MockBLEMeshTransport: BLEMeshTransport {
     peerDisconnected?(peer)
   }
 
-  /// Simulates bytes arriving from `peer`, optionally split into chunks
-  /// to model BLE MTU fragmentation.
-  func simulateReceive(from peer: BLEMeshPeerID, chunks: [Data]) {
-    for chunk in chunks {
-      peerDataHandler?(peer, chunk)
+  /// Simulates one GATT write or notification arriving from `peer` per fragment.
+  func simulateReceive(from peer: BLEMeshPeerID, fragments: [Data]) {
+    for fragment in fragments {
+      peerDataHandler?(peer, fragment)
     }
   }
 }
@@ -78,6 +80,16 @@ final class BLEMeshInterfaceTests: XCTestCase {
       destinationHash: Data(repeating: 0xCD, count: Constants.truncatedHashLength),
       data: Data(payload.utf8)
     )
+  }
+
+  private func startedMesh(
+    peers: [BLEMeshPeerID]
+  ) throws -> (MockBLEMeshTransport, BLEMeshInterface) {
+    let transport = MockBLEMeshTransport()
+    let iface = BLEMeshInterface(name: "ble0", transport: transport)
+    try iface.start()
+    for peer in peers { transport.simulateConnect(peer) }
+    return (transport, iface)
   }
 
   // MARK: - Initial state
@@ -180,216 +192,141 @@ final class BLEMeshInterfaceTests: XCTestCase {
     XCTAssertEqual(iface.connectedPeerIDs, ["peer-b"])
   }
 
-  // MARK: - Outbound: HDLC framing + fan-out broadcast
+  func testStopDetachesEveryPeer() throws {
+    let (transport, iface) = try startedMesh(peers: ["peer-a", "peer-b"])
+    let detached = Locked<[String]>(wrappedValue: [])
+    iface.onPeerDisconnected = { peer in detached.wrappedValue.append(peer.name) }
+    let peers = iface.peerInterfaces
 
-  func testSendFramesWithHdlcAndBroadcastsToAllPeers() throws {
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
-    transport.simulateConnect("peer-b")
+    iface.stop()
 
+    XCTAssertEqual(Set(detached.wrappedValue), ["ble0 peer-a", "ble0 peer-b"])
+    XCTAssertFalse(peers.contains { $0.isOnline })
+    // A callback already queued by the radio can't bring a peer back.
+    transport.simulateConnect("peer-c")
+    XCTAssertEqual(iface.peerCount, 0)
+  }
+
+  // MARK: - Outbound
+
+  func testPeerSendsFragmentsToItselfOnly() throws {
+    let (transport, iface) = try startedMesh(peers: ["peer-a", "peer-b"])
+    transport.payloadLength = 20
     let packet = makePacket()
-    try iface.send(packet)
-
-    // Broadcast: every connected peer receives an identical framed copy.
-    XCTAssertEqual(transport.sent.count, 2)
-    let recipients = Set(transport.sent.map(\.peer))
-    XCTAssertEqual(recipients, Set(["peer-a", "peer-b"]))
-
     let raw = try packet.pack()
-    let expectedFramed = HDLC.frame(iface.wrapIfac(raw))
-    for entry in transport.sent {
-      XCTAssertEqual(entry.data, expectedFramed)
-    }
 
-    // Stats: Python convention counts unframed payload bytes, once
-    // per send (not once per recipient).
+    let peer = try XCTUnwrap(iface.peerInterfaces.first { $0.name == "ble0 peer-a" })
+    try peer.send(packet)
+
+    XCTAssertEqual(
+      transport.sent.map(\.data), BLEFragmenter.fragments(of: raw, capacity: 20))
+    XCTAssertGreaterThan(transport.sent.count, 1)
+    XCTAssertEqual(Set(transport.sent.map(\.peer)), ["peer-a"])
+    // Python convention: unframed payload bytes, counted on the peer and its parent.
+    XCTAssertEqual(peer.txBytes, raw.count)
     XCTAssertEqual(iface.txBytes, raw.count)
     XCTAssertEqual(iface.txPackets, 1)
   }
 
-  func testSendToZeroPeersStillCountsAsTransmitted() throws {
-    // Mirrors AutoInterface: an interface with no peers yet still
-    // "sends" (and counts)—it just has nobody to broadcast to.
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
+  func testParentSendReachesEveryPeerDespiteFailures() throws {
+    let (transport, iface) = try startedMesh(peers: ["peer-a", "peer-b"])
+    try iface.send(makePacket())
+    XCTAssertEqual(Set(transport.sent.map(\.peer)), ["peer-a", "peer-b"])
 
-    let packet = makePacket()
-    try iface.send(packet)
-
-    XCTAssertEqual(transport.sent.count, 0)
-    XCTAssertEqual(iface.txPackets, 1)
-    XCTAssertEqual(iface.txBytes, try packet.pack().count)
-  }
-
-  func testSendToleratesPerPeerTransportFailures() throws {
-    let transport = MockBLEMeshTransport()
     transport.sendError = MockTransportError.boom
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
-
-    // Must not throw—a single peer's radio failure shouldn't abort
-    // the whole broadcast or crash the caller (mirrors `try?` patterns
-    // used for per-recipient sends elsewhere, for example, AutoInterface).
     XCTAssertNoThrow(try iface.send(makePacket()))
   }
 
-  // MARK: - Inbound: per-peer reassembly
+  // MARK: - Inbound
 
-  func testReceiveCompleteFrameDeliversPacket() throws {
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
-
-    let packet = makePacket(payload: "single-shot")
-    let framed = HDLC.frame(iface.wrapIfac(try packet.pack()))
-
-    let received = Locked<[(Packet, String)]>(wrappedValue: [])
-    iface.inboundHandler = { pkt, ifc in received.wrappedValue.append((pkt, ifc.name)) }
-
-    transport.simulateReceive(from: "peer-a", chunks: [framed])
-
-    XCTAssertEqual(received.wrappedValue.count, 1)
-    XCTAssertEqual(received.wrappedValue.first?.0.data, packet.data)
-    XCTAssertEqual(received.wrappedValue.first?.1, "ble0")
-    XCTAssertEqual(iface.rxPackets, 1)
-    XCTAssertEqual(iface.rxBytes, try packet.pack().count)
-  }
-
-  func testReceiveReassemblesFragmentedFrame() throws {
-    // BLE GATT payloads are MTU-bound—a Reticulum packet routinely
-    // arrives split across many notifications. The interface must
-    // reassemble before attempting to unpack.
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
-
-    let packet = makePacket(payload: "fragmented across many tiny BLE chunks")
-    let framed = HDLC.frame(iface.wrapIfac(try packet.pack()))
-
-    // Chop into 5-byte chunks to simulate a small negotiated link MTU.
-    var chunks: [Data] = []
-    var idx = framed.startIndex
-    while idx < framed.endIndex {
-      let end = framed.index(idx, offsetBy: 5, limitedBy: framed.endIndex) ?? framed.endIndex
-      chunks.append(framed[idx..<end])
-      idx = end
-    }
-    XCTAssertGreaterThan(chunks.count, 1, "test setup sanity: must actually fragment")
-
-    let received = Locked<[Packet]>(wrappedValue: [])
-    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(pkt) }
-    transport.simulateReceive(from: "peer-a", chunks: chunks)
-
-    XCTAssertEqual(received.wrappedValue.count, 1)
-    XCTAssertEqual(received.wrappedValue.first?.data, packet.data)
-  }
-
-  func testReceiveKeepsPerPeerDecodersIndependent() throws {
-    // A partial frame from one peer must never be mixed with another
-    // peer's bytes—each link gets its own reassembly state.
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
-    transport.simulateConnect("peer-b")
-
-    let packetA = makePacket(payload: "from peer A")
-    let packetB = makePacket(payload: "from peer B, a longer payload than A's")
-    let framedA = HDLC.frame(iface.wrapIfac(try packetA.pack()))
-    let framedB = HDLC.frame(iface.wrapIfac(try packetB.pack()))
-
-    // Interleave: half of A, all of B, then the rest of A.
-    let splitA = framedA.count / 2
-    let aHead = framedA.prefix(splitA)
-    let aTail = framedA.suffix(from: splitA)
-
-    let received = Locked<[(peer: String, payload: Data)]>(wrappedValue: [])
-    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(("?", pkt.data)) }
-
-    transport.simulateReceive(from: "peer-a", chunks: [Data(aHead)])
-    transport.simulateReceive(from: "peer-b", chunks: [framedB])
-    transport.simulateReceive(from: "peer-a", chunks: [Data(aTail)])
-
-    XCTAssertEqual(received.wrappedValue.count, 2)
-    let payloads = Set(received.wrappedValue.map(\.payload))
-    XCTAssertEqual(payloads, Set([packetA.data, packetB.data]))
-  }
-
-  func testReceiveTracksUnknownPeerWithoutDroppingData() throws {
-    // Bytes can race the connect callback in a real radio stack—the
-    // interface must not silently drop them.
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    // Note: no simulateConnect("peer-a")—data arrives "out of band".
-
-    let packet = makePacket()
-    let framed = HDLC.frame(iface.wrapIfac(try packet.pack()))
-
-    let received = Locked<[Packet]>(wrappedValue: [])
-    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(pkt) }
-    transport.simulateReceive(from: "peer-a", chunks: [framed])
-
-    XCTAssertEqual(received.wrappedValue.count, 1)
-    XCTAssertEqual(iface.peerCount, 1, "peer should be tracked once we hear from it")
-  }
-
-  func testRawInboundHandlerReceivesFramesInsteadOfParsedPackets() throws {
-    // Mirrors TCPClientInterface: when Transport needs to verify IFAC
-    // itself, it installs rawInboundHandler and the interface must NOT
-    // also invoke inboundHandler.
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
-
-    let packet = makePacket()
+  func testPeerDeliversReassembledPacket() throws {
+    let (transport, iface) = try startedMesh(peers: ["peer-a"])
+    let peer = try XCTUnwrap(iface.peerInterfaces.first)
+    let packet = makePacket(payload: "split across several GATT writes")
     let raw = try packet.pack()
-    let wrapped = iface.wrapIfac(raw)
-    let framed = HDLC.frame(wrapped)
 
-    let rawFrames = Locked<[Data]>(wrappedValue: [])
-    let parsedPackets = Locked<[Packet]>(wrappedValue: [])
-    iface.rawInboundHandler = { data, _ in rawFrames.wrappedValue.append(data) }
-    iface.inboundHandler = { pkt, _ in parsedPackets.wrappedValue.append(pkt) }
+    let received = Locked<[(Data, String)]>(wrappedValue: [])
+    let parsed = Locked<[Packet]>(wrappedValue: [])
+    peer.rawInboundHandler = { data, ifc in received.wrappedValue.append((data, ifc.name)) }
+    peer.inboundHandler = { pkt, _ in parsed.wrappedValue.append(pkt) }
+    transport.simulateReceive(
+      from: "peer-a", fragments: BLEFragmenter.fragments(of: raw, capacity: 20))
 
-    transport.simulateReceive(from: "peer-a", chunks: [framed])
-
-    XCTAssertEqual(rawFrames.wrappedValue, [wrapped])
-    XCTAssertTrue(parsedPackets.wrappedValue.isEmpty)
+    XCTAssertEqual(received.wrappedValue.map(\.0), [raw])
+    XCTAssertEqual(received.wrappedValue.map(\.1), ["ble0 peer-a"])
+    XCTAssertTrue(parsed.wrappedValue.isEmpty, "rawInboundHandler replaces inboundHandler")
+    XCTAssertEqual(peer.rxBytes, raw.count)
+    XCTAssertEqual(iface.rxBytes, raw.count)
+    XCTAssertEqual(iface.rxPackets, 1)
   }
 
-  func testPeerDisconnectDuringActiveReassemblyDropsPartialState() throws {
-    let transport = MockBLEMeshTransport()
-    let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    try iface.start()
-    transport.simulateConnect("peer-a")
+  func testPeersReassembleIndependently() throws {
+    let (transport, iface) = try startedMesh(peers: ["peer-a", "peer-b"])
+    let received = Locked<[Data]>(wrappedValue: [])
+    for peer in iface.peerInterfaces {
+      peer.rawInboundHandler = { data, _ in received.wrappedValue.append(data) }
+    }
+    let rawA = try makePacket(payload: "from peer A").pack()
+    let rawB = try makePacket(payload: "from peer B").pack()
+    let a = BLEFragmenter.fragments(of: rawA, capacity: 20)
+    let b = BLEFragmenter.fragments(of: rawB, capacity: 20)
 
-    let packet = makePacket(payload: "will be interrupted mid-frame")
-    let framed = HDLC.frame(iface.wrapIfac(try packet.pack()))
-    let half = framed.prefix(framed.count / 2)
+    for (fragmentA, fragmentB) in zip(a, b) {
+      transport.simulateReceive(from: "peer-a", fragments: [fragmentA])
+      transport.simulateReceive(from: "peer-b", fragments: [fragmentB])
+    }
 
-    transport.simulateReceive(from: "peer-a", chunks: [Data(half)])
+    XCTAssertEqual(received.wrappedValue, [rawA, rawB])
+  }
+
+  func testReconnectedPeerStartsClean() throws {
+    let (transport, iface) = try startedMesh(peers: ["peer-a"])
+    let fragments = BLEFragmenter.fragments(of: try makePacket().pack(), capacity: 20)
+    transport.simulateReceive(from: "peer-a", fragments: [fragments[0]])
     transport.simulateDisconnect("peer-a")
-    XCTAssertEqual(iface.peerCount, 0)
-
-    // Reconnect and send a fresh, complete frame—it must decode
-    // cleanly, proving the old partial buffer didn't leak forward.
     transport.simulateConnect("peer-a")
-    let received = Locked<[Packet]>(wrappedValue: [])
-    iface.inboundHandler = { pkt, _ in received.wrappedValue.append(pkt) }
 
-    let freshPacket = makePacket(payload: "fresh start")
-    let freshFramed = HDLC.frame(iface.wrapIfac(try freshPacket.pack()))
-    transport.simulateReceive(from: "peer-a", chunks: [freshFramed])
+    let received = Locked<[Data]>(wrappedValue: [])
+    iface.peerInterfaces.first?.rawInboundHandler = { data, _ in
+      received.wrappedValue.append(data)
+    }
+    transport.simulateReceive(from: "peer-a", fragments: Array(fragments.dropFirst()))
+    XCTAssertEqual(received.wrappedValue, [])
+  }
 
-    XCTAssertEqual(received.wrappedValue.count, 1)
-    XCTAssertEqual(received.wrappedValue.first?.data, freshPacket.data)
+  // MARK: - Transport
+
+  /// Transport's loop guards compare interfaces, so two peers behind one interface couldn't
+  /// open a link to each other.
+  func testLinkRequestCrossesBetweenTwoPeers() throws {
+    let mock = MockBLEMeshTransport()
+    let iface = BLEMeshInterface(name: "ble0", transport: mock)
+    let relay = Transport.unenforced()
+    relay.transportEnabled = true
+    relay.register(interface: iface)
+    try iface.start()
+    mock.simulateConnect("peer-a")
+    mock.simulateConnect("peer-b")
+    XCTAssertEqual(relay.interfaces.count, 3)
+
+    var request = makePacket(payload: String(repeating: "x", count: 64))
+    request.packetType = .linkRequest
+    request.headerType = .type2
+    request.transportType = .transport
+    request.transportID = relay.transportInstanceID
+    relay.injectPath(
+      request.destinationHash, nextHop: Data(repeating: 0xBB, count: 16),
+      receivedOn: try XCTUnwrap(iface.peerInterfaces.first { $0.name == "ble0 peer-b" }),
+      hops: 1, announcePacketHash: nil)
+    mock.simulateReceive(
+      from: "peer-a", fragments: BLEFragmenter.fragments(of: try request.pack(), capacity: 185))
+
+    var reassembler = BLEReassembler()
+    let relayed = try mock.sent.filter { $0.peer == "peer-b" }
+      .compactMap { reassembler.receive($0.data) }.map { try Packet.unpack($0) }
+    XCTAssertEqual(relayed.map(\.packetType), [.linkRequest])
+
+    mock.simulateDisconnect("peer-a")
+    XCTAssertEqual(relay.interfaces.count, 2)
   }
 }

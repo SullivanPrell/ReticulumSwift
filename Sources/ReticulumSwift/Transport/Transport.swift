@@ -3453,6 +3453,11 @@ public final class Transport: @unchecked Sendable {
         self?.deregister(interface: peerIface)
       }
     }
+    // ble-reticulum adds one interface per peer (`BLEInterface.py:1998`).
+    if let mesh = interface as? BLEMeshInterface {
+      mesh.onPeerConnected = { [weak self] peer in self?.register(interface: peer) }
+      mesh.onPeerDisconnected = { [weak self] peer in self?.deregister(interface: peer) }
+    }
     interfacesLock.withLock { registeredInterfaces.append(interface) }
     // Create a frequency tracker for this interface.
     trackersLock.lock()

@@ -3,6 +3,26 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking: `BLEMeshInterface` speaks [ble-reticulum](https://github.com/torlando-tech/ble-reticulum)
+  protocol v2.2.** It sends that project's fragments (`BLEFragmentation.py`) in place of HDLC, so it
+  can't mesh with 1.42.3 or earlier. The default IFAC size is 16 bytes, from 8
+  (`BLEInterface.py:239`). No fragment is 16 bytes long, because Python takes one for a handshake
+  (`BLEInterface.py:1198`).
+- **Breaking: `BLEMeshTransport` has a new requirement, `maximumPayloadLength(for:)`.** A conformer
+  passes on one GATT value for each call, runs the identity handshake itself, and reports a peer
+  under the ID from its handshake.
+- Each BLE peer is a `BLEMeshPeerInterface` registered with Transport, as ble-reticulum does
+  (`BLEInterface.py:1998`). Register the mesh before starting it.
+
+### Fixed
+
+- Two BLE peers that reached each other only through one node couldn't open a link. They shared an
+  interface, and Transport never relays a link request back out of the interface it arrived on.
+
 ## [1.42.3] - fast passphrase interfaces
 
 ### Changed
