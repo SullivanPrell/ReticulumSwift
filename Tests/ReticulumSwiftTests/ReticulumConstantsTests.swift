@@ -16,7 +16,7 @@ import XCTest
 ///
 /// Python reference (Reticulum.py):
 ///   Reticulum.ANNOUNCE_CAP              = 2          (raw %, not fraction)
-///   Reticulum.MAX_QUEUED_ANNOUNCES      = 16384
+///   Reticulum.MAX_QUEUED_ANNOUNCES      = 4096
 ///   Reticulum.GRACIOUS_PERSIST_INTERVAL = 60*5  = 300 s
 ///   Reticulum.PERSIST_INTERVAL          = 60*60*12
 ///   AnnounceQueue internal cap          = ANNOUNCE_CAP / 100.0 = 0.02
@@ -49,8 +49,9 @@ final class ReticulumConstantsTests: XCTestCase {
 
   func testMaxQueuedAnnounces() {
     XCTAssertEqual(
-      Reticulum.maxQueuedAnnounces, 16384,
-      "MAX_QUEUED_ANNOUNCES must be 16384")
+      Reticulum.maxQueuedAnnounces, 4096,
+      "MAX_QUEUED_ANNOUNCES must be 4096")
+    XCTAssertEqual(Transport.maxQueuedAnnounces, Reticulum.maxQueuedAnnounces)
   }
 
   // MARK: - GRACIOUS_PERSIST_INTERVAL

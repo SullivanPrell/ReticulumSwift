@@ -32,30 +32,21 @@ final class AnnounceQueue {
   ///
   /// A low cap drops forwarded announces on a busy network, and their destinations stay
   /// unreachable. Python: `Reticulum.MAX_QUEUED_ANNOUNCES`.
-  static let maxQueued: Int = 16384
+  static let maxQueued: Int = Reticulum.maxQueuedAnnounces
   /// Maximum lifetime for a queued announce in seconds.
   ///
-  /// Mirrors Python's `Reticulum.QUEUED_ANNOUNCE_LIFE = 60*60*24`.
-  static let maxQueuedLifetime: TimeInterval = 86400
+  /// Mirrors Python's `Reticulum.QUEUED_ANNOUNCE_LIFE`.
+  static let maxQueuedLifetime: TimeInterval = Reticulum.queuedAnnounceLife
   /// Fraction of interface bandwidth the announce queue may consume.
   ///
   /// Derived from `Reticulum.announceCap / 100.0`.
   /// Python: `announce_cap = Reticulum.ANNOUNCE_CAP / 100.0`  → 0.02 (2%).
   static let announceCap: Double = Double(Reticulum.announceCap) / 100.0
-  /// Random jitter multiplier: Python adds `random() * tx_time / cap` to
-  /// `allowed_at` on the fast path to spread out synchronized rebroadcasts.
-  /// This mirrors Python `Transport.outbound`'s random jitter logic.
-  /// Set to 0 in tests via `jitterMultiplierOverride` to keep tests deterministic.
-  static var jitterMultiplierOverride: Double? {
-    get { jitterMultiplierOverrideStorage.wrappedValue }
-    set { jitterMultiplierOverrideStorage.wrappedValue = newValue }
-  }
-  private static let jitterMultiplierOverrideStorage = Locked<Double?>(wrappedValue: nil)
 
   private(set) var entries: [Entry] = []
   /// Destination hashes queued, for duplicate detection without scanning `entries`.
   ///
-  /// Kept in sync with `entries`, which can hold 16384 items.
+  /// Kept in sync with `entries`, which can hold `maxQueued` items.
   private var queuedDests: Set<Data> = []
   var allowedAt: TimeInterval = 0  // wall clock when next announce may go out
 
@@ -75,9 +66,8 @@ final class AnnounceQueue {
   /// If the interface is rate-limited,
   /// enqueue it and return false; otherwise update `allowedAt` and return true.
   ///
-  /// Mirrors the core of Python's `Transport.outbound` announce-handling block,
-  /// including the random jitter on the fast path:
-  ///   `allowed_at = now + tx_time/cap + random() * tx_time/cap`
+  /// Mirrors the core of Python's `Transport.outbound` announce-handling block:
+  /// `allowed_at = now + tx_time/cap` (`Transport.py:1827-1830`).
   ///
   /// `announceCap` is the interface's own fraction (`Interface.announceCap`), because Python
   /// divides by `interface.announce_cap` at every rate computation (`Transport.py:1284`, `:2893`).
@@ -98,11 +88,7 @@ final class AnnounceQueue {
     if !hasQueued && now >= allowedAt {
       // Fast path: no backlog, and the rate-limit window has passed.
       let txTime = Double(packet.rawByteCount) * 8.0 / Double(bitrate)
-      let capWindow = txTime / announceCap
-      // Random jitter (0 to capWindow) to prevent synchronized rebroadcast.
-      // Mirrors Python: `interface.announce_allowed_at = now + wait + random() * wait`
-      let jitter = (AnnounceQueue.jitterMultiplierOverride ?? Double.random(in: 0...1)) * capWindow
-      allowedAt = now + capWindow + jitter
+      allowedAt = now + txTime / announceCap
       return true
     }
 
@@ -140,10 +126,16 @@ final class AnnounceQueue {
 
   /// Drain entries that are now within their transmission window.
   ///
-  /// Returns packets that should be sent now, updating `allowedAt`.
+  /// Returns packets that should be sent now, updating `allowedAt`. Drops the entries
+  /// older than `maxQueuedLifetime` first (`Interface.py:464-472`).
   func drain(now: TimeInterval, bitrate: Int, announceCap: Double) -> [Packet] {
     lock.lock()
     defer { lock.unlock() }
+    entries.removeAll { entry in
+      guard now > entry.enqueuedAt + AnnounceQueue.maxQueuedLifetime else { return false }
+      queuedDests.remove(entry.destinationHash)
+      return true
+    }
     guard bitrate > 0 else {
       let all = entries.map { $0.raw }
       entries.removeAll()
@@ -159,9 +151,7 @@ final class AnnounceQueue {
       let e = entries.removeFirst()
       queuedDests.remove(e.destinationHash)
       let txTime = Double(e.raw.rawByteCount) * 8.0 / Double(bitrate)
-      let capWindow = txTime / announceCap
-      let jitter = (AnnounceQueue.jitterMultiplierOverride ?? Double.random(in: 0...1)) * capWindow
-      allowedAt = now + capWindow + jitter
+      allowedAt = now + txTime / announceCap
       out.append(e.raw)
     }
     return out

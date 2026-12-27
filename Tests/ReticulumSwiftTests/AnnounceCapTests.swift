@@ -17,17 +17,6 @@ import XCTest
 /// Python: Transport uses ANNOUNCE_CAP = 2% of interface bandwidth for announces.
 final class AnnounceCapTests: XCTestCase {
 
-  override func setUp() {
-    super.setUp()
-    // Disable random jitter so tests are deterministic.
-    AnnounceQueue.jitterMultiplierOverride = 0.0
-  }
-
-  override func tearDown() {
-    AnnounceQueue.jitterMultiplierOverride = nil
-    super.tearDown()
-  }
-
   // MARK: - AnnounceQueue cap behavior
 
   func testFastInterfaceTransmitsImmediately() {
@@ -88,108 +77,91 @@ final class AnnounceCapTests: XCTestCase {
     XCTAssertEqual(Transport.announceCap, 2)  // in percent
   }
 
-  // MARK: - Random jitter (Python parity)
+  // MARK: - Rate window
 
-  /// Python's `Transport.outbound` adds `random() * tx_time/cap` jitter so that
-  /// simultaneously hearing nodes don't all rebroadcast at exactly the same moment.
-  ///
-  /// With jitterMultiplierOverride = 0 the window equals exactly txTime/cap.
-  func testAllowedAtAdvancedByCapWindowNoJitter() {
+  /// Python adds no random delay on either path (`Transport.py:1827-1830`, `Interface.py:480-484`).
+  func testAllowedAtIsExactlyOneWindowAhead() {
     let queue = AnnounceQueue()
     let bitrate = 9600
     let now = 1000.0
-    let packet = makeAnnounce(hops: 0, dest: 0xCC)
+    let first = makeAnnounce(hops: 0, dest: 0xCC)
+    let window = Double(first.rawByteCount) * 8.0 / Double(bitrate) / AnnounceQueue.announceCap
 
     _ = queue.shouldTransmit(
-      packet: packet, now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0
-    )
-
-    let txTime = Double(packet.rawByteCount) * 8.0 / Double(bitrate)
-    let expectedWindow = txTime / AnnounceQueue.announceCap
-    // With zero jitter, allowedAt == now + capWindow.
-    XCTAssertEqual(queue.allowedAt, now + expectedWindow, accuracy: 0.001)
-  }
-
-  /// With jitter = 1.0 (maximum), allowedAt == now + 2 * capWindow.
-  func testAllowedAtWithMaxJitter() {
-    AnnounceQueue.jitterMultiplierOverride = 1.0
-    let queue = AnnounceQueue()
-    let bitrate = 9600
-    let now = 1000.0
-    let packet = makeAnnounce(hops: 0, dest: 0xDD)
+      packet: first, now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0)
+    XCTAssertEqual(queue.allowedAt, now + window, accuracy: 0.001)
 
     _ = queue.shouldTransmit(
-      packet: packet, now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0
-    )
-
-    let txTime = Double(packet.rawByteCount) * 8.0 / Double(bitrate)
-    let capWindow = txTime / AnnounceQueue.announceCap
-    // With jitter = 1.0: allowedAt == now + capWindow + 1.0 * capWindow = now + 2*capWindow.
-    XCTAssertEqual(queue.allowedAt, now + 2.0 * capWindow, accuracy: 0.001)
+      packet: makeAnnounce(hops: 0, dest: 0xDD), now: now, bitrate: bitrate,
+      announceCap: AnnounceQueue.announceCap, emitted: 0)
+    let later = now + 100
+    XCTAssertEqual(
+      queue.drain(now: later, bitrate: bitrate, announceCap: AnnounceQueue.announceCap).count, 1)
+    XCTAssertEqual(queue.allowedAt, later + window, accuracy: 0.001)
   }
 
-  /// Second announce is still queued even when jitter extends the cap window.
-  func testSecondAnnounceQueuedWithJitter() {
-    AnnounceQueue.jitterMultiplierOverride = 1.0
+  // MARK: - Queue limits
+
+  /// Python: `MAX_QUEUED_ANNOUNCES = 4096` (`Reticulum.py:112`, `Transport.py:1834`).
+  func testQueueTakes4096AnnouncesAndRefusesTheNext() {
     let queue = AnnounceQueue()
-    let bitrate = 9600
-    let now = 0.0
-
-    let p1 = makeAnnounce(hops: 0, dest: 0xEE)
-    let p2 = makeAnnounce(hops: 0, dest: 0xFF)
-
-    let r1 = queue.shouldTransmit(
-      packet: p1, now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0)
-    let r2 = queue.shouldTransmit(
-      packet: p2, now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0)
-
-    XCTAssertTrue(r1, "first packet transmits immediately regardless of jitter")
-    XCTAssertFalse(r2, "second packet queued — jitter extends the hold window")
-  }
-
-  /// Jitter override nil → production path uses real random; just verify no crash
-  /// and that allowedAt > now + capWindow (that is, jitter >= 0).
-  func testProductionJitterIsNonNegative() {
-    AnnounceQueue.jitterMultiplierOverride = nil
-    let queue = AnnounceQueue()
-    let bitrate = 9600
-    let now = 500.0
-    let packet = makeAnnounce(hops: 0, dest: 0x11)
+    // The first announce transmits, and the rest queue behind its window.
+    for dest in 0...UInt16(4096) {
+      _ = queue.shouldTransmit(
+        packet: makeAnnounce(hops: 0, dest: dest), now: 0, bitrate: 9600,
+        announceCap: AnnounceQueue.announceCap, emitted: 0)
+    }
+    XCTAssertEqual(queue.count, 4096)
 
     _ = queue.shouldTransmit(
-      packet: packet, now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0
-    )
+      packet: makeAnnounce(hops: 0, dest: 4097), now: 0, bitrate: 9600,
+      announceCap: AnnounceQueue.announceCap, emitted: 0)
+    XCTAssertEqual(queue.count, 4096)
+  }
 
-    let txTime = Double(packet.rawByteCount) * 8.0 / Double(bitrate)
-    let minWindow = now + txTime / AnnounceQueue.announceCap
-    XCTAssertGreaterThanOrEqual(
-      queue.allowedAt, minWindow,
-      "allowedAt must be at least now + capWindow (jitter is non-negative)")
+  /// Python: `QUEUED_ANNOUNCE_LIFE = 60*60*3` (`Reticulum.py:113`, `Interface.py:464-472`).
+  func testDrainDropsAnnouncesQueuedOverThreeHoursAgo() {
+    let queue = AnnounceQueue()
+    let life = 3.0 * 60 * 60
+    func offer(_ dest: UInt16, at time: TimeInterval) {
+      _ = queue.shouldTransmit(
+        packet: makeAnnounce(hops: 0, dest: dest), now: time, bitrate: 9600,
+        announceCap: AnnounceQueue.announceCap, emitted: 0)
+    }
+    offer(1, at: 0)  // Transmits and opens the window.
+    offer(2, at: 0)
+    offer(3, at: 60)
+    XCTAssertEqual(queue.count, 2)
+
+    let sent = queue.drain(now: life + 1, bitrate: 9600, announceCap: AnnounceQueue.announceCap)
+    XCTAssertEqual(sent.map(\.destinationHash), [makeAnnounce(hops: 0, dest: 3).destinationHash])
+    XCTAssertTrue(queue.isEmpty)
+
+    offer(2, at: life + 1)
+    XCTAssertEqual(queue.count, 1, "an expired destination can queue again")
+  }
+
+  /// Python drops an entry only when `now > time + QUEUED_ANNOUNCE_LIFE` (`Interface.py:467`).
+  func testDrainKeepsAnAnnounceQueuedExactlyThreeHoursAgo() {
+    let queue = AnnounceQueue()
+    for dest in 1...UInt16(2) {
+      _ = queue.shouldTransmit(
+        packet: makeAnnounce(hops: 0, dest: dest), now: 0, bitrate: 9600,
+        announceCap: AnnounceQueue.announceCap, emitted: 0)
+    }
+    let sent = queue.drain(
+      now: 3 * 60 * 60, bitrate: 9600, announceCap: AnnounceQueue.announceCap)
+    XCTAssertEqual(sent.count, 1)
   }
 
   // MARK: - Helpers
 
-  func testQueueHoldsFarMoreThan16Announces() {
-    // A lower cap drops forwarded announces on any network where more destinations announce in one
-    // rate-limit window. Python allows MAX_QUEUED_ANNOUNCES = 16384.
-    let queue = AnnounceQueue()
-    let bitrate = 9600  // low rate → everything after the first queues
-    let now = 0.0
-    for d in 0..<100 {
-      _ = queue.shouldTransmit(
-        packet: makeAnnounce(hops: 0, dest: UInt8(d)),
-        now: now, bitrate: bitrate, announceCap: AnnounceQueue.announceCap, emitted: 0)
-    }
-    XCTAssertEqual(
-      queue.count, 99,
-      "queue must hold all distinct queued announces (99 after the first transmits), not cap at 16")
-  }
-
-  private func makeAnnounce(hops: UInt8, dest: UInt8) -> Packet {
+  private func makeAnnounce(hops: UInt8, dest: UInt16) -> Packet {
     Packet(
       headerType: .type1, contextFlag: .unset, transportType: .broadcast,
       destinationType: .single, packetType: .announce, hops: hops,
-      destinationHash: Data(repeating: dest, count: 16),
+      destinationHash: Data(
+        [UInt8(dest >> 8), UInt8(dest & 0xFF)] + [UInt8](repeating: 0, count: 14)),
       context: .none, data: Data(count: 50)
     )
   }

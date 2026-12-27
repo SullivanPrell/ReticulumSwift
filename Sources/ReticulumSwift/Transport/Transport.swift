@@ -25,15 +25,15 @@ public final class Transport: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.ANNOUNCE_CAP = 2`.
   public static let announceCap: Int = 2
 
-  /// Maximum number of queued announces across all interfaces.
+  /// Maximum number of queued announces per interface.
   ///
-  /// Mirrors Python's `Reticulum.MAX_QUEUED_ANNOUNCES = 16384`.
-  public static let maxQueuedAnnounces: Int = 16384
+  /// Mirrors Python's `Reticulum.MAX_QUEUED_ANNOUNCES`.
+  public static let maxQueuedAnnounces: Int = Reticulum.maxQueuedAnnounces
 
   /// Lifetime of a queued announce in seconds.
   ///
-  /// Mirrors Python's `Reticulum.QUEUED_ANNOUNCE_LIFE = 86400`.
-  public static let queuedAnnounceLife: TimeInterval = 86400
+  /// Mirrors Python's `Reticulum.QUEUED_ANNOUNCE_LIFE`.
+  public static let queuedAnnounceLife: TimeInterval = Reticulum.queuedAnnounceLife
 
   /// Minimum bitrate (bits/second) required for Reticulum to function.
   ///

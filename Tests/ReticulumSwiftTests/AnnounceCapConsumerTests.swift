@@ -18,16 +18,6 @@ import XCTest
 /// per interface as `wait_time = tx_time / interface.announce_cap` (`Transport.py:1284`, `:2893`).
 final class AnnounceCapConsumerTests: XCTestCase {
 
-  override func setUp() {
-    super.setUp()
-    AnnounceQueue.jitterMultiplierOverride = 0  // deterministic windows
-  }
-
-  override func tearDown() {
-    AnnounceQueue.jitterMultiplierOverride = nil
-    super.tearDown()
-  }
-
   private func announcePacket() -> Packet {
     Packet(
       destinationType: .single, packetType: .announce,
