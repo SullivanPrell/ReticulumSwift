@@ -12,23 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Resource segmentation derives from the negotiated link MTU—`bugs/016`, tasks 6.2–6.4.
+/// Resource segmentation derives from the negotiated link MTU, on both sides.
 ///
-/// The reference sizes every part from the per-link MTU on **both** sides
-/// (`Resource.py:335`: `link.mtu - HEADER_MAXSIZE - IFAC_MIN_SIZE`) and the receiver doesn't
-/// trust the advertised part count—it recomputes `total_parts = ceil(size / sdu)` from its own
-/// `sdu` (`:187`).
+/// Python sizes every part from the per-link MTU (`Resource.py:335`: `link.mtu - HEADER_MAXSIZE -
+/// IFAC_MIN_SIZE`). Its receiver doesn't trust the advertised part count, and computes `total_parts
+/// = ceil(size / sdu)` from its own `sdu` (`:187`).
 ///
-/// This port split at a fixed `Constants.mdu` (464), which equals the reference's value only at
-/// the base MTU of 500. Once MTU discovery raises a link above that, the two sides compute
-/// different part counts: the receiver's `hashmap_update` walks off the end of its map, the
-/// `IndexError` is swallowed at debug level (`Resource.py:240`), and the fetch simply times out
-/// with the link still ACTIVE. A transfer that never happens, silently—design D1 records why
-/// that makes this a correctness break rather than the "efficiency, deferred" it was filed as.
-///
-/// Swift↔Swift never noticed because the Swift receiver trusted `adv.partCount`: two
-/// consistently wrong halves interoperate with each other and with nothing else. Both halves are
-/// asserted here.
+/// A disagreement fails silently. The receiver's `hashmap_update` walks off the end of its map,
+/// logs only at debug level (`Resource.py:240`), and the transfer times out with the link still
+/// ACTIVE.
 final class ResourceMTUSegmentationTests: XCTestCase {
 
   /// Python's `sdu` for a link, spelled exactly as the reference spells it.
@@ -55,8 +47,7 @@ final class ResourceMTUSegmentationTests: XCTestCase {
         + "the value is not being derived at all")
   }
 
-  /// At the base MTU the derived value must still be exactly the old constant, or this change
-  /// would be a wire change against every peer on an un-upgraded link.
+  /// At the base MTU the derived value equals the base constant.
   func testPartSizeAtTheBaseMTUIsUnchanged() throws {
     let link = try makeActiveLink(mtu: Constants.mtu)
     XCTAssertEqual(Resource.segmentSize(for: link), Constants.mdu)
@@ -88,11 +79,7 @@ final class ResourceMTUSegmentationTests: XCTestCase {
 
   // MARK: - The receiver
 
-  /// Spec: "A receiver derives the part count independently"—and "a mismatch between the two
-  /// is surfaced rather than silently accepted".
-  ///
-  /// Trusting the advertisement is exactly why two consistently wrong implementations
-  /// interoperate with each other and with nothing else.
+  /// A receiver derives the part count itself, and reports a mismatch with the advertisement.
   func testReceiverDerivesThePartCountAndSurfacesADisagreement() throws {
     let mtu = 8156
     let sdu = referenceSDU(mtu: mtu)
@@ -118,7 +105,7 @@ final class ResourceMTUSegmentationTests: XCTestCase {
 
   // MARK: - Helpers
 
-  /// Random bytes, so bz2 can't shrink the payload below one part and hide the defect.
+  /// Random bytes, so bz2 can't shrink the payload below one part.
   private static func incompressibleData(count: Int) -> Data {
     var bytes = Data(count: count)
     _ = bytes.withUnsafeMutableBytes {
@@ -154,8 +141,7 @@ final class ResourceMTUSegmentationTests: XCTestCase {
     let link = try Link.initiate(destination: destination, transport: initiatorTransport)
     wait(for: [established], timeout: 2.0)
 
-    // Both ends must agree, exactly as MTU discovery leaves them; sizing from one side only
-    // is the defect, so a test that raised only the sender's couldn't see it.
+    // Raise both ends, as MTU discovery does.
     link.establishedMtu = mtu
     responderTransport.links[link.linkID!]?.establishedMtu = mtu
     transportsUnderTest.append(contentsOf: [initiatorTransport, responderTransport])

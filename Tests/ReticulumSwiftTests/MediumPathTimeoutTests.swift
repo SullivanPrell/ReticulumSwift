@@ -12,19 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `Transport.medium_path_timeout()` and the `lowest_interface_bitrate` it reads, both new in
-/// RNS 1.5.x (`Transport.py:3205`, `:568`).
+/// `Transport.medium_path_timeout()` and the `lowest_interface_bitrate` it reads
+/// (`Transport.py:3205`, `:568`).
 ///
-/// The problem it solves: every path-resolution timeout in the `rn*` utilities was a fixed
-/// number of seconds chosen for a fast link. On a LoRa-only node a single MTU takes several
-/// seconds each way, so `rnpath`, `rncp`, `rnprobe` and `rnx` gave up while the request was
-/// still in flight and reported the destination unreachable. The floor is now derived from
-/// the slowest online interface instead of assumed.
+/// The slowest online interface sets a floor for every path timeout in the `rn*` utilities. On a
+/// LoRa-only node a single MTU takes several seconds each way, so a fixed timeout would report a
+/// reachable destination as unreachable.
 ///
-/// The value is recomputed in `prioritizeInterfaces()`, which this port declared and then
-/// never called—Python calls it at transport start and again on every jobs pass
-/// (`Transport.py:524`, `:1151`). Without a caller the sort never ran either, so the
-/// interface list was in registration order rather than bitrate order.
+/// `prioritizeInterfaces()` recomputes the value and sorts the interfaces by bitrate, at transport
+/// start and on every jobs pass (`Transport.py:524`, `:1151`).
 final class MediumPathTimeoutTests: XCTestCase {
 
   private final class Iface: Interface, @unchecked Sendable {

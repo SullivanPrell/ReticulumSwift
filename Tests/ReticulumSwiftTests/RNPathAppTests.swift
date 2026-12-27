@@ -102,13 +102,9 @@ final class RNPathAppConstantsTests: XCTestCase {
   }
 
   func testVersionReportsThePackageVersionLikeEveryOtherUtility() {
-    // Python: argparse version="rnpath {RNS._version.__version__}" (rnpath.py:484)—the
-    // version of the software actually running. The Swift analogue is this port's
-    // own release, and all nine utilities must answer identically, so that a version
-    // pasted into a bug report identifies one build rather than nine.
-    //
-    // Reticulum.rnsProtocolVersion is a different fact—the RNS release this build is
-    // wire-compatible with—and is deliberately NOT what --version reports.
+    // Python: argparse version="rnpath {RNS._version.__version__}" (rnpath.py:484), the version of
+    // the running software. That's this package's own release, not Reticulum.rnsProtocolVersion,
+    // and all nine utilities report it.
     XCTAssertEqual(RNPathApp.versionString, "rnpath \(Reticulum.version)")
     XCTAssertNotEqual(Reticulum.rnsProtocolVersion, Reticulum.version)
     XCTAssertEqual(Reticulum.version, "1.43.0")
@@ -161,8 +157,8 @@ final class RNPathParseTests: XCTestCase {
     XCTAssertEqual(try RNPathApp.parseHash(hexA).count, 16)
   }
 
-  /// Regression guard: `Data(hex:)` delegates to `UInt8(_:radix: 16)`, which accepts a
-  /// leading "+" where Python's `bytes.fromhex` doesn't.
+  /// `Data(hex:)` delegates to `UInt8(_:radix: 16)`, which accepts a leading "+" where Python's
+  /// `bytes.fromhex` doesn't.
   func testLeadingPlusIsRejected() {
     XCTAssertEqual(UInt8("+a", radix: 16), 10, "precondition: the Swift hole still exists")
     XCTAssertThrowsError(try RNPathApp.parseHash("+a" + String(repeating: "0", count: 30))) {
@@ -807,8 +803,7 @@ final class RNPathBlackholeDecodeTests: XCTestCase {
     XCTAssertNil(entry?.reason)
   }
 
-  /// Defensive: a stale peer sending the old `{hash: true}` shape must not crash or drop
-  /// the entry, even though Swift's RPCServer no longer emits it.
+  /// A peer that sends the `{hash: true}` shape must not crash the decoder or drop the entry.
   func testLegacyBooleanShape() {
     let entries = RNPathBlackholeEntry.decodeList(.map([(.bytes(hashA), .bool(true))]))
     XCTAssertEqual(entries?.count, 1)

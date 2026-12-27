@@ -38,7 +38,7 @@ public struct RNGitPermissionsHandler {
 
   /// The answer a peer identifying as `identity` gets.
   ///
-  /// A rewrite that lands is applied to ``access`` before the answer goes out, so the next request
+  /// A rewrite that lands is applied to `access` before the answer goes out, so the next request
   /// is decided by the file just written.
   public mutating func handle(_ request: MsgPack.Value, from identity: RNGitRemoteIdentity?)
     -> RNGitResponse

@@ -21,11 +21,7 @@ import Network
 ///
 /// `@unchecked Sendable`: `stateLock` guards the connection state and `@Locked` the settings.
 public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Python marks this type discoverable (`BackboneInterface.py:154`).
@@ -71,17 +67,12 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
   public let port: UInt16
 
   /// Python `BackboneClientInterface.__str__` (`BackboneInterface.py:870-873`):
-  /// `"BackboneInterface["+name+"/"+ip_str+":"+str(target_port)+"]"`, with an IPv6 literal
-  /// bracketed.
+  /// `"BackboneInterface["+name+"/"+ip_str+":"+str(target_port)+"]"`, with an IPv6 literal in
+  /// brackets.
   ///
-  /// That connecting form is the one that applies: this class dials a host, and
-  /// Python's listening `BackboneInterface.__str__` (`:561-564`) uses `bind_ip`/`bind_port`,
-  /// which this port has no separate object for.
-  ///
-  /// Overridden rather than left to the protocol's class-qualified default because the peer
-  /// address is part of the reference string—the default would publish
-  /// `BackboneInterface[<name>]` and so a different `Interface.hash` than the Python node
-  /// beside it (`bugs/022`).
+  /// The peer address is part of the string, and `Interface.hash` depends on it, so the protocol's
+  /// default doesn't fit. Python's listening `BackboneInterface.__str__` (`:561-564`) uses
+  /// `bind_ip` and `bind_port`, and has no counterpart here.
   public var displayName: String {
     let ipString = host.contains(":") ? "[\(host)]" : host
     return "BackboneInterface[\(name)/\(ipString):\(port)]"

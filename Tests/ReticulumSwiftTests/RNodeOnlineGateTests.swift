@@ -102,8 +102,8 @@ final class RNodeOnlineGateTests: XCTestCase {
     let iface = configuredInterface(transport: transport)
     transport.echoSource = iface
     try iface.start()
-    // `start()` no longer blocks—the bring-up runs off the caller's thread, because a
-    // transport may deliver its bytes on that very thread (`RNodeBringUpThreadingTests`).
+    // `start()` doesn't block, because a transport may deliver its bytes on the caller's thread
+    // (`RNodeBringUpThreadingTests`).
     XCTAssertTrue(
       iface.waitUntilOnline(timeout: 3.0),
       "the bring-up must reach online with a device that answers")
@@ -114,8 +114,7 @@ final class RNodeOnlineGateTests: XCTestCase {
       iface.interfaceReady,
       "Python sets interface_ready only on a validated bring-up "
         + "(RNodeInterface.py:459)")
-    // The radio must actually have been configured and turned on—the defect was a
-    // healthy-looking interface whose modem never received a single command.
+    // The radio must have been configured and turned on, not only reported online.
     let allWrites = transport.writes.reduce(Data(), +)
     for (cmd, label) in [
       (KISS.cmdFrequency, "frequency"), (KISS.cmdBandwidth, "bandwidth"),

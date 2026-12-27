@@ -59,9 +59,7 @@ public enum DaemonBootstrap {
     /// Derives every daemon path from `configDir`.
     public init(configDir: URL) {
       self.configDir = configDir
-      // Every path resolves through `StorageInventory`—the one place that names the
-      // files this stack persists. `rnsd` bootstraps here rather than through `Reticulum`, so a
-      // second set of literals in this file is a second place for bugs/029 to happen.
+      // Every path resolves through `StorageInventory`, which names the files this stack persists.
       self.configFile = StorageInventory.url(.config, in: configDir)
       let storage = StorageInventory.url(.storage, in: configDir)
       self.storage = storage
@@ -84,14 +82,13 @@ public enum DaemonBootstrap {
   /// rather than re-deriving the order, so the two can never drift.
   /// Python: `Reticulum.py:229-236`.
   /// The home directory `~` expands to, honouring `$HOME` the way Python's
-  /// `os.path.expanduser` does. See ``InstanceConnection/homeDirectory(environment:)``.
+  /// `os.path.expanduser` does. See `InstanceConnection/homeDirectory(environment:)`.
   public static func homeDirectory() -> URL { InstanceConnection.homeDirectory() }
 
   /// Expand a leading `~` from `$HOME`, as `os.path.expanduser` does.
   ///
-  /// Every utility takes its `~`-containing paths through this rather than
-  /// `NSString.expandingTildeInPath`, which ignores `$HOME` on macOS. See
-  /// ``InstanceConnection/expandTilde(_:environment:)`` and `bugs/024`.
+  /// Every utility uses this, because `NSString.expandingTildeInPath` ignores `$HOME` on macOS. See
+  /// `InstanceConnection/expandTilde(_:environment:)`.
   public static func expandTilde(_ path: String) -> String {
     InstanceConnection.expandTilde(path)
   }

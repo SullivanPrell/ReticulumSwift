@@ -21,11 +21,7 @@ import Foundation
 /// parent interface itself never transmits (Python: `process_outgoing:
 /// pass`). Packets are HDLC-framed (same as BackboneInterface/TCPInterface).
 public final class I2PInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Python class constants
@@ -54,12 +50,8 @@ public final class I2PInterface: Interface, @unchecked Sendable {
 
   // MARK: - Traffic counters
   //
-  // The parent interface performs no I/O of its own—every byte moves
-  // through a dialed (`peerInterfaces`) or accepted (`spawned`) peer, and
-  // each peer keeps its own lock-guarded counters. These were previously
-  // plain stored properties that nothing ever incremented, so the I2P row
-  // reported 0 B in both directions no matter how much traffic the peers
-  // carried. Summing the peers is what the numbers were always meant to be.
+  // The parent does no I/O of its own. Every byte moves through a dialed (`peerInterfaces`) or
+  // accepted (`spawned`) peer with its own lock-guarded counters, so these sum the peers.
 
   private var allPeers: [I2PInterfacePeer] {
     lock.lock()

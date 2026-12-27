@@ -14,13 +14,9 @@ import Foundation
 
 /// Finds the proof-of-work stamp a discovery announce carries.
 ///
-/// The publish-side counterpart to `DiscoveryStampValidator`, and injected for the same
-/// reason: Python's announcer imports `LXMF.LXStamper` (`Discovery.py:52`), while in this port
-/// LXMFSwift depends on ReticulumSwift rather than the other way round. Wrap `LXStamper` to
-/// conform in production; in tests, return a fixed stamp so a suite never pays for the work.
-///
-/// Kept separate from the validator so each side declares only what it needs—a node that only
-/// discovers never generates, and a test double for one isn't forced to implement the other.
+/// The publish-side counterpart to `DiscoveryStampValidator`. Tests inject a fixed stamp, so they
+/// don't pay for the work. Each side declares only what it needs: a node that only discovers never
+/// generates.
 public protocol DiscoveryStampGenerator {
   /// Search for a stamp over `material` meeting `targetCost`, against a work block expanded
   /// over `expandRounds` HKDF rounds.
@@ -34,19 +30,15 @@ public protocol DiscoveryStampGenerator {
 /// Announces this node's own interfaces as discoverable endpoints.
 ///
 /// The publish half of interface discovery, mirroring Python's `Discovery.InterfaceAnnouncer`.
-/// The receive half—`InterfaceAnnounceHandler` and `InterfaceDiscovery`—has been complete since
-/// RNS 1.4.0, so this port could find other people's endpoints and never offer its own.
+/// `InterfaceAnnounceHandler` and `InterfaceDiscovery` are the receive half.
 ///
-/// One interface announces per pass, the one that's been waiting longest, so a node with
-/// several discoverable interfaces spreads its announces across intervals rather than emitting
-/// them in a burst (`Discovery.py:82-90`).
+/// Each pass announces one interface, the one that's been waiting longest, so a node with several
+/// spreads its announces out (`Discovery.py:82-90`).
 ///
-/// **Two of upstream's seven discoverable types can't reach the wire.** `KISSInterface` is in
-/// `DISCOVERABLE_INTERFACE_TYPES` but no `KISSInterface` sets `supports_discovery`, and Weave's
-/// only assignment lands on the WDCL serial transport object rather than the interface
-/// (`WeaveInterface.py:102`, inside `class WDCL`). Their branches are ported because
-/// `announceData(for:)` is reachable directly, but the job never selects either, which is what
-/// a Python node does too.
+/// Two of the seven discoverable types never reach the wire, in Python either. No `KISSInterface`
+/// sets `supports_discovery`, and Weave sets it on its serial transport object
+/// (`WeaveInterface.py:102`). Their branches exist because `announceData(for:)` is reachable
+/// directly.
 public final class InterfaceAnnouncer {
 
   // MARK: - Constants
@@ -235,10 +227,8 @@ public final class InterfaceAnnouncer {
       info.append((.uint(DiscoveryFieldKey.operatorAddress.rawValue), .bytes(address)))
     }
 
-    // A TCP client is only discoverable as a KISS-over-TCP endpoint, and this port has no
-    // KISS framing on `TCPClientInterface`, so the guard always fires here
-    // (`Discovery.py:149-151`). Ported rather than dropped: the day framing lands, the
-    // branch below is already waiting for it.
+    // A TCP client is discoverable only as a KISS-over-TCP endpoint (`Discovery.py:149-151`), and
+    // `TCPClientInterface` has no KISS framing here, so this guard always fires.
     if interfaceType == "TCPClientInterface" {
       Reticulum.log(
         "Invalid interface discovery configuration for \(interface.displayName), "
@@ -503,9 +493,8 @@ public final class InterfaceAnnouncer {
   /// script there couldn't have worked anyway.
   static func runIfExecutable(_ path: String) -> ScriptResult {
     #if os(macOS)
-    // `$HOME`, not the account's real home. Python resolves both of these paths through
-    // `os.path.expanduser` (`Discovery.py:115`, `:159`), and a sandboxed run that ignores
-    // `$HOME` reaches outside its sandbox (`bugs/024`).
+    // `$HOME`, not the account's real home. Python resolves both paths through `os.path.expanduser`
+    // (`Discovery.py:115`, `:159`), and a sandboxed run must stay in its sandbox.
     let expanded = DaemonBootstrap.expandTilde(path)
     var isDirectory: ObjCBool = false
     guard unsafe FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory),

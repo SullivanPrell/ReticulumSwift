@@ -44,7 +44,7 @@ public final class RPCClient: Sendable {
   /// Python: `Reticulum.local_control_port = 37429`.
   public static let defaultControlPort: UInt16 = 37429
 
-  /// Default shared-instance data port, used by ``isSharedInstanceRunning(host:port:)``.
+  /// Default shared-instance data port, used by `isSharedInstanceRunning(host:port:)`.
   ///
   /// Python: `Reticulum.shared_instance_port = 37428`.
   public static let defaultSharedInstancePort: UInt16 = 37428
@@ -85,7 +85,7 @@ public final class RPCClient: Sendable {
   /// (`RNS/Transport.py`, `Transport.start`).
   ///
   /// - Parameter storagePath: the instance's storage directory (`~/.reticulum/storage`).
-  /// - Throws: ``RPCClientError/noInstanceIdentity`` if the identity file is absent or unreadable.
+  /// - Throws: `RPCClientError/noInstanceIdentity` if the identity file is absent or unreadable.
   /// - Returns: The full hash of the instance's transport identity private key.
   public static func authkey(storagePath: URL) throws -> Data {
     let identityURL = StorageInventory.url(.transportIdentity, storage: storagePath)

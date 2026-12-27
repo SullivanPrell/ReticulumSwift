@@ -13,21 +13,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/023`—every socket this port opens must carry the reference socket options, in both
-/// directions.
+/// Every socket this package opens must carry Python's socket options, in both directions.
 ///
-/// The gate here is unusual, and deliberately so (design D4 / risk R5). There is no authoritative
-/// way to ask a live connection whether keepalive is on: Network.framework publishes no getters
-/// for TCP options, and `NWParameters.defaultProtocolStack.transportProtocol` hands back a
-/// *different* `NWProtocolTCP.Options` instance than the one given to `NWParameters(tls:tcp:)`,
-/// reporting framework defaults on some OS versions. That's what CI's one deliberately skipped
-/// test from 1.7.0 records. And proving keepalive *fires* needs a peer that stops answering
-/// without the kernel sending FIN—packet-level filtering, not `close()`.
-///
-/// So the enforceable invariant is **construction-site uniqueness**: one factory builds the
-/// options, and every socket-opening site takes them from it. That's a weaker claim than
-/// "keepalive works", and it's stated as such rather than dressed up. Where a real readback
-/// exists—the POSIX shared-instance server—this suite uses it.
+/// Network.framework has no getters for TCP options, and
+/// `NWParameters.defaultProtocolStack.transportProtocol` returns a different
+/// `NWProtocolTCP.Options` instance than the one given to `NWParameters(tls:tcp:)`. So these tests
+/// check that one factory builds the options and every site that opens a socket uses it. Where a
+/// readback exists, on the POSIX sockets, they use `getsockopt`.
 final class SocketOptionsTests: XCTestCase {
 
   // MARK: - The factory's values
@@ -72,9 +64,9 @@ final class SocketOptionsTests: XCTestCase {
 
   // MARK: - The handed-over object, per site
 
-  /// The server accepts on a BSD socket (`bugs/040`), so `getsockopt` reads the accepted
-  /// descriptor's options back: keepalive, Python's three timers, the user timeout, the persist
-  /// timeout and `TCP_NODELAY` (`TCPInterface.py:241`, `:259-261`, `bugs/023`).
+  /// The server accepts on a BSD socket, so `getsockopt` reads the accepted descriptor's options
+  /// back: keepalive, Python's three timers, the user timeout, the persist timeout and
+  /// `TCP_NODELAY` (`TCPInterface.py:241`, `:259-261`).
   func testAcceptedTCPServerSocketCarriesTheFactoryOptions() throws {
     let port = try freeLoopbackPort()
     let server = TCPServerInterface(name: "optaccept", port: port, bindIP: "127.0.0.1")
@@ -138,9 +130,8 @@ final class SocketOptionsTests: XCTestCase {
 
     let handed = try XCTUnwrap(
       local.handedOverTCPOptionsForTesting,
-      "LocalInterface.connect() used NWConnection(to:using: .tcp) "
-        + "before bugs/023 — the framework's defaults, which do not "
-        + "include the TCP_NODELAY Python sets at LocalInterface.py:147")
+      "LocalInterface.connect() did not take its options from RNSSocketOptions, so "
+        + "they lack the TCP_NODELAY Python sets at LocalInterface.py:147")
     XCTAssertTrue(handed.noDelay)
     XCTAssertFalse(handed.enableKeepalive, "matches LocalInterface.py, which sets no keepalive")
   }
@@ -173,19 +164,13 @@ final class SocketOptionsTests: XCTestCase {
       """
       TCP_NODELAY is off on the socket the shared-instance server accepted. \
       Python sets it at LocalInterface.py:100, on the accepted socket, in the \
-      same branch the dial path sets it. This port set only SO_NOSIGPIPE — \
-      the accept-path half of bugs/023, in the POSIX server rather than the \
-      Network.framework one.
+      same branch the dial path sets it.
       """)
   }
 
   // MARK: - Construction-site uniqueness
 
-  /// The structural guard, and the actual enforcement (D4).
-  ///
-  /// A behavioural test can't see this defect—that's why 1.7.0 shipped claiming "every
-  /// socket" while two of the four sites still took framework defaults. A test that fails on
-  /// any socket opened with stock parameters, anywhere in `Sources/`, can.
+  /// Fails on any socket opened with stock parameters, anywhere in `Sources/`.
   func testNoSocketIsOpenedOutsideTheSharedFactory() throws {
     let sourcesDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // ReticulumSwiftTests
@@ -240,9 +225,7 @@ final class SocketOptionsTests: XCTestCase {
       """
       \(offences.count) socket-opening site(s) bypass RNSSocketOptions:
       \(offences.joined(separator: "\n"))
-      There must be exactly one place these options are constructed. Fixing the
-      sites a failing test happens to touch is what left bugs/023 half-done
-      through 1.7.0.
+      There must be exactly one place these options are constructed.
       """)
   }
 }

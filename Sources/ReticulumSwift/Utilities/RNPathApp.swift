@@ -317,10 +317,7 @@ public enum RNPathApp {
 
   /// `rnpath {version}`, printed by `--version`.
   ///
-  /// Python prints `RNS.__version__`—the version of the software actually running—so
-  /// the Swift analogue is ``Reticulum/version``, this port's own release, and every one
-  /// of the nine utilities reports it identically. ``Reticulum/rnsProtocolVersion`` is a
-  /// different fact (the RNS release this build is wire-compatible with) and isn't what
-  /// `--version` answers.
+  /// Python prints `RNS.__version__`, the version of the running software, so this is
+  /// ``Reticulum/version``, not the RNS release in ``Reticulum/rnsProtocolVersion``.
   public static var versionString: String { "\(appName) \(Reticulum.version)" }
 }

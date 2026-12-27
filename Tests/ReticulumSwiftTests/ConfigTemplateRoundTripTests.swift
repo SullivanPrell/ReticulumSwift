@@ -12,22 +12,10 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The round trip that would have caught the whole of `bugs/030`: generate the port's own
-/// example config, feed it back to the parser, and assert every key it emits is a key the
-/// parser reads and applies (design D8).
+/// The parser reads and applies every key that the example config emits.
 ///
-/// Spec: `interface-configuration`—"The generated config template makes no promise it does
-/// not keep". Advertising a control that's silently ignored is worse than omitting it,
-/// because an absent key fails visibly and an ignored one doesn't.
-///
-/// Why this shape. The existing guard for this exact path,
-/// `RNSConfigTemplatesTests.testExampleConfigRoundTripsThroughParser`, asserts the interface
-/// *names* the template declares and three booleans. It passes identically whether the parser
-/// understands four keys or twenty-four, so it can't fail for the reason `bugs/030` predicts—the
-/// D10 pathology, in the very test named "round trips through parser".
-///
-/// The key list here is derived mechanically from `RNSConfigTemplates` rather than written out,
-/// so a key added to a template can't escape the check by nobody remembering to list it.
+/// An absent key fails visibly, but an advertised key that's ignored doesn't. The key list is
+/// derived from `RNSConfigTemplates`, so a key added to a template is always checked.
 final class ConfigTemplateRoundTripTests: XCTestCase {
 
   // MARK: - Extracting what the templates actually emit
@@ -39,13 +27,10 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
     var qualified: String { section.isEmpty ? "interface.\(key)" : "\(section).\(key)" }
   }
 
-  /// Every `key = value` the two templates emit, **commented or not**.
+  /// Every `key = value` the two templates emit, commented or not.
   ///
-  /// Commented keys count. The spec says so explicitly, and the reason is that a commented
-  /// directive in an example config isn't a comment—it's documentation of a supported
-  /// control, which a user uncomments. `RNSConfigTemplatesTests` reasons the other
-  /// way round ("They are commented out, so nothing parses them"), which is precisely the
-  /// premise D8 rejects.
+  /// A commented directive in an example config documents a supported control that a user can
+  /// uncomment, so it counts.
   private func templateKeys() -> (
     top: Set<TemplateKey>, interface: Set<String>,
     interfaceTypes: Set<String>
@@ -142,11 +127,8 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
 
   // MARK: - Reading isn't applying
 
-  /// A key the parser recognizes must also *land* somewhere: parsing a config that sets it
-  /// must produce a different result from parsing one that doesn't.
-  ///
-  /// The preceding gate proves a branch matched the key. It can't prove the branch did anything,
-  /// and a branch that matches and discards is the same defect wearing a different hat.
+  /// A key the parser recognizes must also have an effect: a config that sets it must parse to a
+  /// different result from one that doesn't.
   func testEveryTopLevelTemplateKeyChangesTheParsedResult() {
     var inert: [String] = []
     var unprobed: [String] = []
@@ -191,26 +173,13 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
 
   // MARK: - Interface blocks
 
-  /// Every interface type the templates document must be one the config path can actually
-  /// bring up.
+  /// The config path can bring up every interface type that the templates document.
   ///
-  /// `synthesizeInterfaces` switches on `type` and falls through to `iface = nil` for anything
-  /// it doesn't know—no throw, no log. So an operator who enables a documented interface
-  /// block gets a daemon that starts, reports healthy, and doesn't have that interface. That
-  /// is this change's defect class exactly, applied to the interface the operator cares most
-  /// about: the radio.
+  /// `synthesizeInterfaces` logs and skips a type it doesn't know, so the daemon would start
+  /// without an interface that its own example config documents.
   ///
-  /// Asserted structurally, against the `case` labels of the switch itself. Driving
-  /// `synthesizeInterfaces` for real would bind sockets and open serial ports for the types
-  /// that *do* construct, which is a high price for an answer the switch states plainly.
-  ///
-  /// **Skipped against `bugs/031`, not deleted.** It failed on first run naming
-  /// `RNodeInterface`, `KISSInterface`, `AX25KISSInterface` and `I2PInterface`. Closing it needs
-  /// config-string → transport factories (`ble://` and `/dev/tty…` → `RNodeTransport`, and the
-  /// serial families are desktop-only while BLE isn't), which is a design decision rather than
-  /// four switch cases—so it was scoped out of `fix-013-defect-class-core` deliberately.
-  /// Removing the assertion would have left the finding in a session transcript. Deleting the
-  /// skip is the RED gate for the fix.
+  /// This checks the `case` labels of the switch, because running `synthesizeInterfaces` would bind
+  /// sockets and open serial ports.
   func testEveryInterfaceTypeTheTemplatesDocumentCanBeBroughtUp() throws {
     let source = try String(
       contentsOf: URL(fileURLWithPath: #filePath)
@@ -248,16 +217,8 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
 
   /// Something must read every key an interface block emits.
   ///
-  /// Weaker than the top-level gate on purpose: interface keys are kept verbatim in
-  /// `parameters`, so the parser discards nothing and "did the parser read it" is vacuously
-  /// true. What matters is whether any construction path consults the key, which is a
-  /// structural question—the same admission `HomeResolutionTests`' guard makes for `$HOME`.
-  ///
-  /// **Skipped against `bugs/031`**, for the same reason as the preceding type check: sixteen of the
-  /// eighteen belong to the four types that can't be constructed at all, so this can't go
-  /// green before that does. The two that don't—`device` on the constructible UDP and TCP
-  /// server interfaces, which Python resolves to a named device's address—are recorded in
-  /// `bugs/031` rather than split into a separate entry for two lines.
+  /// The parser keeps interface keys verbatim in `parameters`, so this checks the source text for a
+  /// construction path that looks each key up.
   func testEveryInterfaceBlockKeyIsConsultedBySomeConstructionPath() throws {
     let sourcesDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // ReticulumSwiftTests
@@ -296,21 +257,12 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
       """)
   }
 
-  // MARK: - Task 4.4: what the resolution had to be
+  // MARK: - Template bytes
 
-  /// The templates stay byte-identical to Python's, so "stop emitting the key" was never an
-  /// available resolution—every unimplemented key had to be implemented instead.
+  /// The templates stay byte-identical to Python's, so the parser must implement every key they
+  /// emit.
   ///
-  /// Task 4.4 says to remove any key that remains unimplemented. Taken literally that would
-  /// delete four interface blocks and eighteen keys from `exampleConfig`, breaking the
-  /// byte-for-byte transcription of Python's `__example_rns_config__` that
-  /// `RNSConfigTemplatesTests` pins with a SHA-256, a byte length and a newline count, and that
-  /// the 1.7.0 CHANGELOG advertises as a parity win. The two instructions can't both hold.
-  ///
-  /// They only conflict in one direction, though: Python implements every key Python emits, so
-  /// as long as the templates *are* Python's, "implement it" is always the correct resolution
-  /// and "remove it" would be a divergence. This test pins that reasoning so a later reader does
-  /// not resolve 4.4 the other way.
+  /// Removing an unimplemented key from the template isn't an option.
   func testTheTemplatesRemainPythonsOwnBytes() {
     XCTAssertEqual(
       RNSConfigTemplates.exampleConfig.utf8.count, 18342,
@@ -386,10 +338,9 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
     "logging.loglevel": .value("6"),
     "logging.logtimestamps": .value("no"),
 
-    // Python appends the raw hash bytes to its ACL (`Reticulum.py:545-552`); this port
-    // resolves each hash to a known `Identity` first, so an entry for an identity the node
-    // hasn't yet heard from lands nowhere. Probing it here would assert that resolution
-    // failed, not that the key was read—so it's exempted, and the divergence recorded.
+    // Python appends the raw hash bytes to its ACL (`Reticulum.py:545-552`). Here each hash
+    // resolves to a known `Identity` first, so probing an unknown one would test that resolution,
+    // not whether the key was read.
     "reticulum.remote_management_allowed":
       .notObservableInParsedState("resolves through Identity.recall, which needs a known identity"),
   ]

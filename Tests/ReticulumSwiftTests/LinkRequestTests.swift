@@ -124,14 +124,13 @@ final class LinkRequestTests: XCTestCase {
     XCTAssertEqual(got.wrappedValue, bigPayload)
   }
 
-  /// Regression for bug 011: an over-MDU RESPONSE goes back as a Resource whose
-  /// payload must be the msgpack envelope `[request_id, response]` (same as the
-  /// single-packet path), and the initiator must decode it and deliver the bare
-  /// response—mirroring Python Link.handle_request / response_resource_concluded.
+  /// A RESPONSE over the MDU goes back as a Resource whose payload is the msgpack envelope
+  /// `[request_id, response]`, as on the single-packet path.
   ///
-  /// A NATIVE handler (the NomadNet page path) previously resourced the bare
-  /// msgpack-encoded value and the initiator delivered it un-decoded, so the caller
-  /// received msgpack-wrapped bytes (or, cross-impl to Python, the request timed out).
+  /// The initiator decodes it and delivers the bare response.
+  ///
+  /// Mirrors Python Link.handle_request and response_resource_concluded. This covers a native
+  /// handler, the NomadNet page path.
   func testLargeResponseViaResourceNativeHandler() throws {
     let (aLink, _, bDestination) = try establishLink()
 

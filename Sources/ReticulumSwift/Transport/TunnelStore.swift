@@ -10,18 +10,15 @@
 
 import Foundation
 
-/// On-disk snapshot of Transport's tunnel table—`storage/tunnels`.
+/// On-disk snapshot of Transport's tunnel table: `storage/tunnels`.
 ///
-/// `bugs/029`'s one *absence* rather than divergence: the reference writes this file on the same
-/// clock as the path table (`Transport.persist_data`, `Transport.py:3962-3967`) and restores it at
-/// start (`:462-500`); the port wrote no counterpart at all. A node with an established tunnel
-/// therefore lost every tunnel path across a restart, and couldn't serve them again until the
-/// peer re-announced—which for a tunnel endpoint that's itself waiting isn't guaranteed.
+/// Python writes this file on the same clock as the path table (`Transport.persist_data`,
+/// `Transport.py:3962-3967`) and restores it at start (`:462-500`), so tunnel paths survive a
+/// restart.
 ///
-/// `umsgpack.packb` of a list of `[tunnel_id, interface_hash, paths, expires]` (`:3942`), where
-/// each path is the same 9-element list a `destination_table` entry uses. That shared shape is
-/// shared here too: both go through ``PathStore/Entry``'s codec, so the two files can't drift
-/// into disagreeing about what a field means.
+/// `umsgpack.packb` of a list of `[tunnel_id, interface_hash, paths, expires]` (`:3942`). Each path
+/// is the 9-element list a `destination_table` entry uses, so both files go through
+/// ``PathStore/Entry``'s codec.
 public struct TunnelStore {
 
   /// One persisted tunnel and the paths reached through it.

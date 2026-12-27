@@ -75,8 +75,7 @@ final class UtilityErrorPageTests: XCTestCase {
   }
 
   func testRNIDErrorPageShape() {
-    // Regression: this used to print the entire help text—options table and all—where
-    // Python prints four lines of usage and one line of error.
+    // Python prints four lines of usage and one line of error, not the whole help text.
     let page = RNIDCommandLine.errorText("unrecognized arguments: --bogus")
     XCTAssertTrue(page.hasPrefix(RNIDCommandLine.usageText))
     XCTAssertTrue(page.hasSuffix("\nrnid: error: unrecognized arguments: --bogus"), page)

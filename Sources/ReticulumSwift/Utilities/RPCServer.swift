@@ -84,9 +84,8 @@ public final class RPCServer: @unchecked Sendable {
   ///
   /// A BSD socket with `SO_REUSEADDR`, bound to loopback, as Python's control listener is
   /// (`Reticulum.py:359`, `:366`, and CPython `multiprocessing/connection.py:638-651`). That bind
-  /// conflicts only with a socket on 127.0.0.1 or the wildcard. `NWListener` refuses a port
-  /// held on any local address, including one that `bind(("127.0.0.1", 0))` has just reported
-  /// free (`bugs/040`).
+  /// conflicts only with a socket on 127.0.0.1 or the wildcard. `NWListener` refuses a port held on
+  /// any local address, including one that `bind(("127.0.0.1", 0))` has just reported free.
   ///
   /// The socket accepts connections once this returns.
   ///

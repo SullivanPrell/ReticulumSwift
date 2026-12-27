@@ -12,18 +12,14 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `swift_devel/bugs/038`—the public filter and the production recorder must agree on the key.
+/// The public filter and the production recorder must agree on the key.
 ///
-/// Python keys `packet_filter` on `packet.packet_hash`, the **full** 32-byte hash
-/// (`Transport.py:1417`, `Packet.py:342-344`), and every production insertion stores the same
-/// (`Transport.py:1344,1545,1733,2314`). The port's `packetFilter` keyed on the 16-byte
-/// truncated hash while `filterAndRecord` stored full hashes—a 16-byte `Data` never equals a
-/// 32-byte one, so "seen" was always false and the public filter suppressed nothing.
+/// Python keys `packet_filter` on `packet.packet_hash`, the full 32-byte hash (`Transport.py:1417`,
+/// `Packet.py:342-344`), and every insertion stores the same (`Transport.py:1344`, `:1545`,
+/// `:1733`, `:2314`).
 ///
-/// The previous tests couldn't observe this: they pre-inserted `truncatedPacketHash()` by
-/// hand—the same wrong key the function computed—so filter and fixture agreed with each
-/// other and disagreed with production. Every "seen" state below comes from the production
-/// recording path instead; no test computes a hashlist key.
+/// Every "seen" state below comes from the production recording path, and no test computes a
+/// hashlist key itself.
 final class PacketFilterTests: XCTestCase {
 
   private func makeDataPacket(fill: UInt8 = 0x01) -> Packet {
@@ -61,8 +57,8 @@ final class PacketFilterTests: XCTestCase {
       transport.packetFilter(packet),
       """
       the public filter missed a packet the production path recorded — it is \
-      keying on a different hash width than the hashlist stores (bugs/038; \
-      Python keys packet_filter on the full packet_hash, Transport.py:1417)
+      keying on a different hash width than the hashlist stores (Python \
+      keys packet_filter on the full packet_hash, Transport.py:1417)
       """)
   }
 

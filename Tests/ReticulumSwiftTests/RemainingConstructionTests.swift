@@ -12,21 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The last three implemented interface types a config file couldn't build—the remainder of
-/// `bugs/031` after the first four cases landed.
+/// `SerialInterface`, `RNodeMultiInterface` and `PipeInterface` build from their config blocks, and
+/// a `WeaveInterface` block is skipped.
 ///
-/// Python constructs `SerialInterface`
-/// (`Reticulum.py:1024-1026`), `RNodeMultiInterface` (`:1044-1047`, plus `start()`) and
-/// `WeaveInterface` (`:1049-1051`) from their blocks; this port had real, tested classes for all
-/// three and dropped their config entries through the default case with an ERROR log calling
-/// them "Unsupported"—a daemon configured with any of them started healthy and had no presence
-/// on that medium. Weave is the aggravated case: this port's own discovery emits
-/// `type = WeaveInterface` config entries (`InterfaceDiscovery.swift`, mirroring
-/// `Discovery.py:380-392`) that its own config path then rejected. Weave has since been
-/// disabled on purpose; its test below pins the skip.
-///
-/// `PipeInterface` (`Reticulum.py:1154-1156`) builds from its block too, through the `pipe`
-/// transport factory, which exists only on macOS.
+/// Python constructs them at `Reticulum.py:1024-1026`, `:1044-1047`, `:1154-1156` and `:1049-1051`.
+/// `PipeInterface` needs the `pipe` transport factory, which exists only on macOS. Weave is
+/// disabled on purpose.
 final class RemainingConstructionTests: XCTestCase {
 
   private final class StubSerialPort: SerialPortTransport {
@@ -224,8 +215,7 @@ final class RemainingConstructionTests: XCTestCase {
               type = SerialInterface
               enabled = yes
           """)),
-      "Python raises \"No port specified for ...\" (SerialInterface.py) and rnsd "
-        + "panics; constructing nothing silently is the bugs/031 shape"
+      "Python raises \"No port specified for ...\" (SerialInterface.py) and rnsd panics"
     ) { error in
       XCTAssertEqual(
         error as? InterfaceConstructionError,

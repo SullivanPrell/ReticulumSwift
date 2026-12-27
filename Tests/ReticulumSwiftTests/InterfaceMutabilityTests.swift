@@ -12,20 +12,14 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/025`—Python mutates interface attributes at runtime; this port declared them
-/// `{ get }`-only with blanket extension defaults, so a parsed config value has nowhere to be
-/// written.
+/// Python mutates interface attributes at runtime, so every concrete interface here must accept and
+/// keep the same writes.
 ///
-/// Adding the missing config parser fixes none of them, because `iface.mode = …` doesn't
-/// compile for `any Interface`.
+/// Python assigns them per interface at `RNS/Reticulum.py:900-941` (the `__apply_config` interface
+/// branch) and `:1092-1130` (`_add_interface`).
 ///
-/// Python assigns all of these per interface at `RNS/Reticulum.py:900-941` (the `__apply_config`
-/// interface branch) and `:1092-1130` (`_add_interface`).
-///
-/// Every assertion here runs over `InterfaceConformers.everyConcreteInterface()` rather than a
-/// test double. That's deliberate: the mode-dependent Transport tests pass today because their
-/// mock declares its own stored `mode`, while no *real* interface can be anything but `.full`.
-/// **A test double that can do something the real type can't isn't a test of the real type.**
+/// The suite runs over `InterfaceConformers.everyConcreteInterface()`, not a test double, because a
+/// double can store what a real type drops.
 final class InterfaceMutabilityTests: XCTestCase {
 
   /// Python: `interface.mode = …` (`Reticulum.py:910`).
@@ -93,13 +87,8 @@ final class InterfaceMutabilityTests: XCTestCase {
     }
   }
 
-  /// The no-op-setter half of the same defect, and arguably the worse half.
-  ///
-  /// These are declared
-  /// `{ get set }` but the `Interface` extension supplies `set { }` (`Interface.swift:281-309`),
-  /// so on any type that doesn't override them the assignment **compiles and is silently
-  /// discarded**. Only 2 of 19 conformers store `bootstrapOnly`, so 17 of them accept the
-  /// write and drop it.
+  /// A `{ get set }` requirement with an empty `set` in the extension compiles and drops every
+  /// write, so check that each type stores the value.
   func testDeclaredSettablePropertiesActuallyStoreTheirValue() throws {
     for iface in try InterfaceConformers.everyConcreteInterface() {
       let type = String(describing: type(of: iface))

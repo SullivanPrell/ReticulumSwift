@@ -428,8 +428,7 @@ final class InstanceConnectionTests: XCTestCase {
   // MARK: - Config keys
 
   func testConfigParsesInstancePorts() throws {
-    // These two keys were previously ignored, so a utility couldn't find an
-    // instance running on non-default ports.
+    // A utility needs both keys to find an instance that runs on non-default ports.
     let config = ReticulumConfig.parse(
       """
       [reticulum]

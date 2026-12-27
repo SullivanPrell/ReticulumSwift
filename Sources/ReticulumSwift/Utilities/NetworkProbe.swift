@@ -12,13 +12,9 @@ import Foundation
 
 // MARK: - Seams
 //
-// These five protocols are the injection points that let the whole of rnprobe run
-// offline in XCTest: a scripted clock, deterministic entropy, a capturing output sink
-// and a fake network. Live conformers are in `NetworkProbeEnvironment.swift`.
-//
-// They live at file scope rather than nested inside ``NetworkProbe`` on purpose:
-// protocols nested in a type need SE-0404 (a Swift 5.10+ compiler) and `Package.swift`
-// declares `swift-tools-version: 5.9`.
+// These five protocols let rnprobe run offline in XCTest: a scripted clock, deterministic entropy,
+// a capturing output sink and a fake network. Live conformers are in
+// `NetworkProbeEnvironment.swift`.
 
 /// A `PacketReceipt` as the probe observes it.
 ///
@@ -68,8 +64,7 @@ public protocol ProbeEntropy: AnyObject {
 /// can assert the exact byte stream, control characters and all.
 public protocol ProbeOutput: AnyObject {
   func write(_ text: String)
-  /// Swift-only. Python leaks the equivalent failures as uncaught tracebacks on stderr;
-  /// the port prints one clean line instead.
+  /// Swift-only: Python leaks the equivalent failures as uncaught tracebacks on stderr.
   func writeError(_ text: String)
   func flush()
 }
@@ -132,29 +127,24 @@ public protocol ProbeNetwork: AnyObject {
 /// Network probe utility—sends encrypted random-payload packets to a single destination
 /// and reports per-probe RTT, hop count and physical-layer statistics.
 ///
-/// Python reference: `RNS/Utilities/rnprobe.py` (RNS 1.4.0). ``run(options:)`` is the whole
-/// of `program_setup` (rnprobe.py:44-206) and owns every byte the tool prints.
+/// Python reference: `RNS/Utilities/rnprobe.py`. ``run(options:)`` is `program_setup`
+/// (rnprobe.py:44-206) and owns every byte the tool prints.
 ///
 /// ### Deliberate divergences from Python
 ///
-/// Each one is a case where Python crashes, hangs or leaks a traceback. They're listed
-/// here so a future parity audit doesn't "restore" the defect:
+/// Each one is a case where Python crashes, hangs or leaks a traceback:
 ///
-/// - `-n 0`, `-n <negative>`, `-s <negative>` and `-w <negative>` are usage errors (exit 2).
-///   Python raises `ZeroDivisionError`, loops forever, or raises `ValueError` out of
-///   `os.urandom` / `time.sleep`—all uncaught tracebacks (rnprobe.py:109, 112, 115).
-/// - `RNS.Identity.recall` returning `None` makes Python raise an uncaught `ValueError`
-///   from `Destination.__init__` (Destination.py:179). The port prints one stderr line and
-///   exits 1.
-/// - Python's `Packet.send()` can return `False` when no interface accepted the packet,
-///   after which `receipt.status` raises `AttributeError` (Packet.py:297-302). Swift's
-///   `Transport.send` always mints the receipt, so that case degrades to an ordinary
-///   probe timeout.
-/// - The shared-instance PHY branch dereferences `receipt.proof_packet.packet_hash` with
-///   no `None` guard (rnprobe.py:167). The port emits no PHY fragments instead of trapping.
-/// - Python prints a literal `" on None"` when the daemon answers `next_hop_if_name` with
-///   real `None` rather than the string `"None"` (`None != "None"` is true). The port
-///   suppresses the fragment for both spellings.
+/// - `-n 0`, `-n <negative>`, `-s <negative>` and `-w <negative>` are usage errors (exit 2). Python
+///   raises or loops forever (rnprobe.py:109, 112, 115).
+/// - When `RNS.Identity.recall` returns `None`, Python raises an uncaught `ValueError` from
+///   `Destination.__init__` (Destination.py:179). This prints one stderr line and exits 1.
+/// - Python's `Packet.send()` can return `False` when no interface accepted the packet, after which
+///   `receipt.status` raises `AttributeError` (Packet.py:297-302). `Transport.send` always creates
+///   the receipt, so that case is an ordinary probe timeout.
+/// - The shared-instance PHY branch dereferences `receipt.proof_packet.packet_hash` with no `None`
+///   guard (rnprobe.py:167). This prints no PHY fragments.
+/// - Python prints a literal `" on None"` when the daemon answers `next_hop_if_name` with `None`
+///   rather than the string `"None"`. This prints neither.
 ///
 /// ### Usage
 /// ```swift

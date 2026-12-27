@@ -137,18 +137,12 @@ public final class InstanceConnection: Sendable {
 
   /// The home directory the config search starts from.
   ///
-  /// Python reaches `~/.reticulum` through `os.path.expanduser("~")`, which returns
-  /// **`$HOME` when it's set** and only falls back to the password database otherwise.
-  /// `NSHomeDirectory()` doesn't: on macOS it always reports the account's real home,
-  /// so a Swift utility launched with `HOME` pointed at a sandbox silently read and wrote
-  /// the developer's actual `~/.reticulum`—and, finding the real daemon's identity
-  /// there, authenticated to the real daemon on 37428 and reported its status. That's
-  /// how `tri-test` came to be running "isolated" Swift utilities against a live node;
-  /// its Python half was correctly sandboxed the whole time.
+  /// Python's `os.path.expanduser("~")` returns `$HOME` when it's set, and uses the password
+  /// database otherwise. `NSHomeDirectory()` ignores `$HOME` on macOS, so a utility relying on it
+  /// in a sandbox would read the account's real `~/.reticulum` and attach to its live daemon.
   ///
-  /// `NSHomeDirectory()` stays as the fallback rather than
-  /// `FileManager.homeDirectoryForCurrentUser`, which is macOS-only—this type lives in
-  /// the library target and has to keep compiling for iOS, tvOS and watchOS.
+  /// `NSHomeDirectory()` is the fallback instead of `FileManager.homeDirectoryForCurrentUser`,
+  /// which is macOS-only.
   static func homeDirectory(environment: [String: String] = ProcessInfo.processInfo.environment)
     -> URL
   {
@@ -158,23 +152,17 @@ public final class InstanceConnection: Sendable {
     return URL(fileURLWithPath: NSHomeDirectory())
   }
 
-  /// `os.path.expanduser`—expand a leading `~` from `$HOME`.
+  /// `os.path.expanduser`: expand a leading `~` from `$HOME`.
   ///
-  /// The counterpart to ``homeDirectory(environment:)`` for the paths a *user* types, and it
-  /// exists for the same reason. `NSString.expandingTildeInPath` ignores `$HOME` on macOS
-  /// exactly as `NSHomeDirectory()` does, so `--config ~/scratch` under a relocated `HOME`
-  /// resolved into the account's real home while the surrounding code believed it was
-  /// sandboxed. Eleven call sites across five utilities used it (`bugs/024`), which is why the
-  /// 1.7.0 fix—one resolver, in one place—didn't hold: it corrected where the *default*
-  /// came from and left every explicit `~` path going somewhere else.
+  /// The counterpart to ``homeDirectory(environment:)`` for paths a user types.
+  /// `NSString.expandingTildeInPath` ignores `$HOME` on macOS, so don't use it.
   ///
-  /// Semantics, matching CPython's `posixpath.expanduser`:
+  /// Semantics match CPython's `posixpath.expanduser`, except for `~user`:
   /// - `"~"` → `$HOME`, `"~/x"` → `$HOME/x`.
   /// - A trailing slash on `$HOME` isn't doubled.
-  /// - `~user` is returned **unchanged**. CPython looks it up in the password database;
-  ///   nothing in RNS passes one, and silently resolving it to `$HOME` would be worse than
-  ///   leaving it for the filesystem to reject.
-  /// - Anything not starting with `~` is returned unchanged.
+  /// - `~user` is returned unchanged. CPython looks it up in the password database, but nothing in
+  ///   RNS passes one.
+  /// - Anything that doesn't start with `~` is returned unchanged.
   static func expandTilde(
     _ path: String,
     environment: [String: String] = ProcessInfo.processInfo.environment
@@ -417,9 +405,9 @@ public final class InstanceConnection: Sendable {
       throw error
     }
 
-    // Python constructs the control `Listener` unguarded (`Reticulum.py:366`), so a failed
-    // bind propagates out of `Reticulum.__init__` and the process exits. A shared instance with
-    // no control socket would run on while every `rn*` utility reports it missing (`bugs/040`).
+    // Python constructs the control `Listener` without a guard (`Reticulum.py:366`), so a failed
+    // bind propagates out of `Reticulum.__init__` and the process exits. Without its control
+    // socket, every `rn*` utility would report a running shared instance as missing.
     do {
       try reticulum.startRPC(port: controlPort)
     } catch {

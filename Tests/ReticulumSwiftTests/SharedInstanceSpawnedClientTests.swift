@@ -193,7 +193,7 @@ final class SharedInstanceSpawnedClientTests: XCTestCase {
     wait(for: [established], timeout: 8)
   }
 
-  /// The shared instance used to write everything for one client to all of them.
+  /// A packet for one local client goes out only on that client's connection.
   func testAPacketForOneLocalClientReachesOnlyThatClient() throws {
     let (hub, server) = try startHub()
     let mesh = MeshIface(name: "mesh")

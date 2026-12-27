@@ -14,13 +14,9 @@ import XCTest
 
 /// `Resource.progress_callback` parity (Python `RNS/Resource.py`).
 ///
-/// Python fires the progress callback in two places: on the receiver for every
-/// newly accepted part (Resource.py:889-893), and on the sender at the tail of
-/// its part-send loop (Resource.py:1075-1081). Swift declared `onProgress` and
-/// wired it through `Link.request(progressCallback:)` and
-/// `RequestReceipt.updateProgress`, but nothing ever called it—so every
-/// progress observer in the stack was silently inert, and a mid-transfer
-/// `responseSize` (the only time it's useful) was never readable.
+/// Python fires the progress callback on the receiver for every newly accepted part
+/// (Resource.py:889-893), and on the sender at the end of its part-send loop
+/// (Resource.py:1075-1081).
 final class ResourceProgressCallbackTests: XCTestCase {
 
   final class LoopIface: Interface, @unchecked Sendable {

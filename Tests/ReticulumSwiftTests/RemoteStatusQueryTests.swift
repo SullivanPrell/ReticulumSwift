@@ -107,13 +107,11 @@ final class RemoteStatusQueryTests: XCTestCase {
     assertMalformed(Data([0xFF, 0xFF]), "undecodable msgpack")
   }
 
-  /// REGRESSION GUARD for the wire mismatch this port had to fix.
+  /// A `/status` response that holds an array of `{name, rxb, txb}` stubs is rejected.
   ///
-  /// The old Swift `/status` handler answered with an ARRAY of `{name, rxb, txb}` stubs.
-  /// Python detects that with `isinstance(response, list)`; a Swift client can't, because
-  /// `Link.handleIncomingResponse` transparently unwraps a `.bytes` payload into a
-  /// structurally valid array. So the guard has to be "does slot 0 decode as a stats
-  /// dict", not "is the response an array".
+  /// Python detects that shape with `isinstance(response, list)`. Here
+  /// `Link.handleIncomingResponse` unwraps a `.bytes` payload into an array, so the check is
+  /// whether slot 0 decodes as a stats dictionary.
   func testDecodeRejectsAnArrayOfInterfaceStubs() {
     let stub = MsgPack.Value.map([
       (.string("name"), .string("TCPInterface[Server on 0.0.0.0:4242]")),
@@ -212,8 +210,8 @@ final class RemoteStatusQueryTests: XCTestCase {
     // Slot 0 must be the full interface_stats MAP, not a summary array.
     let stats = try XCTUnwrap(RNStatusStats(parts[0]))
     XCTAssertEqual(stats.interfaces.count, 1)
-    // The published name is `displayName`, class-qualified for every conformer since
-    // `bugs/022`—the bare configured `name` here is "server".
+    // The published name is the class-qualified `displayName`. The configured `name` here is
+    // "server".
     XCTAssertEqual(stats.interfaces.first?.name, "LoopbackInterface[server]")
     XCTAssertNotNil(parts[1].asInt)
 

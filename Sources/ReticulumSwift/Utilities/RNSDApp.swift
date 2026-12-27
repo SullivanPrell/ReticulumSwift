@@ -444,7 +444,7 @@ public enum RNSDApp {
 
   /// The wrapped `usage:` block, without a trailing newline.
   ///
-  /// `argparse` fills greedily to ``helpWidth`` and indents continuation lines to
+  /// `argparse` fills greedily to `helpWidth` and indents continuation lines to
   /// `len("usage: ") + len(prog) + 1`, which for `rnsd` is 12 columns.
   public static func usageText(_ variant: Variant) -> String {
     let prefix = "usage: "

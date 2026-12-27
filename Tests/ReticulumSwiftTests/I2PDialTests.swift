@@ -725,9 +725,8 @@ final class NWSAMSocketConnectTests: XCTestCase {
 
   /// A bridge that isn't listening yet fails the dial at once.
   ///
-  /// Python's `asyncio.open_connection` does (`i2plib/aiosam.py:26`). Network.framework
-  /// reports a refusal as `.waiting`, and `connect` used to wait out the whole timeout, which
-  /// `I2PInterfacePeer.handshake` sets to 180 s.
+  /// Python's `asyncio.open_connection` does (`i2plib/aiosam.py:26`). Network.framework reports a
+  /// refusal as `.waiting`, so `connect` must treat that state as a failure.
   func testARefusedBridgeFailsAtOnce() throws {
     let socket = NWSAMSocket(port: try freeLoopbackPort())
     let began = Date()

@@ -167,17 +167,11 @@ final class RatchetTests: XCTestCase {
     XCTAssertEqual(reloaded.previousRatchets.count, 0)
   }
 
-  /// A learned ratchet survives a restart through `storage/ratchets/`, **not** through the path
-  /// table.
+  /// The path table carries no ratchet.
   ///
-  /// This suite used to assert a `PathStore` round trip, because the port inlined the ratchet
-  /// into each path entry. The reference doesn't: its `destination_table` entry carries no
-  /// identity material at all, and ratchets live one file per destination under
-  /// `storage/ratchets/` (`Identity.py:293,426,453,487`). Bringing the path table to the
-  /// reference's shape (`bugs/029`) moved this property to the store that owns it, where
-  /// `RatchetParityTests.testTransportPersistsLearnedRatchetToDirectory` already asserts it end
-  /// to end—through a real inbound announce, which is the only path that writes the file. So
-  /// what remains here is the other half: that the path table carries none of it.
+  /// Ratchets live one file per destination under `storage/ratchets/` (`Identity.py:293`, `:426`,
+  /// `:453`, `:487`). `RatchetParityTests.testTransportPersistsLearnedRatchetToDirectory` covers
+  /// that half, through a real inbound announce.
   func testPathStoreCarriesNoRatchet() throws {
     let dir = FileManager.default.temporaryDirectory
       .appendingPathComponent("rns-ratchet-pathstore-\(UUID().uuidString)")

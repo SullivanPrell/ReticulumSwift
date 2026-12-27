@@ -22,14 +22,10 @@ import Foundation
 ///
 /// `@unchecked Sendable`: `@Locked` guards the settings and radio state.
 public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
-  // MARK:–Identity
+  // MARK: - Identity
 
   /// Configured name of this sub-interface.
   public let name: String
@@ -50,21 +46,17 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   public var spawningInterface: (any Interface)? { parentInterface }
 
   /// Python `RNodeSubInterface.__str__` (`RNodeMultiInterface.py:1152-1153`):
-  /// `self.parent_interface.name+"["+self.name+"]"`—the **parent's** name, not this class's.
-  /// The protocol's class-qualified default would publish `RNodeSubInterface[<name>]`, which is
-  /// also what the dormant `description` below says and what `bugs/022`'s design note warns
-  /// against copying: neither matches Python, so both give a different `Interface.hash` than
-  /// the Python sub-interface beside it.
+  /// `self.parent_interface.name+"["+self.name+"]"`, with the parent's name instead of this
+  /// class's. `Interface.hash` depends on it.
   ///
-  /// An unparented sub falls back to the class-qualified form. Python would raise on
-  /// `None.name`; there is nothing truer to publish, and a crash in a status call is worse
-  /// than a name no Python peer can be holding, since an unparented sub carries no traffic.
+  /// A sub without a parent uses the class-qualified form. Python would raise on `None.name`, but
+  /// such a sub carries no traffic, and a status call shouldn't crash.
   public var displayName: String {
     guard let parentName = parentInterface?.name else { return "RNodeSubInterface[\(name)]" }
     return "\(parentName)[\(name)]"
   }
 
-  // MARK:–Desired radio parameters (the requested values)
+  // MARK: - Desired radio parameters (the requested values)
 
   /// Requested center frequency in Hz.
   public let frequency: UInt32
@@ -83,7 +75,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   /// Requested long-term airtime limit, as a fraction.
   @Locked public var ltAlock: Double? = nil
 
-  // MARK:–Reported (echoed) parameters (what the hardware says it set)
+  // MARK: - Reported (echoed) parameters (what the hardware says it set)
 
   /// Center frequency in Hz the device reports.
   @Locked public var rFrequency: UInt32? = nil
@@ -104,12 +96,12 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   /// Long-term airtime limit the device reports.
   @Locked public var rLtAlock: Double? = nil
 
-  // MARK:–State
+  // MARK: - State
 
   /// Requested radio state.
   @Locked public var state: UInt8 = KISS.radioStateOff
 
-  // MARK:–Telemetry
+  // MARK: - Telemetry
 
   /// RSSI in dBm for the last packet received on this radio.
   @Locked public var rStatRssi: Int? = nil
@@ -131,7 +123,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   /// CSMA slot time in milliseconds.
   @Locked public var rCsmaSlotTimeMs: Int? = nil
 
-  // MARK:–Statistics (override Interface default extensions that return 0)
+  // MARK: - Statistics (override Interface default extensions that return 0)
 
   /// Lock-guarded—the parent counts traffic on this sub-channel from the
   /// RNode read thread while the UI reads it.
@@ -148,7 +140,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   internal func noteRx(bytes: Int) { counters.addRx(bytes: bytes) }
   internal func noteTx(bytes: Int) { counters.addTx(bytes: bytes) }
 
-  // MARK:–Interface protocol requirements
+  // MARK: - Interface protocol requirements
 
   /// Always online once added to a multi-interface (online management is the parent's job).
   private let onlineFlag = LockedFlag(true)
@@ -168,13 +160,10 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   @Locked public var ifacIdentity: Identity? = nil
   /// IFAC key, when a network name or passphrase is configured.
   @Locked public var ifacKey: Data? = nil
-  /// IFAC token size in bytes when a network name / passphrase is configured but no explicit
-  /// `ifac_size` is given.
+  /// IFAC token size in bytes when a network name or passphrase is configured without an explicit
+  /// `ifac_size`.
   ///
-  /// Python declares 8 for the RNode family—`RNodeInterface.py:110`,
-  /// `RNodeMultiInterface.py:137`—where TCP/UDP/Auto/Backbone/I2P/Weave declare 16. Using the
-  /// global 16 here would drop 100%% of traffic on an IFAC-protected LoRa link to a Python peer
-  /// while reporting the interface Up. See `swift_devel/bugs/025-*.md`.
+  /// See ``RNodeInterface/defaultIfacSize``.
   public static let defaultIfacSize: Int = 8
 
   /// IFAC token size in bytes.
@@ -197,7 +186,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   /// No-op: the parent multi-interface owns the device connection.
   public func stop() {}
 
-  // MARK:–Init
+  // MARK: - Init
 
   /// Creates a sub-interface for one vport of a multi-radio RNode.
   public init(
@@ -226,7 +215,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
     self.ltAlock = ltAlock
   }
 
-  // MARK:–Description (Python: __str__)
+  // MARK: - Description (Python: __str__)
 
   /// Interface name as shown in status output.
   public var description: String { "RNodeSubInterface[\(name)]" }
@@ -251,14 +240,10 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
 /// `@unchecked Sendable`: `@Locked` guards the settings and device state, and only the
 /// transport's byte handler feeds the KISS decoder.
 public final class RNodeMultiInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
-  // MARK:–Class constants (Python: RNodeMultiInterface.XXXX)
+  // MARK: - Class constants (Python: RNodeMultiInterface.XXXX)
 
   /// Largest number of sub-interfaces one device can expose.
   public static let maxSubInterfaces: Int = 11
@@ -281,7 +266,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// SNR step in dB between link-quality levels.
   public static let qSnrStep: Int = 2
 
-  // MARK:–Interface protocol
+  // MARK: - Interface protocol
 
   /// Configured interface name.
   public let name: String
@@ -305,19 +290,16 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.
   @Locked public var ifacKey: Data?
-  /// IFAC token size in bytes when a network name / passphrase is configured but no explicit
-  /// `ifac_size` is given.
+  /// IFAC token size in bytes when a network name or passphrase is configured without an explicit
+  /// `ifac_size`.
   ///
-  /// Python declares 8 for the RNode family—`RNodeInterface.py:110`,
-  /// `RNodeMultiInterface.py:137`—where TCP/UDP/Auto/Backbone/I2P/Weave declare 16. Using the
-  /// global 16 here would drop 100%% of traffic on an IFAC-protected LoRa link to a Python peer
-  /// while reporting the interface Up. See `swift_devel/bugs/025-*.md`.
+  /// See ``RNodeInterface/defaultIfacSize``.
   public static let defaultIfacSize: Int = 8
 
   /// IFAC token size in bytes.
   @Locked public var ifacSize: Int = RNodeMultiInterface.defaultIfacSize
 
-  // MARK:–Sub-interfaces
+  // MARK: - Sub-interfaces
 
   /// All configured sub-interfaces, in order of their vport index.
   public let subInterfaces: [RNodeSubInterface]
@@ -325,7 +307,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// Selected sub-interface index (updated by CMD_SEL_INT frames from hardware).
   @Locked public private(set) var selectedIndex: Int = 0
 
-  // MARK:–Transport & decoder
+  // MARK: - Transport & decoder
 
   /// Byte transport carrying KISS frames to the device.
   public weak var transport: RNodeTransport?
@@ -339,7 +321,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   @Locked internal var ownedTransport: AnyObject? = nil
   private let decoder = KISS.FrameDecoder()
 
-  // MARK:–Hardware / firmware state (shared across all sub-interfaces)
+  // MARK: - Hardware / firmware state (shared across all sub-interfaces)
 
   /// Major firmware version the device reports.
   @Locked public var majVersion: UInt8 = 0
@@ -357,7 +339,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// Interface types reported by CMD_INTERFACES (from device detect response).
   @Locked public private(set) var subInterfaceTypes: [String] = []
 
-  // MARK:–Errors
+  // MARK: - Errors
 
   /// Errors raised while configuring or driving a multi-radio RNode.
   public enum MultiInterfaceError: Error {
@@ -367,7 +349,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     case noParentInterface
   }
 
-  // MARK:–Init
+  // MARK: - Init
 
   /// Creates a multi-interface driving `subInterfaces` over one device connection.
   public init(
@@ -383,15 +365,13 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     self.transport = transport
     self.subInterfaces = subInterfaces
     // Python passes `parent_interface` into `RNodeSubInterface.__init__`
-    // (`RNodeMultiInterface.py:939`, stored at `:997`). Swift constructs the subs first and
-    // hands them in, so the link is closed here instead. It's what `RNodeSubInterface`'s
-    // published name is built from (`__str__` at `:1152-1153`), so without it the sub
-    // publishes a bare name—`bugs/022`.
+    // (`RNodeMultiInterface.py:939`). Here the subs exist first, so link them now. The sub's
+    // published name depends on it.
     for sub in subInterfaces { sub.parentInterface = self }
     transport.byteHandler = { [weak self] data in self?.handleIncoming(data) }
   }
 
-  // MARK:–Interface lifecycle
+  // MARK: - Interface lifecycle
 
   /// Bound on the wait for the device's detect response—same gate as
   /// `RNodeInterface.detectTimeout`.
@@ -460,10 +440,10 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   /// Turns each radio off and closes the device.
   ///
-  /// Mirrors `detach` (`RNodeMultiInterface.py:911-919`): the external framebuffer goes off
-  /// where the device has a display, then each sub-interface's radio, then the host-left
-  /// command goes out. Python lets a failed write propagate and leaves the port open; this
-  /// port logs it, ends the sequence, and closes the port either way.
+  /// Mirrors `detach` (`RNodeMultiInterface.py:911-919`): the external framebuffer goes off where
+  /// the device has a display, then each sub-interface's radio, then the host-left command goes
+  /// out. Python lets a failed write propagate and leaves the port open. This logs it, ends the
+  /// sequence, and closes the port either way.
   public func stop() {
     stopped = true
     reconnector.cancel()
@@ -517,20 +497,14 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   /// Transmits `packet` on the sub-interface the packet is bound to.
   public func send(_ packet: Packet) throws {
-    // Transport routes outbound through `iface.send(packet)` on whatever it has registered,
-    // and the config path registers *this parent object*—so an empty body here was a
-    // silent 100% transmit loss for a config-constructed multi-radio node, the `bugs/013`
-    // shape inside the change that closed `bugs/031`.
-    //
-    // Python's multi-interface never faces this: it registers each spawned sub-interface
-    // with Transport and the parent is only ever a demultiplexer. Until this port does the
-    // same, the parent transmits on its first enabled sub-interface, which is the one a
-    // single-radio config would have produced anyway.
+    // Transport sends through whatever it has registered, and the config path registers this
+    // parent. Python registers each spawned sub-interface instead, and its parent only
+    // demultiplexes. So the parent transmits on its first enabled sub-interface.
     guard let sub = subInterfaces.first else { return }
     try processOutgoing(wrapIfac(try packet.pack()), subInterface: sub)
   }
 
-  // MARK:–Radio configuration commands (Python: setFrequency/setBandwidth/and so on)
+  // MARK: - Radio configuration commands (Python: setFrequency/setBandwidth/and so on)
   //
   // A CMD_SEL_INT frame precedes every command frame and selects the target sub-interface.
   // Python: kiss_command = [FEND CMD_SEL_INT interface.index FEND FEND CMD_xxx data FEND]
@@ -600,7 +574,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     try sendConfigCommand(KISS.cmdRadioState, data: Data([state]), subInterface: sub)
   }
 
-  // MARK:–initRadio per sub-interface (Python: RNodeSubInterface.initRadio)
+  // MARK: - initRadio per sub-interface (Python: RNodeSubInterface.initRadio)
 
   /// Configure one sub-interface: sends all parameters in order then turns radio ON.
   ///
@@ -625,7 +599,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Outgoing data (Python: process_outgoing(data, interface))
+  // MARK: - Outgoing data (Python: process_outgoing(data, interface))
 
   /// Send `data` on the specified sub-interface's channel.
   ///
@@ -648,7 +622,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     subInterfaces[sub.index].noteTx(bytes: data.count)
   }
 
-  // MARK:–detect() (Python: detect())
+  // MARK: - detect() (Python: detect())
 
   /// Asks the device for its detect, firmware, platform, MCU and interface responses.
   ///
@@ -665,7 +639,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     try transport?.write(cmd)
   }
 
-  // MARK:–Firmware validation (Python: validate_firmware)
+  // MARK: - Firmware validation (Python: validate_firmware)
 
   /// Checks the reported firmware against the required version.
   public func validateFirmware() {
@@ -680,12 +654,12 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     firmwareOk = false
   }
 
-  // MARK:–Description (Python: __str__)
+  // MARK: - Description (Python: __str__)
 
   /// Interface name as shown in status output.
   public var description: String { "RNodeMultiInterface[\(name)]" }
 
-  // MARK:–Incoming byte handler
+  // MARK: - Incoming byte handler
 
   private func handleIncoming(_ data: Data) {
     let frames = decoder.feed(data)
@@ -694,7 +668,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Frame dispatcher (Python: readLoop)
+  // MARK: - Frame dispatcher (Python: readLoop)
 
   private func processFrame(cmd: UInt8, payload: Data) {
     // ── CMD_SEL_INT: update selected sub-interface ──────────────────────────
@@ -743,7 +717,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Telemetry command dispatcher
+  // MARK: - Telemetry command dispatcher
 
   private func processCommandFrame(cmd: UInt8, payload: Data) {
     switch cmd {
@@ -847,7 +821,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     subInterfaceTypes = types
   }
 
-  // MARK:–SNR quality (per sub-interface)
+  // MARK: - SNR quality (per sub-interface)
 
   private func computeSnrQuality(snr: Float, index: Int) {
     guard let sf = subInterfaces[index].rSf else { return }
@@ -864,7 +838,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     subInterfaces[index].rStatQ = round(quality * 10.0) / 10.0
   }
 
-  // MARK:–Private helpers
+  // MARK: - Private helpers
 
   /// Send a config command prefixed with CMD_SEL_INT for the given sub-interface.
   /// Python wire format: [FEND CMD_SEL_INT index FEND FEND cmd escaped_data FEND]

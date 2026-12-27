@@ -83,15 +83,12 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
 
   // MARK: - Device load
 
-  /// `cpu_load` and `mem_load` are `@property` on Python's `WeaveInterface`, so `hasattr`
-  /// is always true and the keys are always emitted.
+  /// A Weave interface that hasn't heard from its switch reports zero load.
   ///
-  /// Both read through `self.device`, which
-  /// `final_init` assigns unconditionally (`WeaveInterface.py:883`)—so the `if not
-  /// self.device: return None` arm never runs for an interface old enough to appear in a
-  /// stats payload, and the readings are the device's initialised zeros until the switch
-  /// first reports. Publishing null here instead would put this port's listing at odds with
-  /// a Python daemon describing the same silent switch.
+  /// `cpu_load` and `mem_load` are `@property` on Python's `WeaveInterface`, so `hasattr` is always
+  /// true and the keys are always emitted. Both read `self.device`, which `final_init` always
+  /// assigns (`WeaveInterface.py:883`), so the readings are the device's initial zeros until the
+  /// switch first reports.
   func testAWeaveInterfaceThatHasHeardNoStatsReportsZeroLoad() throws {
     let stats = try row(for: weaveInterface(name: "weave-noload"))
     XCTAssertEqual(stats["cpu_load"]?.asDouble, 0.0)
@@ -344,15 +341,12 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
     XCTAssertEqual(stats["endpoint_id"], .nil)
   }
 
-  // MARK: - Keys this port deliberately leaves out
+  // MARK: - Keys left out on purpose
 
-  /// `interference_last_ts` / `interference_last_dbm` come from `r_interference_l`, which
-  /// upstream initialises to `None` and never assigns: a comment disables every write
-  /// (`RNodeInterface.py:281,957-966`).
+  /// `interference_last_ts` and `interference_last_dbm` never appear in Python's output either.
   ///
-  /// The guard is `type(...) == list`, so upstream's own
-  /// keys never appear. Emitting them here would put this port's listing ahead of the
-  /// reference for a field with no defined meaning yet.
+  /// They come from `r_interference_l`, which Python initializes to `None` and never assigns,
+  /// because every write is commented out (`RNodeInterface.py:281`, `:957-966`).
   func testTheInterferenceHistoryKeysStayUnemitted() throws {
     let stats = try row(
       for: RNodeInterface(

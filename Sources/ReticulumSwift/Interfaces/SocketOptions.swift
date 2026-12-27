@@ -11,26 +11,16 @@
 import Foundation
 import Network
 
-/// The **only** place in this package where socket options are constructed.
+/// The only place in this package that constructs socket options.
 ///
-/// `bugs/023`. Python sets its socket options on every TCP socket it opens, in both directions:
-/// the dialling branch at `TCPInterface.py:145-149` and the accepted-socket branch at `:241` and
-/// `:259-261`, which is reached from `:591` where `TCPServerInterface` builds a client interface
-/// out of the socket it just accepted. Direction doesn't decide whether the options apply.
+/// Python sets its options on every TCP socket it opens, in both directions: the dialing branch at
+/// `TCPInterface.py:145-149`, and the accepted-socket branch at `:241` and `:259-261`.
+/// Network.framework's defaults leave keepalive off, so a connection with them never notices a peer
+/// that vanished without a FIN.
 ///
-/// The 1.7.0 release fixed the two dial paths and left `TCPServerInterface.start()` passing
-/// `.tcp`—Network.framework's defaults, keepalive **off**—so a listening interface's accepted
-/// connections couldn't notice a peer that vanished without sending FIN. It kept reporting Up
-/// and discarding everything sent through it. The CHANGELOG claimed "every socket"; it was two of
-/// four.
-///
-/// So the options live here and nowhere else, and `SocketOptionsTests` fails if any other file in
-/// `Sources/` constructs an `NWProtocolTCP.Options`, an `NWParameters`, or opens a socket with a
-/// stock `.tcp` parameter set. That structural check is the enforceable half: Network.framework
-/// publishes no authoritative readback for TCP options—`NWParameters.defaultProtocolStack
-/// .transportProtocol` is a *different* instance than the one handed to `NWParameters(tls:tcp:)`
-/// and reports framework defaults on some OS versions—so "did this socket get keepalive?"
-/// can't be asked of a live connection. What the port controls is which object it hands over.
+/// `SocketOptionsTests` fails if any other file in `Sources/` constructs an `NWProtocolTCP.Options`
+/// or an `NWParameters`, or opens a socket with a stock `.tcp` parameter set. The check is on the
+/// source because Network.framework has no reliable readback for the options of a live connection.
 enum RNSSocketOptions {
 
   // MARK: - Python's constants (`TCPInterface.py:83-86`)
@@ -183,18 +173,10 @@ enum RNSSocketOptions {
 
   // MARK: - POSIX
 
-  /// Apply the shared-instance option set to a raw file descriptor.
+  /// Apply the option set of ``tcpOptions()`` to a raw descriptor.
   ///
-  /// `PosixTCPServer` binds and accepts with POSIX sockets rather than Network.framework, so it
-  /// can't take an `NWParameters`. It's still a socket-opening site, and Python sets
-  /// `TCP_NODELAY` on every socket its shared-instance server accepts
-  /// (`LocalInterface.py:98-100`)—which this port didn't, on either the listening socket or
-  /// the accepted ones. Found while building the factory; not in `bugs/023` as filed.
-  ///
-  /// Unlike the Network.framework paths this one *is* verifiable: `getsockopt` reads the value
-  /// straight back, so `SocketOptionsTests` asserts the accepted descriptor's real state.
-  /// Apply ``tcpOptions()``'s set to a raw descriptor: keepalive with Python's three timers,
-  /// the user and persist timeouts and `TCP_NODELAY` (`TCPInterface.py:241`, `:259-261`).
+  /// Keepalive with Python's three timers, the user and persist timeouts and `TCP_NODELAY`
+  /// (`TCPInterface.py:241`, `:259-261`).
   static func applyTCPOptions(toFileDescriptor fd: Int32) {
     func set(_ level: Int32, _ name: Int32, _ value: Int) {
       var value = Int32(value)

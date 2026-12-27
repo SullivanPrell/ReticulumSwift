@@ -21,8 +21,7 @@ final class RSGTests: XCTestCase {
 
   // MARK: - Golden envelope bytes
 
-  /// The minimal envelope is exactly 160 bytes, generated live from RNS's vendored
-  /// umsgpack during the porting audit.
+  /// The minimal envelope is exactly 160 bytes, captured from RNS's vendored umsgpack.
   func testMinimalEnvelopeGoldenBytes() {
     let signedData = RSG.SignedData(
       hashType: "sha256",

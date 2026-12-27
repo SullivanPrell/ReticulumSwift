@@ -27,11 +27,7 @@ import Network
 public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   SharedInstanceClientInterface, @unchecked Sendable
 {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Interface name as it appears in configuration and status output.
@@ -289,10 +285,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       return
     }
     // Python's `LocalClientInterface.connect()` sets `TCP_NODELAY` on its TCP socket
-    // (`LocalInterface.py:147`), as does the branch that adopts an accepted one (`:98-100`).
-    // It sets no keepalive—its only one is the application-level `phy_keepalive` flag on
-    // Android—so this takes the shared-instance option set rather than the full TCP one.
-    // Through 1.7.0 this line passed `.tcp`: framework defaults, Nagle on (`bugs/023`).
+    // (`LocalInterface.py:147`), as does the branch that adopts an accepted one (`:98-100`). It
+    // sets no keepalive, so this takes the shared-instance option set instead of the full TCP one.
     let socketOptions = RNSSocketOptions.localParameters()
     handedOverTCPOptionsForTesting = socketOptions.options
     let conn = NWConnection(to: endpoint, using: socketOptions.parameters)

@@ -12,21 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// bugs/034—an idle but healthy link must keep itself alive.
+/// An idle but healthy link must keep itself alive.
 ///
-/// Python clamps EVERY watchdog sleep to WATCHDOG_MAX_SLEEP = 5 s
-/// (RNS/Link.py:776 `sleep_time = min(sleep_time, Link.WATCHDOG_MAX_SLEEP)`,
-/// constant at RNS/Link.py:108), so after establishment the initiator
-/// re-evaluates the link at least every 5 s and sends a keepalive once
-/// inbound/outbound idle reaches the RTT-scaled keepalive interval
-/// (RNS/Link.py:749-751; 5 s floor on low-RTT links, RNS/Link.py:795-797).
-///
-/// The Swift watchdog scheduled its next tick at requestTime +
-/// establishmentTimeout while the link was still `.pending`—uncapped—so a
-/// link that established AFTER the first 0.1 s tick got NO watchdog tick until
-/// the establishment deadline. No keepalive was ever sent, and the first
-/// `.active` tick could land past effectiveStaleTime (2 x 5 s on low-RTT
-/// links), tearing the healthy link down.
+/// Python clamps every watchdog sleep to WATCHDOG_MAX_SLEEP = 5 s (RNS/Link.py:776, constant at
+/// :108). So after establishment the initiator checks the link at least every 5 s, and sends a
+/// keepalive once it has been idle for the RTT-scaled keepalive interval (:749-751, with a 5 s
+/// floor at :795-797).
 final class LinkWatchdogKeepaliveTests: XCTestCase {
 
   /// Loopback that delivers each packet asynchronously after `delay`, so
@@ -75,9 +66,8 @@ final class LinkWatchdogKeepaliveTests: XCTestCase {
     aT.onLinkEstablished = { _ in established.fulfill() }
 
     let aLink = try Link.initiate(destination: bDest, transport: aT)
-    // A slow first hop: the establishment deadline is far out. The defect
-    // is that the watchdog's next tick was scheduled AT this deadline
-    // while the link was still pending, with no 5 s cap.
+    // A slow first hop puts the establishment deadline far out. The watchdog's next tick must still
+    // come within 5 s.
     aLink.establishmentTimeout = 60
 
     wait(for: [established], timeout: 5.0)

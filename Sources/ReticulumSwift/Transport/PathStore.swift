@@ -10,24 +10,16 @@
 
 import Foundation
 
-/// On-disk snapshot of Transport's path table—`storage/destination_table`.
+/// On-disk snapshot of Transport's path table: `storage/destination_table`.
 ///
-/// The format is the reference's, byte for byte: `umsgpack.packb` of a list of 9-element entries
-/// (`Transport.py:3390-3407` writing, `:307-360` reading). A config directory is a shared surface
-/// the moment `rnsd` can be either implementation, so this file has to be one either can read.
+/// The format is Python's, byte for byte: `umsgpack.packb` of a list of 9-element entries
+/// (`Transport.py:3390-3407` writing, `:307-360` reading). Either implementation of `rnsd` can use
+/// a config directory, so either must be able to read this file.
 ///
-/// **The shape is the reference's too, not just the encoding** (`bugs/029`, design D2). The port
-/// used to inline the destination's public key and ratchet into each entry; the reference stores
-/// neither, and instead carries a *reference* to an announce packet held in
-/// `storage/cache/announces/`, resolving the identity through `known_destinations`
-/// (`Identity.py:220`) and the ratchet through `storage/ratchets/`. Re-encoding the old shape as
-/// msgpack under the reference's name would have produced a file with the right name that Python
-/// still can't read—the worst of the available outcomes, because it reads as correct in a
-/// directory listing.
-///
-/// That announce reference is also why the announce cache had to be brought to parity *first*: an
-/// entry whose announce can't be loaded is discarded whole (`Transport.py:334-345`), so a correct
-/// `destination_table` beside a JSON announce cache restores nothing at all.
+/// An entry holds no public key or ratchet. It refers to an announce packet in
+/// `storage/cache/announces/`, and the identity comes from `known_destinations` (`Identity.py:220`)
+/// and the ratchet from `storage/ratchets/`. An entry whose announce can't be loaded is discarded
+/// (`Transport.py:334-345`).
 public struct PathStore {
 
   /// One serialised path—the reference's 9-element entry, in its order.
@@ -58,18 +50,16 @@ public struct PathStore {
     /// Replay protection and the
     /// path-freshness timebase both come from these, so they have to survive a restart.
     public var randomBlobs: [Data]
-    /// 6—`interface.get_hash()` (`Transport.py:3388`), resolved back through
+    /// 6: `interface.get_hash()` (`Transport.py:3388`), resolved back through
     /// ``Transport/findInterface(fromHash:)`` on load (`:326`).
     ///
-    /// The hash rather than the name, because names are deliberately not unique: every
-    /// connection accepted by one listening interface is `"Client on <server name>"`
-    /// (`TCPInterface.py:590`), so resolving a route by name sends traffic to whichever peer
-    /// registered first, whatever the announce said (`bugs/027`).
+    /// The hash instead of the name, because names aren't unique: every connection accepted by one
+    /// listening interface is `"Client on <server name>"` (`TCPInterface.py:590`).
     ///
-    /// Optional because a tunnel path takes its tunnel's interface hash, and the reference
-    /// writes `None` there for a tunnel whose interface has gone (`Transport.py:3456-3457`).
-    /// A destination-table entry always has one—the reference skips any whose interface is
-    /// no longer active before serialising it (`:3374`).
+    /// Optional because a tunnel path takes its tunnel's interface hash, and Python writes `None`
+    /// there for a tunnel whose interface has gone (`Transport.py:3456-3457`). A destination-table
+    /// entry always has one: Python skips any whose interface isn't active before it serializes
+    /// (`:3374`).
     public var interfaceHash: Data?
     /// 7—the full hash of the announce packet that established this path, under which
     /// `storage/cache/announces/` holds it.
@@ -288,15 +278,13 @@ public struct PathStore {
     return announce
   }
 
-  /// Install every entry that can be installed *now*, and hold the rest.
+  /// Install every entry that can be installed now, and hold the rest.
   ///
-  /// The reference resolves each entry's interface once, at `Transport.start()`, by which time
-  /// every configured interface exists (`Reticulum.py:340` precedes `:346`). This port
-  /// synthesises the daemon's interfaces *after* `Reticulum.start()`, so a single-shot resolve
-  /// dropped every entry, every time (`bugs/041`). `apply(to:)` therefore parks what it can't
-  /// resolve on the transport, and ``Transport/register(interface:)`` retries it as interfaces
-  /// arrive; `Transport.sweepPendingRestores` gives up on the remainder after a bounded window,
-  /// which is the reference's outcome for an interface that isn't there.
+  /// Python resolves each entry's interface once, at `Transport.start()`, when every configured
+  /// interface exists (`Reticulum.py:340`, `:346`). Here the daemon builds its interfaces after
+  /// `Reticulum.start()`. So this parks what it can't resolve on the transport, and
+  /// ``Transport/register(interface:)`` retries as interfaces arrive.
+  /// `Transport.sweepPendingRestores` drops the remainder after a bounded window.
   public func apply(to transport: Transport) {
     let installed = install(into: transport)
     let pending = entries.filter { !installed.contains($0.destinationHash) }
@@ -327,12 +315,10 @@ public struct PathStore {
         continue
       }
 
-      // Resolve the stored interface hash back to a live interface, and drop the entry if
-      // nothing answers—the reference gates the restore on `receiving_interface != None`
-      // (`Transport.py:326,334`). A route that can't name the interface it goes through is
-      // not a route; falling back to a name is `bugs/027`. Interface identity is derived
-      // from `displayName`, so a daemon upgrading across a release that changes any display
-      // name drops those paths and relearns them from announces.
+      // Resolve the stored interface hash back to a live interface, and drop the entry if nothing
+      // answers, as Python does (`Transport.py:326`, `:334`). Never fall back to the name, which
+      // isn't unique. The hash derives from `displayName`, so a changed display name drops those
+      // paths, and the node relearns them from announces.
       guard let interfaceHash = entry.interfaceHash,
         let interface = transport.findInterface(fromHash: interfaceHash)
       else {

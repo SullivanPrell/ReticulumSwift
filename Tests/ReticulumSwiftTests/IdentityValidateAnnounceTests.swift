@@ -58,14 +58,10 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     XCTAssertFalse(result, "non-announce packet should fail validation")
   }
 
-  /// Python's `validate_announce` hangs its whole body off
-  /// `if packet.packet_type == RNS.Packet.ANNOUNCE` (`Identity.py:512`) and
-  /// falls through to `return False` for anything else.
+  /// Only an ANNOUNCE packet can validate as an announce.
   ///
-  /// The signature-only
-  /// path used to carry its own hand-rolled parse with no such gate, so a
-  /// DATA packet whose payload happened to be a well-formed announce body
-  /// validated as an announce.
+  /// Python's `validate_announce` does everything under `if packet.packet_type ==
+  /// RNS.Packet.ANNOUNCE` (`Identity.py:512`) and returns False for anything else.
   func testSignatureOnlyValidationRejectsANonAnnouncePacketType() throws {
     let id = Identity()
     let dest = try Destination(
@@ -82,13 +78,10 @@ final class IdentityValidateAnnounceTests: XCTestCase {
     )
   }
 
-  /// A regression guard on the shared parser, not a fix for a live bug: the
-  /// signature-only path and `Announce.validate` now read the announce layout
-  /// through one function, so this pins the ratchet field for both.
+  /// The signature-only path and `Announce.validate` read the ratchet field the same way.
   ///
-  /// An
-  /// announce carries a ratchet exactly when it sets the context flag
-  /// (`Identity.py:522-527`), with no length test of its own.
+  /// An announce carries a ratchet exactly when it sets the context flag (`Identity.py:522-527`),
+  /// with no length test of its own.
   func testSignatureOnlyValidationAcceptsAnAnnounceCarryingARatchet() throws {
     let id = Identity()
     let dest = try Destination(

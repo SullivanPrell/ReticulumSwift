@@ -30,11 +30,7 @@ import Synchronization
 /// Swift memory model—not merely an inaccurate statistic—and it's exactly
 /// what the Thread Sanitizer flags on these properties.
 ///
-/// Rather than bolt a lock onto each of the fourteen interfaces independently
-/// (and leave the next interface to rediscover the problem), the counters live
-/// here once. Interfaces hold one instance and expose the four values as
-/// computed properties, so the `Interface` protocol is unchanged and the
-/// reported numbers are identical.
+/// Each interface holds one instance and exposes the four values as computed properties.
 ///
 /// ## Cost
 ///
@@ -48,9 +44,7 @@ import Synchronization
 /// it before routing, and apps read it for every row of an interface list.
 /// A racing `Bool` is undefined behaviour just as a racing `Int` is.
 ///
-/// Interfaces keep `isOnline` as a computed property over one of these, which
-/// means every existing `isOnline = ...` assignment keeps working unchanged—the
-/// setter is simply guarded now.
+/// Interfaces expose `isOnline` as a computed property over one of these.
 public final class LockedFlag: Sendable {
   private let storage: Atomic<Bool>
 

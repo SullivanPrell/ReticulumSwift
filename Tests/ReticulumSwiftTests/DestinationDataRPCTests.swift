@@ -12,15 +12,14 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for destination_data / identity_data RPC handlers and the
-/// associated Transport methods—covering Phase 30 parity with RNS 1.3.4.
+/// Tests for the destination_data and identity_data RPC handlers and their Transport methods.
 ///
 /// These mirror Python's:
-///   • `Identity._used_destination_data(destination_hash)`
-///   • `Identity._retain_destination_data(destination_hash)`
-///   • `Identity._unretain_destination_data(destination_hash)`
-///   • `Identity._retain_identity(identity_hash)`
-///   • `Identity.clean_known_destinations()` → ratchet file cleanup (1.3.4)
+/// - `Identity._used_destination_data(destination_hash)`
+/// - `Identity._retain_destination_data(destination_hash)`
+/// - `Identity._unretain_destination_data(destination_hash)`
+/// - `Identity._retain_identity(identity_hash)`
+/// - `Identity.clean_known_destinations()`, including the ratchet file cleanup
 final class DestinationDataRPCTests: XCTestCase {
 
   // MARK: - markDestinationUsed

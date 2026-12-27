@@ -154,10 +154,9 @@ final class LinkRequestRelayTests: XCTestCase {
       "Forwarded LINKREQUEST must have no transport_id (HEADER_1)")
   }
 
-  /// End-to-end: B initiates link via relay R to destination A.
-  /// After the fix, A receives HEADER_1 and answers.
+  /// End-to-end: B initiates a link through relay R to destination A.
   ///
-  /// The link is established.
+  /// A receives HEADER_1 and answers, and the link is established.
   func testRelayedLinkEstablishes() throws {
     // NB: rT must be held alive or the relay's inboundHandler becomes nil.
     let (bT, rT, aT, aDest, _, _) = try makeTopology()

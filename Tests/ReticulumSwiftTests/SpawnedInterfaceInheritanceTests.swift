@@ -12,18 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/025`—spawned-interface attribute inheritance.
+/// A spawned interface inherits its parent's attributes.
 ///
 /// Python copies nineteen attributes onto each accepted client
 /// (`RNS/Interfaces/TCPInterface.py:594-641`), and the same block appears in
-/// `BackboneInterface.py:467-485`, `AutoInterface.py:559` and `I2PInterface.py:846`.
-/// This port propagated four—`ifacIdentity`, `ifacKey`, `ifacSize`, `gravity`—with `bitrate`
-/// a fresh hardcoded `10_000_000` at `TCPServerInterface.swift:244` and the rest unpropagatable
-/// because they were get-only.
-///
-/// A spawned client is the real routing endpoint on a server-side interface, so an attribute that
-/// doesn't reach it's inert for every peer that dials in—which is the deployment a Swift hub or
-/// RetiOS-on-macOS actually runs.
+/// `BackboneInterface.py:467-485`, `AutoInterface.py:559` and `I2PInterface.py:846`. A spawned
+/// client is the real routing endpoint on a server-side interface, so an attribute it doesn't
+/// inherit has no effect for any peer that dials in.
 final class SpawnedInterfaceInheritanceTests: XCTestCase {
 
   /// Configure a parent the way a config file would, then check the spawned client carries it.

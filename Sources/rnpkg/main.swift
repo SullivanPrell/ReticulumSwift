@@ -52,7 +52,7 @@ if options.exampleConfig {
 let paths = DaemonBootstrap.Paths(
   configDir: DaemonBootstrap.resolveConfigDir(
     explicit: options.configDir,
-    // See the note in `rnir`—`homeDirectoryForCurrentUser` ignores `$HOME` (`bugs/024`).
+    // `homeDirectoryForCurrentUser` ignores `$HOME`, so don't use it here.
     home: DaemonBootstrap.homeDirectory()))
 
 FileLogSink.installStdoutHandler()

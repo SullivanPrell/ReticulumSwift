@@ -120,7 +120,7 @@ extension RNCopyApp {
   /// Python: rncp.py:887-904.
   ///
   /// Identical to the `size_str` in rnstatus.py and rnx.py, and therefore already
-  /// implemented byte-for-byte by ``UtilityFormatting/sizeStr(_:suffix:)``—including
+  /// implemented byte-for-byte by `UtilityFormatting/sizeStr(_:suffix:)`—including
   /// the quirk that the terminal yotta branch omits the space (`"1.00YB"`) while every
   /// other branch keeps it. Deliberately *not* `RNSUtilities.prettysize`.
   public static func sizeStr(_ num: Double, suffix: String = "B") -> String {
@@ -185,13 +185,9 @@ extension RNCopyApp {
     return String(path[path.index(after: slash)...])
   }
 
-  /// Expands a leading tilde in `path` against `home`.
+  /// Expands a leading tilde in `path` against `home`, as `os.path.expanduser` does.
   ///
-  /// `os.path.expanduser` against `rncp`'s injected home.
-  ///
-  /// Delegates to the one implementation every utility uses, rather than keeping a second copy
-  /// of the same rules—`bugs/024` is what happens when path resolution exists in more than
-  /// one place. See ``InstanceConnection/expandTilde(_:home:)``.
+  /// See `InstanceConnection/expandTilde(_:home:)`.
   public static func expandUser(_ path: String, home: String) -> String {
     InstanceConnection.expandTilde(path, home: home)
   }
@@ -474,14 +470,10 @@ public final class RNCopyDiskFileSystem: RNCopyFileSystem, Sendable {
     self.environment = environment
   }
 
-  /// Home directory the identity store and allowed-identity list hang off.
+  /// Home directory that holds the `rncp` identity store and the `~/.rncp` allow-list.
   ///
-  /// `rncp`'s identity store and its `~/.rncp` allow-list hang off this.
-  ///
-  /// Resolved through the shared `$HOME`-aware resolver, not `NSHomeDirectory()`, which reports
-  /// the account's real home regardless of `$HOME`. Applying the wrong allow-list silently
-  /// accepts identities the operator never authorised for that environment—or refuses the
-  /// ones they did—behind a normal-looking banner (`bugs/024`).
+  /// Resolved with the `$HOME`-aware resolver. `NSHomeDirectory()` ignores `$HOME`, and the wrong
+  /// allow-list accepts identities the operator never authorized for that environment.
   public var homeDirectoryPath: String {
     InstanceConnection.homeDirectory(environment: environment).path
   }

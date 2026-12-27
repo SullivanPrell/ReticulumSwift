@@ -60,8 +60,8 @@ final class ReticulumLifecycleTests: XCTestCase {
     do {
       let rns = Reticulum(configuration: config)
       try rns.start()
-      // Registered on both runs: a persisted path stores its interface's hash and is
-      // dropped on load if nothing matches (`bugs/027`, D6).
+      // Registered on both runs: a persisted path stores its interface's hash, and is dropped on
+      // load if nothing matches.
       let iface = LoopbackInterface(name: "test")
       rns.transport.register(interface: iface)
       // A real destination with its announce cached—the reference's entry names an

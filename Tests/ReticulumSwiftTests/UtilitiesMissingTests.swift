@@ -12,11 +12,7 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for utility functions present in Python RNS.__init__ but previously absent in Swift:
-///   - timestampStr(_:)           → RNS.timestamp_str(time_s)
-///   - preciseTimestampStr(_:)    → RNS.precise_timestamp_str()
-///   - b256ToByte(_:)             → RNS.b256_to_byte(point)
-///   - b256ToBytes(_:)            → RNS.b256_to_bytes(b256rep)
+/// Tests for the counterparts of functions in Python's `RNS.__init__`.
 
 final class UtilitiesMissingTests: XCTestCase {
 

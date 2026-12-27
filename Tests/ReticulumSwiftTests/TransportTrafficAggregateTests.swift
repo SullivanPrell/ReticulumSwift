@@ -16,16 +16,12 @@ import XCTest
 /// `atxs`, `arxf`, `atxf`, `prxb`, `ptxb`, `prxs`, `ptxs`, `prxf`, `ptxf`, `rxpps` and
 /// `txpps` (`Reticulum.py:1578-1597`).
 ///
-/// Python derives every one of them in a single pass of `count_traffic_loop`
-/// (`Transport.py:600-671`), from the same per-interface counters this port already keeps.
-/// They are sums across interfaces, not a second set of measurements—so the thing worth
-/// pinning is that each aggregate reads its own per-interface counter and spans every
+/// Python derives each one in a single pass of `count_traffic_loop` (`Transport.py:600-671`) as a
+/// sum of per-interface counters. So each aggregate must read its own counter and cover every
 /// registered interface.
 ///
-/// `rnstatus` indexes `stats["rxpps"]` and the announce/path-request totals **without a
-/// presence guard** (`rnstatus.py:740`, `:748`), so a daemon that omits them makes the
-/// peer's own tool raise `KeyError` and print nothing at all—the same failure mode the
-/// missing `txdrp` key produced.
+/// `rnstatus` reads `stats["rxpps"]` and the announce and path-request totals without a guard
+/// (`rnstatus.py:740`, `:748`), so omitting one makes it raise `KeyError` and print nothing.
 final class TransportTrafficAggregateTests: XCTestCase {
 
   private func makeTransport(_ names: [String]) -> (Transport, [UDPInterface]) {

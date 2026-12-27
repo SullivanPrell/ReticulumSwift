@@ -12,20 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Every key Python's `get_interface_stats` emits unconditionally must appear in this
-/// port's payload, in Python's order.
+/// Every key Python's `get_interface_stats` always emits must appear in this payload, in Python's
+/// order.
 ///
-/// `rnstatus` guards most of its reads with `if "key" in ifstat`, which is why a missing
-/// optional key degrades gracefully. It doesn't guard all of them. `ifstat["txdrp"]` is a
-/// bare subscript (`rnstatus.py:495`)—and the `if "bitrate" in ifstat` on the very next
-/// line is what marks that as an upstream oversight rather than a contract. Against a
-/// daemon that omits the key, the reference utility raises `KeyError` and prints nothing
-/// at all, so a single absent key takes out the whole interface listing.
+/// `rnstatus` reads `ifstat["txdrp"]` without a guard (`rnstatus.py:495`), so one absent key raises
+/// `KeyError` and prints no interfaces at all.
 ///
-/// The expected list below is the unconditional tail of `get_interface_stats`
-/// (`Reticulum.py:1527-1566`), transcribed in source order. Order matters as much as
-/// presence: `rnstatus -j` serialises the dictionary with `json.dumps`, which preserves
-/// insertion order, so the key sequence is part of the `-j` output contract.
+/// The expected list is the unconditional tail of `get_interface_stats` (`Reticulum.py:1527-1566`),
+/// in source order. `rnstatus -j` uses `json.dumps`, which keeps insertion order, so the key
+/// sequence is part of the `-j` output contract.
 final class InterfaceStatsKeyParityTests: XCTestCase {
 
   /// `Reticulum.py:1527-1566`, in source order.

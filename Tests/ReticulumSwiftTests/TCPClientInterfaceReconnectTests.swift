@@ -15,22 +15,12 @@ import XCTest
 
 /// `TCPClientInterface` must redial after the peer goes away.
 ///
-/// Python has done this since forever: `RECONNECT_WAIT = 5`,
-/// `RECONNECT_MAX_TRIES = None`, and a `reconnect()` thread that retries until it's back
-/// (`TCPInterface.py:80-81`, `:270-293`). ReticulumSwift dialed once from `start()` and,
-/// on peer FIN, `beginReceiveLoop` merely set `isOnline = false` and returned—no log, no
-/// `cancel()`, no redial.
-///
-/// Found via bug 013. A public transit node that accepts and immediately hangs up (normal
-/// churn on the community backbones) took a Swift node permanently offline with nothing in
-/// the log, while the dead connection sat in `CLOSE_WAIT` for the life of the process. The
-/// same condition is a five-second blip for a Python node. Every other reconnecting
-/// interface in the port—`LocalInterface`, `BackboneInterface`, `I2PInterfacePeer`, both
-/// RNode interfaces—already had this; the TCP client was the only one that didn't.
+/// Python retries until it's back: `RECONNECT_WAIT = 5`, `RECONNECT_MAX_TRIES = None`, and a
+/// `reconnect()` thread (`TCPInterface.py:80-81`, `:270-293`). A public transit node that accepts
+/// and immediately hangs up is normal churn.
 final class TCPClientInterfaceReconnectTests: XCTestCase {
 
-  /// A listener that counts accepted connections, and can be told to hang up on each one
-  /// the moment it arrives—the behaviour that exposed the bug.
+  /// A listener that counts accepted connections, and can hang up on each one as it arrives.
   private final class CountingListener {
     let port: UInt16
     private let listener: NWListener
@@ -143,11 +133,11 @@ final class TCPClientInterfaceReconnectTests: XCTestCase {
     XCTAssertNil(iface.maxReconnectTries, "unlimited reconnects by default")
   }
 
-  // MARK: - The regression
+  // MARK: - Redial after a hangup
 
-  /// The exact bug-013 condition: the peer accepts and immediately sends FIN.
+  /// The peer accepts and immediately sends FIN.
   ///
-  /// Python redials every `RECONNECT_WAIT`; Swift used to stop forever after the first.
+  /// Python redials every `RECONNECT_WAIT`.
   func testRedialsAfterThePeerHangsUpImmediately() throws {
     let listener = try makeListener(hangUp: true)
     let iface = makeClient(port: listener.port)

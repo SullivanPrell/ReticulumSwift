@@ -235,9 +235,7 @@ public enum InterfaceStatsPayload {
         kv("ifac_signature", .nil)
         kv("ifac_size", .nil)
       }
-      // Python: `interface.ifac_netname` (`Reticulum.py:955`). Hardcoded nil until
-      // `bugs/015`, because nothing stored it—so an operator couldn't see which IFAC
-      // segment an interface was on, where a Python daemon reports it.
+      // Python: `interface.ifac_netname` (`Reticulum.py:955`).
       kv("ifac_netname", iface.ifacNetname.map { .string($0) } ?? .nil)
       kv("autoconnect_source", .nil)
 
@@ -275,16 +273,12 @@ public enum InterfaceStatsPayload {
       kv("prxc", .int(Int64(counts.pathRequestRxCount)))
       kv("ptxc", .int(Int64(counts.pathRequestTxCount)))
 
-      // Transmit-drop accounting. `rnstatus` reads `ifstat["txdrp"]` as a bare
-      // subscript (`rnstatus.py:495`)—note the `if "bitrate" in ifstat` guard on the
-      // very next line, which is what marks this one as an upstream oversight rather
-      // than a contract. Omitting the key makes the reference utility raise KeyError
-      // and print nothing for any interface.
+      // Transmit-drop accounting. `rnstatus` reads `ifstat["txdrp"]` without a guard
+      // (`rnstatus.py:495`), so omitting the key makes it raise KeyError and print nothing.
       //
-      // Only `LocalInterface` and `BackboneInterface`'s epoll dataplane ever move
-      // these off their defaults (`LocalInterface.py:223`, `BackboneInterface.py:1036`),
-      // both through the `TransmitBuffer` this port deliberately does not have. For
-      // every other interface a Python daemon reports exactly these values.
+      // Only `LocalInterface` and `BackboneInterface`'s server move these off zero in Python
+      // (`LocalInterface.py:223`, `BackboneInterface.py:1036`), through the `TransmitBuffer` that
+      // this package doesn't have.
       kv("txdrp", .int(0))
       kv("txdrb", .int(0))
       kv("txstalled", .bool(false))
@@ -307,11 +301,9 @@ public enum InterfaceStatsPayload {
       let ingress = t.ingressState(for: iface)
       kv("burst_active", .bool(ingress?.burstActive ?? false))
       kv("burst_activated", .double(ingress?.burstActivated ?? 0))
-      // Python's base `Interface.ic_burst_count` is a property returning None
-      // (`Interface.py:341`); only a `BackboneInterface` *server* overrides it, to count
-      // how many of its spawned interfaces are bursting (`BackboneInterface.py:189`).
-      // This port's Backbone is client-only and spawns nothing, so nil is what a Python
-      // daemon reports for every interface this port can have.
+      // Python's base `Interface.ic_burst_count` returns None (`Interface.py:341`). Only a
+      // `BackboneInterface` server overrides it (`BackboneInterface.py:189`), and Backbone is
+      // client-only here.
       kv("burst_count", .nil)
       kv("pr_burst_active", .bool(ingress?.prBurstActive ?? false))
       kv("pr_burst_activated", .double(ingress?.prBurstActivated ?? 0))

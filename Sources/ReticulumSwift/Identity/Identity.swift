@@ -506,7 +506,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   /// Mirrors Python's `RNS.Identity.validate_announce(packet, only_validate_signature=False)`,
   /// which reports a blackholed announcer as a plain failure unless asked to
   /// signal it (`Identity.py:556`). Callers that need to tell the two apart
-  /// want ``validateAnnounce(_:onlyValidateSignature:isBlackholed:)`` instead.
+  /// want `validateAnnounce(_:onlyValidateSignature:isBlackholed:)` instead.
   public static func validateAnnounce(_ packet: Packet, onlyValidateSignature: Bool = false) -> Bool
   {
     validateAnnounce(

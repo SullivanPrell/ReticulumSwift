@@ -208,26 +208,21 @@ public final class Transport: @unchecked Sendable {
     /// Destination this route leads to.
     public let destinationHash: Data
 
-    /// The interface this route leads through—the value routing resolves.
+    /// The interface this route leads through, which routing resolves.
     ///
-    /// The reference stores the interface **object** here (`Transport.py:1639`) and
-    /// transmits through it (`:1693`). Names are deliberately not unique: every connection
-    /// accepted by one listening interface is named `"Client on <server name>"`
-    /// (`TCPInterface.py:590`), so resolving a route by name sends traffic to whichever
-    /// peer registered first, whatever the announce said (`bugs/027`).
+    /// Python stores the interface object here too (`Transport.py:1639`) and transmits through it
+    /// (`:1693`). A name can't stand in for it, because names aren't unique: every connection
+    /// accepted by one listening interface is `"Client on <server name>"` (`TCPInterface.py:590`).
     ///
-    /// **Weak**, so a path can't keep a deregistered interface alive and a route through a
-    /// vanished peer stops resolving rather than falling back to a same-named sibling.
-    /// Persistence therefore can't store this; it stores `Interface.hash` and resolves it
-    /// back through ``Transport/findInterface(fromHash:)`` on load, which is what the
-    /// reference does (`:3387-3395`, `:326`).
+    /// Weak, so a path can't keep a deregistered interface alive, and a route through a vanished
+    /// peer stops resolving. Persistence stores `Interface.hash` instead and resolves it through
+    /// ``Transport/findInterface(fromHash:)`` on load, as Python does (`:3387-3395`, `:326`).
     public weak var nextHopInterface: (any Interface)?
 
-    /// The interface name captured when this node learned the path, for display only.
+    /// The interface name captured when this node learned the path, for display only
+    /// (`Reticulum.py:1532`).
     ///
-    /// Mirrors the reference's use of the stored object: it's stringified for the path
-    /// listing (`Reticulum.py:1532`) and for nothing else. Never resolve a route from this
-    ///—that's the preceding defect.
+    /// Never resolve a route from it.
     public let nextHopInterfaceName: String
     /// Hop count of the announce that established this path, as it arrived on the wire.
     ///
@@ -305,13 +300,11 @@ public final class Transport: @unchecked Sendable {
       self.nextHopInterface = nextHopInterface
     }
 
-    /// A path with a recorded interface *name* and no live interface—**deliberately not
-    /// routable**, because routing resolves `nextHopInterface` and there is no name fallback
-    /// (`bugs/027`).
+    /// A path with a recorded interface name and no live interface, which isn't routable.
     ///
-    /// Two legitimate uses: a test that only exercises table bookkeeping (hops, expiry,
-    /// responsiveness), and the moment before persistence resolves a stored interface hash
-    /// back to an object. Production routing code must use the preceding initializer.
+    /// It has two uses: a test of table bookkeeping (hops, expiry, responsiveness), and the time
+    /// before persistence resolves a stored interface hash. Routing code must use the preceding
+    /// initializer.
     public init(
       destinationHash: Data,
       nextHopInterfaceName: String,
@@ -376,10 +369,11 @@ public final class Transport: @unchecked Sendable {
     /// Whether the path has passed its expiry time.
     public var isExpired: Bool { Date() >= expires }
 
-    /// Hand-written because `nextHopInterface` is an existential, which the compiler can't synthesise.
+    /// Written by hand because the compiler can't synthesize it for `nextHopInterface`, an
+    /// existential.
     ///
-    /// Interfaces compare by **identity**, which is the whole point of `bugs/027`: two
-    /// clients of one server are equal by name and aren't the same route.
+    /// Interfaces compare by identity: two clients of one server have equal names and aren't the
+    /// same route.
     public static func == (lhs: PathEntry, rhs: PathEntry) -> Bool {
       lhs.destinationHash == rhs.destinationHash
         && lhs.nextHopInterface === rhs.nextHopInterface
@@ -406,22 +400,13 @@ public final class Transport: @unchecked Sendable {
     /// Link this route carries traffic for.
     public let linkID: Data
 
-    /// The two interfaces this relayed link runs between—the values routing resolves.
+    /// The two interfaces this relayed link runs between, which routing resolves.
     ///
-    /// The same requirement as `PathEntry.nextHopInterface`, in the link table
-    /// (`bugs/027`). Storing names here is the identical defect: two clients accepted by
-    /// one `TCPServerInterface` share the name `"Client on <server>"`, so a hairpin relay
-    /// between them resolved both sides to whichever registered first—the source—and
-    /// `forwardLinkTraffic`'s "which side didn't deliver it" test compared two equal
-    /// strings and steered every packet back where it came from.
+    /// Objects instead of names, for the same reason as `PathEntry.nextHopInterface`: two clients
+    /// accepted by one `TCPServerInterface` share a name, so `forwardLinkTraffic` couldn't tell
+    /// which side delivered a packet, and would send it back where it came from.
     ///
-    /// Link *establishment* still worked, because the LINKREQUEST is routed through the
-    /// path table; only the traffic afterwards was misrouted. That split is why the
-    /// failure looked like a resource bug: the link came up, then the transfer stalled.
-    ///
-    /// Weak, for the same reason as the path table—a route must not keep a
-    /// deregistered interface alive, and a vanished peer must stop resolving rather than
-    /// falling back to a same-named sibling.
+    /// Weak, so a route can't keep a deregistered interface alive.
     public weak var initiatorSideInterface: (any Interface)?
     /// Interface the relay forwarded the link request onto.
     public weak var responderSideInterface: (any Interface)?
@@ -1379,7 +1364,7 @@ public final class Transport: @unchecked Sendable {
   /// Hop count to `destinationHash` as Python counts it, or nil when no path exists.
   ///
   /// Mirrors Python's `Transport.hops_to(destination_hash)`, which returns `IDX_PT_HOPS`
-  /// (`Transport.py:3141`): ``pythonHops(of:)``.
+  /// (`Transport.py:3141`): `pythonHops(of:)`.
   public func hopsTo(_ destinationHash: Data) -> UInt8? {
     lock.lock()
     defer { lock.unlock() }
@@ -1414,9 +1399,8 @@ public final class Transport: @unchecked Sendable {
 
   /// The live `Interface` object for the next hop, or nil.
   ///
-  /// Reads the stored object rather than re-resolving a name, matching the reference
-  /// (`Transport.py:1639`). Nil once that interface is gone—a route through a vanished peer
-  /// must stop resolving, not fall back to a same-named sibling (`bugs/027`).
+  /// Reads the stored object, as Python does (`Transport.py:1639`). Nil once that interface is
+  /// gone.
   public func nextHopInterface(for destinationHash: Data) -> (any Interface)? {
     lock.lock()
     defer { lock.unlock() }
@@ -1442,23 +1426,14 @@ public final class Transport: @unchecked Sendable {
     return Set(interfaces.map { $0.hash })
   }
 
-  /// Gravity of the interface the current path for `destinationHash` was heard
-  /// on, or `nil` when there is no path or the interface is no longer
-  /// registered.
+  /// Gravity of the interface the current path for `destinationHash` was heard on, or `nil` when
+  /// there is no path or that interface is gone.
   ///
-  /// Python reads `Transport.path_table[dst][IDX_PT_RVCD_IF].gravity` off a
-  /// stored interface object, so it keeps answering after the interface is
-  /// detached. Swift stores the interface *name* in the path entry and
-  /// re-resolves it here, which matches Python for every registered interface
-  /// and diverges once the interface is gone: Python compares against the dead
-  /// interface's gravity, Swift returns `nil` and the caller declines the
-  /// takeover. That's the fail-closed direction (a path is never pulled onto
-  /// another interface on the strength of a stale gravity reading), and it
-  /// follows the same resolve-by-name convention as `nextHopInterface(for:)`.
+  /// Python keeps a strong reference (`Transport.path_table[dst][IDX_PT_RVCD_IF].gravity`), so it
+  /// still compares against a detached interface. Here the reference is weak: `nil` makes the
+  /// caller decline the takeover, as Python does for `current_gravity == None`.
   ///
-  /// **Caller must already hold `lock`.** Python's `announce_gravity == None
-  /// or current_gravity == None → should_add = False` maps onto this
-  /// returning `nil`.
+  /// **Caller must already hold `lock`.**
   private func currentPathGravityLocked(_ destinationHash: Data) -> Int? {
     guard let path = paths[destinationHash] else { return nil }
     return path.nextHopInterface?.gravity
@@ -2975,7 +2950,7 @@ public final class Transport: @unchecked Sendable {
   /// Returns the path table, optionally limited to routes within `maxHops`.
   ///
   /// Hop counts, and the `maxHops` filter, are Python's (`Reticulum.py:1737-1740`):
-  /// ``pythonHops(of:)``.
+  /// `pythonHops(of:)`.
   public func getPathTable(maxHops: UInt8? = nil) -> [PathTableEntry] {
     pathStatesLock.lock()
     let states = pathStates
@@ -3028,14 +3003,9 @@ public final class Transport: @unchecked Sendable {
   /// Returns the number of entries in the link table.
   ///
   /// Mirrors Python's `Transport.link_count()`, which is `len(Transport.link_table)`
-  /// (`Transport.py:3211`). The link table holds one entry per link this node *relays*, so
-  /// the count measures transit load. A link this node terminates never enters it—those live
-  /// in `links`, and `activeLinks` reports them.
-  ///
-  /// This used to return `links.values.filter { $0.status == .active }.count`, which is a
-  /// different quantity and, on a transport node carrying traffic for others, an unrelated
-  /// one. `rnstatus` prints the value as "N entries in link table"
-  /// (`rnstatus.py:711`), so a two-node setup that relayed nothing still claimed one entry.
+  /// (`Transport.py:3211`). The link table holds one entry per link this node relays, so the count
+  /// measures transit load. A link this node terminates never enters it: those are in `links`, and
+  /// `activeLinks` reports them.
   public func getLinkCount() -> Int {
     lock.lock()
     defer { lock.unlock() }
@@ -3493,31 +3463,18 @@ public final class Transport: @unchecked Sendable {
 
   // MARK: - Deferred restore
 
-  /// Entries read from `destination_table` that couldn't be installed yet because the
-  /// interface they name wasn't registered at the time.
+  /// Entries read from `destination_table` whose interface wasn't registered yet.
   ///
-  /// Only the path table needs this. A tunnel path doesn't depend on an interface being
-  /// present—the reference restores it even when no interface matches its hash
-  /// (`Transport.py:483`)—so `TunnelStore` resolves every entry on the spot.
+  /// Python builds every configured interface before `Transport.start()` restores the tables
+  /// (`Reticulum.py:340`, `:346`). Here `rnsd` builds the daemon's interfaces after
+  /// `Reticulum.start()`, so the entries wait and are installed as their interfaces appear.
   ///
-  /// **This exists because of an ordering difference from the reference, not as an
-  /// optimisation.** Python builds every configured interface in `__apply_config()` and only
-  /// then calls `Transport.start()`, which restores the tables (`Reticulum.py:340,346`)—so
-  /// by the time it resolves `find_interface_from_hash`, every interface exists. In this port
-  /// `rnsd` itself synthesises the daemon's interfaces *after* `Reticulum.start()`,
-  /// so the restore ran against an empty interface set and **dropped every entry, always**.
-  /// The path table has never survived a restart in a real daemon, whatever its on-disk format
-  /// (`bugs/041`).
+  /// `sweepPendingRestores()` discards whatever is still pending after ``pendingRestoreWindow``.
+  /// Python drops such an entry for good, so a path mustn't appear minutes later when a discovered
+  /// interface does.
   ///
-  /// Holding the entries and installing them as their interfaces appear fixes that without
-  /// making any caller responsible for an ordering. The alternative—moving the restore to
-  /// after interface synthesis—would be a correction at whichever call site happened to be
-  /// looked at, and there are three that register interfaces.
-  ///
-  /// Bounded: `sweepPendingRestores()` discards whatever is still pending after
-  /// ``pendingRestoreWindow``, so this can't install a path minutes later when a discovered
-  /// interface appears—which would be a real divergence, since the reference drops such an
-  /// entry permanently.
+  /// Only the path table needs this. Python restores a tunnel path even when no interface matches
+  /// its hash (`Transport.py:483`), so `TunnelStore` resolves every entry immediately.
   var pendingPathRestores: [PathStore.Entry] = []
   /// When the pending entries were read, so they can expire.
   var pendingRestoresReadAt: Date?
@@ -3822,17 +3779,13 @@ public final class Transport: @unchecked Sendable {
 
   /// Persist a learned ratchet to `<ratchetsDirectory>/<desthex>`.
   ///
-  /// `umsgpack.packb({"ratchet": ratchet, "received": time.time()})`—`Identity.py:424,434`,
-  /// read straight back with `umsgpack.unpackb` at `:493`. The raw key and a float timestamp:
-  /// the reference gates on `len(ratchet_data["ratchet"]) == RATCHETSIZE//8` and does
-  /// arithmetic on `received` (`:494`), so a hex string and an ISO-8601 date—which is what
-  /// the port wrote—fail both.
+  /// `umsgpack.packb({"ratchet": ratchet, "received": time.time()})` (`Identity.py:424`, `:434`),
+  /// read back at `:493`. The key is raw bytes and the timestamp a float: Python checks
+  /// `len(ratchet_data["ratchet"]) == RATCHETSIZE//8` and does arithmetic on `received` (`:494`).
   ///
-  /// `bugs/029`'s fifth divergence, and the one that cost the most: this path carries matching
-  /// directory *and* filenames on both sides, so it read as correct in a listing, and both
-  /// implementations *delete* what they can't parse here (`Identity._clean_ratchets`,
-  /// `:459-462,476`, and `loadKnownRatchets` below). Each side silently destroyed the other's
-  /// forward-secrecy state on the first start after a switch.
+  /// Both implementations delete a file here that they can't parse (`Identity._clean_ratchets`,
+  /// `:459-462`, `:476`, and `loadKnownRatchets`), so a format mismatch destroys the other's
+  /// forward-secrecy state.
   private func persistKnownRatchet(_ ratchet: Data, forDestination hash: Data, receivedAt: Date) {
     // `Identity.py:420`: a local client remembers the ratchet without writing it, and with a
     // database the next flush writes it (`:540-546`).
@@ -3870,11 +3823,8 @@ public final class Transport: @unchecked Sendable {
       guard let raw = try? Data(contentsOf: url),
         case .map(let pairs)? = try? MsgPack.decode(raw)
       else {
-        // "Corrupted ratchet data while reading …, removing file" (`Identity.py:459-462`,
-        // unlinked at `:476`). This is also what retires the port's own JSON ratchets on
-        // the first start after `bugs/029`: unlike `paths.json` and its siblings, these
-        // sit at a name the reference *does* use, so leaving them in place would only
-        // leave a file a Python daemon deletes anyway.
+        // "Corrupted ratchet data while reading …, removing file" (`Identity.py:459-462`, unlinked
+        // at `:476`).
         if removesFiles { try? FileManager.default.removeItem(at: url) }
         continue
       }
@@ -4435,9 +4385,7 @@ public final class Transport: @unchecked Sendable {
     jobsTimer = timer
   }
 
-  /// Internal rather than private so a test can drive one pass directly: the defect this
-  /// visibility exists for is a job that stops being *called*, which no test of the job
-  /// itself can see.
+  /// Internal rather than private so that a test can drive one pass directly.
   func runJobs() {
     // `Transport.prioritize_interfaces()` in the interface-jobs block (`Transport.py:1151`).
     // Refreshes both the bitrate ordering and `lowestInterfaceBitrate`.
@@ -5114,9 +5062,8 @@ public final class Transport: @unchecked Sendable {
 
   /// Conclude the receipt for a link data packet whose proof a `Link` has already validated.
   ///
-  /// Separate from ``deliverProof(packetHash:proof:)`` because the signature over a link data
-  /// packet is made with the link's own signing key, which no receipt can verify—see
-  /// `Link.handleDataProof` (`bugs/014`).
+  /// Separate from ``deliverProof(packetHash:proof:)`` because the link's own signing key signs the
+  /// proof, and no receipt can verify that. See `Link.handleDataProof`.
   func concludeLinkReceipt(packetHash: Data, proofPacket: Packet?) {
     receiptsLock.lock()
     let match = receipts.first { $0.packetHash == packetHash }
@@ -5138,16 +5085,11 @@ public final class Transport: @unchecked Sendable {
 
   // MARK: - Outbound
 
-  /// Whether `packet` is one the reference would generate a delivery receipt for.
+  /// Whether Python would generate a delivery receipt for `packet`.
   ///
-  /// Python's predicate, verbatim (`Transport.py:1113-1124`): a DATA packet to a non-PLAIN
-  /// destination whose context is outside the link-control range (`KEEPALIVE`…`LRPROOF`) and
-  /// outside the resource range (`RESOURCE`…`RESOURCE_RCL`).
-  ///
-  /// This port gated on `destinationType == .single` instead, which excluded **every link
-  /// packet**—so a message sent over a link got no receipt, nothing could ever prove it, and
-  /// LXMF had no choice but to call `send()` returning "delivered" (`bugs/014`). The reference
-  /// has no such restriction; a LINK destination is simply not PLAIN.
+  /// Python's predicate (`Transport.py:1113-1124`): a DATA packet to a non-PLAIN destination, whose
+  /// context is outside the link-control range (`KEEPALIVE`…`LRPROOF`) and the resource range
+  /// (`RESOURCE`…`RESOURCE_RCL`). A LINK destination isn't PLAIN, so link packets get receipts.
   static func shouldGenerateReceipt(for packet: Packet) -> Bool {
     guard packet.packetType == .data else { return false }
     guard packet.destinationType != .plain else { return false }
@@ -5166,7 +5108,7 @@ public final class Transport: @unchecked Sendable {
 
   /// Send a packet and optionally generate a delivery receipt.
   ///
-  /// A `PacketReceipt` is created for any packet ``shouldGenerateReceipt(for:)`` accepts,
+  /// A `PacketReceipt` is created for any packet `shouldGenerateReceipt(for:)` accepts,
   /// matching Python's `Transport.outbound`. The receipt is returned so the caller can attach
   /// callbacks.
   @discardableResult
@@ -5183,15 +5125,10 @@ public final class Transport: @unchecked Sendable {
     guard Int(packet.hops) < Transport.pathfinderM else { return nil }
 
     var packet = packet
-    // Give the packet the transmit cap of the link it belongs to, mirroring Python's
-    // `self.MTU = destination.mtu` for LINK-typed packets (`Packet.py:153-154`). Done here
-    // because this is the single funnel every link packet passes through—the alternative
-    // is stamping it at the ten `destinationType: .link` construction sites in `Link`, which
-    // is the shape that let `bugs/013` come back three times.
-    //
-    // Without it, `pack()` caps every packet at the base 500 bytes, so once MTU discovery
-    // raises a link the resource parts `bugs/016` sizes from that MTU, and every
-    // interface and the transfer dies silently (`bugs/033`).
+    // Give the packet the transmit cap of the link it belongs to, mirroring Python's `self.MTU =
+    // destination.mtu` for LINK-typed packets (`Packet.py:153-154`). Every link packet passes
+    // through here. Without it, `pack()` caps them at the base 500 bytes and refuses the resource
+    // parts of a link with a larger negotiated MTU.
     var link: Link?
     if packet.destinationType == .link {
       lock.lock()
@@ -5516,27 +5453,15 @@ public final class Transport: @unchecked Sendable {
       self.notifyIfacViolation(on: sourceInterface)
       return false
     }
-    // `if interface and len(raw) > interface.HW_MTU + (interface.ifac_size or 0):
-    //      return interface.protocol_violation(...)` (`Transport.py:1789`, RNS 1.5.0).
+    // Python: `if interface and len(raw) > interface.HW_MTU + (interface.ifac_size or 0): return
+    // interface.protocol_violation(...)` (`Transport.py:1789`).
     //
-    // A frame past the medium's own hardware MTU can't have a legitimate origin
-    // by a peer on that medium. This port bounded frame size only inside the HDLC
-    // deframer, which leaves UDP, RNode/KISS, AutoInterface, Weave and the KISS-framed
-    // I2P path with no inbound bound at all. Here—the one funnel every interface's
-    // raw bytes pass through—covers all of them, which is the same reason Python
-    // moved the check to `preprocess_inbound` rather than into each interface.
+    // A peer on this medium can't have sent a frame past its hardware MTU. Every interface's raw
+    // bytes pass through here, so this bounds the ones with no deframer limit too.
     //
-    // Python compares against `HW_MTU`, which its base class leaves as `None`; the
-    // resulting `None + int` would raise, and `inbound`'s blanket `except`
-    // (`Transport.py:1683`) would turn that into a logged drop of every packet on such
-    // an interface. Every shipped interface sets one, so that branch is unreachable
-    // upstream—skipping the check when `hwMtu` is nil keeps the reachable behaviour
-    // and declines to reproduce the unreachable bug.
-    //
-    // The comparison is against the *post-IFAC* bytes on both sides: Python runs
-    // `handle_ifac` first (`:1766`) and still adds `ifac_size` back into the
-    // allowance, so a frame that filled the medium before the tag was stripped is
-    // still accepted.
+    // The length is the one after IFAC removal on both sides. Python runs `handle_ifac` first
+    // (`:1766`) and still adds `ifac_size` to the allowance, so a frame that filled the medium with
+    // its tag is accepted. An interface with no `hwMtu` skips the check.
     if let hwMtu = sourceInterface.hwMtu,
       verified.count > hwMtu + sourceInterface.ifacSize
     {
@@ -6056,16 +5981,12 @@ public final class Transport: @unchecked Sendable {
       return
     }
 
-    // `link_table[…][IDX_LT_VALIDATED] = True` (Transport.py:2661). Set only here, after
-    // the signature verified, so the flag records verification rather than arrival.
+    // `link_table[…][IDX_LT_VALIDATED] = True` (Transport.py:2661). Set only after the signature
+    // verifies, so the flag records verification, not arrival.
     //
-    // Python sets it one line below its transmit, this port one line ahead. The
-    // verification that the flag records has already happened either way—the signature
-    // guard sits directly ahead of it—but the transmit isn't a boundary here.
-    // Python's goes out through a socket, so the initiator's reply arrives on a later
-    // pass, while an in-process interface calls straight through: the initiator receives
-    // the proof and answers with a link RTT packet *inside* `forwardLinkTraffic`, and that
-    // reply reaches the validation gate before this line would otherwise run.
+    // Python sets it one line after its transmit. Here it must come first: an in-process interface
+    // calls straight through, so the initiator's link RTT packet can reach the validation gate
+    // inside `forwardLinkTraffic`.
     lock.lock()
     linkRoutes[packet.destinationHash]?.validated = true
     lock.unlock()
@@ -6212,15 +6133,13 @@ public final class Transport: @unchecked Sendable {
     if packet.context != .lrproof, !isLocalClientInterface(sourceInterface) {
       addLinkTraffic(rx: rawCount)
     }
-    // Steer to the side that didn't deliver the packet—compared by identity, not by
-    // name. With names, a hairpin between two clients of one listening interface compares
-    // two equal strings, matches the first branch, and sends the packet back out the
-    // interface it arrived on (`bugs/027`).
+    // Steer to the side that didn't deliver the packet. Compare by identity, because two clients of
+    // one listening interface have the same name.
     //
-    // Each direction travels only over its own count (`Transport.py:2133-2150`):
-    // `IDX_LT_REM_HOPS` from the responder's side, `IDX_LT_HOPS` from the initiator's, and
-    // either when one interface serves both sides. Python's block exempts a proof (`:2123`),
-    // whose count `handleLinkRequestProof` already checked (`:2641`).
+    // Each direction travels only over its own count (`Transport.py:2133-2150`): `IDX_LT_REM_HOPS`
+    // from the responder's side, `IDX_LT_HOPS` from the initiator's, and either when one interface
+    // serves both sides. Python's block exempts a proof (`:2123`), whose count
+    // `handleLinkRequestProof` already checked (`:2641`).
     let hops = Int(inboundHops(of: packet, on: sourceInterface))
     let linkTableTraffic = packet.context != .lrproof
     let outboundCandidate: (any Interface)?
@@ -6445,24 +6364,17 @@ public final class Transport: @unchecked Sendable {
   }
 
   private func handleAnnounce(_ packet: Packet, from interface: Interface) {
-    // An announce for a destination this node owns is dropped here and goes no further.
+    // Drop an announce for a destination this node owns.
     //
-    // Python computes `local_destination` from `destinations_map` and hangs the ENTIRE
-    // announce block off it being nil (`Transport.py:1767-1772`)—path table, identity
-    // caching, announce handlers and relay are all inside that one `if`. It then repeats the
-    // ownership test at the path-table admission check (`:1806-1807`), which is a fair signal
-    // of how load-bearing it is.
+    // Python runs its whole announce block (path table, identity caching, announce handlers and
+    // relay) only when `local_destination` is nil (`Transport.py:1767-1772`), and tests ownership
+    // again at path-table admission (`:1806-1807`).
     //
-    // This isn't a rare case. A transport-enabled neighbour reflects announces back to their
-    // originator by design: `Transport.outbound`'s broadcast loop (`:1197`) has no
-    // receiving-interface exclusion, and the PATHFINDER_R retransmission re-sends with
-    // `attached_interface = None` (`:604-637`). Every node hears its own announces come back,
-    // and every node is expected to ignore them.
-    //
-    // Without this, a node learns a path to itself, re-caches its own identity from the wire,
-    // hands its own announce to every registered handler, and may relay it onward. The symptom
-    // that surfaced it (`swift_devel/bugs/047`): a lone LXMF propagation node, on a mesh with
-    // nobody else on it, peered with itself.
+    // This is common. A transport-enabled neighbor reflects announces to their originator by
+    // design: `Transport.outbound`'s broadcast loop (`:1197`) doesn't exclude the receiving
+    // interface, and the PATHFINDER_R retransmission sends with `attached_interface = None`
+    // (`:604-637`). Without the check, a node learns a path to itself, and a lone propagation node
+    // peers with itself.
     lock.lock()
     let isOwnDestination = registeredDestinations[packet.destinationHash] != nil
     lock.unlock()
@@ -6508,16 +6420,12 @@ public final class Transport: @unchecked Sendable {
       // multiple times, so that the same announce received via different paths
       // can update the path table with the better (fewer hops) path.
       if alreadySeen {
-        // Only re-process if the incoming path is strictly better (fewer
-        // hops) than the stored one—OR the current path has been marked
-        // unresponsive, in which case Python allows the SAME announce
-        // (same random blob) arriving via an alternate, longer route to
-        // revive the path (D2; handled by the more-hops/equal-emission
-        // branch in the freshness ladder below, which intentionally skips
-        // the blob check). Without this unresponsive exception the
-        // early return would swallow the reviving announce before the
-        // ladder ever runs.
-        // Both counts as Python's `inbound` leaves them, the ladder's comparison (`:2236`).
+        // Reprocess only if the incoming path is strictly better (fewer hops), or the current path
+        // is marked unresponsive. In the second case Python lets the same announce (same random
+        // blob) revive the path over a longer route, which the more-hops, equal-emission branch
+        // below handles.
+        //
+        // Both counts are as Python's `inbound` leaves them (`:2236`).
         let existingHops = paths[decoded.destinationHash].map(pythonHops(of:)) ?? Int.max
         // pathStatesLock guards pathStates everywhere (mark*/
         // pathIsUnresponsive); read it under that lock even while holding
@@ -6621,28 +6529,20 @@ public final class Transport: @unchecked Sendable {
       // A replacing announce keeps `path_used` (`Transport.py:2510`, `2726`).
       entry.used = paths[decoded.destinationHash]?.used
       if let existing = paths[decoded.destinationHash] {
-        // Path-table freshness gate—a faithful port of Python's
-        // `should_add` ladder (Transport.inbound, Transport.py:1801-1875).
+        // Path-table freshness gate: Python's `should_add` ladder (Transport.py:1801-1875).
         //
-        // The critical invariant the previous "fewer hops always wins"
-        // logic violated: an announce may only replace an existing path
-        // when it's genuinely NEWER—its emission timestamp must exceed
-        // `path_timebase`, the MAX emission across every random blob
-        // recorded for that path—or it's the same announce arriving to
-        // revive a path previously marked unresponsive. Emission
-        // timestamps are second-resolution (5-byte unix seconds in the
-        // announce's random hash), so two announces made in the same second
-        // tie and neither displaces the other; path convergence to a
-        // shorter route therefore happens across successive (later)
-        // announces, not within a single announce flood. Accepting a
-        // stale/replayed/reordered announce here—which the old ladder did
-        //—degrades paths network-wide and enables path forgery once the
-        // 64-blob replay window rolls over.
+        // An announce may replace an existing path only when it's newer: its emission timestamp
+        // must exceed `path_timebase`, the latest emission across every random blob recorded for
+        // that path. The one exception is the same announce reviving a path marked unresponsive.
+        // Accepting a stale or replayed announce would degrade paths and allow path forgery once
+        // the 64-blob replay window rolls over.
         //
-        // Python's `path_announce_emitted` loop (1834-1838) takes the max
-        // over blobs with an early break; that yields the same >/==/<
-        // ordering against `announce_emitted` as the full max, so the
-        // existing `timebaseFromRandomBlobs` helper is exact here.
+        // Emission timestamps have one-second resolution, so two announces made in the same second
+        // tie and neither displaces the other. Paths therefore converge to a shorter route across
+        // later announces, not within one announce flood.
+        //
+        // Python's `path_announce_emitted` loop (1834-1838) breaks early, but orders the same as
+        // the full maximum that `timebaseFromRandomBlobs` returns.
         let pathTimebase = Transport.timebaseFromRandomBlobs(existing.randomBlobs)
         let blobSeen = randomBlob.map { existing.randomBlobs.contains($0) } ?? false
         if Int(announceHops) <= pythonHops(of: existing) {
@@ -6676,12 +6576,10 @@ public final class Transport: @unchecked Sendable {
           // (Python 1858-1864): accept if unheard.
           shouldUpdate = !blobSeen
         } else if emittedAt == pathTimebase {
-          // More hops, same emission (Python 1870-1875): only replace to
-          // revive an unresponsive path. No blob check here—Python
-          // deliberately allows the SAME announce (same blob, arriving via
-          // an alternate longer route) to take over when the shorter path
-          // has gone dead. Pairs with the unresponsive exception in the
-          // duplicate early return above (D2).
+          // More hops, same emission (Python 1870-1875): replace only to revive an unresponsive
+          // path. There's no blob check, because Python lets the same announce take over by a
+          // longer route when the shorter path is dead. Pairs with the unresponsive exception in
+          // the duplicate check above.
           shouldUpdate = isUnresponsive
           tableInsertionOnly = isUnresponsive
         } else {
@@ -6732,20 +6630,11 @@ public final class Transport: @unchecked Sendable {
         lock.lock()
         // Reset responsiveness state whenever the path table is updated.
         //
-        // Python calls `mark_path_unknown_state` UNCONDITIONALLY inside
-        // `if should_add:` (Transport.py:2053), immediately after the
-        // path_table assignment—so every accepted announce resets the
-        // state, gravity takeover included. The per-branch inline
-        // `mark_path_unknown_state` calls higher up the ladder are
-        // redundant with it, and three branches omit them (the
-        // unknown-destination, gravity and unresponsive-revive
-        // branches); none of those escapes this tail call.
+        // Python calls `mark_path_unknown_state` for every accepted announce, right after the
+        // path_table assignment (Transport.py:2053), and that includes a gravity takeover. If a
+        // takeover kept `stateUnresponsive`, any longer, lower-gravity route that repeats the same
+        // announce could take the path back.
         //
-        // Don't be tempted to preserve the old state on a gravity
-        // takeover: a latched `stateUnresponsive` would immediately let
-        // the `emittedAt == pathTimebase → shouldUpdate = isUnresponsive`
-        // branch below hand the path to any longer, lower-gravity route
-        // that repeats the same announce, silently undoing the takeover.
         // A local client's announce marks its path responsive instead (`Transport.py:2854-2855`).
         if self.fromLocalClient(interface: interface) {
           _ = markPathResponsiveLocked(decoded.destinationHash)
@@ -6893,12 +6782,8 @@ public final class Transport: @unchecked Sendable {
         replay.transportID = transportInstanceID
         // `new_announce.hops = packet.hops` (`:2454`).
         replay.hops = announceHops
-        // Upstream replays to every requesting interface (`:2439`); this port skips the
-        // one the announce arrived on. Every other replay here excludes its source—the
-        // mesh relay's `iface !== interface`, the local-client replay's
-        // `localClientServingInterfaces(excluding:)`—and so does upstream's own
-        // local-client replay. The skipped frame can only be redundant: the peer on that
-        // interface is the one that just sent this announce.
+        // Python replays to every requesting interface (`:2439`). This skips the one the announce
+        // arrived on, because the peer there just sent it.
         //
         // `new_announce.send()` (`:2455`) leaves through `Transport.outbound`, which applies
         // `local_hops_delta` (`:1594-1597`).
@@ -7400,11 +7285,9 @@ public final class Transport: @unchecked Sendable {
   /// deduplicates a PLAIN or a GROUP packet.
   ///
   /// Python counts a protocol violation at five points in this function, and all five are
-  /// unreachable: an `if packet.receiving_interface` guards each one, `Packet.__init__`
-  /// leaves that `None` (`Packet.py:166`), `unpack()` never sets it, and the single caller
-  /// assigns it only after the filter returns (`Transport.py:1795-1799`). Counting them
-  /// here would make this port's `Violatns.` column disagree with the daemon it mirrors,
-  /// so it deliberately doesn't—see `RNStatusRenderer`.
+  /// unreachable: `if packet.receiving_interface` guards each one, and the single caller assigns it
+  /// only after the filter returns (`Transport.py:1795-1799`). Counting them here would make the
+  /// `Violatns.` column disagree with Python's.
   private func applyFilter(to packet: Packet, recording: Bool) -> Bool {
     // A shared instance filters on behalf of the clients attached to it, so a client
     // repeating that work only drops packets the instance already vetted. Python's
@@ -7582,9 +7465,8 @@ public final class Transport: @unchecked Sendable {
   /// part, as Python stores `packet.packet_hash` (`Packet.py:342-344`) and `packet_filter`
   /// compares it (`Transport.py:1417`).
   ///
-  /// Every reader and writer of the hashlist must go
-  /// through this—`bugs/038` was the public filter computing the 16-byte truncated hash
-  /// against a list of 32-byte entries, so "seen" was always false.
+  /// Every reader and writer of the hashlist must use this, because a truncated 16-byte hash never
+  /// matches.
   private static func packetHashlistKey(_ packet: Packet) -> SIMD4<UInt64>? {
     guard let hashable = try? packet.hashablePart() else { return nil }
     return packedHash(Hashes.fullHash(hashable))
@@ -7664,33 +7546,28 @@ public final class Transport: @unchecked Sendable {
 
   /// Decide whether a relayed announce should be transmitted on an outbound interface.
   ///
-  /// Mirrors Python `Transport.outbound()` announce-mode filtering as reworked
-  /// in RNS 1.3.7 (the `if packet.attached_interface == None:` block for
-  /// ANNOUNCE packets).
+  /// Mirrors the announce-mode filtering in Python's `Transport.outbound()`, the `if
+  /// packet.attached_interface == None:` block for ANNOUNCE packets. The rules check the outbound
+  /// interface, not the receiving one:
   ///
-  /// Parameters:
-  /// - `outboundMode`: mode of the interface being considered for transmission.
-  /// - `nextHopMode`: mode of the next-hop interface toward the announce's
-  ///   source (the interface it arrived on). `nil` means Python's
-  ///   `from_interface == None`—no known next hop.
-  /// - `localDestination`: true when the announce's destination is registered
-  ///   locally (Python's `destinations_map` lookup). Instance-local
-  ///   destinations bypass the roaming/boundary/internal mode blocks.
-  /// - `announcesFromInternal`: the outbound interface's
-  ///   `announces_from_internal` setting.
-  ///
-  /// Rules (checked on the **outbound** interface, not the receiving interface):
-  ///
-  /// - **No next hop** (and not local): block—nowhere to attribute the announce.
-  /// - **`announces_from_internal == false` + internal next hop** (and not
-  ///   local): block relaying announces that came in from an internal interface.
-  /// - **AP outbound**: always block—AP-mode interfaces are "last-mile".
+  /// - **No next hop** (and not local): block, because there's nowhere to attribute the announce.
+  /// - **`announces_from_internal == false` and an internal next hop** (and not local): block.
+  /// - **AP outbound**: always block. AP-mode interfaces are the last mile.
   /// - **INTERNAL outbound** (not local): block when the next hop is BOUNDARY.
-  ///   (RNS 1.3.7 no longer blocks a roaming next hop here.)
-  /// - **ROAMING outbound**: allow if local; else block when the next hop is
-  ///   ROAMING or BOUNDARY.
-  /// - **BOUNDARY outbound**: allow if local; else block when the next hop is ROAMING.
+  /// - **ROAMING outbound**: allow if local; otherwise block when the next hop is ROAMING or
+  ///   BOUNDARY.
+  /// - **BOUNDARY outbound**: allow if local; otherwise block when the next hop is ROAMING.
   /// - **All other outbound modes** (FULL, GATEWAY, POINT_TO_POINT): allow.
+  ///
+  /// - Parameters:
+  ///   - outboundMode: Mode of the interface being considered for transmission.
+  ///   - nextHopMode: Mode of the interface the announce arrived on, or `nil` with no known next
+  ///     hop (Python's `from_interface == None`).
+  ///   - localDestination: `true` when the announce's destination is registered locally, which
+  ///     bypasses the roaming, boundary and internal blocks.
+  ///   - announcesFromInternal: The outbound interface's `announces_from_internal` setting.
+  ///   - nextHopAnnouncesToInternal: The next-hop interface's `announces_to_internal` setting.
+  /// - Returns: `true` when the announce may go out on the interface.
   public static func shouldForwardAnnounce(
     outboundMode: InterfaceMode,
     nextHopMode: InterfaceMode?,

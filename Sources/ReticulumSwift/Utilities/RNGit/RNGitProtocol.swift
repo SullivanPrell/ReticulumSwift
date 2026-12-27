@@ -478,7 +478,7 @@ extension String {
   /// This string with the whitespace Python strips taken off both ends.
   ///
   /// Every character that is whitespace is taken off. That is a wider set than
-  /// ``Foundation/Data/pythonStripped``, and holds the separators and the four information
+  /// `Foundation/Data/pythonStripped`, and holds the separators and the four information
   /// separators alongside the familiar ASCII whitespace.
   public var pythonStripped: String {
     var scalars = Array(unicodeScalars)[...]

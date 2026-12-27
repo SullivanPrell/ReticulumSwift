@@ -108,8 +108,7 @@ public enum HDLC {
     ///    FLAG is discarded, bounding memory against an unterminated/garbage
     ///    partial frame.
     ///
-    /// Passing `hwMtu == nil` (the default) preserves the original unbounded
-    /// behavior. These bounds never affect the bytes sent on the wire; a
+    /// With `hwMtu == nil` (the default) nothing is bounded. These bounds never affect the bytes sent on the wire; a
     /// compliant peer never emits a frame that violates them.
     public func feed(_ bytes: Data, hwMtu: Int? = nil, ifacSize: Int = 0) -> [Data] {
       var frames: [Data] = []

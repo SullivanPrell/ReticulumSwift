@@ -61,7 +61,7 @@ final class Discovery160Tests: XCTestCase {
       Stamps.stampValue(workblock: workblock, stamp: stamp))
   }
 
-  /// With no stamper injected, a stack uses the built-in one, as Python no longer needs LXMF.
+  /// With no stamper injected, a stack uses the built-in one, as Python does.
   func testAConfigurationDefaultsToTheBuiltInStamper() {
     let configuration = Reticulum.Configuration(storagePath: URL(fileURLWithPath: "/tmp/unused"))
     XCTAssertTrue(configuration.discoveryStampValidator is DiscoveryStamper)

@@ -12,15 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Python detects device loss from its blocking read loop raising, then redials forever at 5 s:
+/// A serial-family interface goes offline when its device disappears, and redials every 5 s.
+///
+/// Python detects device loss from its blocking read loop raising, then redials forever:
 /// `SerialInterface.py:196-221`, `KISSInterface.py:365-380`, `AX25KISSInterface.py:378-393`,
-/// `RNodeInterface.py:1155-1187`—and an RNode even retries a failed *initial* open in a
-/// daemon thread (`:354-361`). The port had no equivalent at any layer: the transport seams had
-/// no error surface, `POSIXSerialPort` silently discarded device-gone reads and never checked
-/// `write()`'s -1, no serial-family interface ever went offline except explicit `stop()`, and
-/// the `reconnectWait` constants were dead code pinned by constant-value tests. After a USB
-/// flap the interface stayed Up with growing TX counters while every packet went into a dead
-/// fd—where a Python node resumes within ~5 s.
+/// `RNodeInterface.py:1155-1187`. An RNode also retries a failed initial open (`:354-361`).
 final class SerialReconnectTests: XCTestCase {
 
   private struct DeviceGone: Error {}
@@ -219,8 +215,7 @@ final class SerialReconnectTests: XCTestCase {
     XCTAssertEqual(
       iface.txBytes, 0,
       "a write that failed was counted as transmitted — rnstatus then shows "
-        + "growing TX counters on an interface whose device is gone, which is "
-        + "how the flap stayed invisible in bugs/034-adjacent reports")
+        + "growing TX counters on an interface whose device is gone")
     iface.stop()
   }
 

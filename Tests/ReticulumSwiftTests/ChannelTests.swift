@@ -202,13 +202,10 @@ final class ChannelTests: XCTestCase {
     XCTAssertFalse(handlerCalled.wrappedValue)
   }
 
-  /// Regression: receive() previously held `lock` across the throwing
-  /// `envelope.unpack`, so an unknown-msgtype or short frame leaked the
-  /// non-recursive lock and permanently deadlocked the channel (every later
-  /// send/receive/shutdown blocked).
+  /// A malformed frame must leave the channel usable.
   ///
-  /// A single mismatched peer packet was enough.
-  /// After the fix the channel must stay fully usable after malformed frames.
+  /// `envelope.unpack` can throw on an unknown message type or a short frame, and the channel's
+  /// lock isn't recursive, so a throw that holds it would deadlock every later call.
   func testMalformedFrameDoesNotDeadlockChannel() throws {
     let outlet = MockChannelOutlet()
     let channel = Channel(outlet: outlet)
@@ -223,9 +220,7 @@ final class ChannelTests: XCTestCase {
       return true
     }
 
-    // Drive the receives off the test thread so that a regression (the lock
-    // leaked across the throwing unpack) surfaces as a wait timeout rather
-    // than an indefinite same-thread NSLock hang.
+    // Receive off the test thread, so that a deadlock shows up as a wait timeout.
     DispatchQueue.global().async {
       // Unknown msgtype 0x0099 (not registered) → unpack throws, dropped.
       channel.receive(Data([0x00, 0x99, 0x00, 0x00, 0x00, 0x01, 0x42]))

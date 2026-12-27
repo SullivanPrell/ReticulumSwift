@@ -60,12 +60,9 @@ extension DataCompressor {
 
 /// No-op compressor.
 ///
-/// When installed as `Resource.compressor`, resources are
-/// sent uncompressed (the `compressed` flag in the advertisement is `false`),
-/// which is compatible with all RNS implementations. Received compressed data
-/// can't be decompressed while this is installed. Note this is no longer the
-/// default—`Resource.compressor` defaults to `BZip2Compressor` so compressed
-/// resources from Python peers can be received. Install this only to opt out.
+/// Install it as `Resource.compressor` to send resources uncompressed, which every RNS
+/// implementation accepts. While it's installed, compressed resources from peers can't be received.
+/// The default is `BZip2Compressor`.
 public struct NoCompressor: DataCompressor {
   /// Creates the compressor.
   public init() {}

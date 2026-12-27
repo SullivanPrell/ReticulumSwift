@@ -187,9 +187,7 @@ final class RNSConfigTemplatesTests: XCTestCase {
   }
 
   func testRespondToProbesAliasIsAccepted() {
-    // The example config documents `respond_to_probes` (Python's own spelling,
-    // Reticulum.py:550-552); this port previously read only `allow_probes`, so the
-    // documented key was silently ignored.
+    // The example config documents `respond_to_probes`, Python's spelling (Reticulum.py:550-552).
     XCTAssertTrue(
       ReticulumConfig.parse("[reticulum]\nrespond_to_probes = yes\n")
         .reticulum.allowProbes)
@@ -202,7 +200,7 @@ final class RNSConfigTemplatesTests: XCTestCase {
   }
 
   func testTemplatesAreDistinct() {
-    // Python keeps two separate literals; conflating them is the bug this replaced.
+    // Python keeps two separate literals.
     XCTAssertNotEqual(RNSConfigTemplates.exampleConfig, RNSConfigTemplates.defaultConfig)
   }
 }

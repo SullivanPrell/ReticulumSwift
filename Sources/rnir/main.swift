@@ -57,10 +57,7 @@ if options.exampleConfig {
 let paths = DaemonBootstrap.Paths(
   configDir: DaemonBootstrap.resolveConfigDir(
     explicit: options.configDir,
-    // `DaemonBootstrap.homeDirectory()`, not `homeDirectoryForCurrentUser`: the latter
-    // reports the account's real home regardless of `$HOME`, so this utility read the
-    // developer's real ~/.reticulum under a relocated HOME (`bugs/024`). `rnsd` already
-    // resolved it correctly; only rnir and rnpkg didn't.
+    // `homeDirectoryForCurrentUser` ignores `$HOME`, so don't use it here.
     home: DaemonBootstrap.homeDirectory()))
 
 FileLogSink.installStdoutHandler()

@@ -12,17 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Python recomputes `HW_MTU` from the bitrate on every autoconfiguring interface—`optimise_mtu()`
-/// (`Interface.py:205-217`), called unconditionally after the configured
-/// bitrate lands (`Reticulum.py:914-915`) and on each spawned server-side client
-/// (`TCPInterface.py:612-613`).
+/// Python recomputes `HW_MTU` from the bitrate on every autoconfiguring interface.
 ///
-/// The class attributes (262144 for TCP, 1048576 for Backbone)
-/// never survive Python startup: a TCP interface runs at 8192 (bitrate guess 10e6) and a
-/// dialing backbone at 16384 (guess 100e6). The port kept the class constants as `let`s—the
-/// audit's structural class of a runtime-mutated Python attribute frozen at `{ get }`—so
-/// Swift's LINKREQUEST MTU signalling advertised 262144/1048576 where Python advertises
-/// 8192/16384 in the identical topology.
+/// `optimise_mtu()` (`Interface.py:205-217`) runs after the configured bitrate is set
+/// (`Reticulum.py:914-915`) and on each spawned server-side client (`TCPInterface.py:612-613`). So
+/// the class attributes (262144 for TCP, 1048576 for Backbone) never survive startup: a TCP
+/// interface runs at 8192 (bitrate guess 10e6) and a dialing backbone at 16384 (guess 100e6). The
+/// MTU in a LINKREQUEST must match those.
 final class OptimiseMtuTests: XCTestCase {
 
   private var tempDir: URL!
@@ -187,12 +183,13 @@ final class OptimiseMtuTests: XCTestCase {
 
   // MARK: - Structural guard
 
-  /// `autoconfigureMtu == true` promises the MTU follows the bitrate; a type that says so
-  /// without a settable `hwMtu` makes `optimiseMtu()` a silent no-op—the exact `{ get }`-only
-  /// freeze this fix removes.
+  /// `autoconfigureMtu == true` promises that the MTU follows the bitrate, so the type needs a
+  /// settable `hwMtu`.
   ///
-  /// Constructed through the same config machinery the daemon uses,
-  /// so a new interface type joins this list by being constructible, not by being remembered.
+  /// Without one, `optimiseMtu()` does nothing.
+  ///
+  /// The interfaces come from the daemon's config path, so a new constructible type is checked
+  /// automatically.
   func testEveryAutoconfiguringTypeHasASettableMtu() throws {
     let stack = makeStack()
     try stack.synthesizeInterfaces(

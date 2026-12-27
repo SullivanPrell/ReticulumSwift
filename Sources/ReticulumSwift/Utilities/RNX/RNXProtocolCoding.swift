@@ -12,13 +12,8 @@ import Foundation
 
 /// Encoders and decoders completing the rnx wire types declared in `RNXProtocol.swift`.
 ///
-/// Python reference: `RNS/Utilities/rnx.py:155-160` (request decode),
-/// `rnx.py:167-252` (result build), `rnx.py:379-385` (request build),
-/// `rnx.py:441-457` (result decode).
-///
-/// Everything here exists because `RNXProtocol.swift` shipped encode-only for the
-/// request and decode-only for the result, which is exactly the half a client needs and
-/// exactly the wrong half for a listener.
+/// Python reference: `RNS/Utilities/rnx.py:155-160` (request decode), `rnx.py:167-252` (result
+/// build), `rnx.py:379-385` (request build), `rnx.py:441-457` (result decode).
 
 // MARK: - RNXRequest
 

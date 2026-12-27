@@ -1143,7 +1143,7 @@ final class RNodeMultiInterfaceEnumerationTests: XCTestCase {
   }
 }
 
-// MARK: - KISS escape in config commands (regression)
+// MARK: - KISS escape in config commands
 
 final class RNodeMultiInterfaceKISSEscapeTests: XCTestCase {
   // 915_000_000 = 0x3689CAC0—last byte is 0xC0 (FEND), must be escaped

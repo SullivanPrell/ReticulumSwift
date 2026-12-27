@@ -219,10 +219,8 @@ final class RNXClientTests: XCTestCase {
   }
 
   func testLargeStdinTravelsAsAResourceAndArrivesIntact() throws {
-    // Regression test for Link.handleIncomingRequestResource, which dropped the native
-    // request value twice (payload unwrapped only for .bytes, and `rawValue:` omitted
-    // so the handler received .nil). Before the fix `rnx <dest> cat --stdin '<400+ B>'`
-    // reached the listener as an empty request.
+    // A request that arrives as a Resource must reach the native handler with its value, so `rnx
+    // <dest> cat --stdin '<400+ B>'` passes its input on.
     let harness = try makeHarness(allowAll: true)
     harness.executor.result = RNXExecution(
       spawned: true, returnCode: 0,

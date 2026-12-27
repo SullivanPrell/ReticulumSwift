@@ -94,7 +94,7 @@ final class LoopbackPortFixtureTests: XCTestCase {
 
   // MARK: - Choosing a port
 
-  /// The defect itself: a candidate that something is already listening on must not come back.
+  /// A candidate that something is already listening on must not come back.
   func testACandidateThatIsInUseIsRejected() throws {
     let busy = try openSocket(listening: true)
     guard let spare = kernelAssignedLoopbackPort() else {

@@ -260,7 +260,7 @@ public enum RNPathFormatter {
   ///       +" away via "+next_hop+" on "+next_hop_interface)
   /// ```
   ///
-  /// `ms` is `""` for one hop here—unlike ``pathTableLine(_:timeZone:)``, which uses a
+  /// `ms` is `""` for one hop here—unlike `pathTableLine(_:timeZone:)`, which uses a
   /// space. The two branches genuinely differ.
   ///
   /// `interfaceName` must be the literal string `"None"` when unknown, because Python's

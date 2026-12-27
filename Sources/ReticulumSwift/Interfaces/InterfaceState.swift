@@ -10,27 +10,20 @@
 
 import Foundation
 
-/// Per-interface mutable configuration, held in one place so it can be written.
+/// Per-interface mutable configuration, held in one place.
 ///
-/// **Why this type exists.** Python mutates interface attributes at runtime—`Reticulum.py`
-/// assigns `mode`, `announce_cap`, the three `announce_rate_*` values, `bitrate`,
-/// `ingress_control`, `egress_control` and the nine `ic_*` tunables per interface at
-/// `:900-941` (the `__apply_config` interface branch) and `:1092-1130` (`_add_interface`).
-/// This port originally declared those as `{ get }`-only protocol requirements with blanket
-/// extension defaults, so a value parsed out of a config file had nowhere to be written and
-/// `iface.mode = …` didn't compile for `any Interface`. Adding the config parser would have
-/// fixed none of them. See `swift_devel/bugs/025-*.md`.
+/// Python mutates interface attributes at runtime. `Reticulum.py` assigns `mode`, `announce_cap`,
+/// the three `announce_rate_*` values, `bitrate`, `ingress_control`, `egress_control` and the nine
+/// `ic_*` tunables at `:900-941` and `:1092-1130`.
 ///
-/// **Why a box rather than `{ get set }` requirements.** One stored property per conformer
-/// instead of a dozen, so a newly added interface type gets the whole set for free rather than
-/// silently omitting it—which is the mechanism that produced `bugs/022`. It also makes
-/// spawned-interface inheritance a single call: Python copies nineteen attributes onto each
-/// accepted client (`TCPInterface.py:594-641`, `BackboneInterface.py:467-485`,
-/// `AutoInterface.py:559`), and `inherit(from:)` below is that copy, in one place, for all three.
+/// One stored property per conformer gives a new interface type the whole set. It also makes
+/// inheritance a single call: Python copies nineteen attributes onto each accepted client
+/// (`TCPInterface.py:594-641`, `BackboneInterface.py:467-485`, `AutoInterface.py:559`), and
+/// `inherit(from:)` is that copy.
 ///
-/// **Thread safety.** Reads happen on Transport's outbound path; writes happen from the config
-/// path and the spawn path (both before registration) and from per-packet ingress accounting.
-/// Access is serialised with an `os_unfair_lock`, allocated once so the lock has a stable address.
+/// Reads happen on Transport's outbound path, and writes come from the config path, the spawn path
+/// and per-packet ingress accounting. An `os_unfair_lock`, allocated once so that its address is
+/// stable, serializes them.
 @safe public final class InterfaceState: @unchecked Sendable {
 
   // MARK: - Python class-constant defaults for the ic_* family
@@ -53,12 +46,9 @@ import Foundation
     var ingressControl: Bool = true
 
     // Python reads these from `Reticulum._default_*()` in `Interface.__init__`
-    // (`Interface.py:126-136`), so the `[reticulum]` section sets what every interface
-    // *starts* from and a per-interface block overrides it. They were hardcoded here, so the
-    // global half of `bugs/030` had nowhere to land even once the parser read it—the same
-    // "configuration value with nowhere to be written" shape as `bugs/025`. Each accessor
-    // falls back to the `IngressControlState` constant holding the Python class value, so
-    // the numbers are still written down exactly once.
+    // (`Interface.py:126-136`): the `[reticulum]` section sets what every interface starts from,
+    // and a per-interface block overrides it. Each accessor falls back to the `IngressControlState`
+    // constant with the Python class value.
     var egressControl: Bool = Reticulum.defaultEgressControl()
     var ecPrFreq: Double = Reticulum.defaultEcPrFreq()
 
@@ -78,14 +68,7 @@ import Foundation
     /// egress limiter.
     var ecBurstMinSamples: Int = IngressControlState.ecBurstMinSamples
     /// Python `interface.ic_max_held_announces` (`Interface.py:126`, config key at
-    /// `Reticulum.py:791-792`)—a per-interface instance value, not a class constant.
-    ///
-    /// This port had it the other way round: `IngressControlState.maxHeldAnnounces` was a
-    /// global `static let 256` that no config could reach, while `ecBurstMinSamples`—which
-    /// Python reads as the class constant `self.EC_BURST_MIN_SAMPLES` (`Interface.py:85`,
-    /// `:246`) and exposes no config key for—was the per-interface one. So an operator could
-    /// configure the tunable Python doesn't expose and not the one it does. Found while
-    /// writing the per-interface parser; `ecBurstMinSamples` stays on the box, harmlessly.
+    /// `Reticulum.py:791-792`), a per-interface value and not a class constant.
     var icMaxHeldAnnounces: Int = Reticulum.defaultIcMaxHeldAnnounces()
 
     var gravity: Int = InterfaceMode.defaultGravity
@@ -106,12 +89,10 @@ import Foundation
     var destinationCost: Double?
     var prCost: Double?
 
-    /// Python `interface.ifac_netname` (`Reticulum.py:955`)—the IFAC segment's name.
+    /// Python `interface.ifac_netname` (`Reticulum.py:955`): the IFAC segment's name.
     ///
-    /// Lives on the box rather than as a per-conformer stored property because it's a
-    /// config value like the rest, spawned interfaces must inherit it alongside the
-    /// key and size (`TCPInterface.py:594-641`), and `rnstatus` reports it. Nothing stored
-    /// it before, so `InterfaceStatsPayload` hardcoded `ifac_netname` to nil (`bugs/015`).
+    /// Spawned interfaces inherit it with the key and size (`TCPInterface.py:594-641`), and
+    /// `rnstatus` reports it.
     var ifacNetname: String?
 
     /// Python `interface.ifac_netkey` (`Reticulum.py:990`)—the segment's raw passphrase,
@@ -124,15 +105,13 @@ import Foundation
 
     // MARK: Interface discovery, publish side
     //
-    // Python declares `discoverable` and `last_discovery_announce` in
-    // `Interface.__init__` (`Interface.py:118-119`) and assigns the other fifteen per
-    // interface in `Reticulum.interface_post_init` (`Reticulum.py:953-967`). They're
-    // runtime-mutated—`Discovery.py:86` writes `last_discovery_announce` on every
-    // announce, and `:127-129` overwrites the three location values from the
-    // `location_cmd` script's output—so they belong on the box rather than being
-    // `{ get }`-only, which is the `bugs/025` shape.
+    // Python declares `discoverable` and `last_discovery_announce` in `Interface.__init__`
+    // (`Interface.py:118-119`) and assigns the other fifteen in `Reticulum.interface_post_init`
+    // (`Reticulum.py:953-967`). `Discovery.py:86` writes `last_discovery_announce` on every
+    // announce, and `:127-129` overwrites the location values from the `location_cmd` script's
+    // output.
     //
-    // None of them is inherited by a spawned client; see `inherit(from:)`.
+    // A spawned client inherits none of them; see `inherit(from:)`.
 
     var discoverable: Bool = false
     var lastDiscoveryAnnounce: TimeInterval = 0
@@ -304,10 +283,6 @@ import Foundation
   }
 
   // MARK: - Routing and announce-propagation flags
-  //
-  // These were previously `{ get set }` protocol requirements with `set { }` no-op extension
-  // defaults, which is worse than get-only: the assignment compiles and is silently discarded
-  // on every type that doesn't override it. only 2 of 19 conformers stored `bootstrapOnly`.
 
   /// Python: `interface.gravity` (RNS 1.4.1, `DEFAULT_GRAVITY = 0`).
   public var gravity: Int {
@@ -328,10 +303,8 @@ import Foundation
     set { write(\.bootstrapOnly, newValue) }
   }
 
-  /// Python: `interface.ifac_netname` (`Reticulum.py:955`)—the name of the IFAC segment this
+  /// Python: `interface.ifac_netname` (`Reticulum.py:955`), the name of the IFAC segment this
   /// interface is on, reported by `rnstatus`.
-  ///
-  /// See `bugs/015`.
   public var ifacNetname: String? {
     get { read(\.ifacNetname) }
     set { write(\.ifacNetname, newValue) }

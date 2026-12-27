@@ -533,14 +533,11 @@ extension Link {
       effectiveTimeout = nil
     }
 
-    // The link's negotiated MDU, not the base constant: Python decides packet-vs-Resource
-    // on `self.mdu` (`Link.py:493`), which tracks the negotiated MTU. Same seam as
-    // `bugs/016`—see `Resource.segmentSize(for:)`.
+    // The link's negotiated MDU, not the base constant: Python decides between a packet and a
+    // Resource on `self.mdu` (`Link.py:493`), which tracks the negotiated MTU.
     guard body.count <= mdu else {
-      // ---------------------------------------------------------------
-      // Large-payload (Resource) path
-      // Python uses truncated_hash(packed_request) here, so this port matches.
-      // ---------------------------------------------------------------
+      // Large payload: send it as a Resource. Python uses truncated_hash(packed_request) as the ID
+      // here.
       let requestID = Hashes.truncatedHash(body)
 
       let receipt = RequestReceipt(

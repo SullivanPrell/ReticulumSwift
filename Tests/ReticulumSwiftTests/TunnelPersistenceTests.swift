@@ -12,18 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `storage/tunnels`—the one file in `bugs/029` that isn't a divergence but an absence.
+/// `storage/tunnels` persists the tunnel table.
 ///
-/// The reference writes the tunnel table on the same clock as the path table
-/// (`Transport.persist_data` at `Transport.py:3962-3967`) and restores it at start (`:462-500`).
-/// The port writes no counterpart at all, so a node with an established tunnel loses every tunnel
-/// path across a restart and can't serve them again until the peer re-announces—which for a
-/// tunnel endpoint that's itself waiting isn't guaranteed to happen at all.
+/// Python writes it on the same clock as the path table (`Transport.persist_data`,
+/// `Transport.py:3962-3967`) and restores it at start (`:462-500`), so tunnel paths survive a
+/// restart.
 ///
-/// The entry is `[tunnel_id, interface_hash, paths, expires]` (`:3487`), where each path is the
-/// same 8-element list the destination table uses. So the two files share a codec, and the tunnel
-/// restore has the same announce-cache dependency: a path whose announce can't be loaded is
-/// dropped (`:398`).
+/// The entry is `[tunnel_id, interface_hash, paths, expires]` (`:3487`), and each path is the list
+/// the destination table uses, so the two files share a codec. A path whose announce can't be
+/// loaded is dropped (`:398`).
 final class TunnelPersistenceTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -218,11 +215,8 @@ final class TunnelPersistenceTests: XCTestCase {
 
   // MARK: - Wired into the lifecycle
 
-  /// Python persists all three tables together (`Transport.persist_data`,
-  /// `Transport.py:3962-3967`) and restores the tunnel table immediately after the destination
-  /// table (`:365`).
-  ///
-  /// A `TunnelStore` nothing calls is the same defect one level out.
+  /// Python persists all three tables together (`Transport.persist_data`, `Transport.py:3962-3967`)
+  /// and restores the tunnel table right after the destination table (`:365`).
   func testReticulumStopWritesTunnelsAndStartRestoresThem() throws {
     let dir = tmpDir.appendingPathComponent("lifecycle")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

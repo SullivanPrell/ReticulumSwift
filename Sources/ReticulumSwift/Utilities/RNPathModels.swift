@@ -328,14 +328,12 @@ public struct RNPathBlackholeEntry: Equatable {
       reason: entry.reason)
   }
 
-  /// Decode the whole `blackholed_identities` map—the RPC reply and the `/list`
-  /// response body share this shape.
+  /// Decode the whole `blackholed_identities` map, the shape of both the RPC reply and the `/list`
+  /// response body.
   ///
-  /// A legacy `{bin16 → true}` peer (which Swift's ``RPCServer`` no longer produces) is
-  /// tolerated and yields entries with nil source/until/reason rather than being dropped.
+  /// A peer that sends the `{bin16 → true}` form yields entries with nil source, until and reason.
   ///
-  /// Wire order is preserved: MsgPack maps decode to an ordered pair array, and Python
-  /// iterates the resulting dict in that same insertion order, so the printed lines match.
+  /// Keeps wire order, because Python prints in that order too.
   public static func decodeList(_ value: MsgPack.Value) -> [RNPathBlackholeEntry]? {
     guard case .map(let pairs) = value else { return nil }
     var entries: [RNPathBlackholeEntry] = []

@@ -62,7 +62,7 @@ final class DestinationExpandNameTests: XCTestCase {
     XCTAssertEqual(a, b, "expand_name must be deterministic for same inputs")
   }
 
-  // MARK: - loadPublicKey (new—was missing)
+  // MARK: - loadPublicKey
 
   /// Python: `load_public_key` on a SINGLE destination always raises TypeError
   /// ("A single destination holds keys through an Identity instance").

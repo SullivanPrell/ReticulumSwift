@@ -97,10 +97,8 @@ public final class ChannelPacketHandle {
 
   /// Replaces the pending timeout work item, cancelling any previous one.
   ///
-  /// Outlets used to reach in and assign `handle.timeoutWork` directly, which
-  /// raced `markDelivered`/`markFailed` clearing the same field under `lock`
-  /// from the delivery thread. Going through the handle keeps every access on
-  /// one side of the lock.
+  /// Outlets must go through this method, because `markDelivered` and `markFailed` clear the same
+  /// field under `lock` from the delivery thread.
   func setTimeoutWork(_ work: DispatchWorkItem?) {
     lock.lock()
     timeoutWork?.cancel()
@@ -444,7 +442,7 @@ public final class Channel: @unchecked Sendable {
     sendLock.lock()
     defer { sendLock.unlock() }
 
-    // --- Phase 1: reserve sequence, pack, and size-check (under main lock) ---
+    // Reserve the sequence number, pack and check the size, under the lock.
     let reservedSequence: UInt16
     let envelope: Envelope
     let raw: Data
@@ -469,7 +467,7 @@ public final class Channel: @unchecked Sendable {
     nextSequence = UInt16((UInt32(reservedSequence) + 1) % Channel.seqModulus)
     lock.unlock()
 
-    // --- Phase 2: transmit (outside main lock to avoid re-entrancy) ---
+    // Transmit outside the lock, because the outlet can call back into this channel.
     let pkt = outlet.send(raw)
 
     // If the outlet couldn't transmit (link dropped), rewind sequence.
@@ -482,7 +480,7 @@ public final class Channel: @unchecked Sendable {
       throw ChannelError.linkNotReady
     }
 
-    // --- Phase 3: register envelope and callbacks (back under main lock) ---
+    // Register the envelope and its callbacks, under the lock again.
     var alreadyDelivered = false
     lock.lock()
     envelope.packet = pkt
@@ -514,14 +512,9 @@ public final class Channel: @unchecked Sendable {
     do {
       let envelope = Envelope(outlet: outlet, raw: raw)
 
-      // Unpack BEFORE taking the lock. `unpack` is fallible (unknown msgtype,
-      // short frame, decompression failure—all remotely triggerable) and
-      // reads only a snapshot of `messageFactories` while mutating the
-      // envelope's own local state. Decoding outside the lock guarantees a
-      // malformed or unknown frame can NEVER unwind to the catch with the
-      // Channel's non-recursive lock still held—previously that leaked the
-      // lock permanently, deadlocking every subsequent send/receive/shutdown
-      // (a single unknown-msgtype packet from a peer was enough).
+      // Unpack before taking the lock. A peer can make `unpack` throw (unknown message type, short
+      // frame, failed decompression), and the lock isn't recursive, so a throw while holding it
+      // would deadlock the channel.
       lock.lock()
       let factories = messageFactories
       lock.unlock()
@@ -811,11 +804,9 @@ public final class LinkChannelOutlet: ChannelOutlet {
   /// Sends `raw` as a single link packet.
   public func send(_ raw: Data) -> ChannelPacketHandle {
     let handle = ChannelPacketHandle(raw: raw)
-    // Send via the Link's channel path so the sent packet's hash is learned and
-    // can match the returning delivery proof (see Link.channelProofWaiters).
-    // Without this the handle would never transition to .delivered, the
-    // Channel send window (defaultWindow = 2) would never drain, and the third
-    // send would throw linkNotReady. See swift_devel bug 005.
+    // Send through the Link's channel path, which learns the packet hash and matches the returning
+    // delivery proof (see Link.channelProofWaiters). Without that match the send window never
+    // drains and the third send throws linkNotReady.
     if let hash = link?.sendChannelData(raw) {
       link?.trackChannelProof(hash: hash, handle: handle)
     }
@@ -833,11 +824,7 @@ public final class LinkChannelOutlet: ChannelOutlet {
 
   /// The link's negotiated MDU, not the base constant.
   ///
-  /// Python reads `self.link.mdu` here (`Link.py:569`), which tracks the negotiated MTU. Part
-  /// of the same seam as `bugs/016`: fixing only the Resource splitter would leave channel and
-  /// buffer chunking sized for a 500-byte link on a link that negotiated far more—the
-  /// "corrected at the call sites the failing test touched" mistake that brought three of
-  /// `bugs/013`'s sub-defects back.
+  /// Python reads `self.link.mdu` here (`Link.py:569`), which tracks the negotiated MTU.
   public var mdu: Int { link?.mdu ?? Constants.linkMdu }
 
   /// Round-trip time of the underlying link in seconds.

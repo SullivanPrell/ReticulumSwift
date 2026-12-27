@@ -103,9 +103,9 @@ public struct Packet: Equatable {
   public var context: Context { didSet { contextByte = context.rawValue } }
   /// The context byte as it travels.
   ///
-  /// Python stores any byte (`Packet.py:264`, `:271`), so a
-  /// packet that arrived with a context this port doesn't name keeps it here, and a relay
-  /// forwards it unchanged. Otherwise it's `context.rawValue`.
+  /// Python stores any byte (`Packet.py:264`, `:271`), so an inbound packet keeps a context that
+  /// `PacketContext` doesn't name, and a relay forwards it unchanged. Otherwise it's
+  /// `context.rawValue`.
   public private(set) var contextByte: UInt8
   /// Payload, encrypted or plaintext according to the destination type.
   public var data: Data  // payload (encrypted or plaintext per rules)
@@ -205,31 +205,15 @@ public struct Packet: Equatable {
     case exceedsMTU(size: Int)
   }
 
-  /// The transmit cap `pack()` enforces for **this** packet.
+  /// The transmit cap `pack()` enforces for this packet.
   ///
-  /// Python carries the same per-packet value and sources it from the destination:
+  /// Python sources it from the destination: the link's negotiated MTU for a link, and
+  /// `RNS.Reticulum.MTU` (500) for anything else (`Packet.py:153-156`). `pack()` raises when the
+  /// packet is longer (`:235`).
   ///
-  ///     # Packet.py:153-156
-  ///     if destination and destination.type == RNS.Destination.LINK:
-  ///         self.MTU = destination.mtu          # the link's negotiated MTU
-  ///     else:
-  ///         self.MTU = RNS.Reticulum.MTU        # 500
-  ///
-  /// and `pack()` raises on `len(self.raw) > self.MTU` (`:235`).
-  ///
-  /// A single global cap is only correct while every link sits at the base MTU. Once MTU
-  /// discovery raises a link, its packets are legitimately larger than 500 bytes—and
-  /// `bugs/016` made resource parts derive from that negotiated MTU, so on an upgraded link
-  /// *every* part exceeded the global cap and `pack()` refused it. Since every interface
-  /// transmits through `pack()`, the packets were dropped before reaching any medium: the
-  /// sender advertised a resource and then sent nothing, and the peer timed out
-  /// (`bugs/033`). This is the outbound half of `bugs/010`, whose inbound half was fixed by
-  /// giving hashing and accounting the unguarded `packedBytes()`.
-  ///
-  /// Set by `Transport.send(_:generateReceipt:)` for packets on a link this node owns, and by
-  /// `unpack(_:)` for packets that arrived—a packet that was received is by definition
-  /// transmissible at its own size, which is how a relay forwards one without re-capping it.
-  /// Python gets that for free by forwarding `packet.raw` rather than re-packing.
+  /// `Transport.send(_:generateReceipt:)` sets it for packets on a link this node owns.
+  /// `unpack(_:)` sets it to the packet's own size, so a relay can forward a large packet. Python
+  /// forwards `packet.raw` without packing it again.
   public var mtu: Int = Constants.mtu
 
   /// Build the raw wire bytes for this packet **without** enforcing the

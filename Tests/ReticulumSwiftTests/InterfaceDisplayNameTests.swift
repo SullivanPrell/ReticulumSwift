@@ -12,18 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/022`—every interface must publish the name its Python counterpart's `__str__`
-/// produces, because `Interface.hash` is `fullHash(displayName)` and `rnstatus` filters and
-/// hides rows by prefix.
+/// Every interface must publish the name its Python counterpart's `__str__` produces, because
+/// `Interface.hash` is `fullHash(displayName)` and `rnstatus` filters and hides rows by prefix.
 ///
-/// A bare configuration name is a different identity on the wire than
-/// the Python interface sitting beside it.
-///
-/// This suite exists in this shape because the 1.7.0 fix covered the TCP/UDP families only and
-/// the rest came straight back (`bugs/013` → `bugs/022`). It enumerates
-/// `InterfaceConformers.everyConcreteInterface()` rather than a hand-listed subset, and a
-/// conformer with no entry in the expectation table below is a **failure**, not a skip—so a
-/// type added next month can't escape the requirement by never being listed.
+/// The suite runs over `InterfaceConformers.everyConcreteInterface()`, and a conformer with no
+/// entry in the expectation table below is a failure, not a skip.
 final class InterfaceDisplayNameTests: XCTestCase {
 
   /// The published form for each conformer, against the Python `__str__` it must match.
@@ -39,7 +32,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
 
     switch iface {
 
-    // MARK:–Class-qualified bare name: `Class[name]`
+    // MARK: - Class-qualified bare name: `Class[name]`
 
     case let i as AutoInterface:
       // AutoInterface.py:609
@@ -78,7 +71,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
     case let i as BLEMeshPeerInterface:
       return "BLEMeshPeerInterface[\(i.name)]"
 
-    // MARK:–Forms with a peer address in the tail
+    // MARK: - Forms with a peer address in the tail
 
     case let i as BackboneInterface:
       // BackboneInterface.py:870-873 (the connecting form; Swift's BackboneInterface
@@ -101,7 +94,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
       let port = i.listenPort ?? i.forwardPort ?? 0
       return "UDPInterface[\(i.name)/\(ipString(i.bindIP)):\(port)]"
 
-    // MARK:–Forms that ignore `name` entirely
+    // MARK: - Forms that ignore `name` entirely
 
     case let i as LocalInterface:
       // LocalInterface.py:372-374—the port, not the name.
@@ -118,7 +111,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
       // "Shared Instance".
       return "Shared Instance[\(i.port)]"
 
-    // MARK:–Forms derived from a parent or a peer address
+    // MARK: - Forms derived from a parent or a peer address
 
     case let i as RNodeSubInterface:
       // RNodeMultiInterface.py:1152-1153—the *parent's* name, then the sub's own.
@@ -165,8 +158,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
       """
       Conformer(s) with no entry in the expectation table: \(unmapped.sorted()).
       Add the Python `__str__` form, with the reference file:line it comes from.
-      An unlisted type is a coverage hole, not a pass — that hole is how
-      bugs/022 survived the 1.7.0 fix.
+      An unlisted type is a coverage hole, not a pass.
       """)
 
     XCTAssertTrue(

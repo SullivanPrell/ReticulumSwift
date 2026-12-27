@@ -19,9 +19,9 @@ import Foundation
 /// available; this is the minimum needed to reproduce those interfaces faithfully.
 ///
 /// Supported, matching `argparse`:
-/// - `action="store_true"` → ``flag(_:help:)``
-/// - `action="count"` → ``counted(_:help:)``, including bundled shorts (`-vv`) and repeats
-/// - `action="store"` → ``option(_:metavar:help:default:)``, as `--name value` or `--name=value`
+/// - `action="store_true"` → `flag(_:help:)`
+/// - `action="count"` → `counted(_:help:)`, including bundled shorts (`-vv`) and repeats
+/// - `action="store"` → `option(_:metavar:help:default:)`, as `--name value` or `--name=value`
 /// - positional arguments, collected in order
 /// - `--` terminating option parsing
 /// - `-h` / `--help` generating usage text
@@ -171,7 +171,7 @@ public struct ArgumentParser: Sendable {
   /// Python: `action="append"`.
   ///
   /// Needed by `rnx -a <hash>` and `rncp --allowed <hash>`, where every occurrence
-  /// contributes an entry rather than overwriting the previous one. Unlike ``variadic``
+  /// contributes an entry rather than overwriting the previous one. Unlike `variadic`
   /// (`nargs="*"`), each occurrence consumes exactly one value.
   public mutating func appending(
     _ names: [String], metavar: String = "VALUE",
@@ -677,7 +677,7 @@ public enum ArgumentError: Error, CustomStringConvertible, Equatable {
   case missingPositional(String)
   /// Every token `argparse` couldn't consume, in argv order. Python's `parse_args`
   /// reports all leftovers in one message: "unrecognized arguments: --bogus extra".
-  /// Distinct from ``unrecognizedOption(_:)``, which names a single option and is what
+  /// Distinct from `unrecognizedOption(_:)`, which names a single option and is what
   /// ``ArgumentParser/parse(_:)`` throws as soon as it hits one.
   case unrecognisedArguments([String])
   /// An abbreviated long option matching more than one declaration.

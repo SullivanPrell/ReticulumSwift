@@ -115,11 +115,9 @@ final class ResourceTransferTests: XCTestCase {
     }
     aTx.onComplete = { _ in complete.fulfill() }
 
-    // 150 bytes at 50-byte parts = 3 parts. Driven by lowering the link's MTU rather than
-    // by overriding the part size on the sender: the receiver derives its own part count
-    // from the link (`bugs/016`, `Resource.py:187`), so an override on one side only is a
-    // disagreement—exactly the one that makes a real transfer time out. A low-MTU link is
-    // also the realistic way to get small parts.
+    // 150 bytes at 50-byte parts makes 3 parts. Lower the link's MTU instead of overriding the part
+    // size on the sender, because the receiver derives its own part count from the link
+    // (`Resource.py:187`).
     aLink.establishedMtu = 50 + Constants.headerMaxSize + Constants.ifacMinSize
     bLink.establishedMtu = aLink.establishedMtu
     var payload = Data()

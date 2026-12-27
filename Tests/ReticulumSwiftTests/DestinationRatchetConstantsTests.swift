@@ -26,11 +26,7 @@ final class DestinationRatchetConstantsTests: XCTestCase {
     XCTAssertEqual(Destination.ratchetInterval, 1800)
   }
 
-  /// The constant is only worth anything if a destination actually retains that many.
-  ///
-  /// This assertion used to re-check `Destination.ratchetCount == 512`—the same check
-  /// as the preceding `testRatchetCountConstant`—under a name that implied it covered the
-  /// runtime default, while the default was 8 and nothing tested it.
+  /// A destination retains as many ratchets as the constant says.
   func testDefaultRetainedRatchetsIsTheConstantAndNotJustDeclaredAsIt() throws {
     let identity = Identity()
     let destination = try Destination(

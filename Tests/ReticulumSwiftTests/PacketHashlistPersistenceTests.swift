@@ -16,12 +16,10 @@ import XCTest
 ///
 /// Mirrors Python's `Transport.save_packet_hashlist()` / loading in `__init__`.
 ///
-/// Hashes here are the full 32 bytes the live filter stores—`Hashes.fullHash(packet.hashablePart())`,
-/// mirroring Python's `packet.packet_hash`. They used
-/// to be 16, a width no production path produces, and the port's hex-JSON codec round-tripped it
-/// happily. The reference's file has no framing but the hash length (`Transport.py:3323`,
-/// `:246-250`), so a wrong-width record isn't a record at all—which is exactly why the format
-/// and the width had to be fixed together (`bugs/029`).
+/// Hashes here are the full 32 bytes that the live filter stores
+/// (`Hashes.fullHash(packet.hashablePart())`), mirroring Python's `packet.packet_hash`. The file's
+/// only framing is the hash length (`Transport.py:3323`, `:246-250`), so a record of another width
+/// isn't a record.
 final class PacketHashlistPersistenceTests: XCTestCase {
 
   private var tmpDir: URL!

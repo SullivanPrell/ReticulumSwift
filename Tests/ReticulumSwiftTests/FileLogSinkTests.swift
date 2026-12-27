@@ -115,10 +115,9 @@ final class FileLogSinkTests: XCTestCase {
   }
 
   func testLoglevelnameForNoneDivergence() {
-    // DIVERGENCE, pinned so it can't regress silently: Python's loglevelname falls
-    // through to the unpadded 7-char "Unknown" for anything unmatched, including
-    // LOG_NONE (-1). This port returns a padded "[None]    " instead, which keeps
-    // column alignment for a level that's never actually emitted.
+    // A deliberate difference: Python's loglevelname returns the unpadded "Unknown" for anything
+    // unmatched, including LOG_NONE (-1). This returns a padded "[None]    ", which keeps the
+    // columns aligned.
     XCTAssertEqual(Reticulum.loglevelname(Reticulum.LogLevel.none), "[None]    ")
   }
 

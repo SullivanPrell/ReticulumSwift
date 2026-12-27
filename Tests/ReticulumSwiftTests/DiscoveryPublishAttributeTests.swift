@@ -12,16 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The interface-side attributes Python's discovery *publisher* reads.
+/// The interface attributes that Python's discovery publisher reads.
 ///
 /// `Reticulum.py:953-967` assigns fifteen of them onto every configured interface, and
 /// `Interface.py:117-119` declares `supports_discovery`, `discoverable` and
-/// `last_discovery_announce` as base defaults. `Discovery.InterfaceAnnouncer.job()` reads all
-/// of them (`Discovery.py:82-92`). This port had none, which is why
-/// `Reticulum.publishesInterfaceDiscovery` was a documented gap.
-///
-/// They live on `InterfaceState` for the reason the box exists at all: a config value with no
-/// settable home is a value the parser can't deliver (`swift_devel/bugs/025-*.md`).
+/// `last_discovery_announce` as base defaults. `Discovery.InterfaceAnnouncer.job()` reads all of
+/// them (`Discovery.py:82-92`).
 final class DiscoveryPublishAttributeTests: XCTestCase {
 
   // MARK: - Defaults
@@ -138,8 +134,8 @@ final class DiscoveryPublishAttributeTests: XCTestCase {
     server.discoveryChannel = 7
     server.lastDiscoveryAnnounce = 1_700_000_000
 
-    // Something inheritable, so a wholesale-copy regression stays distinguishable from
-    // `inherit(from:)` not running at all.
+    // Something inheritable, so copying everything looks different from `inherit(from:)` not
+    // running at all.
     server.gravity = 17
 
     let client = TCPServerClientInterface(
@@ -175,12 +171,9 @@ final class DiscoveryPublishAttributeTests: XCTestCase {
   /// job filter is `i.supports_discovery and i.discoverable` (`Discovery.py:82`), so a type
   /// that leaves it False never announces however it's configured.
   ///
-  /// Two of upstream's entries look like they belong here and don't. `KISSInterface` is in
-  /// `DISCOVERABLE_INTERFACE_TYPES` (`Discovery.py:47-48`) but no `KISSInterface` sets the
-  /// flag, and Weave's only assignment is on the WDCL serial transport object rather than the
-  /// interface (`WeaveInterface.py:102`, inside `class WDCL`, whose body runs from `:49`).
-  /// Both therefore never announce upstream, and mirroring the assignment rather than the
-  /// behaviour would make this port emit announces no Python node emits.
+  /// Two types look discoverable in Python and never announce. `KISSInterface` is in
+  /// `DISCOVERABLE_INTERFACE_TYPES` (`Discovery.py:47-48`), but nothing sets its flag. Weave sets
+  /// the flag on its WDCL serial transport object, not on the interface (`WeaveInterface.py:102`).
   func testSupportsDiscoveryMatchesTheReferenceClassAttribute() throws {
     let expectedTrue: Set<String> = [
       "BackboneInterface",  // BackboneInterface.py:154
@@ -201,10 +194,6 @@ final class DiscoveryPublishAttributeTests: XCTestCase {
 }
 
 /// The `discoverable` half of an interface config block (`Reticulum.py:900-934`).
-///
-/// Nothing read these keys before, so an operator moving a working Python config across got a
-/// node that silently never announced. That's the second half of the `bugs/025` shape: a
-/// settable attribute nothing writes is the same failure as an unsettable one.
 final class DiscoveryPublishConfigTests: XCTestCase {
 
   // No node is running, so transport reads as off: opt in, or `discoverable` is dropped

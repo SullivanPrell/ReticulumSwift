@@ -24,19 +24,14 @@ import Foundation
 ///
 /// ## Thread safety
 ///
-/// A single non-recursive `stateLock` guards all mutable transfer state
-/// (a strict LEAF in the Transport lock hierarchy). The watchdog fires on a
-/// dedicated serial queue while the Link receive thread and app/API threads
-/// also drive the transfer, so every field mutation happens under `stateLock`
-/// using **snapshot-under-lock / act-outside**: the lock is taken only to read
-/// or mutate fields, and is ALWAYS released before any `link.*` call, callback,
-/// `Resource` construction, or watchdog start/stop (all of which are callouts
-/// that could re-enter this object or acquire another lock). Terminal
-/// transitions (`.complete`/`.failed`/`.rejected`) are one-shot check-and-set
-/// under the lock via `beginTerminalLocked(_:)`, and the paired callback fires
-/// exactly once, outside the lock. This mirrors the discipline already used by
-/// `RequestReceipt` and never holds `stateLock` across a callout (the
-/// callout-under-lock pattern that previously deadlocked `Channel`).
+/// One non-recursive `stateLock` guards all mutable transfer state. The watchdog runs on its own
+/// serial queue, while the Link receive thread and app threads also drive the transfer. Take the
+/// lock only to read or change fields, and release it before any `link.*` call, callback,
+/// `Resource` construction or watchdog start or stop, because each of those can call back into this
+/// object or take another lock.
+///
+/// `beginTerminalLocked(_:)` makes a terminal transition (`.complete`, `.failed` or `.rejected`)
+/// happen once, and its callback fires once, outside the lock.
 public final class ResourceTransfer {
 
   /// Lifecycle state of a resource transfer.
@@ -1114,7 +1109,7 @@ public final class ResourceTransfer {
     }
     stateLock.unlock()
 
-    // ACT OUTSIDE LOCK—preserve the original send order: parts, then HMU
+    // ACT OUTSIDE LOCK, in send order: parts, then HMU
     // (or, on a sequencing error, cancel and return before advancing state).
     for part in partsToSend {
       try? link.sendResourcePart(part)
@@ -1211,8 +1206,7 @@ public final class ResourceTransfer {
         try sendSegment(
           payload: next,
           metadata: nil,  // metadata only on first segment
-          // Derived from the link, like every other segment (`bugs/016`). This
-          // site was the second of the two that hardcoded the base constant.
+          // nil derives it from the link, like every other segment.
           segmentSize: nil,
           requestID: nextReqID,
           isRequest: nextIsRequest,
@@ -1337,14 +1331,9 @@ public final class ResourceTransfer {
     // same overall resource, and the awaited segment.
     guard acceptsAsContinuation(adv) else { return }
 
-    // Derive the part count rather than reading it off the wire.
-    //
-    // `bugs/016`. Python doesn't trust the advertisement—it computes
-    // `total_parts = ceil(size / sdu)` from its *own* `sdu` (`Resource.py:187`), which is
-    // what makes a disagreement between the two sides detectable at all. Trusting
-    // `adv.partCount` is why two consistently wrong implementations interoperate with each
-    // other and with nothing else: this port sized parts at a fixed 464 and believed whatever
-    // it was told, so Swift↔Swift always agreed and Swift↔Python silently timed out.
+    // Derive the part count instead of reading it off the wire, as Python does: `total_parts =
+    // ceil(size / sdu)` from its own `sdu` (`Resource.py:187`). That's what makes a disagreement
+    // between the two sides detectable.
     let partSize = Resource.segmentSize(for: link)
     let derived = ResourceTransfer.derivedPartCount(
       size: Int(adv.transferSize),
@@ -1573,13 +1562,9 @@ public final class ResourceTransfer {
 
     let segLen = ResourceAdvertisement.hashmapMaxLength
     var offset = 0
-    // `segIdx` is an attacker-controlled msgpack uint. The original
-    // `Int(segIdx) * segLen` traps twice: the UInt64→Int narrowing crashes for
-    // values > Int.max, and the multiply can overflow Int. Compute the start
-    // index with overflow-safe arithmetic; any value that doesn't fit or whose
-    // product overflows is out of range and clamped past the end, so the loop's
-    // existing `i < totalParts` guard makes it a no-op instead of crashing.
-    // Wire-neutral: for a valid (small) segment index the result is identical.
+    // `segIdx` is an attacker-controlled msgpack uint, so `Int(segIdx) * segLen` could trap on
+    // the narrowing or on the multiply. An index that overflows is clamped past the end, where
+    // the loop's `i < totalParts` guard ignores it.
     let start: Int
     if let s = Int(exactly: segIdx) {
       let (product, overflow) = s.multipliedReportingOverflow(by: segLen)
@@ -1951,11 +1936,10 @@ public final class ResourceTransfer {
     if let path { try? FileManager.default.removeItem(at: path) }
   }
 
-  /// Aborts the transfer (via `fail`) when the link is no longer active, before
-  /// attempting a send.
+  /// Aborts the transfer (through `fail`) when the link is no longer active, before attempting a
+  /// send.
   ///
-  /// Mirrors Python `Resource.ensure_link()` (commit 3a36c367).
-  /// Returns `true` when the link is usable.
+  /// Mirrors Python `Resource.ensure_link()`. Returns `true` when the link is usable.
   @discardableResult
   private func ensureLinkActive() -> Bool {
     if link.status != .active {
@@ -1968,10 +1952,8 @@ public final class ResourceTransfer {
   private func fail(_ reason: String) {
     let s = Status.failed(reason: reason)
     stateLock.lock()
-    // Idempotent ONLY against re-failing: fail() overrides any other state
-    // (including a prior .complete/.rejected), exactly as the original did—the
-    // ResourceCancel/LinkDrop tests rely on cancel-after-reject → .failed.
-    // The lock adds atomicity; it doesn't change the state-machine semantics.
+    // Failing again does nothing. Failing overrides any other state, so canceling a rejected
+    // or completed transfer leaves it failed.
     if case .failed = unsafeStatus {
       stateLock.unlock()
       return
@@ -1982,12 +1964,9 @@ public final class ResourceTransfer {
     stateLock.unlock()
 
     stopWatchdog()
-    // Notify the peer that this transfer is being aborted so it concludes
-    // promptly instead of waiting for its own watchdog timeout. A receiver
-    // sends RESOURCE_RCL, a sender sends RESOURCE_ICL—mirrors Python
-    // Resource.cancel() (the RCL branch was added in commit bb289744; the
-    // ICL branch is long-standing). Only emitted while the link is active
-    // and the resource hash is known.
+    // Tell the peer that this transfer is being aborted, so it concludes without waiting for its
+    // own watchdog. A receiver sends RESOURCE_RCL and a sender sends RESOURCE_ICL, as Python's
+    // Resource.cancel() does, while the link is active and the resource hash is known.
     if link.status == .active, !rhash.isEmpty {
       let cancelContext: Packet.Context =
         receiver ? .resourceReceiverCancel : .resourceInitiatorCancel

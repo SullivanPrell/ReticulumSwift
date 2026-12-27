@@ -1412,11 +1412,9 @@ public final class Link: @unchecked Sendable {
 
   /// Conclude the packet receipt for an ordinary link data packet the peer has proved.
   ///
-  /// The other half of `bugs/014`. A link data proof carries `[full hash][signature]` signed
-  /// with the peer's **link** signing key (`proveLinkPacket`), not with its destination
-  /// identity—so `PacketReceipt.validateExplicitProof` can't check it and this is the only
-  /// layer that can: `peerSigPub` exists nowhere else. The signature is verified here and the
-  /// receipt is then concluded directly.
+  /// The proof carries `[full hash][signature]`, signed with the peer's link signing key
+  /// (`proveLinkPacket`), not its destination identity. Only the link holds `peerSigPub`, so it
+  /// verifies the signature here and then concludes the receipt.
   private func handleDataProof(_ proofData: Data, packet: Packet) {
     guard proofData.count == Constants.fullHashLength + Constants.signatureLength else { return }
     let hash = Data(proofData.prefix(Constants.fullHashLength))
@@ -1952,14 +1950,10 @@ public final class Link: @unchecked Sendable {
   /// already made the link terminal—in which case the freshly built timer is
   /// dropped so a stale tick can't resurrect a torn-down link's watchdog.
   private func rescheduleWatchdog(after nextTick: TimeInterval) {
-    // Every watchdog sleep is clamped to watchdogMaxSleep so a status change
-    // between ticks (pending -> active at establishment) is observed within
-    // 5 s. Python clamps identically for every state: RNS/Link.py:776
-    // `sleep_time = min(sleep_time, Link.WATCHDOG_MAX_SLEEP)`. Without the
-    // clamp, the tick scheduled during .pending sleeps until the
-    // establishment deadline, no keepalive is ever sent on a link that goes
-    // idle right after establishing, and the first .active tick lands past
-    // effectiveStaleTime and kills the healthy link (bugs/034).
+    // Clamp every sleep to watchdogMaxSleep, as Python does (`Link.py:776`), so the watchdog sees a
+    // status change within 5 s. Otherwise the sleep scheduled while pending lasts until the
+    // establishment deadline, a link that goes idle right away gets no keepalive, and the next tick
+    // closes it as stale.
     let tick = min(nextTick, Link.watchdogMaxSleep)
     let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
     timer.schedule(deadline: .now() + tick, repeating: .never)
@@ -1967,8 +1961,8 @@ public final class Link: @unchecked Sendable {
     stateLock.lock()
     guard unsafeStatus != .closed && unsafeStatus != .failed else {
       stateLock.unlock()
-      // `cancel()` alone would trap: the timer hasn't been resumed yet, so it's still
-      // suspended, and releasing a suspended source kills the process (`bugs/032`).
+      // `cancel()` alone would trap: the timer is still suspended, and releasing a suspended source
+      // kills the process.
       timer.cancelUnstarted()
       return
     }
@@ -1979,16 +1973,13 @@ public final class Link: @unchecked Sendable {
 
   // MARK: - Data send / receive
 
-  /// Encrypt and send a data packet over the link. `context` defaults to
-  /// `.none` (a plain user-data packet); pass `.request`, `.response`,
+  /// Encrypt and send a data packet over the link.
+  ///
+  /// `context` defaults to `.none` (a plain user-data packet). Pass `.request`, `.response`,
   /// `.channel`, and so on, for higher-level framing.
   ///
-  /// Returns the delivery receipt for contexts the reference generates one for, so a caller
-  /// can learn whether the peer actually received the packet. This used to hardcode
-  /// `generateReceipt: false`, which is why nothing above the link layer could distinguish
-  /// "sent" from "delivered" and LXMF reported delivery from the return of this call
-  /// (`bugs/014`). `@discardableResult` because most callers—keepalives, link control,
-  /// resource parts—legitimately don't want one.
+  /// Returns the delivery receipt for contexts that Python generates one for, so a caller can learn
+  /// whether the peer received the packet. Keepalives, link control and resource parts discard it.
   @discardableResult
   public func send(_ plaintext: Data, context: Packet.Context = .none) throws -> PacketReceipt? {
     guard status == .active else { throw LinkError.notActive }
@@ -2074,10 +2065,8 @@ public final class Link: @unchecked Sendable {
       stateLock.lock()
       lastInbound = Date()
       stateLock.unlock()
-      // A context-`.none` proof is ambiguous between a channel proof and a proof for an
-      // ordinary link data packet. Channel waiters keep priority—that's the order the
-      // code already implied, so adding the receipt path is purely additive and can't
-      // regress the `bugs/005` channel-proof fix.
+      // A proof with context `.none` can be for a channel packet or an ordinary link data packet.
+      // Channel waiters go first.
       if handleChannelProof(packet.data) { return }
       handleDataProof(packet.data, packet: packet)
       return
@@ -2122,11 +2111,8 @@ public final class Link: @unchecked Sendable {
 
     switch packet.context {
     case .channel:
-      // Prove the channel packet back to the sender so its Channel can
-      // advance the send window (mirrors Python Link.receive CHANNEL branch:
-      // `packet.prove()`). Without this, a remote sender's window never
-      // drains and its third send throws linkNotReady (WINDOW = 2). See
-      // swift_devel bug 005.
+      // Prove the channel packet, so the sender's Channel can advance its send window. Mirrors the
+      // CHANNEL branch of Python's Link.receive (`packet.prove()`).
       if let h = try? packet.packetHash() { proveLinkPacket(h) }
       stateLock.lock()
       let ch = channel
@@ -2137,16 +2123,10 @@ public final class Link: @unchecked Sendable {
     case .resourceAdvertisement:
       do {
         let adv = try ResourceAdvertisement.unpack(plaintext)
-        // Segments 2..N of a split resource carry the SAME isRequest /
-        // isResponse flags and request ID as segment 1 (Python's
-        // `__prepare_next_segment` forwards both, and so does this port), so
-        // without this the request/response branches below would build a
-        // brand-new ResourceTransfer for every segment. Only the last
-        // segment's bytes would then be delivered—as a *successful*
-        // response, because the truncated payload merely fails to decode
-        // as the msgpack envelope and falls back to raw bytes. Route a
-        // continuation to the object already holding the earlier
-        // segments, whatever kind of resource it is.
+        // Segments 2 to N of a split resource carry the same isRequest and isResponse flags and
+        // request ID as segment 1 (Python's `__prepare_next_segment`). Route them to the transfer
+        // that holds the earlier segments. The branches below would start a new ResourceTransfer
+        // for each one, and deliver only the last segment's bytes as a successful response.
         if let continuation = multiSegmentContinuation(for: adv) {
           continuation.receiveAdvertisement(plaintext)
         } else if adv.isRequest {

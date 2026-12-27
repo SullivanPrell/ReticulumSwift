@@ -14,23 +14,14 @@ import XCTest
 
 /// Pins the on-disk format of the blackhole source files.
 ///
-/// Python reference: `RNS/Transport.py`—`persist_blackhole()` (writes
-/// `umsgpack.packb({identity_hash: entry})`) and `reload_blackhole()` (reads it back
-/// with `umsgpack.unpackb`, iterating raw 16-byte keys).
+/// Python reference: `RNS/Transport.py`, `persist_blackhole()` (writes
+/// `umsgpack.packb({identity_hash: entry})`) and `reload_blackhole()` (reads it back with
+/// `umsgpack.unpackb`, iterating raw 16-byte keys).
 ///
-/// These files are a *shared* format, not private state: an instance publishes its
-/// `local` list and other instances consume it as a blackhole source
-/// (`blackhole_sources` in the config). The port previously wrote JSON keyed by hex
-/// strings, which meant:
+/// The format is shared: an instance publishes its `local` list, and other instances read it as a
+/// blackhole source (`blackhole_sources` in the config).
 ///
-/// - a Python instance reading a Swift-written file raised
-///   `TypeError: 'int' object is not iterable`, because `{` decodes as the msgpack
-///   positive fixint 123 and `for identity_hash in 123` then fails; and
-/// - a Swift instance reading a Python-written file silently loaded nothing, so every
-///   published blackhole list was ignored.
-///
-/// The golden bytes below came from running `umsgpack.packb` in the reference
-/// implementation's own vendored copy.
+/// The golden bytes below came from running `umsgpack.packb` in Python RNS's own vendored copy.
 final class BlackholePersistenceFormatTests: XCTestCase {
 
   private var directory: URL!
@@ -93,7 +84,7 @@ final class BlackholePersistenceFormatTests: XCTestCase {
   }
 
   func testWrittenFileIsNotJSON() {
-    // The regression guard: a JSON first byte is what broke Python.
+    // Python can't read a file that starts with a JSON byte.
     let transport = Transport()
     XCTAssertNoThrow(try transport.persistBlacklist(toDirectory: directory))
     let written = try? Data(contentsOf: localFile)

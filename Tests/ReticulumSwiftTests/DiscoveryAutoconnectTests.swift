@@ -282,8 +282,8 @@ final class DiscoveryAutoconnectTests: XCTestCase {
     XCTAssertEqual(iface.announcesToInternal, true)
   }
 
-  /// A discovered endpoint that published its segment credentials is joined on that segment,
-  /// which is the whole point of `publish_ifac` (`Discovery.py:753-754`).
+  /// A discovered endpoint that published its segment credentials is joined on that segment
+  /// (`Discovery.py:753-754`).
   func testPublishedIfacCredentialsAreAdopted() throws {
     var info = discovered()
     info.ifacNetname = "segment"

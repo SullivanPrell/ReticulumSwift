@@ -199,9 +199,8 @@ final class SustainedBurstControlTests: XCTestCase {
     t.notifyOutgoingPathRequest(on: iface, at: t0)
     t.notifyOutgoingPathRequest(on: iface, at: t0 + 0.1)
 
-    // 2 samples (3 with the preemptive one) over 0.2 s is 15 Hz against `EC_PR_FREQ = 5`.
-    // Under the old floor of six samples this stream was unlimited no matter how fast it
-    // ran, which is the whole point of the change: a burst of two is already a burst.
+    // 2 samples (3 with the preemptive one) over 0.2 s is 15 Hz against `EC_PR_FREQ = 5`, and a
+    // burst of two is already a burst.
     XCTAssertTrue(
       t.shouldEgressLimitPR(on: iface, now: t0 + 0.2),
       "`if len(self.op_freq_deque) >= self.EC_BURST_MIN_SAMPLES: return True` "

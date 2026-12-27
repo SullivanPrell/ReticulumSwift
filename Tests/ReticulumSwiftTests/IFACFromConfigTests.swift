@@ -12,17 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/015`—IFAC must be configurable from a config file.
+/// IFAC must be configurable from a config file.
 ///
-/// `Transport.configureIfac` is correct, and `IFACTests` / `IFACSendPathTests` prove it
-/// thoroughly. They prove it by calling it **by hand**. Nothing in the port ever called it from
-/// the config path, so an operator who set `network_name` and `passphrase` on an interface got an
-/// interface that came up, reported Up, and passed nothing: every frame it sent was unflagged and
-/// dropped by the peer, every frame it received was flagged and dropped locally. A comprehensive
-/// test suite for an API with no caller.
-///
-/// So every assertion here starts from a config **string** and ends at traffic crossing, and
-/// nothing in this file calls `configureIfac`.
+/// Every assertion starts from a config string and ends at traffic crossing. Nothing in this file
+/// calls `configureIfac`, because without the config path an interface comes up, reports Up and
+/// drops every frame.
 final class IFACFromConfigTests: XCTestCase {
 
   private var tmpDirs: [URL] = []
@@ -33,11 +27,10 @@ final class IFACFromConfigTests: XCTestCase {
     super.tearDown()
   }
 
-  /// A loopback pair that hands whatever one side sends to the other, so "did the frame survive
-  /// IFAC on both ends" is observable without a socket.
+  /// A loopback pair that hands whatever one side sends to the other, so a test can see whether a
+  /// frame survives IFAC on both ends without a socket.
   ///
-  /// Counts rejections, because the defect's
-  /// signature is silent dropping rather than an error.
+  /// It counts rejections, because a wrong IFAC drops frames without an error.
   final class PairedInterface: Interface, @unchecked Sendable {
     let interfaceState = InterfaceState()
     var name: String
@@ -119,7 +112,7 @@ final class IFACFromConfigTests: XCTestCase {
       The interface came up with no IFAC key, from a config that set \
       network_name and passphrase. It reports Up and passes nothing: every frame \
       it sends is unflagged and dropped by the peer, every frame it receives is \
-      flagged and dropped locally (bugs/015).
+      flagged and dropped locally.
       """)
     // Python derives 64 bytes by HKDF over the salted origin hash (`Reticulum.py:969-970`).
     XCTAssertEqual(iface.ifacKey?.count, Constants.keySize)

@@ -168,11 +168,10 @@ public protocol DiscoveryStampValidator {
   func stampValid(stamp: Data, targetCost: Double, workblock: Data) -> Bool
 }
 
-/// RNS 1.6.0's discovery stamper, `RNS.Stamps` (`Discovery.py:52`, `264`).
+/// The discovery stamper, `RNS.Stamps` in Python (`Discovery.py:52`, `264`).
 ///
-/// Before 1.6.0 Python imported `LXMF.LXStamper`, so this port took the stamper by injection.
-/// The stamps are still 32 bytes and an integer cost sets the same target, so a 1.5.x peer
-/// accepts what this produces.
+/// The stamps are 32 bytes and an integer cost sets the target, so an RNS 1.5.x peer accepts what
+/// this produces.
 public struct DiscoveryStamper: DiscoveryStampValidator, DiscoveryStampGenerator {
   /// Creates a stamper.
   public init() {}
@@ -294,9 +293,8 @@ public enum InterfaceDiscoveryHelpers {
 
   /// Short identifier for this implementation, published as `TRANSPORT_IMPL` (0xFD).
   ///
-  /// Python hardcodes `IMPLEMENTATION_NAME = "RNS"`. The field exists precisely so a
-  /// discovery consumer can tell one stack from another, so this port announces its own name
-  /// rather than impersonating the reference.
+  /// Python announces `IMPLEMENTATION_NAME = "RNS"`. The field exists so that a consumer can tell
+  /// one stack from another, so this package announces its own name.
   public static let implementationName = "RNSwift"
 
   /// Build tag published as `TRANSPORT_VERS` (0xFC).
@@ -910,16 +908,11 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   private let storagePath: URL
   private let lock = NSLock()
 
-  /// Predicate used to drop persisted discoveries belonging to blackholed
-  /// identities.
+  /// Predicate that drops persisted discoveries of blackholed identities.
   ///
-  /// Python reaches its `Reticulum` singleton
-  /// (`self.rns_instance.is_blackholed(...)`); Swift has no such singleton, so
-  /// the owner injects the check. Left `nil` the blackhole clauses are skipped,
-  /// which is the pre-1.4.1 behaviour.
-  ///
-  /// Hold this weakly at the call site—`Transport.isBlackholed` is the
-  /// intended implementation and `Transport` may outlive nothing here.
+  /// Python asks its `Reticulum` singleton (`self.rns_instance.is_blackholed(...)`). Here the owner
+  /// injects the check, normally `Transport.isBlackholed`, held weakly. While it's `nil`, the
+  /// blackhole clauses are skipped.
   public var isBlackholed: (@Sendable (Data) -> Bool)?
 
   // MARK: - Autoconnect collaborators

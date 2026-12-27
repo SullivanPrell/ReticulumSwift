@@ -95,8 +95,7 @@ if bootstrapped.createdDefaultConfig {
   Thread.sleep(forTimeInterval: RNSDApp.defaultConfigNoticeDelay)
 }
 
-// Python: `Reticulum.py:337-338`, both newly visible once -v/-vv actually work.
-// Python names its backend "internal" or "openssl"; this port is CryptoKit throughout.
+// Python: `Reticulum.py:337-338`. Python names its backend "internal" or "openssl".
 Reticulum.log("Utilising cryptography backend \"cryptokit\"", level: .debug)
 Reticulum.log("Configuration loaded from \(paths.configFile.path)", level: .verbose)
 

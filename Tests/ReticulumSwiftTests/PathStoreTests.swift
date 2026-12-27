@@ -12,18 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Round-trip behaviour of `storage/destination_table`.
+/// Round-trip behavior of `storage/destination_table`.
 ///
 /// A path entry is persisted as its interface's `Interface.hash` and resolved back through
-/// `Transport.findInterface(fromHash:)` on load (`bugs/027`, D6), mirroring the reference
-/// (`Transport.py:3388`, `:326`). So each round trip here registers the same interface on both
-/// transports—a store written by a node and read by one that no longer has that interface
-/// legitimately drops the path, which `PathStoreInterfaceIdentityTests` covers.
+/// `Transport.findInterface(fromHash:)` on load, mirroring Python (`Transport.py:3388`, `:326`). So
+/// each round trip registers the same interface on both transports.
+/// `PathStoreInterfaceIdentityTests` covers a store whose interface is gone.
 ///
-/// Each round trip also installs a *real* destination with its announce in the cache. The
-/// reference's entry references an announce and discards any entry whose announce can't be
-/// loaded (`Transport.py:334-345`), so a synthetic destination hash isn't a persistable path—see
-/// `PersistablePathFixture.swift` for why every test here used to use one.
+/// Each round trip also installs a real destination with its announce in the cache, because an
+/// entry whose announce can't be loaded is discarded (`Transport.py:334-345`).
 final class PathStoreTests: XCTestCase {
 
   private var tmpDir: URL!

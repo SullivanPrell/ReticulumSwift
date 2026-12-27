@@ -190,8 +190,7 @@ final class RNIDCommandLineTests: XCTestCase {
     XCTAssertEqual(RNIDApp.splitAspects("a..b"), ["a", "", "b"])
   }
 
-  /// The existing library helper is explicitly the WRONG tool here—asserted so nobody
-  /// refactors `-a`/`-H` back onto it.
+  /// The library helper collapses empty components, so `-a` and `-H` can't use it.
   func testDestinationAppAndAspectsCollapsesEmptyComponents() {
     let collapsed = Destination.appAndAspects(fromFullName: "rns.")
     XCTAssertEqual(collapsed.appName, "rns")

@@ -26,11 +26,10 @@ import Foundation
 ///   = ENC_CHUNK + 96 = DEC_CHUNK
 /// ```
 ///
-/// PKCS7 appends a **full** 16-byte block when the input is already block-aligned, and
-/// `ENC_CHUNK` is, which is what makes the arithmetic work out. If `Identity.encrypt`'s
-/// ephemeral-key prefix, the `Token` layout or the padding scheme ever changes, every
-/// previously written `.rfe` becomes silently undecryptable—``encryptedChunkSize(plaintextChunk:)``
-/// exists as the regression guard for that.
+/// PKCS7 appends a full 16-byte block when the input is already block-aligned, and `ENC_CHUNK` is.
+/// A change to `Identity.encrypt`'s ephemeral-key prefix, the `Token` layout or the padding scheme
+/// would make every existing `.rfe` file undecryptable; ``encryptedChunkSize(plaintextChunk:)``
+/// lets a test catch that.
 public enum RNIDFileCrypto {
 
   /// Python has no equivalent: `identity.decrypt` swallows every exception and returns

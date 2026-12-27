@@ -12,17 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The `[reticulum]` section must be honoured—`bugs/030`, tasks 4.2 and 4.3.
+/// The `[reticulum]` section must take effect.
 ///
-/// Reading a key isn't honouring it. `ConfigTemplateRoundTripTests` proves the parser no longer
-/// discards these keys and that each changes the parsed result; this file proves the parsed
-/// result reaches the thing that acts on it. The two halves are separate on purpose: `bugs/015`
-/// was a correct, thoroughly tested API with no caller, and a parser that fills a struct nobody
-/// reads is the same defect wearing a different hat.
+/// `ConfigTemplateRoundTripTests` checks that each key changes the parsed result. This file checks
+/// that the parsed result reaches the code that acts on it.
 ///
-/// Global state note: these options are statics on `Reticulum`, matching Python's class
-/// attributes. Every test restores them, so ordering can't leak a configured value into an
-/// unrelated suite.
+/// These options are statics on `Reticulum`, matching Python's class attributes, so every test
+/// restores them.
 final class ReticulumSectionConfigTests: XCTestCase {
 
   private var saved: Snapshot!
@@ -351,12 +347,8 @@ final class ReticulumSectionConfigTests: XCTestCase {
 
   // MARK: - Announce-rate defaults
 
-  /// `default_ar_*` is the announce-rate policy an interface inherits when its own block is
-  /// silent—and only when transport is enabled (`Reticulum.py:854-857`).
-  ///
-  /// Without the
-  /// application half these keys would parse into a value no interface ever reads, which is
-  /// the defect, not the fix.
+  /// An interface whose own block is silent inherits the `default_ar_*` announce-rate policy, but
+  /// only when transport is enabled (`Reticulum.py:854-857`).
   func testDefaultAnnounceRatesReachAnInterfaceWhenTransportIsEnabled() throws {
     let reticulum = try startedInstance(
       """
@@ -447,7 +439,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     XCTAssertEqual(second.transport.networkIdentity?.hash, generated.hash)
   }
 
-  // MARK: - RPC key (task 4.3)
+  // MARK: - RPC key
 
   /// Spec: "a utility presenting the configured key authenticates, and a utility presenting
   /// the key derived from the transport identity doesn't".

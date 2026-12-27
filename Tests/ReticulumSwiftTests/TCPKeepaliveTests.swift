@@ -15,19 +15,13 @@ import XCTest
 
 /// TCP keepalive on the dialing interfaces.
 ///
-/// Python sets `SO_KEEPALIVE` plus the probe timers on every TCP client socket it opens
-/// (`TCPInterface.set_timeouts_osx` / `set_timeouts_linux`, `BackboneInterface:655`).
-/// ReticulumSwift set none: `NWConnection(to:using: .tcp)` takes Network.framework's
-/// defaults, which have keepalive **off**.
+/// Python sets `SO_KEEPALIVE` and the probe timers on every TCP client socket it opens
+/// (`TCPInterface.set_timeouts_osx` and `set_timeouts_linux`, `BackboneInterface:655`).
+/// Network.framework's defaults leave keepalive off.
 ///
-/// Without it a connection whose peer vanished without sending FIN—a laptop that slept,
-/// a NAT that dropped the mapping, a peer that was hard-killed—stays `.ready` forever.
-/// No event ever fires, so the interface reports "Up", silently discards everything sent
-/// through it, and the reconnect logic added for `bugs/013` never gets a chance to run:
-/// there is nothing to trigger it. Keepalive is what turns a half-open connection into a
-/// failure the interface can react to.
-///
-/// Reported as "RetiOS doesn't reconnect to the mesh after the laptop sleeps".
+/// Without it, a connection whose peer vanished without a FIN stays `.ready` forever. The interface
+/// reports Up, discards everything sent through it, and never redials. This happens when a laptop
+/// sleeps or a NAT drops the mapping.
 final class TCPKeepaliveTests: XCTestCase {
 
   /// Whether this OS reads back a TCP option that was set before the options object was

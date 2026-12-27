@@ -1051,11 +1051,9 @@ final class NetworkProbeRunTests: XCTestCase {
 
 // MARK: - Crypto and wire format
 
-/// The stub this port replaced sent its payload in PLAINTEXT, which builds, passes every
-/// constant test and is 100% non-functional against real nodes.
+/// The probe payload must be encrypted.
 ///
-/// These tests exist to make
-/// that regression impossible.
+/// A plaintext payload builds and passes every constant test, and no real node answers it.
 final class NetworkProbeCryptoTests: XCTestCase {
 
   private func makeStack(_ identity: Identity, hops: UInt8 = 1)

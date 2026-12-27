@@ -1409,7 +1409,7 @@ final class RNodeBatteryAccessorTests: XCTestCase {
   }
 }
 
-// MARK: - Existing KISS.frameData still works (regression)
+// MARK: - KISS.frameData
 
 final class KISSFrameDataRegressionTests: XCTestCase {
   func testFrameDataProducesCorrectFormat() {

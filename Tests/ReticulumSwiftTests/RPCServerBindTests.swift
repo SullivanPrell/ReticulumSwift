@@ -12,7 +12,7 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The instance-control listener binds what Python's binds, and says so truthfully (`bugs/040`).
+/// The instance-control listener binds what Python's binds, and reports a failed bind.
 ///
 /// Python's listener is a BSD socket with `SO_REUSEADDR` bound to `("127.0.0.1", port)`
 /// (`Reticulum.py:359`, `:366`, and CPython `multiprocessing/connection.py:638-651`), and a
@@ -125,11 +125,9 @@ final class RPCServerBindTests: XCTestCase {
   /// A port held on another local address doesn't stop the control socket binding 127.0.0.1.
   ///
   /// Python binds `("127.0.0.1", port)` with a BSD socket (`Reticulum.py:359`, `:366`, and CPython
-  /// `multiprocessing/connection.py:638-651`), which conflicts only with a socket on
-  /// 127.0.0.1 or the wildcard. `NWListener` refuses a port held on any local address, so a
-  /// port that `bind(("127.0.0.1", 0))` reports free, and that another process holds on a LAN
-  /// address, failed with `EADDRINUSE` (`bugs/040`). A socket bound to `[::1]` holds the
-  /// port the same way and exists on every host.
+  /// `multiprocessing/connection.py:638-651`), which conflicts only with a socket on 127.0.0.1 or
+  /// the wildcard. `NWListener` would refuse the port with `EADDRINUSE`. The test holds the port on
+  /// `[::1]`, which exists on every host.
   func testStartBindsALoopbackPortHeldOnAnotherAddress() throws {
     let port = freePort()
     let holder = socket(AF_INET6, SOCK_STREAM, 0)

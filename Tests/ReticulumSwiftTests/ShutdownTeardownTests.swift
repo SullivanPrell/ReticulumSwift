@@ -12,18 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Shutdown tears links down before exiting—`bugs/028`.
+/// Stopping the stack tears links down before it exits.
 ///
-/// The reference tears interfaces down first in both signal handlers (`Reticulum.py:196-205`
-/// calling `Transport.py:3171-3183`): each established link is closed, the queue is allowed to
-/// drain, then each interface is stopped. This port had that function, written correctly, with
-/// **zero callers**—so a Swift node exiting cleanly emitted no `LINK_CLOSE` and every peer held
-/// the link ACTIVE until its own keepalive watchdog expired, up to 360 s, with the LXMF, NomadNet
-/// and LXST sessions riding those links hanging rather than failing.
+/// Python tears interfaces down first in both signal handlers (`Reticulum.py:196-205`, calling
+/// `Transport.py:3171-3183`): it closes each established link, lets the queue drain, then stops
+/// each interface. Without that, every peer holds the link ACTIVE until its own keepalive watchdog
+/// expires, up to 360 s.
 ///
-/// **Why the obvious test doesn't help.** A test that calls `detachInterfaces()` directly and
-/// asserts it works already passes—the function was never broken. The missing assertion is that
-/// *stopping the stack reaches it*, which is what both tests here are about.
+/// These tests stop the stack, because calling `detachInterfaces()` directly wouldn't show that a
+/// stop reaches it.
 final class ShutdownTeardownTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -117,10 +114,8 @@ final class ShutdownTeardownTests: XCTestCase {
 
     rnsA.stop()
 
-    // Promptly: the reference's keepalive watchdog would take up to KEEPALIVE_MAX = 360 s to
-    // notice. Anything in that range is the defect, so the timeout here is deliberately far
-    // below it—if this needs seconds, nothing was torn down and the peer is merely timing
-    // out on its own.
+    // The timeout is far below the peer's keepalive watchdog (up to KEEPALIVE_MAX = 360 s), so this
+    // passes only if the close arrived.
     wait(for: [closed], timeout: 2.0)
     XCTAssertNotEqual(
       peerLink.status, .active,
@@ -184,16 +179,9 @@ final class ShutdownTeardownTests: XCTestCase {
 
   /// Asserts stopping the stack reaches interface teardown before Transport stops.
   ///
-  /// Spec: "Every stop path reaches interface teardown", falsifiability note: "a test that calls
-  /// interface teardown directly and asserts it works already passes. The missing assertion is
-  /// that stopping the stack reaches it."
-  ///
-  /// Structural, and deliberately so (D9). There are at least three exit paths—`rnsd`'s signal
-  /// handlers, the shared-instance stop, and an application's own teardown—and this subsystem
-  /// has form: RetiOS shipped `StackController.tearDown()` with no callers until v0.3.9, and
-  /// `detachInterfaces()` itself sat here with none. What must hold is that they all funnel
-  /// through one place and that place tears down *before* it stops the transport, so the
-  /// ordering is checked too.
+  /// This checks the source text, because there are several exit paths: `rnsd`'s signal handlers,
+  /// the shared-instance stop, and an application's own teardown. They must all go through one
+  /// place, and that place must tear down before it stops the transport.
   func testReticulumStopReachesInterfaceTeardownBeforeStoppingTransport() throws {
     let sources = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent().deletingLastPathComponent()
@@ -222,7 +210,7 @@ final class ShutdownTeardownTests: XCTestCase {
       Every exit path funnels through here — rnsd's signal handlers via
       InstanceConnection.stop(), and an application's own teardown — so a node
       that stops without it emits no LINK_CLOSE and its peers hold the link
-      ACTIVE for up to KEEPALIVE_MAX = 360 s (bugs/028).
+      ACTIVE for up to KEEPALIVE_MAX = 360 s.
       """)
 
     if let detachIndex, let transportStop = code.range(of: "transport.stop()") {
@@ -249,7 +237,7 @@ final class ShutdownTeardownTests: XCTestCase {
     XCTAssertTrue(
       body.contains("reticulum.stop()"),
       "InstanceConnection.stop() must funnel into Reticulum.stop(), or rnsd's "
-        + "signal handlers bypass interface teardown (bugs/028, D9)")
+        + "signal handlers bypass interface teardown")
   }
 
   /// Extract a function body by brace matching from its declaration line.

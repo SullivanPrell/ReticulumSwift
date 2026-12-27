@@ -273,10 +273,8 @@ public final class RNXListener: @unchecked Sendable {
 
   /// Send `msgpack([request_id, array8])` on `link`.
   ///
-  /// Chooses packet-vs-Resource on the **per-link** `mdu`, matching Python's
-  /// `len(packed_response) <= self.mdu` (Link.py:848-852). This was the only site in the port
-  /// that got it right; `Link.dispatchRequest` used the fixed `Constants.linkMdu` until
-  /// `bugs/016` closed the seam, so the two now agree at every MTU rather than only at 500.
+  /// Chooses between a packet and a Resource on the link's own `mdu`, matching Python's
+  /// `len(packed_response) <= self.mdu` (Link.py:848-852).
   public func deliver(_ result: RNXResult, requestID: Data, on link: Link) throws {
     let body = MsgPack.encode(.array([.bytes(requestID), result.packedValue()]))
     if body.count <= link.mdu {
@@ -313,8 +311,7 @@ public final class RNXListener: @unchecked Sendable {
   /// prints `str(e)` and exits 1. CPython's wording
   /// ("non-hexadecimal number found in fromhex() arg at position N") can't be
   /// reproduced, so this throws ``ListenerError/invalidAllowedHashHex(_:)`` instead and
-  /// the executable prints its own message. Unlike the spec's sketch this method
-  /// therefore `throws`, so that `exit(1)` path survives.
+  /// the executable prints its own message and exits 1.
   public static func loadAllowedIdentitiesFile(
     fileManager: FileManager = .default,
     searchPaths: [String] = RNXApp.allowedIdentitiesSearchPaths

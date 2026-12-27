@@ -30,11 +30,7 @@ import Darwin
 /// `@unchecked Sendable`: `peersLock` guards the peer and address tables and the timers, and
 /// `@Locked` the sockets and settings.
 public final class AutoInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Protocol constants
@@ -153,9 +149,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
   // MARK: - Init
 
-  // `displayName` isn't declared here: Python's `AutoInterface[<name>]`
-  // (`AutoInterface.py:609`) is exactly the protocol's class-qualified default, and one
-  // shared composition is the point of `bugs/022`—see `Interface.displayName`.
+  // `displayName` isn't declared here: Python's `AutoInterface[<name>]` (`AutoInterface.py:609`) is
+  // the protocol's default. See `Interface.displayName`.
 
   /// Creates an interface that discovers peers on the local network.
   public init(

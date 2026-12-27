@@ -43,8 +43,7 @@ final class RNS136InterfaceFeatureTests: XCTestCase {
   }
 
   func testInternalModeSuppressesAnnounceToBoundaryNextHop() {
-    // RNS 1.3.7: internal outbound now blocks ONLY a boundary next hop
-    // (roaming is no longer blocked—see RNS137AnnouncePropagationTests).
+    // Internal outbound blocks only a boundary next hop (see RNS137AnnouncePropagationTests).
     XCTAssertTrue(Transport.shouldForwardAnnounce(outboundMode: .internal, nextHopMode: .roaming))
     XCTAssertFalse(Transport.shouldForwardAnnounce(outboundMode: .internal, nextHopMode: .boundary))
   }

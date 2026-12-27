@@ -12,19 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// A restored path must survive interfaces that register *after* the tables are read.
+/// A restored path must survive interfaces that register after the tables are read.
 ///
-/// `bugs/041`—the reference builds every configured interface in `__apply_config()` and only
-/// then calls `Transport.start()`, which reads the tables (`Reticulum.py:340` before `:346`), so
-/// `find_interface_from_hash` always has something to find. In this port the daemon's interfaces
-/// `rnsd` synthesises them *after* `Reticulum.start()` returns, so the restore ran against an
-/// empty interface set and dropped every entry, every time. The path table had never survived a
-/// restart in a real daemon—under any on-disk format, which is why the `bugs/029` format work
-/// alone would not have fixed it.
-///
-/// Found by `tri-test`'s `test_python_state_read_by_swift`, not by a unit test: every unit test
-/// registered its interface before calling `start()`, which is the one order the daemon doesn't
-/// use.
+/// Python builds every configured interface before `Transport.start()` reads the tables
+/// (`Reticulum.py:340`, `:346`). Here `rnsd` builds the daemon's interfaces after
+/// `Reticulum.start()` returns, so these tests register interfaces in that order.
 final class DeferredRestoreTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -59,7 +51,7 @@ final class DeferredRestoreTests: XCTestCase {
     return installed.destinationHash
   }
 
-  // MARK: - The defect
+  // MARK: - Late interfaces
 
   func testAPathIsInstalledWhenItsInterfaceRegistersLater() throws {
     let destHash = try seedTable()
@@ -78,7 +70,7 @@ final class DeferredRestoreTests: XCTestCase {
       """
       the entry must be installed once its interface appears. Resolving only \
       at read time drops every entry in a real daemon, because `rnsd` \
-      synthesises interfaces after `Reticulum.start()` returns (bugs/041).
+      synthesises interfaces after `Reticulum.start()` returns.
       """)
     XCTAssertEqual(revived.paths[destHash]?.nextHopInterfaceName, "eth0")
   }
@@ -149,12 +141,10 @@ final class DeferredRestoreTests: XCTestCase {
 
   /// A tunnel restores whether or not its interface is present, so it's never parked.
   ///
-  /// The reference resolves a tunnel path's interface through `find_interface_from_hash`, which
-  /// returns None when no registered interface has that hash, and gates only on the announce
-  /// (`Transport.py:483-486`). The tunnel's own interface is None until the endpoint reappears
-  /// (`:498`), and `handle_tunnel` then restores its paths onto that interface (`:2839-2867`). Deferring it would delay a tunnel that
-  /// was ready, and would leave `TunnelStore`'s share of the pending machinery permanently
-  /// empty—dead code that reads as coverage.
+  /// Python's `find_interface_from_hash` returns None when no registered interface has that hash,
+  /// and it gates only on the announce (`Transport.py:483-486`). The tunnel's own interface is None
+  /// until the endpoint reappears (`:498`), and `handle_tunnel` then restores its paths onto that
+  /// interface (`:2839-2867`).
   func testATunnelRestoresWithoutWaitingForAnInterface() throws {
     let live = makeTransport()
     let iface = LoopbackInterface(name: "tun0")

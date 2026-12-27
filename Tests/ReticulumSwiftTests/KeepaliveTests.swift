@@ -84,7 +84,7 @@ final class KeepaliveTests: XCTestCase {
     // ...and the responder received it (its inbound advanced)...
     XCTAssertNotEqual(bLink.lastInbound, beforeBIn)
     // ...but suppressed the 0xFE echo (recently active), so the initiator's
-    // inbound is unchanged. Before the RNS 1.4.0 fix this echoed unconditionally.
+    // inbound is unchanged.
     XCTAssertEqual(aLink.lastInbound, beforeAIn)
   }
 

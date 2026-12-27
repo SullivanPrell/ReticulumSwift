@@ -12,21 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Regression tests for the IFAC outbound (send-path) bug.
+/// IFAC on the outbound path of each interface.
 ///
-/// On an IFAC-protected network, the Serial / KISS / AX25KISS / Backbone
-/// interfaces previously framed packets WITHOUT applying the IFAC mask, so a
-/// Python peer dropped every outbound frame ("IFAC flag not set but should be").
-/// Inbound was unwrapped centrally (Transport hooks `rawInboundHandler` →
-/// `unwrapIfac`), so the break was asymmetric—a silent one-way link.
-///
-/// Python applies IFAC centrally in `Transport.transmit`; the Swift port wraps
-/// per-interface inside `send()` (mirroring `RNodeInterface` and the
-/// TCP/UDP/Auto interfaces). These tests drive each interface's real `send()`
-/// path and assert the bytes that hit the wire are IFAC-flagged and unwrap back
-/// to the original packet. The existing `IFACTests` only exercise the
-/// wrap/unwrap extension methods directly, never through an interface's send
-/// path—which is why this regression was invisible.
+/// Python applies IFAC centrally in `Transport.transmit`. Here each interface wraps inside
+/// `send()`, so an interface that skips it makes a one-way link: the Python peer drops every frame
+/// ("IFAC flag not set but should be"). These tests drive each interface's real `send()` and check
+/// that the bytes on the wire are IFAC-flagged and unwrap to the original packet.
 final class IFACSendPathTests: XCTestCase {
 
   private let netname = "ifac-send-path"
@@ -162,8 +153,8 @@ final class IFACSendPathTests: XCTestCase {
   // MARK: - BackboneInterface
 
   func testBackboneConfigureIfacStoresKey() {
-    // Regression: BackboneInterface had NO IFAC stored properties, so the
-    // protocol's no-op default setter silently discarded the key.
+    // An interface with no stored IFAC properties would fall back to the protocol's no-op setter,
+    // which discards the key.
     let iface = BackboneInterface(name: "B0", host: "127.0.0.1", port: 4242)
     XCTAssertNil(iface.ifacKey, "no IFAC before configuration")
     configureIfacFromConfigBlock(on: iface, netname: netname)
@@ -193,22 +184,15 @@ final class IFACSendPathTests: XCTestCase {
 
   // MARK: - Cross-interface interop (wrap on KISS, unwrap on TCP)
 
-  /// The IFAC mask is interface-agnostic **in its derivation**—same network name and
-  /// passphrase, same key—but its *length* is per-interface-class, so two classes only
-  /// cross-verify when `ifac_size` is configured explicitly on both.
+  /// The IFAC key is the same for every interface with the same network name and passphrase, but
+  /// its length depends on the interface class.
   ///
-  /// This test previously claimed the opposite ("must unwrap on any other interface configured
-  /// with the same network name / passphrase") and passed, because it called
-  /// `Transport.configureIfac` directly and that call's `size:` parameter defaulted to a uniform
-  /// 16—overriding each class's own default. Python doesn't: `Reticulum.py:917-918` assigns
-  /// `interface.ifac_size = interface.DEFAULT_IFAC_SIZE` whenever the config omits the key, and
-  /// that's 8 for the radio family and 16 for TCP (`bugs/025` task 1.5). So the test asserted
-  /// something the reference doesn't do, and its construction is what hid the per-class
-  /// difference.
+  /// Two classes verify each other's frames only when `ifac_size` is configured on both.
   ///
-  /// Nothing in the protocol requires cross-class unwrapping, either: IFAC masks a frame on the
-  /// wire of *one* interface. A frame arriving over TCP is unmasked there and re-masked by KISS
-  /// when it's forwarded. These are separate links.
+  /// Python assigns `interface.ifac_size = interface.DEFAULT_IFAC_SIZE` when the config omits the
+  /// key (`Reticulum.py:917-918`): 8 for the radio family and 16 for TCP. The protocol doesn't need
+  /// classes to match, because IFAC masks a frame on one interface's wire, and a relay masks it
+  /// again on the next.
   func testCrossInterfaceUnwrapRequiresAMatchingConfiguredIFACSize() throws {
     // Without an explicit `ifac_size`, each class keeps its own default and the masks differ.
     let defaultsMock = MockSerialPort()

@@ -12,13 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// RNS 1.5.0's "early protocol violation checks for invalid frames" (`Packet.py:266-274`)
-/// and the outbound hop gate it added to `Packet.send()` (`Packet.py:292`).
+/// The early protocol violation checks for invalid frames (`Packet.py:266-274`) and the outbound
+/// hop gate in `Packet.send()` (`Packet.py:292`).
 ///
-/// Both are wire-visible: a 1.5.x peer now *drops* frames this port previously accepted and
-/// forwarded, and refuses to originate a packet whose hop count already sits at the pathfinder
-/// limit. Without them the port keeps admitting frames the rest of the network has agreed are
-/// malformed, and keeps emitting packets every 1.5.x peer discards on receipt.
+/// Python peers drop these frames and refuse to send a packet whose hop count is at the pathfinder
+/// limit, so this node must do the same.
 final class PacketProtocolViolationTests: XCTestCase {
 
   // MARK: - Frame construction

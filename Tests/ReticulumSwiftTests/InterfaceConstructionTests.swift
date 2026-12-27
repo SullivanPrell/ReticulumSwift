@@ -12,14 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `swift_devel/bugs/031`—the four documented interface types a config file couldn't build.
+/// The interface types that need a transport factory, built from config.
 ///
-/// `ConfigTemplateRoundTripTests` proves the *switch* has the cases and the *keys* have readers,
-/// structurally. These tests drive `synthesizeInterfaces` for real, through stub transport
-/// factories (design D6): the availability split—serial on macOS, BLE from an application—lives
-/// in `InterfaceTransportFactories`, so a stub registration exercises both the
-/// constructed and the unavailable path on any platform, which an `#if os(iOS)` in the switch
-/// never could.
+/// `ConfigTemplateRoundTripTests` checks the source text. These tests run `synthesizeInterfaces`
+/// with stub transport factories, so they cover both the constructed and the unavailable path on
+/// any platform.
 final class InterfaceConstructionTests: XCTestCase {
 
   // MARK: - Stubs
@@ -110,9 +107,9 @@ final class InterfaceConstructionTests: XCTestCase {
       """)
   }
 
-  // MARK: - 7.1: the four types construct
+  // MARK: - the four types construct
 
-  func testEveryPreviouslyUnconstructibleTypeIsConstructedFromItsConfigBlock() throws {
+  func testEachTypeIsConstructedFromItsConfigBlock() throws {
     registerStubs()
     let stack = makeStack()
     let cfg = parse(
@@ -154,7 +151,7 @@ final class InterfaceConstructionTests: XCTestCase {
 
     let rnode = try XCTUnwrap(
       byName["LoRa"] as? RNodeInterface,
-      "the RNode block fell through the switch (`bugs/031`)")
+      "the RNode block fell through the switch")
     XCTAssertEqual(rnode.frequency, 867_200_000)
     XCTAssertEqual(rnode.bandwidth, 125_000)
     XCTAssertEqual(rnode.txPower, 7)
@@ -198,7 +195,7 @@ final class InterfaceConstructionTests: XCTestCase {
     XCTAssertEqual(rnode.idInterval, 600)
   }
 
-  // MARK: - 7.2: an unknown type is loud, and takes nothing else down
+  // MARK: - an unknown type is loud, and takes nothing else down
 
   /// The current reference routes an unknown type through the external-interface-module
   /// lookup and logs an ERROR when no module exists (`Reticulum.py:1055-1061`)—it doesn't
@@ -278,7 +275,7 @@ final class InterfaceConstructionTests: XCTestCase {
     }
   }
 
-  // MARK: - 7.3: the unavailable path is as loud as the constructed one
+  // MARK: - the unavailable path is as loud as the constructed one
 
   func testAnUnregisteredFamilyFailsWithTheCause() {
     registerStubs()
@@ -369,17 +366,15 @@ final class InterfaceConstructionTests: XCTestCase {
         + "factory-created transport")
   }
 
-  // MARK: - 7.7: what discovery writes, a restart constructs
+  // MARK: - what discovery writes, a restart constructs
 
-  /// Discovery suggests config entries for discovered RNode, KISS and I2P peers, in the
-  /// reference's own `config_entry` shapes (`Discovery.py:348,360,378,408`)—which is what
-  /// made `bugs/031` self-defeating: the discovery path emitted blocks the config path could
-  /// not construct, so an auto-discovered LoRa peer was written down and then silently
-  /// ignored on the next start.
+  /// Discovery suggests config entries for discovered RNode, KISS and I2P peers, in the shapes of
+  /// Python's `config_entry` (`Discovery.py:348`, `:360`, `:378`, `:408`), and the config path must
+  /// be able to construct them.
   ///
-  /// The radio shapes leave `port = ` empty for the operator's device; this test completes
-  /// it exactly as an operator would and leaves everything else as discovery wrote it—including
-  /// the empty `txpower = ` line the reference's own suggestion carries.
+  /// The radio shapes leave `port = ` empty for the operator's device. This test fills it in, and
+  /// leaves everything else as discovery wrote it, including the empty `txpower = ` line that
+  /// Python also writes.
   func testTheEntriesDiscoveryEmitsConstructOnRestart() throws {
     registerStubs()
     let stack = makeStack()
@@ -409,9 +404,7 @@ final class InterfaceConstructionTests: XCTestCase {
     let names = Set(stack.transport.interfaces.map(\.name))
     XCTAssertEqual(
       names, ["Discovered RNode", "Discovered KISS", "Discovered I2P"],
-      "an entry discovery wrote must be an entry the config path constructs — "
-        + "emitting blocks the daemon then ignores is `bugs/031` eating its own "
-        + "output")
+      "an entry discovery wrote must be an entry the config path constructs")
   }
 
   /// The reference constructs an RNode whose port isn't yet usable and brings it up later
@@ -437,7 +430,7 @@ final class InterfaceConstructionTests: XCTestCase {
     XCTAssertNotNil(stack.transport.interfaces.first { $0.name == "Unfilled RNode" })
   }
 
-  // MARK: - device = <name> on the constructible families (`bugs/031`'s two-line rider)
+  // MARK: - device = <name>
 
   func testDeviceKeyBindsTheNamedDevicesAddressOnTCPServer() throws {
     let stack = makeStack()

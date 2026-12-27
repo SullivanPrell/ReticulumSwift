@@ -12,8 +12,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// RNS 1.6.2's stamp changes: enforcement on, link requests always stamped, and workblocks no
-/// longer expanded.
+/// RNS 1.6.2's stamp defaults: enforcement on, link requests always stamped, and workblocks not
+/// expanded.
 final class RNS162StampDefaultsTests: XCTestCase {
 
   /// `STAMPS_ENFORCED`, `LR_STAMPS_ENFORCED` and `ALWAYS_STAMP_LRS` default to `True`

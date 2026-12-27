@@ -103,21 +103,18 @@ public protocol Interface: AnyObject, Sendable {
 
   /// Interface capacity in bits per second.
   ///
-  /// Settable because Python assigns it per interface from config and copies it onto every
-  /// spawned sub-interface (`Reticulum.py:1115`, `TCPInterface.py:594-641`). Each conformer
-  /// stores its own so that types deriving a bitrate from radio parameters keep that
-  /// derivation as their starting value. See `swift_devel/bugs/025-*.md`.
+  /// Settable because Python assigns it per interface from config and copies it onto every spawned
+  /// sub-interface (`Reticulum.py:1115`, `TCPInterface.py:594-641`). Each conformer stores its own,
+  /// so a type that derives a bitrate from radio parameters keeps that as its starting value.
   var bitrate: Int { get set }
 
   var isOnline: Bool { get }
 
-  /// Per-interface mutable configuration—mode, announce rate control, ingress/egress
-  /// control and the `ic_*` tunables.
+  /// Per-interface mutable configuration: mode, announce rate control, ingress and egress control,
+  /// and the `ic_*` tunables.
   ///
-  /// One stored property is the entire requirement; `Interface`'s extension forwards each
-  /// individual attribute to it. This exists because Python mutates all of these at runtime
-  /// while this port declared them `{ get }`-only, leaving a parsed config value nowhere to
-  /// be written (`swift_devel/bugs/025-*.md`). Declare it in a conformer as:
+  /// Python mutates all of these at runtime. One stored property is the entire requirement;
+  /// `Interface`'s extension forwards each attribute to it:
   ///
   /// ```swift
   /// public let interfaceState = InterfaceState()
@@ -401,12 +398,10 @@ public protocol Interface: AnyObject, Sendable {
 /// An interface that carries a locally connected shared-instance client (rnstatus, nomadnet,
 /// MeshChatX, …).
 ///
-/// Mirrors a member of Python's `Transport.local_client_interfaces`: the
-/// `LocalClientInterface` spawned per accepted socket (`LocalInterface.py:447-460`). In this
-/// port that's `LocalServerClientInterface`, one per connection the shared-instance
-/// `PosixTCPServer` accepts. `clientCount` is the number of clients attached through it;
-/// `Transport` only treats the interface as "serving local clients" while this is greater
-/// than zero.
+/// Mirrors a member of Python's `Transport.local_client_interfaces`: the `LocalClientInterface`
+/// spawned per accepted socket (`LocalInterface.py:447-460`). Here that's
+/// `LocalServerClientInterface`, one per connection that `PosixTCPServer` accepts. `Transport`
+/// treats the interface as serving local clients only while `clientCount` is greater than zero.
 public protocol LocalClientServingInterface: Interface {
   var clientCount: Int { get }
 }
@@ -414,20 +409,17 @@ public protocol LocalClientServingInterface: Interface {
 /// The interface a shared-instance client reaches its instance through.
 ///
 /// Mirrors Python's `interface_to_shared_instance`, true for an interface with an
-/// `is_connected_to_shared_instance` attribute (`Transport.py:3620-3622`), which only the
-/// connecting `LocalClientInterface` sets (`LocalInterface.py:144`). In this port that's
-/// `LocalInterface`.
+/// `is_connected_to_shared_instance` attribute (`Transport.py:3620-3622`). Only the connecting
+/// `LocalClientInterface` sets it (`LocalInterface.py:144`), and here that's `LocalInterface`.
 public protocol SharedInstanceClientInterface: Interface {}
 
-/// An interface whose hardware MTU follows its bitrate—Python's `AUTOCONFIGURE_MTU = True`
+/// An interface whose hardware MTU follows its bitrate: Python's `AUTOCONFIGURE_MTU = True`
 /// classes, where `optimise_mtu()` writes `HW_MTU` at runtime (`Interface.py:205-217`).
 ///
-/// Adopted by exactly the types whose Python counterparts set the flag (TCP client/server and
-/// their spawned clients, Backbone, both Local classes). The base protocol keeps `hwMtu` as
-/// `{ get }` because the radio and datagram families genuinely never mutate it; the audit's
-/// structural lesson is that a runtime-*written* Python attribute must not be ported `{ get }`-
-/// only, and this conformance is where the setter lives. `OptimiseMtuTests`' structural guard
-/// fails any type that claims `autoconfigureMtu` without adopting it.
+/// Only the types whose Python counterparts set the flag adopt it: TCP client and server with their
+/// spawned clients, Backbone, and both Local classes. The base protocol keeps `hwMtu` as `{ get }`,
+/// because the radio and datagram families never change it. `OptimiseMtuTests` fails any type that
+/// claims `autoconfigureMtu` without adopting this.
 public protocol MtuAutoconfiguringInterface: Interface {
   var hwMtu: Int? { get set }
 }
@@ -476,17 +468,12 @@ public enum RNSInterfaceMtu {
 /// Default implementations so existing interfaces don't need to add these.
 extension Interface {
 
-  /// Record that a TCP-family connection just came up, which is where Python asks for a
-  /// tunnel: `wants_tunnel = True` on a successful `initial_connect`
-  /// (`TCPInterface.py:179`, `BackboneInterface.py:653`, `I2PInterface.py:428`).
+  /// Record that a TCP-family connection just came up, which is where Python asks for a tunnel:
+  /// `wants_tunnel = True` on a successful `initial_connect` (`TCPInterface.py:179`,
+  /// `BackboneInterface.py:653`, `I2PInterface.py:428`).
   ///
-  /// The
-  /// transport serves the request on its next sweep, so the paths the remote side holds for
-  /// this client survive the reconnect instead of dying with the socket.
-  ///
-  /// On the protocol rather than per interface so a new dialling type inherits it: this is
-  /// the seam that was missing, not two call sites—the machinery and its consumer both
-  /// existed and nothing ever set the flag.
+  /// The transport serves the request on its next pass, so the paths the remote side holds for this
+  /// client survive the reconnect. It's on the protocol so that a new dialing type inherits it.
   public func noteConnected() {
     wantsTunnel = true
     interfaceState.tunnelSynthesis.remoteTransportID = nil
@@ -515,28 +502,18 @@ extension Interface {
       "\(displayName) hardware MTU set to \(String(describing: mutable.hwMtu))",
       level: .pathing)
   }
-  /// Default `displayName`: the class-qualified form `"Class[name]"`, which is what Python's
-  /// `__str__` returns for every interface whose reference string carries no peer address—`SerialInterface[…]`
-  /// (`SerialInterface.py:226-227`), `KISSInterface[…]` (`:387-388`),
-  /// `AX25KISSInterface[…]` (`:400-401`), `RNodeInterface[…]` (`:1247-1248`),
-  /// `RNodeMultiInterface[…]` (`:923-924`), `I2PInterface[…]` (`:890`),
-  /// `I2PInterfacePeer[…]` (`:713-714`), `AutoInterface[…]` (`:609`),
-  /// `WeaveInterface[…]` (`:1005-1006`), `PipeInterface[…]` (`PipeInterface.py:206-207`).
+  /// The class-qualified form `"Class[name]"`, which Python's `__str__` returns for every interface
+  /// whose string carries no peer address: Serial, KISS, AX.25 KISS, RNode, RNodeMulti, I2P, I2P
+  /// peer, Auto, Weave and Pipe.
   ///
-  /// It composes `statsTypeName`, which is already the RNS class name, so a new interface type
-  /// gets the correct shape by declaring nothing. **The previous default was the bare `name`**,
-  /// and that's why `bugs/022` exists: 1.7.0 fixed the nine wrong publishers by adding
-  /// overrides to the TCP and UDP families only, and every type it didn't touch kept silently
-  /// inheriting a name that's neither the identity Python computes
-  /// (`hash` is `fullHash(displayName)`) nor a string `rnstatus`' class-prefix filters match.
-  /// Composing here rather than overriding per file is the seam: the tenth interface type
-  /// can't repeat it.
+  /// It composes `statsTypeName`, the RNS class name, so a new interface type gets the right shape
+  /// by default. The string matters: `hash` is `fullHash(displayName)`, and `rnstatus` filters
+  /// interfaces by class prefix.
   ///
-  /// Override only where the reference string is genuinely a different shape—a peer address
-  /// in the tail (`TCPInterface[name/ip:port]`), a form that ignores `name`
-  /// (`LocalInterface[port]`, `Shared Instance[port]`), or one derived from a parent or peer
-  /// address (`RNodeSubInterface`, `WeaveInterfacePeer`). `InterfaceDisplayNameTests` asserts
-  /// the resulting string for every conformer against the reference form.
+  /// Override it only where the reference string has a different shape: a peer address in the tail
+  /// (`TCPInterface[name/ip:port]`), a form that ignores `name` (`LocalInterface[port]`, `Shared
+  /// Instance[port]`), or one derived from a parent (`RNodeSubInterface`, `WeaveInterfacePeer`).
+  /// `InterfaceDisplayNameTests` checks every conformer.
   public var displayName: String { "\(statsTypeName)[\(name)]" }
 
   /// Default: the Swift type's own name, which is what most interfaces are called in
@@ -589,12 +566,7 @@ extension Interface {
 
   // MARK: - Mutable configuration, forwarded to `interfaceState`
   //
-  // These were `{ get }`-only requirements with blanket defaults (announce rates, ingress and
-  // egress control, mode) or `{ get set }` requirements with `set { }` no-op defaults that
-  // silently discarded the write (the tunnel and announce-propagation flags below). Both shapes
-  // meant a parsed config value had nowhere to go. Every one now forwards to the per-interface
-  // state box, so a conformer needs one stored property and gets the whole set. Defaults live in
-  // `InterfaceState` and match Python's. See `swift_devel/bugs/025-*.md`.
+  // Defaults live in `InterfaceState` and match Python's.
 
   public var announceCap: Double {
     get { interfaceState.announceCap }

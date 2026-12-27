@@ -19,11 +19,7 @@ import Network
 ///
 /// `@unchecked Sendable`: `stateLock` guards the connection state and `@Locked` the settings.
 public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Python marks this type discoverable (`TCPInterface.py:134`).
@@ -113,15 +109,12 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   }
 
   /// Python `TCPClientInterface.__str__` (`TCPInterface.py:456-462`):
-  /// `"TCPInterface["+str(self.name)+"/"+ip_str+":"+str(self.target_port)+"]"`, where
-  /// `target_ip` is the configured `target_host` verbatim—Python never resolves it for
-  /// display—and an IPv6 literal is bracketed.
+  /// `"TCPInterface["+str(self.name)+"/"+ip_str+":"+str(self.target_port)+"]"`. `target_ip` is the
+  /// configured `target_host` unchanged, and an IPv6 literal is in brackets.
   ///
-  /// The `"Client on …"` form this used to emit belongs to a *server-spawned* client,
-  /// whose `name` Python sets to `"Client on "+servername` (`TCPInterface.py:590`).
-  /// `rnstatus` hides every interface whose name starts with `TCPInterface[Client`
-  /// (`rnstatus.py:397`), so emitting the spawned form here made every interface an
-  /// operator configured invisible in `rnstatus`—see `bugs/013`.
+  /// Only a server-spawned client uses the `"Client on …"` form, because Python names it `"Client
+  /// on "+servername` (`TCPInterface.py:590`) and `rnstatus` hides every interface that starts with
+  /// `TCPInterface[Client` (`rnstatus.py:397`).
   public var displayName: String {
     let ipString = host.contains(":") ? "[\(host)]" : host
     return "TCPInterface[\(name)/\(ipString):\(port)]"
@@ -195,14 +188,6 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   }
 
   // MARK: - Socket options
-
-  /// The option set every dial carries lives in ``RNSSocketOptions``—the single construction
-  /// site for every socket this package opens. It was declared *here* through 1.7.0 and wired
-  /// into the two dial paths only, so `TCPServerInterface`'s listener, `LocalInterface`'s dial,
-  /// the RPC listener and the SAM socket all kept taking Network.framework's defaults, which
-  /// have keepalive **off**. The 1.7.0 CHANGELOG's "every socket" claim covered two of six
-  /// sites (`bugs/023`); `SocketOptionsTests` now fails if any file but the factory constructs
-  /// them.
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
   /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
@@ -331,7 +316,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
     // timer and never observes this one—an interface that keeps dialing after teardown.
     stateLock.lock()
     // `cancelUnstarted()`, not `cancel()`: this timer hasn't been resumed, and releasing a
-    // suspended dispatch source traps in libdispatch (`bugs/032`).
+    // suspended dispatch source traps in libdispatch.
     guard !stopped else {
       stateLock.unlock()
       timer.cancelUnstarted()
@@ -382,9 +367,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
         let isCurrent = self.connection === current
         self.stateLock.unlock()
         guard isCurrent else { return }
-        // The peer hung up (or the link broke). Python drops out of `read_loop`
-        // into `teardown()` → `reconnect()`; this used to just return, leaving the
-        // node permanently and silently offline. See `bugs/013`.
+        // The peer hung up or the link broke. Python drops out of `read_loop` into `teardown()` and
+        // `reconnect()`.
         Reticulum.log(
           "Interface \(self.name) lost its connection to \(self.host):\(self.port)",
           level: .verbose)

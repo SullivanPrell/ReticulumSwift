@@ -21,12 +21,8 @@ import XCTest
 ///   `if len(raw) > RNS.Reticulum.MTU:`
 ///       `return … protocol_violation(f"Excessive announce packet frame size …")` (`:1804`)
 ///
-/// Both sit at the transport seam, so they cover *every* interface. This port had only the
-/// first one, only inside the HDLC deframer—which means UDP, RNode/KISS, AutoInterface,
-/// Weave and the KISS-framed I2P path had no inbound frame bound at all, and no interface at
-/// all bounded announces. A 1.5.x peer now drops these frames, so admitting them means
-/// accepting packets the rest of the network has discarded and, on a transport-mode node,
-/// forwarding them.
+/// Both sit in Transport, so they cover every interface. A Python peer drops these frames, so a
+/// transport node that admitted them would forward packets the rest of the network discards.
 final class InboundFrameSizeGuardTests: XCTestCase {
 
   /// Delivers raw bytes rather than pre-parsed packets, so the transport seam under test

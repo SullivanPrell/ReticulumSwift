@@ -55,11 +55,9 @@ final class AnnounceQueue {
   private static let jitterMultiplierOverrideStorage = Locked<Double?>(wrappedValue: nil)
 
   private(set) var entries: [Entry] = []
-  /// Destination hashes queued, for O(1) duplicate detection.
+  /// Destination hashes queued, for duplicate detection without scanning `entries`.
   ///
-  /// Kept in
-  /// sync with `entries`—required now that `maxQueued` is 16384, where an
-  /// O(n) linear dedup scan per enqueue would be O(n²) to fill the queue.
+  /// Kept in sync with `entries`, which can hold 16384 items.
   private var queuedDests: Set<Data> = []
   var allowedAt: TimeInterval = 0  // wall clock when next announce may go out
 

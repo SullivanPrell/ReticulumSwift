@@ -19,19 +19,12 @@ import XCTest
 ///     if packet.transport_id != None: received_from = packet.transport_id
 ///     else:                           received_from = packet.destination_hash
 ///
-/// and stores it at `path_table[dst][1]`, which `get_path_table` publishes as `via`. It's
-/// therefore **never None**, and consumers rely on that: `rnpath -t` calls
-/// `RNS.prettyhexrep(path["via"])` with no guard, so a null there isn't a blank column—it's
-/// `TypeError: 'NoneType' object is not iterable` and the tool dies.
+/// and stores it at `path_table[dst][1]`, which `get_path_table` publishes as `via`. It's never
+/// None, and `rnpath -t` relies on that: it calls `RNS.prettyhexrep(path["via"])` with no guard, so
+/// a null raises `TypeError` and the tool dies.
 ///
-/// Swift stores the transport id alone, which is legitimately nil for a directly attached
-/// destination, so the published value has to fall back the way Python's does. Caught by
-/// running the real Python `rnpath -t` against a Swift `rnsd` that had learned a single
-/// 0-hop path: it crashed with exactly that TypeError.
-///
-/// `RNPathModels` already compensated for this in its own `resolvedVia`, which is why
-/// Swift's own `rnpath` rendered correctly throughout—the gap was only ever visible to a
-/// Python client, because the fix sat on the consumer instead of the producer.
+/// Here the entry stores the transport id alone, which is nil for a directly attached destination,
+/// so the published value must fall back as Python's does.
 final class PathTableViaTests: XCTestCase {
 
   override func setUp() {

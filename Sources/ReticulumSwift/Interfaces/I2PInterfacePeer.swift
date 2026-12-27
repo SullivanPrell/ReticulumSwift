@@ -33,11 +33,7 @@ import Foundation
 ///
 /// `@unchecked Sendable`: `lock` guards the connection state and `@Locked` the settings.
 public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Python class constants
@@ -250,8 +246,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
     self.dialQueue = DispatchQueue(label: "ReticulumSwift.I2PInterfacePeer.dial.\(name)")
     self.watchdogQueue = DispatchQueue(label: "ReticulumSwift.I2PInterfacePeer.wd.\(name)")
 
-    // A peer is the real routing endpoint, so the parent's configuration has to reach it.
-    // Python does the same copy at `I2PInterface.py:846`. See `swift_devel/bugs/025-*.md`.
+    // A peer is the real routing endpoint, so it takes the parent's configuration, as
+    // `I2PInterface.py:846` does.
     if let parent = parentInterface {
       self.interfaceState.inherit(from: parent.interfaceState)
       self.bitrate = parent.bitrate

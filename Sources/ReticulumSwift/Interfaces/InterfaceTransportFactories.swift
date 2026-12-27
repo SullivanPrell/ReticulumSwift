@@ -10,7 +10,7 @@
 
 import Foundation
 
-// MARK: - The transport factory registry (`swift_devel/bugs/031`, design D6)
+// MARK: - The transport factory registry
 
 /// Resolves the device strings in a config file to the transports interface construction needs.
 ///
@@ -81,12 +81,10 @@ public enum InterfaceTransportFactories {
   private static let pipeStorage = Locked<(@Sendable () throws -> PipeProcessTransport)?>(
     wrappedValue: defaultPipeFactory)
 
-  /// What construction throws when a family has no registered factory, or the registered one
-  /// can't serve the device string.
+  /// What construction throws when a family has no registered factory, or the registered one can't
+  /// serve the device string.
   ///
-  /// Deliberately loud: the defect class this closes is a
-  /// daemon that starts, reports healthy, and silently doesn't have the radio the operator
-  /// enabled.
+  /// An error, because a daemon that starts without a radio the operator enabled must say so.
   public enum FactoryError: Error, LocalizedError, Equatable {
     case unavailable(family: String, device: String, hint: String)
 
@@ -257,12 +255,7 @@ public final class SerialRNodeTransport: RNodeTransport, @unchecked Sendable {
 
 // MARK: - POSIX serial port (macOS)
 
-/// A real serial port over POSIX termios—the first concrete `SerialPortTransport` in the
-/// package.
-///
-/// Until it existed, every serial-family interface could only ever be constructed with
-/// a test mock, which is half of how `bugs/031` stayed invisible: there was nothing a real
-/// config *could* construct.
+/// A serial port over POSIX termios.
 public final class POSIXSerialPort: SerialPortTransport, @unchecked Sendable {
 
   /// Errors raised by the POSIX serial port.
@@ -395,11 +388,9 @@ public final class POSIXSerialPort: SerialPortTransport, @unchecked Sendable {
       var buffer = [UInt8](repeating: 0, count: 4096)
       let count = unsafe Darwin.read(descriptor, &buffer, buffer.count)
       guard count > 0 else {
-        // 0 is EOF—the device side is gone; -1 with EAGAIN is a spurious wakeup on
-        // this non-blocking descriptor and nothing else. Anything else is the device
-        // failing underneath it. This `guard … return` used to swallow both cases,
-        // which is why nothing above this layer could ever notice a USB flap: the
-        // interface stayed Up writing into a dead descriptor.
+        // 0 is EOF: the device side is gone. -1 with EAGAIN is a spurious wakeup on this
+        // non-blocking descriptor. Anything else is the device failing, and the interface must
+        // learn about it or it stays Up over a dead descriptor.
         if count < 0 && errno == EAGAIN { return }
         let cause: Error =
           count == 0
@@ -460,9 +451,8 @@ public final class POSIXSerialPort: SerialPortTransport, @unchecked Sendable {
       guard let base = raw.baseAddress else { return 0 }
       return unsafe Darwin.write(descriptor, base, raw.count)
     }
-    // Python raises when written != len (its serial write checks); a -1 here was
-    // previously returned to callers who discarded it via `try?`, so a dead device's
-    // writes "succeeded" and were counted as traffic.
+    // Python raises when the written count differs from the length. A short or failed write must
+    // not count as traffic.
     guard written == data.count else {
       let cause = SerialError.writeFailed(errno: written < 0 ? errno : EIO)
       reportLoss(cause)

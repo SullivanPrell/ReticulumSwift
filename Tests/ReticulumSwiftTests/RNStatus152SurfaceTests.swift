@@ -14,12 +14,11 @@ import XCTest
 
 /// The `rnstatus` surface added or changed in RNS 1.5.2.
 ///
-/// Every expected string here comes from running the **real** Python utility:
-/// `rnstatus.program_setup()` from the tri-test virtualenv (RNS 1.5.2), driven by a stub
-/// instance returning the same synthetic stats dictionary these tests build, with
-/// `sys.stdout` redirected and `time.time` pinned to `RNStatusRendererTests.now`.
-/// Trailing whitespace is significant—Python pads the frequency columns and then appends
-/// possibly empty suffixes.
+/// Every expected string was captured from Python's `rnstatus.program_setup()` (RNS 1.5.2), driven
+/// by a stub instance that returns the synthetic stats dictionary these tests build, with
+/// `sys.stdout` redirected and `time.time` pinned to `RNStatusRendererTests.now`. Trailing
+/// whitespace is significant: Python pads the frequency columns and then appends suffixes that can
+/// be empty.
 final class RNStatus152SurfaceTests: XCTestCase {
 
   // MARK: - Fixtures
@@ -144,8 +143,7 @@ final class RNStatus152SurfaceTests: XCTestCase {
     XCTAssertEqual(RNStatusApp.Sort.allCases.map(\.rawValue), Self.pythonSortTokens)
   }
 
-  /// The port accepted `announce` singular, which Python's chain has never held, so
-  /// `-s announce` sorted here and left the order untouched there.
+  /// Python has no singular `announce` sort token, so `-s announce` leaves the order unchanged.
   func testAnnounceSingularIsNotASortToken() {
     XCTAssertNil(RNStatusApp.Sort(rawValue: "announce"))
   }

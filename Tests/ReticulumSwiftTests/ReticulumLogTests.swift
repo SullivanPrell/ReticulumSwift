@@ -67,7 +67,7 @@ final class ReticulumLogTests: XCTestCase {
     XCTAssertEqual(Reticulum.logPathing.rawValue, 7)
   }
   func testLogExtremeRawValue() {
-    // Python: RNS.LOG_EXTREME = 8 (shifted from 7 when LOG_PATHING was added)
+    // Python: RNS.LOG_EXTREME = 8
     XCTAssertEqual(Reticulum.logExtreme.rawValue, 8)
   }
 

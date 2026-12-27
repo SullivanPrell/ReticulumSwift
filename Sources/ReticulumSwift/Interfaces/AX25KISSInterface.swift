@@ -76,11 +76,7 @@ public enum AX25KISSInterfaceError: Error {
 ///
 /// `@unchecked Sendable`: `@Locked` guards the settings, and `lock` the flow-control queue.
 public final class AX25KISSInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Class constants

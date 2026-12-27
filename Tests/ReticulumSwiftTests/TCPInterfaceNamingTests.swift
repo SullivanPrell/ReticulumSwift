@@ -12,28 +12,16 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The join between what a TCP interface *calls itself* and what `rnstatus` does with
-/// that name—the seam bug 013 fell through.
+/// The name a TCP interface publishes, and what `rnstatus` does with it.
 ///
 /// `rnstatus` hides interfaces whose name starts with one of a fixed set of prefixes
-/// (`rnstatus.py:395-402`), because those denote sub-interfaces spawned by a listener
-/// rather than anything the operator configured. One of them is `TCPInterface[Client`.
+/// (`rnstatus.py:395-402`), because those are sub-interfaces that a listener spawned. One prefix is
+/// `TCPInterface[Client`.
 ///
-/// Python produces that prefix only for a *server-spawned* client, because the spawned
-/// interface is constructed with `name = "Client on "+servername`
-/// (`TCPInterface.py:590`) and `__str__` is `"TCPInterface["+name+"/"+ip+":"+port+"]"`
-/// for both cases (`TCPInterface.py:456-462`). A configured client carries the config
-/// block's own name and is therefore never hidden.
-///
-/// ReticulumSwift hardcoded the spawned form for *every* `TCPClientInterface`, so every
-/// interface an operator put in their config file was filtered out of `rnstatus`—by
-/// both implementations, since both apply the same Python rule. The interface was
-/// online and passing traffic the entire time; only its name was wrong.
-///
-/// The existing coverage couldn't catch this: `RNStatusRendererTests` asserts the hide
-/// rule against a hand-written payload, and `InterfaceGetterTests` asserted the name
-/// against the same mistaken belief. Nothing ran an actual interface object through the
-/// renderer. That's what this file does.
+/// Python produces that prefix only for a server-spawned client, whose name is `"Client on
+/// "+servername` (`TCPInterface.py:590`). A configured client carries the config block's own name
+/// (`TCPInterface.py:456-462`), so it's never hidden. These tests run real interface objects
+/// through the renderer.
 final class TCPInterfaceNamingTests: XCTestCase {
 
   // MARK: - Python name shapes
@@ -93,11 +81,8 @@ final class TCPInterfaceNamingTests: XCTestCase {
 
   // MARK: - The join: object name -> stats payload -> rnstatus
 
-  /// Build the payload from a live Transport, exactly as the RPC server does, and run
-  /// it through the renderer with default options.
-  ///
-  /// This is the end-to-end path the
-  /// operator sees, and it's the assertion that was missing.
+  /// Build the payload from a live Transport, as the RPC server does, and render it with default
+  /// options, which is what an operator sees.
   private func renderRegistered(_ interfaces: [any Interface], showAll: Bool = false) -> String {
     let transport = Transport()
     for iface in interfaces { transport.register(interface: iface) }
@@ -112,8 +97,7 @@ final class TCPInterfaceNamingTests: XCTestCase {
     return RNStatusRenderer(options: options).render(stats: stats, linkCount: nil)
   }
 
-  /// The headline regression: an interface synthesized from a config file must appear
-  /// in `rnstatus` without `--all`.
+  /// An interface built from a config file must appear in `rnstatus` without `--all`.
   func testConfiguredClientIsVisibleInRnstatus() {
     let iface = TCPClientInterface(
       name: "wisco.network TCP",
@@ -157,8 +141,7 @@ final class TCPInterfaceNamingTests: XCTestCase {
 
   // MARK: - Synthesis carries the config block name through
 
-  /// Two clients pointed at the same peer are distinguishable only by their config
-  /// block name, which the old format dropped entirely.
+  /// Only the config block name tells apart two clients pointed at the same peer.
   func testSynthesisNamesEachClientAfterItsConfigBlock() throws {
     let cfg = ReticulumConfig.parse(
       """
@@ -186,12 +169,8 @@ final class TCPInterfaceNamingTests: XCTestCase {
       ])
   }
 
-  /// `UDPInterface` had the same hardcoded bind address.
-  ///
-  /// Found by the cross-implementation name comparison in `tri-test` once it started comparing
-  /// names by value: Python reported `UDPInterface[Isolated UDP/127.0.0.1:*]` for a
-  /// loopback-bound interface and Swift reported `.../0.0.0.0:*`.
-  /// Python: `UDPInterface.py:63`, `:131-132`.
+  /// `UDPInterface` publishes its configured bind address, as Python does (`UDPInterface.py:63`,
+  /// `:131-132`).
   func testUDPInterfaceReportsItsConfiguredBindAddress() {
     let iface = UDPInterface(name: "Isolated UDP", listenPort: 4242, bindIP: "127.0.0.1")
     XCTAssertEqual(iface.displayName, "UDPInterface[Isolated UDP/127.0.0.1:4242]")

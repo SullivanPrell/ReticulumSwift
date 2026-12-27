@@ -12,20 +12,16 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Concurrency stress tests for the `Link.stateLock` introduced in the 2026-07-19
-/// deferred data-race hardening pass (L1 + L2).
+/// Concurrency stress tests for `Link.stateLock`.
 ///
-/// The rest of the Link suite is
-/// single-threaded and can't exercise the watchdog / receive-thread / app-thread
-/// races on the session state machine, the traffic counters/timestamps, the
-/// `token`/`derivedKey`, `pendingRequests`, or the resource queues.
+/// They race the watchdog, receive thread and app threads over the session state, the traffic
+/// counters, the token, `pendingRequests` and the resource queues.
 ///
-/// A lock-order inversion or reentrant self-deadlock (holding `stateLock` across a
-/// `transport.*` call, a callback, or `close`/`teardown`/`send`) would make these
-/// tests TIME OUT; a torn read of `token`/`derivedKey` or a `pendingRequests` /
-/// resource-array corruption would CRASH. Passing under ThreadSanitizer
-/// (`swift test -Xswiftc -sanitize=thread --filter LinkConcurrencyStressTests`)
-/// proves neither happens.
+/// Holding `stateLock` across a `transport.*` call, a callback, or `close`, `teardown` or `send`
+/// makes these tests time out. A torn read or a corrupted array makes them crash. Run them under
+/// the Thread Sanitizer too:
+///
+///     swift test -Xswiftc -sanitize=thread --filter LinkConcurrencyStressTests
 final class LinkConcurrencyStressTests: XCTestCase {
 
   private final class LoopbackInterface: Interface, @unchecked Sendable {
@@ -133,8 +129,7 @@ final class LinkConcurrencyStressTests: XCTestCase {
     }
     wait(for: [done], timeout: 60)
 
-    // Let outstanding request timeouts fire and evict, then confirm the pending
-    // table drained (growth-eviction regression guard).
+    // Let outstanding request timeouts fire and evict, then check that the pending table drained.
     let drained = expectation(description: "pendingRequests drained")
     DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
       aLink.stateLock.lock()

@@ -212,7 +212,7 @@ public final class RNGitNode: @unchecked Sendable {
   /// What a peer identifying as `identityHash` gets back from `path`.
   ///
   /// The handler is built over a snapshot of the node's state. Its counts and directories are
-  /// added back as changes, and a store change is made under ``storeWriters``.
+  /// added back as changes, and a store change is made under `storeWriters`.
   public func answer(
     _ path: RNGitRequestPath, _ request: MsgPack.Value, from identity: RNGitRemoteIdentity?,
     on link: Data?

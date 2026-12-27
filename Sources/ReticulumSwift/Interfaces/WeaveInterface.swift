@@ -629,11 +629,7 @@ public final class WeaveDevice: @unchecked Sendable {
 ///
 /// Python: `WeaveInterface`
 public final class WeaveInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Class constants
@@ -922,11 +918,7 @@ public final class WeaveInterface: Interface, @unchecked Sendable {
 ///
 /// Python: `WeaveInterfacePeer`
 public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Interface protocol
@@ -984,14 +976,9 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked S
   @Locked public var viaSwitchID: Data? = nil
 
   /// Python `WeaveInterfacePeer.__str__` (`WeaveInterface.py:1022-1023`):
-  /// `f"WeaveInterfacePeer[{RNS.hexrep(self.endpoint_addr)}]"`. `RNS.hexrep` delimits with
-  /// `:` unless told otherwise (`RNS/__init__.py:176-183`), so the address is colon-separated.
-  ///
-  /// This does **not** compose `name`, even though `name` already carries a bracketed form:
-  /// `init` builds it with undelimited hex, so publishing it gave
-  /// `WeaveInterfacePeer[01020304]` against Python's `WeaveInterfacePeer[01:02:03:04]`—a
-  /// correct-looking string with a different `Interface.hash`. Found by the
-  /// enumerate-every-conformer test in `bugs/022`; not in the audit's list of nine.
+  /// `f"WeaveInterfacePeer[{RNS.hexrep(self.endpoint_addr)}]"`. `RNS.hexrep` separates bytes with
+  /// `:` by default (`RNS/__init__.py:176-183`), and `name` has no separators, so this doesn't use
+  /// `name`.
   public var displayName: String {
     "WeaveInterfacePeer[\(RNSUtilities.hexrep(endpointAddr))]"
   }
@@ -1019,10 +1006,8 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked S
       "WeaveInterfacePeer[\(endpointAddr.map { unsafe String(format: "%02x", $0) }.joined())]"
     self.bitrate = owner.bitrate
 
-    // A peer is the real routing endpoint, so the parent's configuration has to reach it or
-    // every option is inert for traffic that arrives over Weave. Mirrors the spawned-interface
-    // attribute copy Python performs in every interface that fans out per peer
-    // (`TCPInterface.py:594-641`). See `swift_devel/bugs/025-*.md`.
+    // A peer is the real routing endpoint, so it takes the parent's configuration, as Python does
+    // for every interface that spawns peers (`TCPInterface.py:594-641`).
     self.interfaceState.inherit(from: owner.interfaceState)
     self.ifacIdentity = owner.ifacIdentity
     self.ifacKey = owner.ifacKey

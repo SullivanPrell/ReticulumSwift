@@ -222,10 +222,8 @@ final class AnnounceRateTableTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "ratelimit", aspects: ["test"])
-    // The announced destination must NOT be registered on this transport: a node ignores
-    // announces for destinations it owns (`swift_devel/bugs/047`, Transport.py:1767-1772).
-    // This test registered the destination it then announced to itself, so it was passing only
-    // because that gate was missing; the registration was never what it was testing.
+    // Don't register the announced destination on this transport: a node ignores announces for
+    // destinations it owns (Transport.py:1767-1772).
 
     // Interface with tight rate limiting: target=60 seconds, grace=0
     let iface = RateLimitedInterface(name: "tight", rateTarget: 60.0, grace: 0, penalty: 0)

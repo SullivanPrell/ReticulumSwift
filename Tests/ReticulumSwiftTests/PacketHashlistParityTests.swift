@@ -12,15 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `storage/packet_hashlist.raw` must be the file the reference writes.
+/// `storage/packet_hashlist.raw` must be the file Python writes.
 ///
-/// `bugs/029`—the port writes `storage/packet_hashlist`, a JSON array of hex strings. The
-/// reference writes the hashes themselves, concatenated with no framing at all
-/// (`Transport.py:3314-3316`), and reads them back by fixed-width chunks until a short read ends
-/// the file (`:242-251`).
+/// Python writes the hashes concatenated with no framing (`Transport.py:3314-3316`), and reads them
+/// back in fixed-width chunks until a short read ends the file (`:242-251`).
 ///
-/// This is the replay window. A Python daemon that starts on a directory whose hashlist it can't
-/// parse starts with an empty one, so every packet still in flight is accepted a second time.
+/// This is the replay window. A daemon that can't parse it starts with an empty one, and accepts
+/// packets still in flight a second time.
 final class PacketHashlistParityTests: XCTestCase {
 
   private var tmpDir: URL!

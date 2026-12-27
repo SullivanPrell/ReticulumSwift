@@ -12,17 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `storage/known_destinations` must be the file the reference writes.
+/// `storage/known_destinations` must be the file Python writes.
 ///
-/// `bugs/029`—the port writes `storage/known_destinations.json`, a JSON object of hex strings.
-/// The reference writes `umsgpack.dump(Identity.known_destinations)` (`Identity.py:198`): a map
-/// keyed by the raw 16-byte destination hash, whose values are the list
-/// `[last_announce, packet_hash, public_key, app_data, last_use]` read back positionally at
-/// `:220-231`. RNS 1.6.0 appends `stamp, stamp_value, lr_cost` (`Identity.py:115` in 1.6.0).
+/// Python writes `umsgpack.dump(Identity.known_destinations)` (`Identity.py:198`): a map keyed by
+/// the raw 16-byte destination hash, whose values are the list `[last_announce, packet_hash,
+/// public_key, app_data, last_use]`, read back by position at `:220-231`. RNS 1.6.0 appends `stamp,
+/// stamp_value, lr_cost` (`Identity.py:115` in 1.6.0).
 ///
-/// This is the store the path table resolves identities through—the reference's
-/// `destination_table` entry carries no public key of its own—so a Python daemon that can't
-/// read this file can't name the identity behind any path it restores.
+/// The path table resolves identities through this file, because a `destination_table` entry
+/// carries no public key.
 final class KnownDestinationsParityTests: XCTestCase {
 
   private var tmpDir: URL!

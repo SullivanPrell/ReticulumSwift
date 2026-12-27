@@ -12,27 +12,17 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// One construction site for **every** concrete `Interface` the library ships.
+/// One construction site for every concrete `Interface` the library ships.
 ///
-/// This exists because `bugs/022` and `bugs/025` both got in through the same hole: a test that
-/// declared it covered "every concrete interface" and in fact covered a hand-picked three—the
-/// three that were already correct (`InterfaceGetterTests.swift:46-60`). Any requirement that's
-/// supposed to hold for all interfaces asserts it over `everyConcreteInterface()`, and
-/// `InterfaceConformerCoverageTests` fails if a conformer exists in `Sources/` that this file does
-/// not construct. Adding an interface type therefore can't silently escape the protocol-wide
-/// requirements.
-///
-/// Test doubles are deliberately **not** included: a double that can do something the real type
-/// can't isn't a test of the real type (`bugs/025`, "Why the tests do not catch any of it").
+/// A requirement that holds for all interfaces asserts it over `everyConcreteInterface()`.
+/// `InterfaceConformerCoverageTests` fails if `Sources/` has a conformer that this file doesn't
+/// construct. Test doubles aren't included, because a double can do something the real type can't.
 enum InterfaceConformers {
 
   /// The Swift type names of every conformer.
   ///
-  /// Note these are *not* always the same as the
-  /// published `statsTypeName`—a spawned TCP-server client is a `TCPServerClientInterface`
-  /// in Swift and publishes `TCPClientInterface`, which is correct per Python and is exactly
-  /// what `bugs/022` is about. `InterfaceConformerCoverageTests` cross-checks this list against
-  /// the `Sources/` tree.
+  /// These can differ from the published `statsTypeName`: a spawned TCP-server client is a
+  /// `TCPServerClientInterface` in Swift and publishes `TCPClientInterface`, as Python does.
   static let expectedTypeNames: Set<String> = [
     "AutoInterface",
     "AX25KISSInterface",
@@ -123,8 +113,7 @@ enum InterfaceConformers {
         targetI2PDestination: "abc.b32.i2p",
         parentInterface: i2p))
 
-    // Server-spawned per-connection interfaces. These are the ones `bugs/027` is about, so
-    // they must be in the enumeration even though an operator never configures one directly.
+    // Server-spawned, per-connection interfaces. An operator never configures one directly.
     let server = TCPServerInterface(name: "tcpserver0", port: 4245)
     all.append(server)
     all.append(
@@ -162,10 +151,6 @@ final class RegistryBLEMeshTransport: BLEMeshTransport {
 final class InterfaceConformerCoverageTests: XCTestCase {
 
   /// Every type declared as an `Interface` conformer in `Sources/` must appear in the registry.
-  ///
-  /// This is a structural check, deliberately. `bugs/022` and `bugs/025` both survived because
-  /// the protocol-wide assertions ran over a hand-listed subset, and no behavioural test can
-  /// notice a type that was never added to the list.
   func testRegistryCoversEveryConformerInSources() throws {
     let interfacesDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // ReticulumSwiftTests
@@ -212,8 +197,7 @@ final class InterfaceConformerCoverageTests: XCTestCase {
       """
       Interface conformer(s) not covered by InterfaceConformers: \(missing.sorted()).
       Add them to `expectedTypeNames` AND construct them in `everyConcreteInterface()`,
-      then make sure the protocol-wide requirements still hold for them. This guard
-      exists because bugs/022 and bugs/025 both got in through a hand-listed subset.
+      then make sure the protocol-wide requirements still hold for them.
       """)
 
     let stale = InterfaceConformers.expectedTypeNames.subtracting(declared)

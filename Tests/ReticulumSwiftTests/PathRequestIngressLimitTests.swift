@@ -159,15 +159,11 @@ final class PathRequestIngressLimitTests: XCTestCase {
 
   // MARK: - Tag truncation (`Transport.py:1843`)
 
-  /// Both truncation tests answer from a destination local to this node, and count the
-  /// answers rather than the recursive fan-out.
+  /// Both truncation tests answer from a destination local to this node and count the answers.
   ///
-  /// The fan-out is no longer a clean read on tag identity: `inflight_path_requests`
-  /// (`Transport.py:1862-1886`) collapses a second request for a destination already being
-  /// searched for, whatever its tag. Counting fan-outs would therefore let the duplicate case
-  /// pass with the tag dedup deleted outright, and would fail the distinct case for a reason
-  /// that has nothing to do with tags. An answered request releases the in-flight marker on
-  /// the way out (`:3595-3599`), so this observable isolates the tag.
+  /// Counting the recursive fan-out wouldn't isolate the tag, because `inflight_path_requests`
+  /// (`Transport.py:1862-1886`) collapses a second request for a destination already being searched
+  /// for, whatever its tag. An answered request releases that marker on the way out (`:3595-3599`).
   private func answerableRequest(on t: Transport) throws -> Destination {
     let local = try Destination(
       identity: Identity(), direction: .in, kind: .single,

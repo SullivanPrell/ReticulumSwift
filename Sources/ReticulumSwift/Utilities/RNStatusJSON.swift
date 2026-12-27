@@ -74,7 +74,7 @@ public enum RNStatusJSON {
 
   /// One discovery entry as a msgpack map, in the order Python's `rnstatus -d -j` prints it.
   ///
-  /// That's the persisted order (``DiscoveredInterfaceInfo/persistedPairs()``) followed by
+  /// That's the persisted order (`DiscoveredInterfaceInfo/persistedPairs()`) followed by
   /// the `status` and `status_code` that `list_discovered_interfaces` adds
   /// (`Discovery.py:565-569`).
   ///

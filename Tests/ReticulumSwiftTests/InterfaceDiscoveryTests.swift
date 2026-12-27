@@ -141,11 +141,8 @@ final class InterfaceDiscoveryUtilTests: XCTestCase {
     XCTAssertEqual(InterfaceAnnounceHandler.sanitizeName("SERVER1"), "SERVER1")
   }
 
-  /// Lowercase is in `san_map` (`Discovery.py:901`), so an ordinary mixed-case name passes
-  /// through untouched.
-  ///
-  /// This asserted `"S"` until 2026-09-04, pinning a transcription slip
-  /// that truncated most real names to their first character.
+  /// Lowercase is in `san_map` (`Discovery.py:901`), so an ordinary mixed-case name passes through
+  /// unchanged.
   func testSanitizeNameKeepsMixedCase() {
     XCTAssertEqual(InterfaceAnnounceHandler.sanitizeName("myServer"), "myServer")
   }

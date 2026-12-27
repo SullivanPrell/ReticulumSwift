@@ -12,19 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `storage/ratchets/<desthash>` must be the file the reference writes.
+/// `storage/ratchets/<desthash>` must be the file Python writes.
 ///
-/// The fifth `bugs/029` divergence, and the one the design warned about by name: ratchets carry a
-/// matching *directory* and matching *filenames* on both sides, which is exactly the "looks right
-/// in a directory listing" condition that hid the other four. The contents don't match. The
-/// reference writes `umsgpack.packb({"ratchet": <32 raw bytes>, "received": <float>})`
-/// (`Identity.py:426-436`, read at `:487-497`); the port wrote JSON with a hex-encoded key and an
-/// ISO-8601 date.
+/// Python writes `umsgpack.packb({"ratchet": <32 raw bytes>, "received": <float>})`
+/// (`Identity.py:426-436`, read at `:487-497`).
 ///
-/// It's worse than an unreadable file, because both implementations *delete* what they can't
-/// parse at this path—the reference in `_clean_ratchets` ("Corrupted ratchet data … removing
-/// file", `:452-482`), the port in its own loader. So each side silently destroys the other's
-/// forward-secrecy state on the first start after a switch.
+/// Both implementations delete a file here that they can't parse (`_clean_ratchets`, `:452-482`),
+/// so a format mismatch destroys the other's forward-secrecy state.
 final class RatchetStoreParityTests: XCTestCase {
 
   private var dir: URL!
@@ -99,11 +93,10 @@ final class RatchetStoreParityTests: XCTestCase {
     XCTAssertEqual(received, Date().timeIntervalSince1970, accuracy: 5)
   }
 
-  /// And it round-trips: a fresh transport pointed at the directory rehydrates.
+  /// A fresh transport pointed at the directory reads the ratchets back.
   ///
-  /// On its own this proves nothing about parity—the port round-tripped its own JSON just as
-  /// happily, and this assertion passed before the fix. It's the regression half of a pair
-  /// whose parity half is `testReferenceWrittenFileIsRead`, and is meaningless without it.
+  /// This doesn't show parity, because any format round-trips through its own codec.
+  /// `testReferenceWrittenFileIsRead` does.
   func testRoundTrip() throws {
     let transport = Transport.unenforced()
     transport.ratchetsDirectory = dir
@@ -167,13 +160,7 @@ final class RatchetStoreParityTests: XCTestCase {
         + "only that nothing was loaded at all")
   }
 
-  /// A file this implementation can't parse is removed, which is what the reference does with
-  /// one it can't parse at this path (`Identity.py:459-462,476`).
-  ///
-  /// That's also what retires
-  /// the port's own JSON ratchets on the first start after this change: unlike
-  /// `known_destinations.json` and its siblings, these sit at a name the reference *does* use,
-  /// so leaving them would mean leaving a file a Python daemon deletes anyway.
+  /// A file that can't be parsed is removed, as Python does (`Identity.py:459-462`, `:476`).
   func testUnparseableFileIsRemoved() throws {
     let file = dir.appendingPathComponent(Hashes.truncatedHash(Data("junk".utf8)).hexString)
     try Data(#"{"ratchet":"aabb","received":"2026-07-01T00:00:00Z"}"#.utf8).write(to: file)

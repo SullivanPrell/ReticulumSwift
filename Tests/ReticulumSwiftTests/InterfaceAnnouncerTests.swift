@@ -41,11 +41,10 @@ private final class AcceptAnyStamp: DiscoveryStampValidator {
   func stampValid(stamp: Data, targetCost: Double, workblock: Data) -> Bool { true }
 }
 
-/// The interface-discovery publish side—Python's `Discovery.InterfaceAnnouncer`.
+/// The interface-discovery publish side: Python's `Discovery.InterfaceAnnouncer`.
 ///
-/// The receive side has been complete since RNS 1.4.0, so the strongest assertion available is
-/// the round trip: a payload this class builds has to decode through this port's own
-/// `InterfaceAnnounceHandler`, which was itself written against Python announces.
+/// The strongest assertion available is the round trip: `InterfaceAnnounceHandler`, which reads
+/// Python announces, must decode a payload this class builds.
 final class InterfaceAnnouncerTests: XCTestCase {
 
   private var transport: Transport!
@@ -338,8 +337,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
   /// A node holding the network identity reads an encrypted announce.
   ///
-  /// Python decrypts it with `Transport.network_identity` (`Discovery.py:314-316`). The port
-  /// dropped every one.
+  /// Python decrypts it with `Transport.network_identity` (`Discovery.py:314-316`).
   func testAnEncryptedAnnounceDecodesWithTheNetworkIdentity() throws {
     let network = Identity()
     transport.setNetworkIdentity(network)
@@ -498,11 +496,9 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
   // MARK: - Round trip
 
-  /// The whole point of the publish side: a payload built here has to decode through the
-  /// receive side, which was written against Python's announces.
+  /// A payload built by the publish side decodes through the receive side.
   ///
-  /// Anything that disagrees
-  /// about key numbering, value types or the stamp's position fails here.
+  /// A disagreement about key numbering, value types or the stamp's position fails here.
   func testTheEmittedPayloadDecodesThroughThisPortsReceiveSide() throws {
     let server = discoverableServer()
     server.discoveryLxmfAddress = Data(repeating: 0x5A, count: 16)

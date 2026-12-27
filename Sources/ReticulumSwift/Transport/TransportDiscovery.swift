@@ -79,12 +79,8 @@ extension Transport {
     wantsDestinationType("rnstransport.discovery.interface", requester: applicationIdentity.hash)
 
     let discovery = InterfaceDiscovery(storagePath: storagePath)
-    // Python reaches its Reticulum singleton for this
-    // (`self.rns_instance.is_blackholed(...)`); Swift has none, so the check
-    // is injected. Without this the RNS 1.4.1 pruning of blackholed
-    // discoveries is dead code—the clauses are guarded on the closure
-    // being non-nil. Weak self: the store outlives nothing here, but the
-    // closure must not keep Transport alive.
+    // Python reaches its Reticulum singleton for this (`self.rns_instance.is_blackholed(...)`).
+    // Weak self, because the closure must not keep Transport alive.
     discovery.isBlackholed = { [weak self] hash in self?.isBlackholed(hash) ?? false }
 
     // Autoconnect reads the interface list and attaches what it dials. Python reaches the

@@ -12,12 +12,10 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// RNS 1.3.7: a non-transport node runs behind a fresh ephemeral transport
-/// identity for privacy, while keeping its persistent identity as
-/// `internal_identity()` (used for example, for the RPC auth key).
+/// RNS 1.3.7: a non-transport node uses a fresh ephemeral transport identity for privacy, and keeps
+/// its persistent identity as `internal_identity()`, which the RPC auth key uses.
 ///
-/// The
-/// `static_transport_identity` option restores the old stable-identity behavior.
+/// The `static_transport_identity` option uses the persistent identity for both.
 final class RNS137EphemeralTransportIdentityTests: XCTestCase {
   var tmp: URL!
 
@@ -105,7 +103,7 @@ final class RNS137EphemeralTransportIdentityTests: XCTestCase {
       "ephemeral transport identity must be regenerated each run")
   }
 
-  // MARK: - RNS 606a1691: a discoverable interface no longer makes the identity static
+  // MARK: - RNS 606a1691: a discoverable interface doesn't make the identity static
 
   /// The warning at `Reticulum.py:1195-1203`, from upstream `606a1691` (in no released tag).
   ///

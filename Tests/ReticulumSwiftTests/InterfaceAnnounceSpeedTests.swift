@@ -15,14 +15,9 @@ import XCTest
 /// The four announce and path-request speed gauges `rnstatus` reads as `arxs`, `atxs`,
 /// `prxs` and `ptxs`.
 ///
-/// Python derives all six speeds in one pass of `count_traffic_loop`
-/// (`Transport.py:605-640`): each is `(bytes_now - bytes_at_last_sample) * 8 / seconds`,
-/// off the same `transport_traffic_counter` snapshot that produces `rxs` and `txs`. They
-/// aren't independent measurements—they're the derivative of the `arxb`/`atxb`/`prxb`/
-/// `ptxb` totals this port already accumulates.
-///
-/// Emitting a constant zero for them would be worse than omitting them: an operator would
-/// see `arxb` climbing in the same listing that reports no announce throughput at all.
+/// Python derives all six speeds in one pass of `count_traffic_loop` (`Transport.py:605-640`). Each
+/// is `(bytes_now - bytes_at_last_sample) * 8 / seconds`, from the same `transport_traffic_counter`
+/// snapshot that produces `rxs` and `txs`.
 final class InterfaceAnnounceSpeedTests: XCTestCase {
 
   private func makeTransport() -> (Transport, UDPInterface) {

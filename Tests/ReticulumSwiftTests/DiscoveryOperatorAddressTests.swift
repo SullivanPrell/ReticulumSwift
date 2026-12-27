@@ -12,15 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// RNS 1.5.0 added three fields to the interface-discovery announce: an implementation
-/// identifier (`TRANSPORT_IMPL 0xFD`), its version (`TRANSPORT_VERS 0xFC`), and the operator's
-/// LXMF address (`OP_ADDR 0xF0`)—`Discovery.py:21,22,38`.
+/// RNS 1.5.0 added three fields to the interface-discovery announce: an implementation identifier
+/// (`TRANSPORT_IMPL 0xFD`), its version (`TRANSPORT_VERS 0xFC`), and the operator's LXMF address
+/// (`OP_ADDR 0xF0`), at `Discovery.py:21,22,38`.
 ///
-/// This port implements the discovery *receive* side only; the publish side is a documented gap
-/// (`Reticulum.publishesInterfaceDiscovery == false`, `fix-013 §7.8`). So what's testable—and
-/// what matters for interop today—is that a Swift node parses an announce from a Python
-/// 1.5.x node correctly: it must surface the operator address and must not trip over the
-/// two fields 1.5.2 writes but doesn't itself read back.
+/// These tests cover the receive side: a node must read all three from a Python announce.
 final class DiscoveryOperatorAddressTests: XCTestCase {
 
   /// These tests are about payload decoding, so the proof-of-work gate is stubbed out—a
@@ -98,10 +94,8 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
 
   /// Python hardcodes `IMPLEMENTATION_NAME = "RNS"` and its own `__version__`.
   ///
-  /// The field is
-  /// documented as "a short, unique implementation-specific identifier and version tag", so
-  /// this port announces its own rather than impersonating the reference—a discovery
-  /// consumer must be able to tell a Swift node from a Python one.
+  /// The field is a "short, unique implementation-specific identifier and version tag", so this
+  /// package announces its own, and a consumer can tell a Swift node from a Python one.
   func testThisPortHasItsOwnImplementationIdentity() {
     XCTAssertEqual(
       InterfaceDiscoveryHelpers.implementationName, "RNSwift",
@@ -185,9 +179,7 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
   // MARK: - Forward compatibility with the two write-only fields
 
   func testTheImplementationFieldsDoNotDisturbDecoding() throws {
-    // 1.5.2 writes TRANSPORT_IMPL and TRANSPORT_VERS but doesn't read them back—they're
-    // staged for a future consumer. Every real 1.5.x announce carries them, so decoding must
-    // be unaffected by their presence whether or not this port ever surfaces them.
+    // Every 1.5.x announce carries TRANSPORT_IMPL and TRANSPORT_VERS, so decoding must accept them.
     let info = try XCTUnwrap(
       decode(
         backbone(extra: [
