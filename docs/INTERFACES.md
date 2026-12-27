@@ -26,6 +26,7 @@ Two paths bring an interface up:
 | `AutoInterface` | ✅ | Zero-config LAN discovery (IPv6 multicast) |
 | `BackboneInterface` | ✅ | High-bandwidth TCP backbone links |
 | `LocalInterface` | ✅ | Shared-instance loopback between processes |
+| `BLEMeshInterface` | ✅ iOS, macOS | Nearby [ble-reticulum](https://github.com/torlando-tech/ble-reticulum) nodes over Bluetooth. The app supplies the radio as a `BLEMeshTransport`, so no config block creates one |
 | `RNodeInterface` | ✅ | LoRa via RNode hardware (BLE / serial) |
 | `RNodeMultiInterface` | ✅ | Multiple sub-interfaces on one RNode |
 | `I2PInterface` | ✅ | Anonymous transport over I2P (embedded i2pd) |

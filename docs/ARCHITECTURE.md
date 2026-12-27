@@ -73,6 +73,7 @@ Sources/ReticulumSwift/
     ├── InterfaceFreqTracker.swift Announce / path-request frequency tracking
     ├── HDLC.swift / KISS framing
     ├── AutoInterface.swift      mDNS / UDP-multicast auto-discovery
+    ├── BLEMeshInterface.swift   ble-reticulum mesh, one BLEMeshPeerInterface per peer
     ├── BackboneInterface.swift  High-bandwidth TCP backbone
     ├── LocalInterface.swift     Shared-instance loopback
     ├── RNodeInterface.swift     LoRa RNode over BLE / serial

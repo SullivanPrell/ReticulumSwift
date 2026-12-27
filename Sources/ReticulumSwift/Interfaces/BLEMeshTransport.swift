@@ -10,59 +10,24 @@
 
 import Foundation
 
-/// Identifies a peer mesh device reachable over the BLE radio.
+/// The 16-byte ID a peer sends in its handshake, as hex.
 ///
-/// Concrete transports derive this from their underlying platform identifier
-/// (for example, `CBPeripheral.identifier.uuidString` when this node is the central, or a
-/// per-subscriber token when this node is the peripheral). `BLEMeshInterface` only
-/// ever treats this as an opaque routing key.
+/// A peer keeps its ID when its Bluetooth address rotates.
 public typealias BLEMeshPeerID = String
 
-/// Decouples BLE mesh radio I/O—advertising, scanning, GATT connection
-/// management, and per-peer byte exchange—from the Reticulum-facing
-/// interface logic in `BLEMeshInterface`.
+/// The radio behind a `BLEMeshInterface`, supplied by the host app.
 ///
-/// ## Why this split exists
-///
-/// This mirrors the `RNodeTransport` paradigm already established in this
-/// codebase for RNode-over-BLE (see `RNodeInterface.swift` /
-/// `RNodeTransport`): CoreBluetooth specifics require live radio hardware,
-/// runtime entitlements, and a run loop—none of which are exercisable in
-/// `swift test`. So the platform-concrete adapter (for example, a CoreBluetooth
-/// implementation backed by `CBCentralManager`/`CBPeripheralManager`) is
-/// supplied by the host application, exactly as `BLERNodeTransport` lives in
-/// RetiOS rather than ReticulumSwift. `BLEMeshInterface` itself stays pure
-/// Swift, talks only in peer IDs and raw bytes, and is fully unit-testable
-/// against a mock conformance.
-///
-/// ## How this differs from `RNodeTransport`
-///
-/// `RNodeTransport` models a single point-to-point byte stream (phone ↔ one
-/// RNode). A mesh is fundamentally multi-peer and symmetric: every device
-/// must be discoverable by, and able to discover, every other device. So a
-/// conforming transport is expected to run BOTH BLE roles concurrently:
-///
-///   - **Central**:    scan for nearby devices advertising the mesh service,
-///                     connect to them, and exchange bytes over GATT
-///                     characteristics (mirrors `BLERNodeTransport`'s NUS
-///                     read/write conventions).
-///   - **Peripheral**: advertise the mesh GATT service so nearby devices can
-///                     discover and connect to *this node*—without this, two
-///                     phones running the app could never find each other,
-///                     since CoreBluetooth centrals can only see peripherals.
+/// A conformer advertises and scans at once, because a BLE central can only discover
+/// peripherals. It runs ble-reticulum's GATT service and identity handshake
+/// (`BLE_PROTOCOL_v2.2.md`), and reports a peer only once the handshake completes.
 public protocol BLEMeshTransport: AnyObject {
-  /// Invoked when a peer becomes reachable for sending, in either BLE role.
+  /// Invoked when a peer completes the handshake, once however many connections it has.
   var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)? { get set }
-  /// Invoked when a previously reachable peer disconnects, drops out of
-  /// range, or is otherwise lost.
+  /// Invoked when a peer's last connection closes.
   var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)? { get set }
-  /// Invoked for every chunk of raw bytes received from a peer.
+  /// Invoked with each GATT write or notification from a peer, in order.
   ///
-  /// Chunks may be fragments of a larger HDLC-framed message—BLE GATT
-  /// payloads are bound by the negotiated link MTU (typically far smaller
-  /// than a Reticulum packet), so `BLEMeshInterface` performs reassembly.
-  /// The transport's only job is to ferry bytes in the order they arrived,
-  /// per peer.
+  /// The handshake isn't included.
   var peerDataHandler: (@Sendable (BLEMeshPeerID, Data) -> Void)? { get set }
 
   /// Peers reachable for sending.
@@ -76,10 +41,9 @@ public protocol BLEMeshTransport: AnyObject {
   /// connections.
   func stop()
 
-  /// Send raw bytes to one connected peer.
-  ///
-  /// The transport is responsible for chunking to the negotiated link MTU
-  /// (mirroring `BLERNodeTransport.write`); `BLEMeshInterface` only ever
-  /// hands over complete, already-framed messages.
+  /// The most bytes one GATT write or notification to `peer` carries.
+  func maximumPayloadLength(for peer: BLEMeshPeerID) -> Int
+
+  /// Sends `data` to `peer` in one GATT write or notification, in call order.
   func send(_ data: Data, to peer: BLEMeshPeerID) throws
 }

@@ -72,9 +72,11 @@ final class InterfaceDisplayNameTests: XCTestCase {
       // WeaveInterface.py:1005-1006
       return "WeaveInterface[\(i.name)]"
     case let i as BLEMeshInterface:
-      // No Python counterpart—BLEMesh is Swift-only. Held to the same class-qualified
-      // shape so it can't become the one interface that publishes a bare name.
+      // Reticulum has no BLE mesh interface. Held to the same class-qualified shape so it
+      // can't become the one interface that publishes a bare name.
       return "BLEMeshInterface[\(i.name)]"
+    case let i as BLEMeshPeerInterface:
+      return "BLEMeshPeerInterface[\(i.name)]"
 
     // MARK:–Forms with a peer address in the tail
 

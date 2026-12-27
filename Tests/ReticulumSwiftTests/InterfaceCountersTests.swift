@@ -118,8 +118,8 @@ final class InterfaceCountersTests: XCTestCase {
       destinationHash: Data(repeating: 0xCD, count: Constants.truncatedHashLength),
       data: Data("race".utf8)
     )
-    // Pre-frame one packet so the receive side feeds well-formed frames.
-    let framed = HDLC.frame(try packet.pack())
+    // One fragment per packet, so the receive side feeds complete packets.
+    let fragment = BLEFragmenter.fragments(of: try packet.pack(), capacity: 185)[0]
 
     let rounds = 2_000
     let sendDone = expectation(description: "sends finished")
@@ -130,7 +130,7 @@ final class InterfaceCountersTests: XCTestCase {
       sendDone.fulfill()
     }
     DispatchQueue.global().async {
-      for _ in 0..<rounds { transport.simulateReceive(from: peer, chunk: framed) }
+      for _ in 0..<rounds { transport.simulateReceive(from: peer, chunk: fragment) }
       recvDone.fulfill()
     }
     // A third participant reading concurrently, as the UI does.
@@ -166,6 +166,7 @@ private final class ThreadSafeMockBLETransport: BLEMeshTransport, @unchecked Sen
 
   func start() throws {}
   func stop() {}
+  func maximumPayloadLength(for peer: BLEMeshPeerID) -> Int { 185 }
 
   func send(_ data: Data, to peer: BLEMeshPeerID) throws {
     lock.lock()

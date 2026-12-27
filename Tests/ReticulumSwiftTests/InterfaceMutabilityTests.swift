@@ -143,13 +143,11 @@ final class InterfaceMutabilityTests: XCTestCase {
   /// If wrong, IFAC-protected LoRa/serial links between Swift and Python drop 100% of traffic
   /// while reporting Up.
   ///
-  /// `BLEMeshInterface` has no Python counterpart; it's a low-bandwidth radio interface and
-  /// already declared 8 deliberately, so it belongs with the radio family.
+  /// `BLEMeshInterface` follows ble-reticulum's 16 (`BLEInterface.py:239`).
   func testDefaultIfacSizeIsPerInterfaceClass() throws {
     let expectEight: Set<String> = [
       "RNodeInterface", "RNodeMultiInterface", "RNodeSubInterface",
       "SerialInterface", "KISSInterface", "AX25KISSInterface", "PipeInterface",
-      "BLEMeshInterface",
     ]
 
     for iface in try InterfaceConformers.everyConcreteInterface() {
