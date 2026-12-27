@@ -1,11 +1,13 @@
-# Interoperability with Python Reticulum
+# Interoperability
+
+What works with Python Reticulum, and how to check it.
 
 ReticulumSwift targets wire and crypto compatibility with the Python
 reference implementation (RNS 1.6.2), which it translates. A Swift node and a
 Python node are peers on the same network: they exchange announces, establish
 links, transfer resources, and route for each other with no bridge or translation
 layer. The Python implementation is the authority. Where the two disagree, the
-Swift port has the bug.
+Swift side has the bug.
 
 ## What "compatible" means here
 
@@ -38,7 +40,7 @@ The shortest interop check:
 
 ## How the project verifies interop
 
-[`Compatibility/`](../Compatibility/README.md) runs every example from the reference
+[`Compatibility/`](https://github.com/SullivanPrell/ReticulumSwift/blob/main/Compatibility/README.md) runs every example from the reference
 implementation, unmodified, against ReticulumSwift. Run it with `make compatibility`.
 
 A separate live Python↔Swift test harness exercises interoperability beyond those
@@ -59,5 +61,5 @@ same flows.
 
 If a Swift node and a Python node disagree on the wire, please report it. The most
 useful report is a packet capture or a failing test with the expected Python bytes.
-Open a GitHub issue, or follow [SECURITY.md](../SECURITY.md) for anything with a
+Open a GitHub issue, or follow [SECURITY.md](https://github.com/SullivanPrell/ReticulumSwift/blob/main/SECURITY.md) for anything with a
 security dimension.

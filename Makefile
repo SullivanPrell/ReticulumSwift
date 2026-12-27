@@ -17,7 +17,7 @@ endif
 
 .DEFAULT_GOAL := build
 .PHONY: build release test fmt check swift-fmt swift-fmt-check \
-        update-licenses check-licenses lint-docs pre-commit clean bench compatibility
+        update-licenses check-licenses lint-docs docs pre-commit clean bench compatibility
 
 build:
 	$(SWIFT) build -c $(BUILD_CONFIGURATION) $(SWIFT_FLAGS)
@@ -45,6 +45,14 @@ update-licenses:
 
 check-licenses:
 	python3 scripts/license-headers.py --check
+
+## Build the DocC wiki and API reference into .build/docs. A broken link fails the build.
+docs:
+	$(SWIFT) package dump-symbol-graph --minimum-access-level public --skip-synthesized-members
+	rm -rf .build/docs && mkdir -p .build/docs/symbols
+	find .build -path '*symbolgraph/ReticulumSwift*.symbols.json' -exec cp {} .build/docs/symbols \;
+	xcrun docc convert Sources/ReticulumSwift/ReticulumSwift.docc --additional-symbol-graph-dir .build/docs/symbols \
+		--output-path .build/docs/ReticulumSwift.doccarchive --warnings-as-errors
 
 ## Google developer documentation style, over comments and Markdown.
 lint-docs:
