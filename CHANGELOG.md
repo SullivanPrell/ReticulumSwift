@@ -3,7 +3,7 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [1.43.0] - BLE mesh with ble-reticulum nodes
 
 ### Changed
 
