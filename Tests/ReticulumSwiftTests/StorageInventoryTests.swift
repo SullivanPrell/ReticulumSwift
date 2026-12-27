@@ -176,7 +176,7 @@ final class StorageInventoryTests: XCTestCase {
   /// A declared divergence has to *be* declared as one.
   ///
   /// A port-only path recorded as if the
-  /// reference backed it's the same undocumented divergence in a costume.
+  /// reference backed it is just as undocumented.
   func testPortOnlyEntriesAreMarkedRatherThanCitedAsReference() {
     let suspicious = StorageInventory.Entry.all.filter {
       guard case .reference(let cite) = $0.authority else { return false }

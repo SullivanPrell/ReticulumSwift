@@ -727,7 +727,7 @@ public final class ResourceTransfer {
   /// The part count a receiver computes for itself: `ceil(size / sdu)`, matching
   /// `Resource.py:187`.
   ///
-  /// Deriving it's what makes a mismatch with the sender detectable.
+  /// Deriving it is what makes a mismatch with the sender detectable.
   static func derivedPartCount(size: Int, segmentSize: Int) -> Int {
     guard segmentSize > 0 else { return 0 }
     return (size + segmentSize - 1) / segmentSize

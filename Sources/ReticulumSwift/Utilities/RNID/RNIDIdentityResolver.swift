@@ -19,7 +19,7 @@ public enum RNIDIdentitySource: Equatable {
   /// Python: `-g`/`--generate <path>`. The path is deliberately **not** tilde-expanded.
   case generate(path: String, force: Bool)
   /// Python: `-i`/`--identity <value>`—either a path to an Identity file or a 32-character
-  /// hex hash. Which one it's is decided at resolve time, exactly as Python decides it.
+  /// hex hash. `resolve` decides which, exactly as Python does.
   case identityArgument(String)
   /// Python: `-m`/`--import-pub <value>`.
   case importPublic(String)

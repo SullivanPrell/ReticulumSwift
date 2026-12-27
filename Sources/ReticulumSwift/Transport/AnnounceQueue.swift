@@ -78,12 +78,10 @@ final class AnnounceQueue {
   /// Mirrors the core of Python's `Transport.outbound` announce-handling block,
   /// including the random jitter on the fast path:
   ///   `allowed_at = now + tx_time/cap + random() * tx_time/cap`
+  ///
+  /// `announceCap` is the interface's own fraction (`Interface.announceCap`), because Python
+  /// divides by `interface.announce_cap` at every rate computation (`Transport.py:1284`, `:2893`).
   @discardableResult
-  /// `announceCap` is the interface's own fraction (`Interface.announceCap`), not this
-  /// type's static: Python divides by `interface.announce_cap` at every rate computation
-  /// (`Transport.py:1284`, `:2893`), so an operator's per-interface value is what shapes the
-  /// window. Passing it in rather than reading a static is the seam—the static stays only
-  /// as the class default the interface itself is initialized from.
   func shouldTransmit(
     packet: Packet,
     now: TimeInterval,
@@ -127,7 +125,7 @@ final class AnnounceQueue {
     if queuedDests.contains(entry.destinationHash) {
       // Duplicate destination already queued—keep the fresher announce.
       // Rare path (only when the same destination re-queues), so the linear
-      // scan to find it's acceptable.
+      // scan to find it is acceptable.
       if let idx = entries.firstIndex(where: { $0.destinationHash == entry.destinationHash }),
         entry.emitted > entries[idx].emitted
       {

@@ -4944,7 +4944,7 @@ public final class Transport: @unchecked Sendable {
       paths.removeValue(forKey: dh)
       // Drop the parallel cached announce so it can't outlive its path.
       // (An orphaned cachedAnnounce is never served—handlePathRequest
-      // requires a live path entry—so dropping it's wire-neutral, and it
+      // requires a live path entry—so dropping it is wire-neutral, and it
       // stops cachedAnnounces from growing unbounded alongside path expiry.)
       cachedAnnounces.removeValue(forKey: dh)
     }
@@ -5106,7 +5106,7 @@ public final class Transport: @unchecked Sendable {
     // than at each construction site.
     //
     // `Packet.unpack` already refuses to *parse* a packet at or past the limit, so a peer
-    // discards this frame the moment it arrives. Emitting it's pure waste, and on a
+    // discards this frame the moment it arrives. Emitting it is pure waste, and on a
     // transport-mode node it's an amplification path. Returning nil rather than throwing
     // mirrors Python's `return False`: a refused send isn't an error condition.
     guard Int(packet.hops) < Transport.pathfinderM else { return nil }

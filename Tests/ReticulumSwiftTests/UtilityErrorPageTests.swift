@@ -25,7 +25,7 @@ final class UtilityErrorPageTests: XCTestCase {
   /// A utility's error page must reuse its help text's usage block verbatim.
   ///
   /// Deriving it
-  /// rather than restating it's what stops the two drifting apart when a flag is added.
+  /// rather than restating it is what stops the two drifting apart when a flag is added.
   private func assertUsageIsHelpsFirstParagraph(
     _ usage: String, _ help: String,
     file: StaticString = #filePath,
