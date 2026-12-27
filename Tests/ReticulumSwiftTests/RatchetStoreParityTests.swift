@@ -110,8 +110,7 @@ final class RatchetStoreParityTests: XCTestCase {
     XCTAssertNotNil(revived.knownRatchetTimes[destHash])
   }
 
-  /// This implementation reads a file the reference wrote—the direction the port could
-  /// never do, since it decoded this path as JSON.
+  /// A ratchet file that Python wrote loads.
   func testReferenceWrittenFileIsRead() throws {
     let destHash = Hashes.truncatedHash(Data("py-written".utf8))
     let ratchet = Data(repeating: 0x7C, count: 32)

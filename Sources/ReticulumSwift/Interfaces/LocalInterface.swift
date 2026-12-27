@@ -45,10 +45,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
 
   /// `LocalClientInterface.HW_MTU = 262144` (`LocalInterface.py:71`).
   ///
-  /// Without it this
-  /// interface reported no hardware MTU at all, which disables link-MTU discovery for every
-  /// link that crosses a Swift shared instance—stuck at the 500-byte default where the
-  /// Python pair negotiates upward.
+  /// An interface with no hardware MTU turns off link MTU discovery, which holds every link
+  /// through a shared instance at 500 bytes.
   @Locked public var hwMtu: Int? = 262_144
 
   /// `AUTOCONFIGURE_MTU = True` (`LocalInterface.py:64`).
@@ -200,12 +198,9 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   ///
   /// Python's `LocalClientInterface.connect()` is a blocking `socket.connect()`
   /// that sets `online = True` on the line after it returns, so by the time
-  /// `Reticulum.__start_local_client` hands back, the client can send. Swift's
-  /// `NWConnection` is asynchronous, so returning as soon as it had been
-  /// *started* left a window in which `send()` silently discarded everything—including
-  /// the announce every utility fires immediately after attaching,
-  /// which is how a Swift local client ended up invisible to the path table of
-  /// the Swift shared instance it was attached to.
+  /// `Reticulum.__start_local_client` hands back, the client can send.
+  /// `NWConnection` starts asynchronously, and `send()` discards packets until it's ready, so
+  /// returning early would lose the announce that every utility sends right after attaching.
   public func start() throws {
     stateLock.lock()
     stopped = false

@@ -180,10 +180,8 @@ final class Header2AnnounceTests: XCTestCase {
   /// transport ID) yet the destination is delivered locally by the instance.
   ///
   /// Such a packet
-  /// must go out HEADER_1. Stamping HEADER_2 with the instance's transport ID—which the
-  /// old `nextHopTransportID != nil` gate did—produced a packet a Python peer drops (a
-  /// local client isn't the addressed transport), silently breaking every link a Swift
-  /// shared-instance client tried to open to a Python peer (rncp, LXMF, NomadNet).
+  /// must go out HEADER_1. A Python peer drops a HEADER_2 packet stamped with the instance's
+  /// transport ID, because a local client isn't the addressed transport.
   func testOutboundZeroHopSharedInstanceClientUsesHeader1() throws {
     let t = Transport.unenforced()
     t.isConnectedToSharedInstance = true

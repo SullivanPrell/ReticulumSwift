@@ -279,10 +279,8 @@ build_i2pd() {
 }
 
 # -----------------------------------------------------------------------------
-# 3b. Build i2pd for macOS arm64 (native). OpenSSL + Boost come from Homebrew —
-#     this mirrors how the original macОS slice was produced. i2pd itself is the
-#     pinned 2.60.0 source, same as the iOS slices. Run `brew install boost
-#     openssl@3` first (the CI workflow does this).
+# 3b. Build i2pd for macOS arm64 (native), from the same pinned source as the iOS slices.
+#     OpenSSL and Boost come from Homebrew: `brew install boost openssl@3`.
 # -----------------------------------------------------------------------------
 
 build_i2pd_macos() {

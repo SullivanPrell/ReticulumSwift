@@ -109,7 +109,7 @@ final class SharedInstanceClientReadTests: XCTestCase {
       "\(arrived) of 25 frames arrived; the server stopped reading the client after 4 KB")
   }
 
-  /// The half that stalled the transfer: what the server sends back after that point.
+  /// The other direction: what the server sends back after that point.
   func testTheServerStillReachesAClientThatHasSentMoreThanFourKilobytes() throws {
     let server = try startServer()
     let count = 20

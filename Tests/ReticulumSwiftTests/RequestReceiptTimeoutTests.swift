@@ -37,9 +37,10 @@ final class RequestReceiptTimeoutTests: XCTestCase {
     XCTAssertTrue(receipt.isFailed)
   }
 
-  /// The fix: once the response begins arriving as a Resource, the request
-  /// timeout is disarmed and doesn't fire, even well past the original
-  /// deadline—the Resource watchdog governs the transfer from here.
+  /// Once the response begins arriving as a Resource, the request timeout is disarmed.
+  ///
+  /// It doesn't fire even well past the original deadline, because the Resource watchdog
+  /// governs the transfer from here.
   func testResponseResourceStartDisarmsRequestTimeout() {
     let receipt = makeReceipt(timeout: 0.2)
     let failReason = Locked<String?>(wrappedValue: nil)

@@ -366,7 +366,7 @@ public final class Link: @unchecked Sendable {
   /// the responder adopts the MTU signalled in the LINK_REQUEST and confirms
   /// it in the proof; the initiator adopts the confirmed value. When neither
   /// side signals a higher value (for example, interfaces with no HW MTU), it stays
-  /// at 500 and `mdu` equals `Constants.linkMdu`—identical to prior behavior.
+  /// at 500 and `mdu` equals `Constants.linkMdu`.
   @Locked public internal(set) var establishedMtu: Int = Constants.mtu
 
   /// The interface this link's request or proof arrived on, Python's `attached_interface`.

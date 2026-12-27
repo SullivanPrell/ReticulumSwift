@@ -17,8 +17,7 @@ import XCTest
 /// `TCPInterface.py:162-165`, `BackboneInterface.py:909-912`).
 ///
 /// `send()` discards packets while the interface is offline, so a path request or announce
-/// issued on the line after `start()` was lost while the dial was in flight. An RRC client
-/// that requested the hub's path at startup then waited 40 s for a path that never came.
+/// issued on the line after `start()` would be lost if the dial were still in flight.
 final class ClientInterfaceSynchronousStartTests: XCTestCase {
 
   private var servers: [PosixTCPServer] = []

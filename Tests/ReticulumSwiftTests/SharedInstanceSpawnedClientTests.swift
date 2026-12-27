@@ -19,12 +19,9 @@ import XCTest
 /// `Transport.local_client_interfaces` (`LocalInterface.py:416-460`). The server's own
 /// `process_outgoing` does nothing (`LocalInterface.py:462-463`).
 ///
-/// This port collapsed every connection into the one `PosixTCPServer`, whose `send` wrote to
-/// all of them. Two local clients therefore shared one interface. A link request from one to
-/// the other arrived on the interface its path left through, and `handleLinkRequest`'s
-/// `outbound !== interface` guard dropped it, so two programs on one Swift shared instance
-/// couldn't open a link to each other. Everything sent to one client was also written to
-/// every other.
+/// If two local clients shared one interface, `handleLinkRequest`'s `outbound !== interface`
+/// guard would drop a link request from one to the other, and each would receive everything sent
+/// to the other.
 final class SharedInstanceSpawnedClientTests: XCTestCase {
 
   final class MeshIface: Interface, @unchecked Sendable {

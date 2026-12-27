@@ -20,10 +20,8 @@ import XCTest
 /// `inbound` when it forwards a link request and swept when the entry goes stale. A link whose
 /// endpoint is this node never appears there at all.
 ///
-/// This port returned `links.values.filter { $0.status == .active }.count`—the links this
-/// node owns, which is a different quantity and, on a transport node carrying traffic for
-/// others, an unrelated one. `rnstatus` prints the value as "N entries in link table", so a
-/// Python operator read the wrong number under the right label.
+/// `rnstatus` prints the value as "N entries in link table", so counting the links this node owns
+/// would show an operator the wrong number under the right label.
 final class LinkTableCountTests: XCTestCase {
 
   final class HopInterface: Interface, @unchecked Sendable {

@@ -219,9 +219,6 @@ final class RNodeOnlineGateTests: XCTestCase {
   /// Python None-guards only the frequency comparison; bandwidth, txpower, sf and state
   /// compare unconditionally, so a device that echoed *nothing* is a mismatch
   /// (`RNodeInterface.py:670-685`).
-  ///
-  /// The port guarded every comparison with `if let`, which
-  /// made validation vacuously true against total silence.
   func testValidationFailsWhenNothingWasEchoed() {
     let iface = configuredInterface(transport: SilentRNodeTransport())
     XCTAssertFalse(

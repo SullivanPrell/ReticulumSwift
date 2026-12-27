@@ -30,10 +30,8 @@ final class AnnounceQueue {
 
   /// Per-interface backlog cap.
   ///
-  /// Matches Python's `Reticulum.MAX_QUEUED_ANNOUNCES
-  /// = 16384`. The previous value of 16 silently dropped forwarded announces on
-  /// any network with more than ~16 destinations announcing within one
-  /// rate-limit window, which manifested as peers "not seeing" announces.
+  /// A low cap drops forwarded announces on a busy network, and their destinations stay
+  /// unreachable. Python: `Reticulum.MAX_QUEUED_ANNOUNCES`.
   static let maxQueued: Int = 16384
   /// Maximum lifetime for a queued announce in seconds.
   ///

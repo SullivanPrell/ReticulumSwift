@@ -98,9 +98,6 @@ import Foundation
     /// Python `interface.ifac_netkey` (`Reticulum.py:990`)—the segment's raw passphrase,
     /// kept alongside the derived key because `publish_ifac` puts it in the discovery
     /// announce (`Discovery.py:204`).
-    ///
-    /// This port derived the key and dropped the
-    /// passphrase, so there was nothing to publish.
     var ifacNetkey: String?
 
     // MARK: Interface discovery, publish side

@@ -21,12 +21,8 @@ import XCTest
 ///     # Abort recursive path request if receiving interface has PR burst active
 ///     if should_ingress_limit: ... return                    (`Transport.py:3427`, `:3546`)
 ///
-/// This port implemented `shouldIngressLimitPR` in full, tested it, and then never called it:
-/// the only ingress-limit call site was the announce one. So a peer could emit path requests
-/// for unknown destinations as fast as it liked and every one of them was amplified onto all
-/// other interfaces. The gate predates 1.5.x—1.5.1 only added `ingress_limited` as a second
-/// way to arm it—but it lands here because the burst state machine it consumes is what this
-/// pass rebuilt.
+/// Without the gate, a peer could send path requests for unknown destinations as fast as it
+/// liked, and the node would repeat each one on every other interface.
 final class PathRequestIngressLimitTests: XCTestCase {
 
   // MARK: - Fixtures

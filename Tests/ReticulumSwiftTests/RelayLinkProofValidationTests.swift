@@ -20,10 +20,8 @@ import XCTest
 /// interface. It also requires the proof to arrive on the link's next-hop interface—the side
 /// facing the responder—since that's the only direction a proof can legitimately come from.
 ///
-/// This port forwarded any well-formed proof whose link ID was in the table, from either side,
-/// without looking at the signature. A link endpoint still validates, so a forged proof can't
-/// establish a link; what the gap bought an attacker was a Swift transport node that would
-/// carry the forgery for them and never count it.
+/// A link endpoint validates the proof too, so a forged one can't establish a link. The relay's
+/// check stops the node from carrying the forgery, and counts it.
 final class RelayLinkProofValidationTests: XCTestCase {
 
   // MARK: - Harness

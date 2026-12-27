@@ -3,6 +3,13 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- A code wiki, built from DocC: `make docs`. The guides that were in `docs/` are now articles in
+  `Sources/ReticulumSwift/ReticulumSwift.docc`.
+
 ## [1.43.0] - BLE mesh with ble-reticulum nodes
 
 ### Changed

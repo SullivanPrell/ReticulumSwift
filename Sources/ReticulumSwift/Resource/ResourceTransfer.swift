@@ -1513,10 +1513,7 @@ public final class ResourceTransfer {
 
     // Python fires the progress callback for every newly accepted part, right
     // after advancing the consecutive-completed pointer (Resource.py:889-893).
-    // Swift declared `onProgress` but never called it from anywhere, so every
-    // progress observer above this layer was inert—including
-    // `RequestReceipt.updateProgress`, and therefore LXMF's propagation-sync
-    // progress and transfer size, which only exist to be read mid-transfer.
+    // `RequestReceipt.updateProgress`, and LXMF's sync progress above it, depend on this call.
     if acceptedPart { emitProgress() }
 
     // ACT OUTSIDE LOCK (assemble/sendRequest do their own locking + callouts).

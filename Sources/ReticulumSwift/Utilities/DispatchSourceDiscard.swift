@@ -26,8 +26,7 @@ extension DispatchSourceProtocol {
   /// such as when a concurrent `stop()` arrives. `DispatchSourceDiscardTests` checks every site.
   func cancelUnstarted() {
     cancel()
-    // Clears the initial suspension so the release below is legal. Not redundant: without
-    // it this whole function is the crash.
+    // Clears the initial suspension, so releasing the source is legal.
     resume()
   }
 }
