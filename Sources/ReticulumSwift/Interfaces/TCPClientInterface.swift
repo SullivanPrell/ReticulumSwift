@@ -74,8 +74,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   /// Config key: `max_reconnect_tries`.
   @Locked public var maxReconnectTries: Int?
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -143,8 +143,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
 
   /// Python's `__init__` runs `initial_connect()` inline (`SYNCHRONOUS_START = True`,
   /// `TCPInterface.py:162-165`) and, if that fails, starts the `reconnect()` thread rather
-  /// than raising—a configured interface whose peer is down comes up unconnected and keeps
-  /// trying.
+  /// than raising: a configured interface whose peer is down comes up unconnected and
+  /// keeps trying.
   ///
   /// This waits the same way, up to ``initialConnectTimeout``, for the initial dial to
   /// connect or fail. `send()` drops packets while offline, so an announce or path request
@@ -190,7 +190,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   // MARK: - Socket options
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
-  /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
+  /// recorded because it's the only thing assertable; see ``RNSSocketOptions``.
   @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   // MARK: - Connect / reconnect
@@ -211,8 +211,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
     handedOverTCPOptionsForTesting = socketOptions.options
     let conn = NWConnection(to: endpoint, using: socketOptions.parameters)
     // Cancel whatever is being replaced. A reconnect fires from a timer, not from
-    // stop(), so the predecessor is still live here—and a peer that sent FIN leaves
-    // it in CLOSE_WAIT until something closes this half.
+    // stop(), so the predecessor is still live here, and a peer that sent FIN
+    // leaves it in CLOSE_WAIT until something closes this half.
     let superseded = connection
     connection = conn
     // Each connection gets a fresh frame decoder; carrying a half-decoded frame
@@ -224,11 +224,11 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
 
     conn.stateUpdateHandler = { [weak self] state in
       guard let self else { return }
-      // After a redial this handler still fires for the superseded connection—its
-      // `.cancelled` arrives once the replacement is already live. Acting on it
-      // would take the healthy connection offline and schedule a redial that
-      // abandons it uncancelled. Python guards the same window with
-      // `if not self.reconnecting`.
+      // After a redial this handler still fires for the superseded connection.
+      // Its `.cancelled` arrives once the replacement is already live. Acting on
+      // it would take the healthy connection offline and schedule a redial that
+      // abandons it uncancelled. Python guards the same window with `if not
+      // self.reconnecting`.
       let isCurrent: Bool = {
         self.stateLock.lock()
         defer { self.stateLock.unlock() }
@@ -312,8 +312,9 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
       self.connect()
     }
     // Publish before resuming, and under the same lock that `stop()` takes. Resuming
-    // first leaves a window in which a concurrent `stop()` cancels the *previous*
-    // timer and never observes this one—an interface that keeps dialing after teardown.
+    // first leaves a window in which a concurrent `stop()` cancels the *previous* timer
+    // and never observes this one, leaving an interface that keeps dialing after
+    // teardown.
     stateLock.lock()
     // `cancelUnstarted()`, not `cancel()`: this timer hasn't been resumed, and releasing a
     // suspended dispatch source traps in libdispatch.

@@ -457,7 +457,7 @@ public final class Reticulum: @unchecked Sendable {
 
   /// Returns the human-readable name string for a log level.
   ///
-  /// Mirrors Python's `RNS.loglevelname(level)`—note Python uses fixed-width
+  /// Mirrors Python's `RNS.loglevelname(level)`: note Python uses fixed-width
   /// padded strings to align log output.
   public static func loglevelname(_ level: LogLevel) -> String {
     switch level {
@@ -732,7 +732,7 @@ public final class Reticulum: @unchecked Sendable {
   /// Python's `or` treats `0` and `0.0` as absent, so a configured zero falls back to the
   /// class constant rather than taking effect.
   ///
-  /// Replicated deliberately: it's observable
+  /// Replicated because it's observable
   /// behaviour of the reference, and an operator copying a working Python config onto a Swift
   /// node must get the same tuning. Recorded here rather than left as a silent `??`.
   @inline(__always)
@@ -767,7 +767,8 @@ public final class Reticulum: @unchecked Sendable {
   /// Returns the configured instance name, or `default` when unset.
   public static func instanceName() -> String { storedInstanceName ?? "default" }
 
-  /// Configured `shared_instance_type`—`"tcp"` or `"unix"` (`Reticulum.py:479-484`).
+  /// Configured `shared_instance_type`: `"tcp"` or `"unix"`
+  /// (`Reticulum.py:479-484`).
   public static var sharedInstanceType: String? {
     get { sharedInstanceTypeStorage.wrappedValue }
     set { sharedInstanceTypeStorage.wrappedValue = newValue }
@@ -1396,7 +1397,7 @@ public final class Reticulum: @unchecked Sendable {
       do {
         try PathStore.read(from: pathStoreURL).apply(to: transport)
       } catch {
-        // `Transport.py:458-459`—log and start with an empty path table.
+        // `Transport.py:458-459`: log and start with an empty path table.
         Reticulum.log(
           "Could not load destination table from storage, the contained "
             + "exception was: \(error)", level: .error)
@@ -1411,7 +1412,7 @@ public final class Reticulum: @unchecked Sendable {
       do {
         try TunnelStore.read(from: tunnelStoreURL).apply(to: transport)
       } catch {
-        // `Transport.py:507-508`—log and start with an empty tunnel table.
+        // `Transport.py:507-508`: log and start with an empty tunnel table.
         Reticulum.log(
           "Could not load tunnel table from storage, the contained "
             + "exception was: \(error)", level: .error)
@@ -1663,8 +1664,8 @@ public final class Reticulum: @unchecked Sendable {
     transport.getPacketQ(packetHash: packetHash)
   }
 
-  /// Force-checkpoint the path table without stopping the stack—useful
-  /// from `applicationWillResignActive` on iOS.
+  /// Force-checkpoint the path table without stopping the stack, useful from
+  /// `applicationWillResignActive` on iOS.
   public func checkpoint() throws {
     try transport.savePathTable(
       to: StorageInventory.url(.destinationTable, storage: configuration.storagePath))
@@ -1709,14 +1710,14 @@ public final class Reticulum: @unchecked Sendable {
     from block: ReticulumConfig.InterfaceConfig
   ) {
     // `interface_mode` first, then `mode` (`Reticulum.py:736-768`). Case-insensitive, and an
-    // unrecognized value falls through leaving the default—Python's if/elif chain has no
+    // unrecognized value falls through leaving the default. Python's if/elif chain has no
     // else branch, so `interface_mode` stays MODE_FULL.
     //
-    // Divergence worth recording: Python's `interface_mode` branch reads `c["mode"]` for its
-    // `gateway` and `internal` cases (`Reticulum.py:748-751`)—a typo in the reference. With
-    // `interface_mode = gateway` and no `mode` key, configobj raises `KeyError` there. This
-    // port resolves both aliases from whichever key was given, which is what the branch plainly
-    // intends and what the spec table describes.
+    // Python's `interface_mode` branch reads `c["mode"]` for its `gateway` and `internal` cases
+    // (`Reticulum.py:748-751`), a typo in the reference. With `interface_mode = gateway` and no
+    // `mode` key, configobj raises `KeyError` there. This port resolves both aliases from
+    // whichever key was given, which is what the branch intends and what the spec table
+    // describes.
     let modeString = block["interface_mode"] ?? block["mode"]
     if let modeString, let mode = InterfaceMode(configName: modeString) {
       interface.mode = mode
@@ -1771,7 +1772,7 @@ public final class Reticulum: @unchecked Sendable {
 
     // Immediately after the bitrate, as `Reticulum.py:915` does, and unconditionally: the
     // gate is `autoconfigureMtu`, inside. The class MTU constants never survive Python
-    // startup—a TCP interface runs at 8192, a dialing backbone at 16384—and the value
+    // startup (a TCP interface runs at 8192, a dialing backbone at 16384), and the value
     // is wire-visible in the 3-byte LINKREQUEST MTU signalling.
     interface.optimiseMtu()
 
@@ -1810,9 +1811,9 @@ public final class Reticulum: @unchecked Sendable {
   /// assignments at `:953-967`. Every key inside is read only when `discoverable` is on, so a
   /// half-edited config can't start announcing an endpoint.
   ///
-  /// The interface attributes these land on are the publish side of interface discovery. The
-  /// receive side has been complete since RNS 1.4.0; nothing wrote these, so a Python config
-  /// moved to a Swift node produced a stack that quietly never announced.
+  /// The interface attributes these land on are the publish side of interface discovery.
+  /// Without these, a Python config moved to a Swift node would produce a stack that never
+  /// announces.
   private static func applyDiscoveryConfiguration(
     to interface: any Interface,
     from block: ReticulumConfig.InterfaceConfig
@@ -1839,8 +1840,8 @@ public final class Reticulum: @unchecked Sendable {
       return
     }
 
-    // Latched for the whole process, as Python does—the announcer starts from this flag
-    // after every interface is up (`Reticulum.py:370`).
+    // Latched for the whole process, as Python does: the announcer starts from this
+    // flag after every interface is up (`Reticulum.py:370`).
     Reticulum.storedDiscoveryEnabled = true
     interface.discoverable = true
 
@@ -1932,8 +1933,8 @@ public final class Reticulum: @unchecked Sendable {
     let netkey = configured("passphrase", "passphrase", "pass_phrase")
 
     // `ifac_size` in the config is in **bits** (`Reticulum.py:776`). A value below
-    // `IFAC_MIN_SIZE * 8` is *ignored*—the assignment sits inside the `>=` guard—so the
-    // class default stays in place rather than being clamped to the minimum.
+    // `IFAC_MIN_SIZE * 8` is *ignored* (the assignment sits inside the `>=` guard), so
+    // the class default stays in place rather than being clamped to the minimum.
     var size = interface.ifacSize
     if let bits = block.int("ifac_size"), bits >= Constants.ifacMinSize * 8 {
       size = bits / 8
@@ -2041,8 +2042,8 @@ public final class Reticulum: @unchecked Sendable {
     case "TCPServerInterface":
       let listenPort = ifCfg.int("listen_port") ?? ifCfg.int("port") ?? 4242
       // Python resolves `listen_ip` into `bind_ip` and renders it in `__str__`
-      // (Reticulum.py / TCPInterface.py:518). Ignoring it made every Swift
-      // listener report 0.0.0.0 regardless of configuration. `device` binds the
+      // (Reticulum.py / TCPInterface.py:518). Ignoring it would make every
+      // listener report 0.0.0.0 whatever the configuration. `device` binds the
       // named device's own address instead of the wildcard
       // (`TCPServerInterface.get_address_for_if`, `TCPInterface.py:517,548`).
       let bindIP =
@@ -2101,7 +2102,7 @@ public final class Reticulum: @unchecked Sendable {
     case "RNodeInterface":
       // Python: `RNodeInterface.py:139-360`. A missing or out-of-range radio
       // parameter fails construction (`validcfg` → raise → `RNS.panic()`,
-      // `Reticulum.py:1087-1090`); absent *hardware* doesn't—the port opens at
+      // `Reticulum.py:1087-1090`); absent *hardware* doesn't: the port opens at
       // `start()`, and a failed open leaves the interface registered and offline.
       guard let device = ifCfg["port"] else {
         throw InterfaceConstructionError.missingKey(interface: ifCfg.name, key: "port")
@@ -2293,7 +2294,7 @@ public final class Reticulum: @unchecked Sendable {
           interface: ifCfg.name, key: "subinterfaces")
       }
       // A sub's own `interface_enabled` enables it, as does the parent's literal
-      // `enabled` spelling—not by a parent `interface_enabled`
+      // `enabled` spelling, not by a parent `interface_enabled`
       // (`RNodeMultiInterface.py:178`).
       let enabledSubs = ifCfg.subBlocks.filter {
         $0.bool("interface_enabled") == true || ifCfg.enabledViaEnabledKey
@@ -2422,10 +2423,10 @@ public final class Reticulum: @unchecked Sendable {
         try? iface.start()
       }
       // A radio's bring-up completes off the caller's thread (its detect response may
-      // be delivered on the thread that called `start()`—see
-      // `RNodeInterface.bringUpQueue`). This path is the one caller that genuinely
-      // wants the reference's synchronous `__init__` semantics, and it's safe here:
-      // config synthesis owns this thread and no transport delivers on it.
+      // be delivered on the thread that called `start()`; see
+      // `RNodeInterface.bringUpQueue`). This path is the one caller that needs the
+      // reference's synchronous `__init__` semantics, and it's safe here: config
+      // synthesis owns this thread and no transport delivers on it.
       if let radio = iface as? RNodeInterface {
         radio.waitUntilOnline(timeout: radio.detectTimeout + radio.validateTimeout + 1)
       } else if let multi = iface as? RNodeMultiInterface {

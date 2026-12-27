@@ -11,7 +11,7 @@
 import Foundation
 import ReticulumSwift
 
-// rnx—Reticulum Remote Execution Utility.
+// rnx: Reticulum Remote Execution Utility.
 //
 // Python reference: RNS/Utilities/rnx.py (740 lines).
 //
@@ -64,9 +64,8 @@ func writeErrLine(_ text: String) {
 // MARK: - Shared session state
 
 /// Python keeps `identity`, `reticulum`, `link`, `listener_destination`, `stats`,
-/// `current_progress` and `speed` as module globals, which is precisely what lets an
-/// interactive session reuse one Link—and what makes the transfer meter carry over
-/// between commands.
+/// `current_progress` and `speed` as module globals, which lets an interactive
+/// session reuse one Link and makes the transfer meter carry over between commands.
 ///
 /// Same lifetime here.
 final class Session: @unchecked Sendable {
@@ -97,7 +96,7 @@ let session = Session()
 
 // MARK: - Spinners
 
-/// Python: `spin(until, msg, timeout)`—rnx.py:254-272.
+/// Python: `spin(until, msg, timeout)` (rnx.py:254-272).
 ///
 /// Reproduced byte for byte, quirks included: the initial write happens *before* `until()`
 /// is first evaluated, so even an already-satisfied predicate draws and erases; and the
@@ -108,7 +107,7 @@ func spin(until: () -> Bool, msg: String, timeout: TimeInterval?) -> Bool {
   let symbols = RNXApp.spinnerSymbols
   let deadline = timeout.map { Date().timeIntervalSince1970 + $0 }
 
-  writeOut(msg + "   ")  // Python: print(msg+"  ", end=" ")—msg plus three spaces.
+  writeOut(msg + "   ")  // Python: print(msg+"  ", end=" "): msg plus three spaces.
   while Date().timeIntervalSince1970 < (deadline ?? .infinity) && !until() {
     if rnxInterrupted != 0 { break }
     Thread.sleep(forTimeInterval: 0.1)
@@ -124,7 +123,7 @@ func spin(until: () -> Bool, msg: String, timeout: TimeInterval?) -> Bool {
   return true
 }
 
-/// Python: `spin_stat(until, timeout)`—rnx.py:277-299.
+/// Python: `spin_stat(until, timeout)` (rnx.py:277-299).
 ///
 /// No initial write, a fixed
 /// 82-column blank field before each frame, and a trailing space from `print(end=" ")`.
@@ -152,7 +151,8 @@ func spinStat(until: () -> Bool, timeout: TimeInterval?) -> Bool {
   return true
 }
 
-/// Python: `except KeyboardInterrupt: print(""); link.teardown(); exit()`—rnx.py:671-676.
+/// Python: `except KeyboardInterrupt: print(""); link.teardown(); exit()`
+/// (rnx.py:671-676).
 func handleInterruptIfNeeded() {
   guard rnxInterrupted != 0 else { return }
   print("")
@@ -213,8 +213,8 @@ struct Options {
   var noID = false
   var detailed = false
   var mirror = false
-  /// Python: `default=RNS.Transport.PATH_REQUEST_TIMEOUT`—an **int**, not coerced by
-  /// `type=float`, so the defaulted value goes on the wire as msgpack fixint 15.
+  /// Python: `default=RNS.Transport.PATH_REQUEST_TIMEOUT`: an **int**, not coerced
+  /// by `type=float`, so the defaulted value goes on the wire as msgpack fixint 15.
   var timeout: TimeInterval = 15
   var timeoutWasDefaulted = true
   var resultTimeout: TimeInterval?
@@ -315,7 +315,7 @@ func parseOptions() -> Options {
 
 /// Python's `RNS.log` line shape (`__init__.py:131`):
 /// `"[" + timestamp + "] " + loglevelname(level) + " " + msg`, where `loglevelname` is
-/// ten columns wide—so a notice line carries three spaces before the message.
+/// ten columns wide, so a notice line carries three spaces before the message.
 ///
 /// ReticulumSwift's default printer emits `"[\(Date())] [NOTICE] msg"` instead.
 func installPythonLogFormat() {
@@ -329,7 +329,8 @@ func installPythonLogFormat() {
   }
 }
 
-/// Python: `RNS.Reticulum(configdir=configdir, loglevel=targetloglevel)`—rnx.py:67, 343.
+/// Python: `RNS.Reticulum(configdir=configdir, loglevel=targetloglevel)`: rnx.py:67,
+/// 343.
 ///
 /// Built exactly once per process, matching the `reticulum` module global.
 func bringUpStack(_ options: Options) -> InstanceConnection {
@@ -342,7 +343,7 @@ func bringUpStack(_ options: Options) -> InstanceConnection {
       synthesizeInterfaces: true)
     // MUST come after start(): applyConfig() assigns globalLogLevel from the config
     // file (default `loglevel = 4`), so anything set beforehand is silently discarded
-    // and -v/-q become no-ops. Python does the reverse—a requested loglevel
+    // and -v/-q become no-ops. Python does the reverse: a requested loglevel
     // suppresses the config value entirely (Reticulum.py:455).
     Reticulum.globalLogLevel = options.logLevel
     connection.reticulum.wantsDestinationType("\(RNXApp.appName).execute")  // rnx.py:345
@@ -354,7 +355,7 @@ func bringUpStack(_ options: Options) -> InstanceConnection {
   }
 }
 
-/// Python: `prepare_identity(identitypath)`—rnx.py:50-61.
+/// Python: `prepare_identity(identitypath)` (rnx.py:50-61).
 ///
 /// Created once per process.
 func prepareIdentity(_ options: Options, configDirectory: URL) -> Identity {
@@ -375,7 +376,7 @@ func prepareIdentity(_ options: Options, configDirectory: URL) -> Identity {
 
 // MARK: - Listener
 
-/// Python: `listen(...)`—rnx.py:63-138.
+/// Python: `listen(...)` (rnx.py:63-138).
 ///
 /// Never returns; `-p` exits 0 partway through.
 func runListener(_ options: Options) -> Never {
@@ -463,7 +464,8 @@ func runListener(_ options: Options) -> Never {
 
   if !options.noAnnounce { _ = try? listener.announce() }
 
-  // Python: `while True: time.sleep(1)`—no periodic re-announce, no clean shutdown.
+  // Python: `while True: time.sleep(1)`: no periodic re-announce, no clean
+  // shutdown.
   while true {
     if rnxInterrupted != 0 {
       print("")
@@ -475,16 +477,16 @@ func runListener(_ options: Options) -> Never {
 
 // MARK: - Client
 
-/// Python: `execute(...)`—rnx.py:326-551.
+/// Python: `execute(...)` (rnx.py:326-551).
 ///
 /// Returns the remote return code in interactive mode (only ever non-nil under `-m`);
-/// exits the process in every other case, exactly as Python does.
+/// exits the process in every other case, as Python does.
 @discardableResult
 func runClient(_ options: Options, command: String, stdin: String?, interactive: Bool) -> Int? {
   let hexLength = RNXApp.destinationHexLength
 
-  // Unconditional, and BEFORE the stack comes up—an invalid destination never
-  // brings Reticulum up, even under -x.
+  // Unconditional, and BEFORE the stack comes up, so an invalid destination
+  // never brings Reticulum up, even under -x.
   let destinationHash: Data
   do {
     destinationHash = try RNXClient.parseDestination(options.destination ?? "")
@@ -566,7 +568,7 @@ func runClient(_ options: Options, command: String, stdin: String?, interactive:
   let receipt: RequestReceipt
   do {
     receipt = try client.sendCommand(request, timeout: rexecTimeout) { progress, r in
-      // Python: remote_execution_progress—rnx.py:304-321.
+      // Python: remote_execution_progress (rnx.py:304-321).
       session.recordProgress(progress, transferSize: r.responseTransferSize ?? 0)
     }
   } catch {
@@ -632,7 +634,7 @@ func runClient(_ options: Options, command: String, stdin: String?, interactive:
   }
 
   guard result.executed else {
-    // Python prints nothing else on this path—both output blocks are inside
+    // Python prints nothing else on this path: both output blocks are inside
     // `if executed:`.
     print("Remote could not execute command")
     if interactive { return nil }
@@ -663,7 +665,7 @@ func runClient(_ options: Options, command: String, stdin: String?, interactive:
   if !interactive && options.mirror {
     if let code = result.returnCode {
       // Python passes the value to exit(), so a negative signal code (-15) is taken
-      // mod 256 by the shell—which is exactly what exit(Int32) does here too.
+      // mod 256 by the shell, as exit(Int32) does here.
       exit(Int32(truncatingIfNeeded: code))
     }
     exit(Int32(RNXApp.Result.mirrorNoReturnCode.rawValue))
@@ -711,7 +713,8 @@ struct RNXMain {
 
     let options = parseOptions()
 
-    // Python: rnx.py:580-590—-p goes through listen() too, and exits 0 from inside.
+    // Python: rnx.py:580-590: -p goes through listen() too, and exits 0 from
+    // inside.
     if options.listen || options.printIdentity {
       runListener(options)
     } else if options.destination != nil, let command = options.command {
@@ -720,8 +723,8 @@ struct RNXMain {
         interactive: options.interactive)
     }
 
-    // Deliberately a separate statement, not an `elif`—`rnx <dest> <cmd> -x` runs the
-    // command once and then drops into the REPL on the same Link (rnx.py:611).
+    // A separate statement, not an `elif`: `rnx <dest> <cmd> -x` runs the command
+    // once and then drops into the REPL on the same Link (rnx.py:611).
     if options.destination != nil && options.interactive {
       runREPL(options)
     } else {

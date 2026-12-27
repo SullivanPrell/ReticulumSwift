@@ -74,9 +74,9 @@ final class LinkWatchdogKeepaliveTests: XCTestCase {
     let bLink = try XCTUnwrap(bT.links[aLink.linkID!])
 
     // Low-RTT link: keepalive floors at 5 s, stale time at 10 s
-    // (RNS/Link.py:795-797). Set both sides so the responder's 0xFE echo
-    // rate limit (keepalive interval) matches the initiator's cadence,
-    // exactly as both sides measure on a local link.
+    // (RNS/Link.py:795-797). Set both sides so the responder's 0xFE echo rate
+    // limit (keepalive interval) matches the initiator's cadence, as both sides
+    // measure on a local link.
     aLink.testSetRtt(0.001)
     bLink.testSetRtt(0.001)
 

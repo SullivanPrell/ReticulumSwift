@@ -37,7 +37,7 @@ public protocol BLEMeshTransport: AnyObject {
   /// scanning for other mesh devices (central role).
   func start() throws
 
-  /// Stop all radio activity—advertising, scanning, and any open peer
+  /// Stop all radio activity: advertising, scanning, and any open peer
   /// connections.
   func stop()
 

@@ -184,15 +184,15 @@ public final class RawChannelReader: @unchecked Sendable {
 
   // MARK: - io.RawIOBase metadata (Python parity)
 
-  /// Always `true`—readers are readable.
+  /// Always `true`: readers are readable.
   ///
   /// Mirrors Python `RNSInputBuffer.readable()`.
   public var readable: Bool { true }
-  /// Always `false`—readers aren't writable.
+  /// Always `false`: readers aren't writable.
   ///
   /// Mirrors Python `RNSInputBuffer.writable()`.
   public var writable: Bool { false }
-  /// Always `false`—readers aren't seekable.
+  /// Always `false`: readers aren't seekable.
   ///
   /// Mirrors Python `RNSInputBuffer.seekable()`.
   public var seekable: Bool { false }
@@ -251,15 +251,15 @@ public final class RawChannelWriter {
 
   // MARK: - io.RawIOBase metadata (Python parity)
 
-  /// Always `false`—writers aren't readable.
+  /// Always `false`: writers aren't readable.
   ///
   /// Mirrors Python `RNSOutputBuffer.readable()`.
   public var readable: Bool { false }
-  /// Always `true`—writers are writable.
+  /// Always `true`: writers are writable.
   ///
   /// Mirrors Python `RNSOutputBuffer.writable()`.
   public var writable: Bool { true }
-  /// Always `false`—writers aren't seekable.
+  /// Always `false`: writers aren't seekable.
   ///
   /// Mirrors Python `RNSOutputBuffer.seekable()`.
   public var seekable: Bool { false }

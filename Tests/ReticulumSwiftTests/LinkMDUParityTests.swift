@@ -26,7 +26,7 @@ final class LinkMDUParityTests: XCTestCase {
 
   func testLinkMTUConstant() {
     // Python: Link.MDU is derived from MTU=500. The Link.mtu static is MDU=464 (plain).
-    // encryptedMdu is what actually limits link packet payload.
+    // encryptedMdu limits link packet payload.
     XCTAssertLessThan(
       Link.encryptedMdu, Link.mtu,
       "encrypted MDU must be less than plain MDU")

@@ -45,7 +45,7 @@ final class UDPInterfaceTests: XCTestCase {
       b.stop()
     }
 
-    // Give the sockets a moment to actually bind before the send fires.
+    // Give the sockets a moment to bind before the send fires.
     Thread.sleep(forTimeInterval: 0.05)
 
     let pkt = Packet(

@@ -105,7 +105,7 @@ final class AnnounceTests: XCTestCase {
     )
     let packet = try Announce.make(for: destination)
     let decoded = try Announce.validate(packet, stamps: .unenforced)
-    // packetHash = truncatedHash(hashable_part)—must be 16 bytes
+    // packetHash = truncatedHash(hashable_part): must be 16 bytes
     XCTAssertEqual(decoded.packetHash.count, Constants.truncatedHashLength)
   }
 

@@ -16,7 +16,7 @@ import Foundation
 /// Wire-compatible with Python `RNS.Resource`:
 /// - 4-byte random hash prefix prepended to encrypted data stream
 /// - map_hash = sha256(encryptedSegment + randomHash)[:4]
-/// - resource_hash = sha256(plaintext + randomHash)—full 32 bytes
+/// - resource_hash = sha256(plaintext + randomHash): full 32 bytes
 /// - Resource handles its own encryption (link layer doesn't re-encrypt parts)
 public enum ResourceError: Error {
   case metadataTooLarge
@@ -296,8 +296,8 @@ public struct ResourceAdvertisement: Equatable, Sendable {
   /// hashmap-update (HMU) segment.
   ///
   /// Mirrors Python
-  /// `HASHMAP_MAX_LEN = floor((Link.MDU - OVERHEAD) / MAPHASH_LEN)`—which is 74 at
-  /// the default MTU (Link.MDU = 431). Resources with more parts than this are
+  /// `HASHMAP_MAX_LEN = floor((Link.MDU - OVERHEAD) / MAPHASH_LEN)`, which is 74
+  /// at the default MTU (Link.MDU = 431). Resources with more parts than this are
   /// advertised one segment at a time; the receiver pulls later segments via HMU
   /// packets indexed by `partIndex / HASHMAP_MAX_LEN`.
   public static let hashmapMaxLength = (Constants.linkMdu - overhead) / mapHashLength
@@ -318,9 +318,9 @@ public struct ResourceAdvertisement: Equatable, Sendable {
   /// Number of parts the payload is split into.
   public var partCount: UInt64  // n
   /// Full SHA-256 hash of the resource.
-  public var resourceHash: Data  // h—full 32-byte SHA256
+  public var resourceHash: Data  // h: full 32-byte SHA256
   /// Random bytes distinguishing otherwise identical resources.
-  public var randomHash: Data  // r—4 bytes
+  public var randomHash: Data  // r: 4 bytes
   /// Hash of the whole transfer, shared by every segment of a split resource.
   public var originalHash: Data  // o
   /// Index of this segment within a split resource.
@@ -330,16 +330,16 @@ public struct ResourceAdvertisement: Equatable, Sendable {
   /// Request this resource belongs to, or `nil` when it is neither a request nor a response.
   public var requestID: Data?  // q (nil when not a request/response)
   /// Concatenated part hashes, one map hash per part.
-  public var hashmap: Data  // m—MAPHASH_LEN bytes per part
+  public var hashmap: Data  // m: MAPHASH_LEN bytes per part
 
   // Flag bits packed into `f`:
-  //   bit 0 (0x01) e–encrypted
-  //   bit 1 (0x02) c–compressed
-  //   bit 2 (0x04) s–split
-  //   bit 3 (0x08) u–is request
-  //   bit 4 (0x10) p–is response
-  //   bit 5 (0x20) x–has metadata
-  //   bit 6 (0x40) a–application flag (RNS 1.6.0)
+  //   bit 0 (0x01) e: encrypted
+  //   bit 1 (0x02) c: compressed
+  //   bit 2 (0x04) s: split
+  //   bit 3 (0x08) u: is request
+  //   bit 4 (0x10) p: is response
+  //   bit 5 (0x20) x: has metadata
+  //   bit 6 (0x40) a: application flag (RNS 1.6.0)
   /// Whether the payload is encrypted.
   public var encrypted: Bool
   /// Whether the payload is compressed.
@@ -403,7 +403,7 @@ public struct ResourceAdvertisement: Equatable, Sendable {
   /// Later segments are delivered to the receiver via HMU packets.
   /// Mirrors Python `ResourceAdvertisement.pack(segment=0)`: a full hashmap may be
   /// held in `self.hashmap`, but the wire form never carries more than
-  /// `HASHMAP_MAX_LEN` (74) hashes—otherwise large resources would produce an
+  /// `HASHMAP_MAX_LEN` (74) hashes: otherwise large resources would produce an
   /// advertisement exceeding the link MDU and the segment offsets would not line up
   /// with the receiver's HMU indexing.
   ///

@@ -10,9 +10,9 @@
 
 import Foundation
 
-/// A subset of msgpack large enough to encode the dictionaries Reticulum
-/// puts on the wire—`ResourceAdvertisement`, link RTT floats, request /
-/// response envelopes—without pulling in a third-party dependency.
+/// A subset of msgpack large enough to encode the dictionaries Reticulum puts
+/// on the wire (`ResourceAdvertisement`, link RTT floats, request /
+/// response envelopes) without pulling in a third-party dependency.
 ///
 /// Supported types: nil, bool, int (all widths, signed and unsigned),
 /// double, str, bin, array, map, ext.
@@ -370,13 +370,13 @@ public enum MsgPack {
     -> Value
   {
     var values: [Value] = []
-    // Bound the pre-allocation by the bytes actually remaining: every array
-    // element occupies at least one wire byte, so a legitimate `count` can
-    // never exceed the remaining byte count. Without this bound, a tiny packet
-    // carrying a 32-bit length (~4e9) forces a multi-gigabyte reserveCapacity
-    // and crashes the process. Wire-neutral: valid data still reserves enough,
-    // and the loop reads exactly `count` elements—throwing .truncated as soon
-    // as the bytes run out, so a malformed count can't spin either.
+    // Bound the pre-allocation by the bytes remaining: every array element
+    // occupies at least one wire byte, so a legitimate `count` can never exceed
+    // the remaining byte count. Without this bound, a tiny packet carrying a
+    // 32-bit length (~4e9) forces a multi-gigabyte reserveCapacity and crashes
+    // the process. Wire-neutral: valid data still reserves enough, and the loop
+    // reads exactly `count` elements: throwing .truncated as soon as the bytes
+    // run out, so a malformed count can't spin either.
     values.reserveCapacity(min(count, max(0, data.endIndex - cursor)))
     for _ in 0..<count { values.append(try read(data, cursor: &cursor, depth: depth + 1)) }
     return .array(values)
@@ -424,8 +424,9 @@ public enum MsgPack {
 ///
 /// Python's `umsgpack.unpackb` yields plain Python scalars, so reference code can write
 /// `response["hops"]` and get an `int` regardless of which integer encoding was on the
-/// wire. These accessors give Swift callers—the RPC client, the `rn*` utilities and the
-/// rnsh/rnx message types—the same convenience without a `switch` at every use site.
+/// wire. These accessors give Swift callers (the RPC client, the `rn*` utilities and
+/// the rnsh/rnx message types) the same convenience without a `switch` at every use
+/// site.
 extension MsgPack.Value {
 
   /// Integer value, accepting both signed and unsigned encodings.
@@ -475,7 +476,7 @@ extension MsgPack.Value {
 
   /// Map flattened to a `String`-keyed dictionary, dropping any non-string keys.
   ///
-  /// This matches how every RNS RPC and request payload is actually shaped.
+  /// This matches how every RNS RPC and request payload is shaped.
   public var asDictionary: [String: MsgPack.Value]? {
     guard case .map(let pairs) = self else { return nil }
     var result: [String: MsgPack.Value] = [:]

@@ -15,19 +15,18 @@ import XCTest
 /// Python gates `online` on the full bring-up chain: `configure_device` sends detect, waits
 /// (bounded), and on no answer closes the port and stays offline (`RNodeInterface.py:432-448`);
 /// on detect it runs `initRadio()` then `validateRadioState()`, and only then sets
-/// `interface_ready = True` / `online = True` (`:457-462`)—a parameter mismatch aborts
-/// startup and closes the port (`:463-467`).
+/// `interface_ready = True` / `online = True` (`:457-462`): a parameter mismatch aborts startup
+/// and closes the port (`:463-467`).
 ///
 /// The port's `start()` was `open(); isOnline = true`
 /// with `detect`/`initRadio`/`validateRadioState` production-dead (zero call sites): a
 /// host-mode RNode never received CMD_FREQUENCY/…/CMD_RADIO_STATE ON, so its radio stayed off
 /// while `rnstatus` reported the interface Up. These tests drive `start()` end to end against
-/// mock transports—the existing tests called the helpers by hand, which is exactly how the
-/// dead path hid behind green.
+/// mock transports, so a helper that nothing calls can't pass.
 final class RNodeOnlineGateTests: XCTestCase {
 
-  /// Answers a detect write with a detect response plus echoes of every radio parameter—what
-  /// real firmware does as each `set*` command lands.
+  /// Answers a detect write with a detect response plus echoes of every radio parameter, as
+  /// real firmware does when each `set*` command lands.
   ///
   /// Echo values are configurable so a
   /// mismatch can be staged; defaults echo whatever the interface was configured with.
@@ -76,7 +75,7 @@ final class RNodeOnlineGateTests: XCTestCase {
     }
   }
 
-  /// Accepts everything, answers nothing—an absent or dead device.
+  /// Accepts everything, answers nothing: an absent or dead device.
   private final class SilentRNodeTransport: RNodeTransport {
     var onTransportError: (@Sendable (Error) -> Void)?
     var byteHandler: (@Sendable (Data) -> Void)?
@@ -151,7 +150,7 @@ final class RNodeOnlineGateTests: XCTestCase {
   /// A failed bring-up redials rather than parking the interface offline for good.
   ///
   /// Python's failed `configure_device` closes the port (`RNodeInterface.py:452-453`), which
-  /// ends the read loop and lands in `reconnect_port`—a 5 s retry until the device answers
+  /// ends the read loop and lands in `reconnect_port`: a 5 s retry until the device answers
   /// (`:1172-1187`). RNS 1.5.3 hardened the BLE arm of the same path, forcing the link down on
   /// a detect timeout so the retry gets a fresh connection (`:446-450`).
   func testAFailedBringUpRedialsUntilTheDeviceAnswers() throws {

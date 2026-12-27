@@ -53,7 +53,7 @@ public enum AESCBC {
             unsafe CCCrypt(
               operation,
               CCAlgorithm(kCCAlgorithmAES),
-              CCOptions(0),  // No padding—caller does PKCS7
+              CCOptions(0),  // No padding: caller does PKCS7
               keyBytes.baseAddress, key.count,
               ivBytes.baseAddress,
               inputBytes.baseAddress, input.count,

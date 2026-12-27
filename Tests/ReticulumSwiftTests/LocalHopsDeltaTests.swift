@@ -12,9 +12,9 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for the `local_hops_delta` privacy feature—per-session hop-count
-/// obfuscation for packets that originate locally (this node's own traffic and traffic
-/// relayed for directly connected local clients).
+/// Tests for the `local_hops_delta` privacy feature, per-session hop-count obfuscation
+/// for packets that originate locally (this node's own traffic and traffic relayed for
+/// directly connected local clients).
 ///
 /// Mirrors Python `Transport.local_hops_delta` / `should_apply_delta` /
 /// `mangle_hops` and the `instance_local_link` / `proof_for_local_client` /
@@ -35,9 +35,9 @@ final class LocalHopsDeltaTests: XCTestCase {
   }
 
   // Stands in for the shared-instance SERVER side (LocalServerClientInterface): the
-  // interface a directly connected local client's traffic arrives on. This—not
-  // LocalInterface (the client side)—is what Python treats as a
-  // local-client interface (see TransportUtilityTests).
+  // interface a directly connected local client's traffic arrives on. This, not
+  // LocalInterface (the client side), is what Python treats as a local-client
+  // interface (see TransportUtilityTests).
   final class ServingInterface: Interface, LocalClientServingInterface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 0

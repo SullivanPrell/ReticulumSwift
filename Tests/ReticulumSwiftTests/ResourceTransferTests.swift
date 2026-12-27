@@ -139,7 +139,7 @@ final class ResourceTransferTests: XCTestCase {
     let payload = Data("hello resource".utf8)
     let resource = try Resource(link: aLink, payload: payload, segmentSize: 500)
 
-    // resource.resourceHash should be sha256(payload + randomHash)—32 bytes.
+    // resource.resourceHash should be sha256(payload + randomHash): 32 bytes.
     XCTAssertEqual(resource.resourceHash.count, 32)
     let expected = Hashes.fullHash(payload + resource.randomHash)
     XCTAssertEqual(resource.resourceHash, expected)

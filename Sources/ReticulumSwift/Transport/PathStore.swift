@@ -22,30 +22,30 @@ import Foundation
 /// (`Transport.py:334-345`).
 public struct PathStore {
 
-  /// One serialised path—the reference's 9-element entry, in its order.
+  /// One serialised path: the reference's 9-element entry, in its order.
   ///
-  /// Field order is load-bearing: Python indexes positionally (`Transport.py:317-327`), so a
-  /// field in the wrong slot is a silently wrong path rather than a parse failure.
+  /// Field order matters: Python indexes positionally (`Transport.py:317-327`), so a field
+  /// in the wrong slot is a silently wrong path rather than a parse failure.
   public struct Entry {
-    /// 0—the 16-byte destination hash.
+    /// 0: the 16-byte destination hash.
     ///
     /// Python drops any entry of a different length
     /// (`Transport.py:319`).
     public var destinationHash: Data
-    /// 1—`IDX_PT_TIMESTAMP`, when the path was last heard, as unix seconds.
+    /// 1: `IDX_PT_TIMESTAMP`, when the path was last heard, as unix seconds.
     public var timestamp: TimeInterval
-    /// 2—`received_from`: the next hop's transport ID, inserted verbatim as the HEADER_2
-    /// transport field when forwarding (`Transport.py:1158`).
+    /// 2: `received_from`: the next hop's transport ID, inserted verbatim as the
+    /// HEADER_2 transport field when forwarding (`Transport.py:1158`).
     ///
     /// The reference falls back to the
     /// destination hash for an announce that arrived without one (`:1798`), and this mirrors
     /// that, so `nil` in memory and the fallback on disk stay the same value.
     public var receivedFrom: Data
-    /// 3—hop count as Python counts it, `IDX_PT_HOPS` (`Transport.py:3838`).
+    /// 3: hop count as Python counts it, `IDX_PT_HOPS` (`Transport.py:3838`).
     public var hops: UInt8
-    /// 4—wall-clock expiry, unix seconds.
+    /// 4: wall-clock expiry, unix seconds.
     public var expires: TimeInterval
-    /// 5—recently heard announce random blobs, newest last.
+    /// 5: recently heard announce random blobs, newest last.
     ///
     /// Replay protection and the
     /// path-freshness timebase both come from these, so they have to survive a restart.
@@ -61,10 +61,11 @@ public struct PathStore {
     /// entry always has one: Python skips any whose interface isn't active before it serializes
     /// (`:3374`).
     public var interfaceHash: Data?
-    /// 7—the full hash of the announce packet that established this path, under which
-    /// `storage/cache/announces/` holds it.
+    /// 7: the full hash of the announce packet that established this path, under
+    /// which `storage/cache/announces/` holds it.
     public var announceHash: Data
-    /// 8—`IDX_PT_USED`, when the path last carried traffic as unix seconds, `0` if never.
+    /// 8: `IDX_PT_USED`, when the path last carried traffic as unix seconds, `0` if
+    /// never.
     ///
     /// RNS 1.6.0 added it; an older 8-element entry loads as used now (`Transport.py:557`).
     public var used: TimeInterval
@@ -168,9 +169,10 @@ public struct PathStore {
     }
 
     /// Rebuild the in-memory path for `transport`, with the interface already resolved by the
-    /// caller—the destination table drops an entry whose interface is gone
-    /// (`Transport.py:334`) while a tunnel path keeps it (`:398`), so who may be `nil` is the
-    /// caller's decision.
+    /// caller.
+    ///
+    /// The destination table drops an entry whose interface is gone (`Transport.py:334`)
+    /// while a tunnel path keeps it (`:398`), so who may be `nil` is the caller's decision.
     public func pathEntry(
       interface: (any Interface)?,
       identityHash: Data,
@@ -239,8 +241,8 @@ public struct PathStore {
             + "\(path.nextHopInterfaceName) no longer active", level: .debug)
         continue
       }
-      // An entry with no announce reference is unrestorable by definition—the reference
-      // discards exactly this case on load (`Transport.py:334`)—so it isn't written.
+      // An entry with no announce reference can't be restored, and the reference
+      // discards it on load (`Transport.py:334`), so it isn't written.
       guard let announceHash = path.cachedAnnounceHash else {
         Reticulum.log(
           "Skipping persist for path table entry "
@@ -295,7 +297,7 @@ public struct PathStore {
     transport.lock.unlock()
   }
 
-  /// The single-shot half: returns the destination hashes actually installed.
+  /// The single-shot half: returns the destination hashes installed.
   @discardableResult
   func install(into transport: Transport) -> Set<Data> {
     var installed: Set<Data> = []
@@ -322,22 +324,22 @@ public struct PathStore {
       guard let interfaceHash = entry.interfaceHash,
         let interface = transport.findInterface(fromHash: interfaceHash)
       else {
-        // Deliberately *not* marked installed: this is the one failure the entry can
-        // recover from, when the interface registers a moment later. Everything else
-        // here is final.
+        // *Not* marked installed: this is the one failure the entry can recover
+        // from, when the interface registers a moment later. Everything else here is
+        // final.
         continue
       }
       // `announce_packet != None` (`Transport.py:334`). An entry whose announce is missing
       // is dropped, not half-restored.
       //
-      // The packet itself is the gate and nothing more, which is also true of the
-      // reference: it unpacks the announce, increments its hops, stores only
-      // `announce_packet.packet_hash`—a value the increment can't change, since hops is
-      // excluded from a packet's hashable part (`Packet.py:348-353`)—and drops the
-      // object. So the increment at `Transport.py:337-339` has no consumer *there* either.
-      // Ported anyway, because a restored announce that under-reports its hops would be
-      // wrong the moment anything does read it, and asserted at this seam rather than
-      // through a path entry that can't show it.
+      // The packet is only the gate, as in the reference: it unpacks the announce,
+      // increments its hops, stores only `announce_packet.packet_hash`, a value the
+      // increment can't change, since hops is excluded from a packet's hashable part
+      // (`Packet.py:348-353`), and drops the object. So the increment at
+      // `Transport.py:337-339` has no consumer *there* either. Ported anyway, because a
+      // restored announce that under-reports its hops would be wrong the moment anything
+      // does read it, and asserted at this seam rather than through a path entry that
+      // can't show it.
       guard let announce = PathStore.restoredAnnounce(for: entry, from: transport) else {
         Reticulum.log(
           "Could not reconstruct path table entry from storage for "
@@ -358,8 +360,8 @@ public struct PathStore {
         continue
       }
 
-      // The identity comes from `known_destinations`, exactly as `Identity.recall` does
-      // there—which is why `Reticulum.start` loads that file before this one, mirroring
+      // The identity comes from `known_destinations`, as `Identity.recall` does there,
+      // which is why `Reticulum.start` loads that file before this one, mirroring
       // `Reticulum.py:344` preceding `:346`. An entry for a destination with no known key
       // still routes; it just can't be displayed with an identity hash, same as Python.
       let identityHash = transport.recall(identity: entry.destinationHash)?.hash ?? Data()
@@ -379,12 +381,12 @@ public struct PathStore {
 
   // MARK: - Codec
 
-  /// `umsgpack.packb(serialised_destinations)`—`Transport.py:3407`.
+  /// `umsgpack.packb(serialised_destinations)` (`Transport.py:3407`).
   public func encoded() -> Data {
     MsgPack.encode(.array(entries.map(\.msgpackValue)))
   }
 
-  /// `umsgpack.unpackb(file.read())`—`Transport.py:313`.
+  /// `umsgpack.unpackb(file.read())` (`Transport.py:313`).
   ///
   /// A file that doesn't decode throws, so the caller starts with an empty table and logs it,
   /// as the reference does at `:357-359`. Individual entries that don't have the reference's

@@ -65,10 +65,10 @@ final class IFACFromConfigTests: XCTestCase {
   // MARK: - Driving the real config path
 
   /// Parse a config **string** and synthesise its interfaces, which is the path an operator's
-  /// file actually takes: `ReticulumConfig.parse` → `synthesizeInterfaces`.
+  /// file takes: `ReticulumConfig.parse` → `synthesizeInterfaces`.
   ///
-  /// The stack isn't started—`synthesizeInterfaces` needs only the transport, and starting it
-  /// would bind the shared-instance port.
+  /// The stack isn't started: `synthesizeInterfaces` needs only the transport, and starting
+  /// it would bind the shared-instance port.
   private func synthesise(_ config: String) throws -> [any Interface] {
     let tmp = FileManager.default.temporaryDirectory
       .appendingPathComponent("ifac-config-\(UUID().uuidString)")
@@ -138,14 +138,16 @@ final class IFACFromConfigTests: XCTestCase {
       "networkname/network_name and passphrase/pass_phrase are aliases")
   }
 
-  /// A network name on its own is enough—Python derives from whichever of the two is present
-  /// (`Reticulum.py:960-966`).
+  /// A network name on its own is enough.
+  ///
+  /// Python derives from whichever of the two is present (`Reticulum.py:960-966`).
   func testNetworkNameAloneInstallsAKey() throws {
     let interfaces = try synthesise(udpBlock("    network_name = seg"))
     XCTAssertNotNil(try XCTUnwrap(interfaces.first).ifacKey)
   }
 
-  /// An empty value isn't a value—Python guards each with `!= ""` (`Reticulum.py:780`, `:784`).
+  /// An empty value isn't a value: Python guards each with `!= ""` (`Reticulum.py:780`,
+  /// `:784`).
   func testEmptyNetworkNameAndPassphraseLeaveIFACOff() throws {
     let interfaces = try synthesise(
       udpBlock(
@@ -177,8 +179,8 @@ final class IFACFromConfigTests: XCTestCase {
       "config ifac_size is bits; 64 bits is 8 bytes")
   }
 
-  /// Python ignores a value below `IFAC_MIN_SIZE * 8`, leaving the class default in place—the
-  /// assignment sits inside the `>=` guard (`Reticulum.py:776`).
+  /// Python ignores a value below `IFAC_MIN_SIZE * 8`, leaving the class default in place,
+  /// because the assignment sits inside the `>=` guard (`Reticulum.py:776`).
   func testIFACSizeBelowTheMinimumIsIgnored() throws {
     let interfaces = try synthesise(
       udpBlock(
@@ -212,12 +214,12 @@ final class IFACFromConfigTests: XCTestCase {
       rnstatus shows no Access fingerprint for an interface that is \
       on an IFAC segment.
       """)
-    // `Identity.from_bytes(interface.ifac_key)`—derived, not random, so two nodes on one
-    // segment produce the same signature.
+    // `Identity.from_bytes(interface.ifac_key)`: derived, not random, so two nodes on
+    // one segment produce the same signature.
     XCTAssertEqual(identity.privateKeyBytes, try XCTUnwrap(iface.ifacKey))
   }
 
-  // MARK: - Traffic actually crosses
+  // MARK: - Traffic crosses
 
   /// The assertion the spec insists on: not that a key was installed, but that packets cross.
   func testTrafficCrossesBetweenTwoConfigDrivenPeersOnOneSegment() throws {
@@ -233,7 +235,7 @@ final class IFACFromConfigTests: XCTestCase {
     XCTAssertEqual(b.rejectedFrames, 0)
   }
 
-  /// The other half—unflagged traffic from an unconfigured peer is dropped
+  /// The other half: unflagged traffic from an unconfigured peer is dropped
   /// (`Transport.py:1480-1482`).
   func testUnflaggedTrafficIsRejected() throws {
     let (_, b) = try pairOnSegments(nil, ("internal_1", "shared-secret"))
@@ -318,8 +320,9 @@ final class IFACFromConfigTests: XCTestCase {
       data: Data("hello segment".utf8))
   }
 
-  /// Two paired interfaces, each configured the way a config block would configure it—through
-  /// the same entry point `synthesizeInterfaces` uses, never `Transport.configureIfac`.
+  /// Two paired interfaces, each configured the way a config block would configure it,
+  /// through the same entry point `synthesizeInterfaces` uses, never
+  /// `Transport.configureIfac`.
   ///
   /// That
   /// distinction is what the suite exists to preserve.

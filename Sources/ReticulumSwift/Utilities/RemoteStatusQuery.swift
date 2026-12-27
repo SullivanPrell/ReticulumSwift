@@ -20,8 +20,8 @@ import Foundation
 /// globals so monitor mode can reuse one established link across refreshes; here they're
 /// instance state, and the executable holds the instance for the life of the loop.
 ///
-/// The `transport` reference is deliberately **strong**: `Link.transport` is weak, so
-/// something has to keep the stack alive or every send after the first refresh fails.
+/// The `transport` reference is **strong**: `Link.transport` is weak, so something
+/// has to keep the stack alive or every send after the first refresh fails.
 public final class RemoteStatusQuery: @unchecked Sendable {
 
   // MARK: - Errors
@@ -39,7 +39,7 @@ public final class RemoteStatusQuery: @unchecked Sendable {
     case linkClosedByServer
     /// Any other teardown reason. Python: "Link closed unexpectedly, exiting now", exit 10.
     case linkClosedUnexpectedly
-    /// The responder refused the request—usually an authentication failure.
+    /// The responder refused the request: usually an authentication failure.
     /// Python: `request_failed`, which leaves `request_result` nil → exit 2.
     case requestFailed
     /// The response decoded, but slot 0 wasn't a stats dict.
@@ -64,7 +64,8 @@ public final class RemoteStatusQuery: @unchecked Sendable {
   /// Python: the `remote_link` global.
   public private(set) var link: Link?
   private var destination: Destination?
-  /// Python: the `first_remote_req` global—controls the "Sending request…" banner only.
+  /// Python: the `first_remote_req` global: controls the "Sending request…" banner
+  /// only.
   @Locked public private(set) var isFirstRequest: Bool = true
 
   private let lock = NSLock()
@@ -99,13 +100,15 @@ public final class RemoteStatusQuery: @unchecked Sendable {
 
   // MARK: - Path
 
-  /// Python: rnstatus.py:70-82—request a path if none is known and poll until it lands.
+  /// Python: rnstatus.py:70-82: request a path if none is known and poll until it
+  /// lands.
   ///
   /// DELIBERATE DIVERGENCE: Python's timeout message *and* its `exit(12)` both sit inside
   /// `if not no_output:`, so `rnstatus -j -R <unreachable>` spins forever. This always
   /// throws ``QueryError/noPath`` and lets the caller exit 12.
   ///
-  /// Blocks. Never call this from a test—`Transport.awaitPath` sleeps on a real clock.
+  /// Blocks. Never call this from a test, because `Transport.awaitPath` sleeps on a
+  /// real clock.
   public func ensurePath(progress: ((String) -> Void)? = nil) throws {
     if transport.hasPath(to: destinationHash) { return }
     progress?("Path to " + RNSUtilities.prettyhexrep(destinationHash) + " requested")
@@ -122,8 +125,8 @@ public final class RemoteStatusQuery: @unchecked Sendable {
 
   /// Issue one `/status` request, establishing or reusing the link as needed.
   ///
-  /// Python: rnstatus.py:121-153. The link-reuse fast path skips `identify`, exactly as
-  /// Python does when `remote_link.status == ACTIVE`.
+  /// Python: rnstatus.py:121-153. The link-reuse fast path skips `identify`, as Python
+  /// does when `remote_link.status == ACTIVE`.
   public func request(
     includeLinkStats: Bool,
     progress: (@Sendable (String) -> Void)? = nil,
@@ -170,8 +173,8 @@ public final class RemoteStatusQuery: @unchecked Sendable {
     lock.unlock()
 
     fresh.onClosed = { [weak self] closed in
-      // Python: INITIATOR_CLOSED returns silently; every other reason exits 10—and
-      // that exit is outside the no_output guards, so it fires under -j too.
+      // Python: INITIATOR_CLOSED returns silently; every other reason exits 10,
+      // and that exit is outside the no_output guards, so it fires under -j too.
       switch closed.teardownReason {
       case .initiatorClosed: return
       case .timeout: completion(.failure(.linkTimedOut))
@@ -196,7 +199,7 @@ public final class RemoteStatusQuery: @unchecked Sendable {
     completion: @escaping @Sendable (Swift.Result<(MsgPack.Value, Int?), QueryError>) -> Void
   ) {
     // Python: `link.request("/status", data=[include_lstats], …)`. The payload is a
-    // NATIVE msgpack array holding one boolean—the `data: Data?` overload would wrap
+    // NATIVE msgpack array holding one boolean. The `data: Data?` overload would wrap
     // it as msgpack BIN and the Python responder's `isinstance(data, list)` would fail.
     do {
       try link.request(
@@ -265,7 +268,7 @@ public final class RemoteStatusQuery: @unchecked Sendable {
 
   /// Close the reused link.
   ///
-  /// Python never does this explicitly—the process exits.
+  /// Python never does this explicitly: the process exits.
   public func teardown() {
     lock.lock()
     let current = link

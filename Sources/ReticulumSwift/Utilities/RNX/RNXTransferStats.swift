@@ -19,10 +19,10 @@ import Foundation
 /// never cleared between commands**, so in interactive mode the first frame of command N
 /// shows command N-1's percentage and a speed averaged across a window straddling both
 /// transfers. That's reproduced by owning one instance per session rather than per
-/// request—see the executable, which creates exactly one.
+/// request; see the executable, which creates exactly one.
 public struct RNXTransferStats {
 
-  /// Python: `stats_max = 32`—rnx.py:305.
+  /// Python: `stats_max = 32` (rnx.py:305).
   public static let maxSamples: Int = 32
 
   /// Python: `current_progress`, that is, `request_receipt.progress`, 0…1.
@@ -34,7 +34,7 @@ public struct RNXTransferStats {
   /// **Bytes** per second over the window.
   ///
   /// Fed to `size_str(..., "b")`, which multiplies
-  /// by 8—so render it with `UtilityFormatting.sizeStr(speed, suffix: "b") + "ps"`,
+  /// by 8, so render it with `UtilityFormatting.sizeStr(speed, suffix: "b") + "ps"`,
   /// never `RNSUtilities.prettyspeed`, which expects bits/sec and divides by 8 first.
   public private(set) var speed: Double = 0
 
@@ -65,7 +65,7 @@ public struct RNXTransferStats {
   public var sampleCount: Int { samples.count }
 
   /// Python: `stat_str = str(percent)+"% - "+size_str(int(prg*size))+" of "+size_str(size)
-  /// +" - "+size_str(speed,"b")+"ps"`—rnx.py:287-288.
+  /// +" - "+size_str(speed,"b")+"ps"` (rnx.py:287-288).
   public func statusLine() -> String {
     let percent = RNXResultRenderer.pythonFloatString(progress * 100.0, decimals: 1)
     let got = Int(progress * Double(transferSize))

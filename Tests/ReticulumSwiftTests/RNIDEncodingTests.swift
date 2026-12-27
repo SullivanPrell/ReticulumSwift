@@ -14,13 +14,13 @@ import XCTest
 
 /// Tests for the four text encodings `rnid` accepts and emits.
 ///
-/// Python reference: RNS/Utilities/rnid.py—`create_rsg` (:508-514), `get_rsg_data`
-/// (:397-411), the `-m`/`-M` import ladder (:282-358).
+/// Python reference: RNS/Utilities/rnid.py: `create_rsg` (:508-514),
+/// `get_rsg_data` (:397-411), the `-m`/`-M` import ladder (:282-358).
 final class RNIDEncodingTests: XCTestCase {
 
   // MARK: - Base32 (RFC 4648)
 
-  /// The RFC 4648 §10 test vectors, which are exactly what `base64.b32encode` produces.
+  /// The RFC 4648 §10 test vectors, which are what `base64.b32encode` produces.
   func testBase32RFC4648Vectors() {
     let vectors: [(String, String)] = [
       ("", ""),
@@ -77,8 +77,8 @@ final class RNIDEncodingTests: XCTestCase {
   }
 
   func testBase64URLIsStricterThanPython() {
-    // Python's urlsafe_b64decode("!!!!") returns b"" without raising; that leniency is
-    // exactly what breaks Python's own get_rsg_data ladder, so this decoder returns nil.
+    // Python's urlsafe_b64decode("!!!!") returns b"" without raising; that leniency
+    // breaks Python's own get_rsg_data ladder, so this decoder returns nil.
     XCTAssertNil(RNIDEncoding.base64URLDecode("!!!!"))
   }
 
@@ -122,8 +122,9 @@ final class RNIDEncodingTests: XCTestCase {
   ///
   /// Python's `get_rsg_data` is broken twice over: `str.strip(b"=")` raises `TypeError`
   /// (so base32 and hex can never succeed for str input), and the four attempts are
-  /// last-success-wins with `urlsafe_b64decode` never raising—so base256, whose alphabet
-  /// contains every hex character, would win for hex input and decode it to garbage.
+  /// last-success-wins with `urlsafe_b64decode` never raising, so base256, whose
+  /// alphabet contains every hex character, would win for hex input and decode it to
+  /// garbage.
   func testDecodeLadderPrefersHexOverBase256ForAHexArmouredRSG() throws {
     let identity = Identity()
     guard

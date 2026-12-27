@@ -100,12 +100,12 @@ final class TCPClientInterfaceReconnectTests: XCTestCase {
   /// Spin until `predicate` holds, or fail after `timeout` of *scheduled* time.
   ///
   /// The budget is spent by polling, not by the wall clock. Under enough system load
-  /// this process gets descheduled for minutes at a stretch—a run of these tests whose
-  /// body is a bare `Thread.sleep(1.5)` has been observed taking 954 seconds—during
-  /// which the network callbacks being waited on are frozen too. A wall-clock deadline
-  /// turns that into a spurious failure; charging only the time a poll interval was
-  /// meant to take keeps the timeout tight when the machine is healthy and rides out a
-  /// stall when it isn't.
+  /// this process gets descheduled for minutes at a stretch (a run of these tests
+  /// whose body is a bare `Thread.sleep(1.5)` has been observed taking 954 seconds),
+  /// during which the network callbacks being waited on are frozen too. A wall-clock
+  /// deadline turns that into a spurious failure; charging only the time a poll
+  /// interval was meant to take keeps the timeout tight when the machine is healthy
+  /// and rides out a stall when it isn't.
   private func waitUntil(
     _ description: String,
     timeout: TimeInterval = 10,
@@ -163,7 +163,7 @@ final class TCPClientInterfaceReconnectTests: XCTestCase {
   }
 
   /// The dead connection has to be cancelled, or it sits in CLOSE_WAIT for the life of
-  /// the process—one leaked socket per drop.
+  /// the process, one leaked socket per drop.
   func testTheSupersededConnectionIsCancelled() throws {
     let listener = try makeListener(hangUp: false)
     let iface = makeClient(port: listener.port)
@@ -216,7 +216,7 @@ final class TCPClientInterfaceReconnectTests: XCTestCase {
   /// The cap counts *consecutive* failures: `attempts` is local to one `reconnect()`
   /// call and the loop exits as soon as `self.online`, so a peer that keeps accepting
   /// and hanging up is retried forever in Python too. Only a peer that never completes
-  /// a connection exhausts the budget—which is what this uses.
+  /// a connection exhausts the budget, which is what this uses.
   func testMaxReconnectTriesIsHonoured() throws {
     let port = try deadPort()
     let iface = makeClient(port: port)

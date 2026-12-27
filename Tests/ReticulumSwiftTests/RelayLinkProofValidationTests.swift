@@ -17,8 +17,8 @@ import XCTest
 /// Python checks the proof against the responder's recalled identity and branches hard on the
 /// result (`Transport.py:2657-2669`): it forwards a valid proof and marks the link-table entry
 /// validated, and it drops an invalid one and raises a protocol violation on the receiving
-/// interface. It also requires the proof to arrive on the link's next-hop interface—the side
-/// facing the responder—since that's the only direction a proof can legitimately come from.
+/// interface. It also requires the proof to arrive on the link's next-hop interface, the side
+/// facing the responder, since that's the only direction a proof can legitimately come from.
 ///
 /// A link endpoint validates the proof too, so a forged one can't establish a link. The relay's
 /// check stops the node from carrying the forgery, and counts it.
@@ -80,7 +80,7 @@ final class RelayLinkProofValidationTests: XCTestCase {
   }
 
   /// A structurally valid proof: 64 signature bytes then the responder's 32-byte ephemeral
-  /// public key. `signedBy` nil produces the forged case—right shape, wrong signature.
+  /// public key. `signedBy` nil produces the forged case, right shape, wrong signature.
   private func proof(for relay: Relay, signedBy signer: Identity?) throws -> Packet {
     let ephemeral = Data((0..<Constants.halfKeySize).map { UInt8(($0 &* 7) &+ 3) })
     let signature: Data
@@ -207,8 +207,8 @@ final class RelayLinkProofValidationTests: XCTestCase {
     let towardResponder = RecordingHop(name: "R→B")
     t.register(interface: towardInitiator)
     t.register(interface: towardResponder)
-    // Deliberately no `restore(identity:)`: this relay knows the route but never heard the
-    // announce that would carry the responder's keys.
+    // No `restore(identity:)`: this relay knows the route but never heard the announce
+    // that would carry the responder's keys.
     t.restore(
       linkRoute: Transport.LinkRoute(
         linkID: linkID,

@@ -10,7 +10,8 @@
 
 import Foundation
 
-/// Constants and exit codes belonging to `rnx`—the Reticulum Remote Execution Utility.
+/// Constants and exit codes belonging to `rnx`, the Reticulum Remote Execution
+/// Utility.
 ///
 /// Python reference: `RNS/Utilities/rnx.py`.
 ///
@@ -20,61 +21,64 @@ extension RNXApp {
 
   /// Destination aspect for the listener endpoint.
   ///
-  /// Python: `RNS.Destination(identity, IN, SINGLE, APP_NAME, "execute")`—rnx.py:70.
+  /// Python: `RNS.Destination(identity, IN, SINGLE, APP_NAME, "execute")`
+  /// (rnx.py:70).
   public static let aspect: String = "execute"
 
   /// Request path the listener registers a handler on.
   ///
-  /// Python: `register_request_handler(path = "command", ...)`—rnx.py:120.
+  /// Python: `register_request_handler(path = "command", ...)` (rnx.py:120).
   public static let requestPath: String = "command"
 
   /// Filename of the utility's own identity inside `<configdir>/storage/identities`.
   ///
-  /// Python: `identity_path = RNS.Reticulum.identitypath+"/"+APP_NAME`—rnx.py:53.
+  /// Python: `identity_path = RNS.Reticulum.identitypath+"/"+APP_NAME`
+  /// (rnx.py:53).
   public static let identityFileName: String = "rnx"
 
   /// Filename searched for the listener's allow-list.
   ///
-  /// Python: `allowed_file_name = "allowed_identities"`—rnx.py:95.
+  /// Python: `allowed_file_name = "allowed_identities"` (rnx.py:95).
   public static let allowedIdentitiesFileName: String = "allowed_identities"
 
   /// Directories searched, in order, for ``allowedIdentitiesFileName``.
   ///
-  /// Python: rnx.py:97-102—each goes through `os.path.expanduser`, first hit wins.
+  /// Python: rnx.py:97-102: each goes through `os.path.expanduser`, first hit
+  /// wins.
   public static let allowedIdentitiesSearchPaths: [String] = [
     "/etc/rnx", "~/.config/rnx", "~/.rnx",
   ]
 
   /// Extra seconds added to the request timeout to cover remote scheduling overhead.
   ///
-  /// Python: `remote_exec_grace = 2.0`—rnx.py:325.
+  /// Python: `remote_exec_grace = 2.0` (rnx.py:325).
   public static let remoteExecGrace: TimeInterval = 2.0
 
   /// RTT multiplier used when deriving the request timeout.
   ///
-  /// Python: `rexec_timeout = timeout+link.rtt*4+remote_exec_grace`—rnx.py:388.
-  /// Note this is **4**, not `Link.trafficTimeoutFactor` (6).
+  /// Python: `rexec_timeout = timeout+link.rtt*4+remote_exec_grace`:
+  /// rnx.py:388. Note this is **4**, not `Link.trafficTimeoutFactor` (6).
   public static let rexecRttFactor: Double = 4.0
 
   /// Number of hex characters in a destination / identity hash argument.
   ///
-  /// Python: `(RNS.Reticulum.TRUNCATED_HASHLENGTH//8)*2`—rnx.py:83, 330.
+  /// Python: `(RNS.Reticulum.TRUNCATED_HASHLENGTH//8)*2`: rnx.py:83, 330.
   public static let destinationHexLength: Int = 32
 
   /// Lowest log level a `-q` run can reach.
   ///
-  /// Python clamps the requested level to `LOG_CRITICAL`—Reticulum.py:302.
+  /// Python clamps the requested level to `LOG_CRITICAL` (Reticulum.py:302).
   /// `-qqqq` therefore yields 0, and can never reach `LOG_NONE` (-1).
   public static let minLogLevel: Int = 0
 
   /// Highest log level a `-v` run can reach.
   ///
-  /// Python clamps the requested level to `LOG_EXTREME`—Reticulum.py:301.
+  /// Python clamps the requested level to `LOG_EXTREME` (Reticulum.py:301).
   public static let maxLogLevel: Int = 8
 
   /// Braille spinner frames, advanced every 100 ms.
   ///
-  /// Python: `syms = "⢄⢂⢁⡁⡈⡐⡠"`—rnx.py:256, 280.
+  /// Python: `syms = "⢄⢂⢁⡁⡈⡐⡠"`: rnx.py:256, 280.
   public static let spinnerSymbols: [Character] = [
     "\u{2884}", "\u{2882}", "\u{2881}",
     "\u{2841}", "\u{2848}", "\u{2850}", "\u{2860}",
@@ -82,7 +86,8 @@ extension RNXApp {
 
   /// Width of the blank field `spin_stat` writes before each status line.
   ///
-  /// Python: the literal run of spaces at rnx.py:289 and rnx.py:294—exactly 82.
+  /// Python: the literal run of spaces at rnx.py:289 and rnx.py:294: exactly
+  /// 82.
   public static let statClearWidth: Int = 82
 
   /// Process exit codes.
@@ -92,7 +97,8 @@ extension RNXApp {
   /// Note the collision Python itself has: 244 is used both for "link was closed"
   /// (rnx.py:407) and for "request receipt FAILED" (rnx.py:414). Reproduced as-is.
   public enum Result: UInt8, Equatable, CaseIterable {
-    /// Success—also `--version`, `--help`, `-p`, interactive `exit`/`quit`, EOF, SIGINT.
+    /// Success: also `--version`, `--help`, `-p`, interactive `exit`/`quit`, EOF,
+    /// SIGINT.
     case ok = 0
     /// Listener argument error: bad `-a` value or unreadable allow-list file. rnx.py:93,111.
     case argumentError = 1
@@ -128,7 +134,8 @@ extension RNXApp {
 /// Kept rnx-local (rather than a `Data(hexString:)` extension) so the port adds no
 /// shared surface that could collide with a sibling utility.
 enum RNXHex {
-  /// Python: `bytes.fromhex(s)`—accepts upper and lower case, rejects anything else.
+  /// Python: `bytes.fromhex(s)`: accepts upper and lower case, rejects anything
+  /// else.
   ///
   /// Unlike CPython, an odd-length string is rejected rather than raising a
   /// differently worded error.

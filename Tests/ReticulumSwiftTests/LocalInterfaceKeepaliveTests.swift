@@ -51,9 +51,9 @@ final class LocalInterfaceKeepaliveTests: XCTestCase {
   }
 
   func testAKeepaliveBetweenTwoRealFramesDisturbsNeither() {
-    // The case that actually costs something if it's wrong. A stray flag pair mid-stream
-    // must not shift the decoder's notion of where the next frame starts; if it did, every
-    // subsequent packet from that peer would be garbage rather than just one.
+    // A stray flag pair mid-stream must not shift the decoder's notion of where the next
+    // frame starts; if it did, every subsequent packet from that peer would be garbage
+    // rather than just one.
     let stream =
       HDLC.frame(Self.realPacket)
       + Data([HDLC.flag, HDLC.flag])
@@ -67,7 +67,7 @@ final class LocalInterfaceKeepaliveTests: XCTestCase {
 
   func testAKeepaliveSplitAcrossTwoReadsIsStillAbsorbed() {
     // `recv(4096)` boundaries fall wherever the kernel puts them, so the two flag bytes
-    // routinely arrive in separate reads. The decoder is stateful precisely for this.
+    // routinely arrive in separate reads. This is why the decoder is stateful.
     let decoder = HDLC.FrameDecoder()
     XCTAssertEqual(decoder.feed(Data([HDLC.flag])), [])
     XCTAssertEqual(decoder.feed(Data([HDLC.flag])), [])

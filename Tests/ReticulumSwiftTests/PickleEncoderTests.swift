@@ -154,7 +154,7 @@ final class PickleEncoderTests: XCTestCase {
   // MARK: - Realistic pickle interface_stats shape (smoke test)
 
   func testInterfaceStatsDictDecodable() throws {
-    // Build a minimal interface_stats dict (pickle format—for future use)
+    // Build a minimal interface_stats dict (pickle format, for future use)
     let ifaceDict = PickleValue.stringDict([
       ("name", .string("AutoInterface[local]")),
       ("short_name", .string("local")),
@@ -388,7 +388,7 @@ final class PickleEncoderTests: XCTestCase {
   func testIngressStateNilForUnregisteredInterface() {
     let t = Transport()
     let iface = MockInterface(name: "unregistered")
-    // No register() call—state shouldn't exist.
+    // No register() call: state shouldn't exist.
     XCTAssertNil(t.ingressState(for: iface))
   }
 

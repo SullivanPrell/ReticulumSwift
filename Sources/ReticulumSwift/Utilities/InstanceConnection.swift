@@ -27,9 +27,9 @@ import Foundation
 /// | ``Role/localClient``   | `is_connected_to_shared_instance = True`            |
 /// | ``Role/standalone``    | `is_standalone_instance = True`                     |
 ///
-/// Note that `Reticulum` itself is deliberately left alone: it doesn't probe or bind
-/// anything on `start()`, because embedders such as RetiOS manage their own interface
-/// set. Attaching is a utility-level concern, so it lives here.
+/// `Reticulum` itself doesn't probe or bind anything on `start()`, because embedders
+/// such as RetiOS manage their own interface set. Attaching is a utility-level
+/// concern, so it lives here.
 public final class InstanceConnection: Sendable {
 
   // MARK: - Role
@@ -61,8 +61,8 @@ public final class InstanceConnection: Sendable {
   /// How this process is attached.
   public let role: Role
 
-  /// Management RPC channel—non-nil only when attached as a ``Role/localClient``,
-  /// because that's the only case where another process owns the state worth asking about.
+  /// Management RPC channel: non-nil only when attached as a ``Role/localClient``, because
+  /// that's the only case where another process owns the state worth asking about.
   public let rpc: RPCClient?
 
   /// Python: `is_connected_to_shared_instance`.
@@ -93,10 +93,10 @@ public final class InstanceConnection: Sendable {
 
   /// Python: `Reticulum.get_medium_path_timeout()` (`Reticulum.py:1766-1784`).
   ///
-  /// The `rn*` utilities floor every path-resolution deadline at this value, so answering
-  /// from the wrong process isn't a cosmetic error: a local client's own transport has a
-  /// single loopback interface, and its bitrate would report the network as fast no matter
-  /// what radio the daemon is actually running.
+  /// The `rn*` utilities floor every path-resolution deadline at this value, so the daemon
+  /// has to answer: a local client's own transport has a single loopback interface, and
+  /// its bitrate would report the network as fast no matter what radio the daemon is
+  /// running.
   public func mediumPathTimeout() -> TimeInterval {
     InstanceConnection.mediumPathTimeout(
       rpc: isConnectedToSharedInstance ? rpc : nil,
@@ -105,11 +105,11 @@ public final class InstanceConnection: Sendable {
 
   /// The routing decision on its own, so both arms are reachable from a test without a live
   /// attachment. `rpc` is non-nil only for a ``Role/localClient``; `transport` may be nil for
-  /// a caller that holds no local stack, and answers `0`—the same "unknown" the accessor
+  /// a caller that holds no local stack, and answers `0`, the same "unknown" the accessor
   /// returns before any bitrate has been computed.
   public static func mediumPathTimeout(rpc: RPCClient?, transport: Transport?) -> TimeInterval {
-    // Python logs and returns `0` on any RPC failure, deliberately *not* falling back to
-    // the local value: a local client's own loopback bitrate would read as a fast network.
+    // Python logs and returns `0` on any RPC failure without falling back to the local
+    // value, because a local client's own loopback bitrate would read as a fast network.
     // `try?` over an optional-returning throwing call flattens both "the call threw" and
     // "the daemon answered nil" into that same answer.
     if let rpc { return (try? rpc.mediumPathTimeout()) ?? 0 }
@@ -174,16 +174,15 @@ public final class InstanceConnection: Sendable {
 
   /// ``expandTilde(_:environment:)`` against an explicitly supplied home.
   ///
-  /// The core implementation, separate so `rncp`—whose filesystem abstraction already carries
-  /// an injected home—reaches the same expansion rather than keeping its own copy. It had
-  /// one; the two agreed except on a home with repeated trailing slashes, where CPython's
-  /// `rstrip('/')` is what this does.
+  /// The core implementation, separate so `rncp`, whose filesystem abstraction already
+  /// carries an injected home, reaches the same expansion rather than keeping its own copy. A
+  /// home with repeated trailing slashes follows CPython's `rstrip('/')`.
   static func expandTilde(_ path: String, home: String) -> String {
     guard path.hasPrefix("~") else { return path }
     let rest = String(path.dropFirst())
     if rest.isEmpty { return home }
-    // `~user…`—not this parser's to expand. CPython consults the password database; RNS never does,
-    // and resolving it to `$HOME` would be worse than letting the filesystem reject it.
+    // `~user…`, not this parser's to expand. CPython consults the password database; RNS never
+    // does, and resolving it to `$HOME` would be worse than letting the filesystem reject it.
     guard rest.hasPrefix("/") else { return path }
     // CPython: `userhome.rstrip('/') + path[i:]` (`posixpath.expanduser`).
     var base = home
@@ -250,8 +249,9 @@ public final class InstanceConnection: Sendable {
   ///     a standalone stack (`Reticulum.py:445-453`).
   ///   - logLevel: log verbosity for the stack this call brings up.
   ///   - synthesizeInterfaces: whether to bring up the interfaces named in the config
-  ///     file. A utility attaching as a local client must not, since the shared instance
-  ///     already owns them—this mirrors Python only adding the `LocalClientInterface`.
+  ///     file. A utility attaching as a local client must not, since the shared
+  ///     instance already owns them. This mirrors Python only adding the
+  ///     `LocalClientInterface`.
   ///   - localSocketPath: share the instance over a Unix stream socket at this path instead of
   ///     the TCP `shared_instance_port`, as Python does on Linux (`Reticulum.py:874-885`). An
   ///     iOS app reaches an instance in its network extension this way. Swift-only: no config

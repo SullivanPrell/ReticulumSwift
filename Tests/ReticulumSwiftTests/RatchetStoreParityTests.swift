@@ -35,8 +35,8 @@ final class RatchetStoreParityTests: XCTestCase {
     super.tearDown()
   }
 
-  /// Drive the live learning path—an inbound announce carrying a ratchet—because that's
-  /// the only thing that writes this file.
+  /// Drive the live learning path, an inbound announce carrying a ratchet, because
+  /// that's the only thing that writes this file.
   private func learnRatchet(on transport: Transport, aspect: String) throws -> (Data, Data) {
     let iface = LoopbackInterface(name: "ratchet-\(aspect)")
     transport.register(interface: iface)
@@ -129,12 +129,12 @@ final class RatchetStoreParityTests: XCTestCase {
       "a ratchet written by a Python daemon must load here")
   }
 
-  /// `if time.time() < ratchet_data["received"]+Identity.RATCHET_EXPIRY` (`Identity.py:494`)—an
-  /// expired ratchet isn't loaded, and `_clean_ratchets` removes the file (`:463,476`).
+  /// `if time.time() < ratchet_data["received"]+Identity.RATCHET_EXPIRY` (`Identity.py:494`):
+  /// an expired ratchet isn't loaded, and `_clean_ratchets` removes the file (`:463,476`).
   ///
   /// A fresh reference-written ratchet is planted alongside and asserted present. Without that
   /// control the test passes against the *unfixed* build, where nothing loads at all: "the
-  /// expired one is absent" is satisfied by "everything is absent". Verified—it did.
+  /// expired one is absent" is satisfied by "everything is absent".
   func testExpiredRatchetIsNotLoaded() throws {
     func plant(_ label: String, receivedAgo: TimeInterval) throws -> Data {
       let destHash = Hashes.truncatedHash(Data(label.utf8))

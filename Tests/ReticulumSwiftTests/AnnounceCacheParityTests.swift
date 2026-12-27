@@ -132,7 +132,9 @@ final class AnnounceCacheParityTests: XCTestCase {
   }
 
   /// A stored name that matches no registered interface leaves the packet without one, rather
-  /// than failing the read—Python's loop simply finds no match (`Transport.py:2680-2683`).
+  /// than failing the read.
+  ///
+  /// Python's loop finds no match (`Transport.py:2680-2683`).
   func testUnknownInterfaceNameLeavesPacketWithoutOne() throws {
     let transport = Transport()
     transport.cacheDirectory = tmpDir

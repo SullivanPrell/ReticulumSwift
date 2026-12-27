@@ -35,7 +35,7 @@ public final class RequestReceipt: @unchecked Sendable {
   public enum Status: Equatable {
     case sent  // request packet/resource sent
     case delivered  // request delivered, awaiting response
-    case receiving(Double)  // response resource in progress (0–1)
+    case receiving(Double)  // response resource in progress (0 to 1)
     case ready(Data)  // response fully received
     case failed(reason: String)  // failed or timed out
 
@@ -87,7 +87,7 @@ public final class RequestReceipt: @unchecked Sendable {
     return unsafeResponseSize
   }
   private var unsafeResponseTransferSize: Int?
-  /// Bytes actually moved on the wire to deliver the response (post-compression,
+  /// Bytes moved on the wire to deliver the response (post-compression,
   /// including Resource framing).
   ///
   /// Mirrors Python's
@@ -298,16 +298,16 @@ public final class RequestReceipt: @unchecked Sendable {
   ///
   /// Disarm the fixed request
   /// timeout: from here the ResourceTransfer's own watchdog governs the
-  /// (possibly long) transfer, exactly as Python hands lifetime control to the
-  /// Resource watchdog once the RequestReceipt enters RECEIVING (Link.py
+  /// (possibly long) transfer, as Python hands lifetime control to the Resource
+  /// watchdog once the RequestReceipt enters RECEIVING (Link.py
   /// `RequestReceipt.response_resource_progress`). Without this, a response
-  /// whose Resource takes longer than the request timeout to transfer—any
-  /// real, multi-KB page over a slower/multi-hop mesh—is aborted mid-download
+  /// whose Resource takes longer than the request timeout to transfer (any
+  /// real, multi-KB page over a slower/multi-hop mesh) is aborted mid-download
   /// by `timeoutFired()` even though it's progressing normally.
   ///
   /// Idempotent and safe to call repeatedly; a no-op once the receipt has
   /// concluded (ready/failed). Distinct from `updateProgress` so the request
-  /// *send* path (a large outbound request resource) is unaffected—only an
+  /// *send* path (a large outbound request resource) is unaffected: only an
   /// incoming response resource disarms the timeout.
   /// - Parameter advertisedSize: the response's advertised size in bytes, if
   ///   known. Python assigns `pending_request.response_size` from
@@ -381,7 +381,7 @@ public final class RequestReceipt: @unchecked Sendable {
   /// Conclude this receipt because the response exceeded `maxResponseSize`.
   ///
   /// Mirrors Python's RNS 1.4.1 `RequestReceipt.response_rejected()`, which
-  /// runs the *failed* callback path—a caller that set a size cap wants a
+  /// runs the *failed* callback path: a caller that set a size cap wants a
   /// failure, not a truncated success.
   ///
   /// Python guards on `SENT` or `DELIVERED` (RNS 1.5.5, `Link.py:1407-1408`), so a
@@ -584,7 +584,7 @@ extension Link {
     if let cb = failedCallback { receipt.onFailed = cb }
     if let cb = progressCallback { receipt.onProgress = cb }
 
-    // Store before sending—response may arrive synchronously. Evict on
+    // Store before sending: response may arrive synchronously. Evict on
     // conclusion (success OR timeout/failure) so the dictionary stays bounded.
     receipt.onConclude = { [weak self] in self?.evictPendingRequest(requestID) }
     stateLock.lock()
@@ -698,8 +698,8 @@ extension Link {
   /// Send one response, as a packet, an enveloped resource, or a file resource.
   ///
   /// Python: `Link.handle_request`'s tail (`Link.py:844-852`). A file response is the
-  /// one case that carries no `[request_id, response]` envelope—the request ID rides in
-  /// the resource advertisement instead.
+  /// one case that carries no `[request_id, response]` envelope: the request ID rides
+  /// in the resource advertisement instead.
   private func emitResponse(
     _ response: Destination.RequestResponse, requestID: Data,
     autoCompress: Resource.AutoCompress
@@ -753,8 +753,8 @@ extension Link {
     default: responseData = MsgPack.encode(parts[1])
     }
     // RNS 1.4.1 `max_response_size`. Python measures
-    // `len(umsgpack.packb(response_data)) - 2`—the response value re-encoded
-    // as msgpack, less 2—and caps THAT, not the delivered payload. The two
+    // `len(umsgpack.packb(response_data)) - 2` (the response value re-encoded
+    // as msgpack, less 2) and caps THAT, not the delivered payload. The two
     // differ: for a native value the delivered bytes are the encoding without
     // the -2, and for a `.bytes` response the delivered bytes omit the msgpack
     // bin header entirely. Measure Python's quantity explicitly rather than
@@ -762,8 +762,8 @@ extension Link {
     //
     // The same quantity is what Python passes as both `response_size` and
     // `response_transfer_size` with `update_sizes=True` (Link.py:998-999), so
-    // record it on the receipt too—rnx's `-d` "Transferred N bytes …
-    // effective rate" line has nothing to report otherwise.
+    // record it on the receipt too: rnx's `-d` "Transferred N bytes … effective
+    // rate" line has nothing to report otherwise.
     let measuredSize = MsgPack.encode(parts[1]).count - 2
     if let cap = receipt.maxResponseSize, measuredSize > cap {
       Reticulum.log(

@@ -40,9 +40,9 @@ public struct RNXRequest: Sendable {
 
   /// Encode element `[1]` as a msgpack integer rather than float64.
   ///
-  /// Python emits positive fixint 15 whenever `-w` is defaulted—`Transport.
+  /// Python emits positive fixint 15 whenever `-w` is defaulted (`Transport.
   /// PATH_REQUEST_TIMEOUT` is an `int` and argparse doesn't coerce non-string defaults
-  /// through `type=float`—and float64 only when `-w` is passed explicitly. Both are
+  /// through `type=float`), and float64 only when `-w` is passed explicitly. Both are
   /// accepted by every listener; the flag exists so the client can be byte-exact.
   public var timeoutPacksAsInteger: Bool = false
 
@@ -53,7 +53,7 @@ public struct RNXRequest: Sendable {
 
   /// Pack to msgpack for transmission via `link.request(data:)`.
   ///
-  /// Python: request_data[0] = command.encode("utf-8")—bytes, not a string.
+  /// Python: request_data[0] = command.encode("utf-8"), bytes, not a string.
   public func pack() throws -> Data {
     let arr: [MsgPack.Value] = [
       .bytes(Data(command.utf8)),  // [0] command as bytes
@@ -80,7 +80,7 @@ public struct RNXRequest: Sendable {
 ///   [7] concluded_at (float or None)
 public struct RNXResult {
 
-  /// True if the command was actually started on the remote end.
+  /// True if the command was started on the remote end.
   public var executed: Bool
 
   /// Process exit code (nil if not executed or not yet available).

@@ -95,9 +95,9 @@ import Foundation
     /// `rnstatus` reports it.
     var ifacNetname: String?
 
-    /// Python `interface.ifac_netkey` (`Reticulum.py:990`)—the segment's raw passphrase,
-    /// kept alongside the derived key because `publish_ifac` puts it in the discovery
-    /// announce (`Discovery.py:204`).
+    /// Python `interface.ifac_netkey` (`Reticulum.py:990`): the segment's raw
+    /// passphrase, kept alongside the derived key because `publish_ifac` puts it in the
+    /// discovery announce (`Discovery.py:204`).
     var ifacNetkey: String?
 
     // MARK: Interface discovery, publish side
@@ -200,11 +200,11 @@ import Foundation
     set { write(\.announceRatePenalty, newValue) }
   }
 
-  // Note: `bitrate` is deliberately **not** held here. Several interfaces derive theirs—`RNodeInterface`
-  // computes it from spreading factor, bandwidth and coding rate—and that
+  // Note: `bitrate` isn't held here. Several interfaces derive theirs (`RNodeInterface` computes it
+  // from spreading factor, bandwidth and coding rate), and that
   // computation must stay in force when no config value is supplied. It's instead a settable
-  // requirement on `Interface`, stored by each conformer, and copied explicitly by the spawn
-  // paths (Python does the same: `bitrate` is a class attribute the config may overwrite).
+  // requirement on `Interface`, stored by each conformer, and copied explicitly by the spawn paths
+  // (Python does the same: `bitrate` is a class attribute the config may overwrite).
 
   // MARK: - Ingress / egress control
 
@@ -272,8 +272,8 @@ import Foundation
     set { write(\.ecBurstMinSamples, newValue) }
   }
 
-  /// Python: `interface.ic_max_held_announces`—how many announces this interface holds
-  /// during an ingress burst before dropping them.
+  /// Python: `interface.ic_max_held_announces`: how many announces this interface
+  /// holds during an ingress burst before dropping them.
   public var icMaxHeldAnnounces: Int {
     get { read(\.icMaxHeldAnnounces) }
     set { write(\.icMaxHeldAnnounces, newValue) }
@@ -307,8 +307,8 @@ import Foundation
     set { write(\.ifacNetname, newValue) }
   }
 
-  /// Python: `interface.ifac_netkey` (`Reticulum.py:990`)—the segment's passphrase, as
-  /// configured.
+  /// Python: `interface.ifac_netkey` (`Reticulum.py:990`): the segment's passphrase,
+  /// as configured.
   ///
   /// Held for `publish_ifac`, which puts it in the discovery announce so a peer
   /// can generate a config entry that joins the segment. Never reported by `rnstatus`.
@@ -393,15 +393,16 @@ import Foundation
     set { write(\.discoveryAnnounceInterval, newValue) }
   }
 
-  /// Python: `interface.discovery_publish_ifac`—publish this interface's IFAC network name
-  /// and key in the announce, so a peer can generate a working config entry
+  /// Python: `interface.discovery_publish_ifac`: publish this interface's IFAC network
+  /// name and key in the announce, so a peer can generate a working config entry
   /// (`Discovery.py:203-205`).
   public var discoveryPublishIfac: Bool {
     get { read(\.discoveryPublishIfac) }
     set { write(\.discoveryPublishIfac, newValue) }
   }
 
-  /// Python: `interface.reachable_on`—the hostname or address peers should dial.
+  /// Python: `interface.reachable_on`: the hostname or address peers should
+  /// dial.
   ///
   /// Either a
   /// literal, or a path to an executable printing one (`Discovery.py:159-176`).
@@ -416,8 +417,8 @@ import Foundation
     set { write(\.discoveryName, newValue) }
   }
 
-  /// Python: `interface.discovery_lxmf_address`—the operator's LXMF address, published as
-  /// `OP_ADDR` (`Discovery.py:147`).
+  /// Python: `interface.discovery_lxmf_address`: the operator's LXMF address, published
+  /// as `OP_ADDR` (`Discovery.py:147`).
   ///
   /// A truncated destination hash, so 16 bytes here.
   public var discoveryLxmfAddress: Data? {
@@ -425,21 +426,22 @@ import Foundation
     set { write(\.discoveryLxmfAddress, newValue) }
   }
 
-  /// Python: `interface.discovery_encrypt`—encrypt the announce payload to the network
+  /// Python: `interface.discovery_encrypt`: encrypt the announce payload to the network
   /// identity, so only nodes holding it can read the endpoint (`Discovery.py:217-224`).
   public var discoveryEncrypt: Bool {
     get { read(\.discoveryEncrypt) }
     set { write(\.discoveryEncrypt, newValue) }
   }
 
-  /// Python: `interface.discovery_stamp_value`—proof-of-work cost for this interface's
-  /// announces, falling back to `InterfaceAnnouncer.DEFAULT_STAMP_VALUE` of 16.
+  /// Python: `interface.discovery_stamp_value`: proof-of-work cost for this
+  /// interface's announces, falling back to `InterfaceAnnouncer.DEFAULT_STAMP_VALUE`
+  /// of 16.
   public var discoveryStampValue: Double? {
     get { read(\.discoveryStampValue) }
     set { write(\.discoveryStampValue, newValue) }
   }
 
-  /// Python: `interface.discovery_location`—path to an executable printing
+  /// Python: `interface.discovery_location`: path to an executable printing
   /// `latitude,longitude,height`, evaluated per announce (`Discovery.py:110-134`).
   public var discoveryLocation: String? {
     get { read(\.discoveryLocation) }
@@ -522,21 +524,20 @@ import Foundation
 
   /// Copy every inheritable attribute from a parent interface's state onto this one.
   ///
-  /// Python does this explicitly for each accepted connection—`TCPInterface.py:594-641`
+  /// Python does this explicitly for each accepted connection: `TCPInterface.py:594-641`
   /// copies nineteen attributes, and `BackboneInterface.py:467-485`, `AutoInterface.py:559`
   /// and `I2PInterface.py:846` carry the same block. Having it here means all three spawn
   /// paths inherit the same set, and a value added to `InterfaceState` is inherited without
   /// anyone remembering to extend three copies of the list.
   ///
-  /// `tunnelID` and `wantsTunnel` are deliberately **not** inherited: a tunnel belongs to the
-  /// specific connection that established it, and Python doesn't copy them either.
-  /// Per-instance fallback storage for conformers that don't declare their own
-  /// `interfaceState`.
+  /// `tunnelID` and `wantsTunnel` aren't inherited: a tunnel belongs to the specific
+  /// connection that established it, and Python doesn't copy them either. Per-instance
+  /// fallback storage for conformers that don't declare their own `interfaceState`.
   ///
-  /// Every interface this library ships declares one explicitly—that's the intended form and
+  /// Every interface this library ships declares one explicitly. That's the intended form and
   /// keeps the value on the object itself. This table exists so that a conformer defined
   /// elsewhere (a test double, or a downstream interface) still gets **real per-instance state**
-  /// rather than failing to compile or, worse, silently sharing a global.
+  /// rather than failing to compile or silently sharing a global.
   ///
   /// The keys are held weakly, so an interface's state is released with the interface.
   static let fallbackStorage = FallbackStore()

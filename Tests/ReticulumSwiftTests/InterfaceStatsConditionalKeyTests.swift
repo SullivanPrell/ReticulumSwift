@@ -18,10 +18,10 @@ import XCTest
 /// file covers the ones it emits only when the interface happens to carry the attribute:
 /// `hasattr(interface, "peers")`, `hasattr(interface, "cpu_temp")`, and so on. `rnstatus`
 /// guards each of these reads with `if "key" in ifstat`, so a missing one costs a display
-/// line rather than the whole listing—but the line is the only place an operator reads a
+/// line rather than the whole listing, but the line is the only place an operator reads a
 /// peer count, a radio's temperature, or which parent spawned a client interface.
 ///
-/// Two upstream keys stay deliberately unemitted, and the last two tests pin that.
+/// Two upstream keys stay unemitted, and the last two tests pin that.
 final class InterfaceStatsConditionalKeyTests: XCTestCase {
 
   // MARK: - Helpers
@@ -129,7 +129,7 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   }
 
   /// A switch that reports a zero total divides by zero upstream, so there is no reference
-  /// behaviour to copy—only a hazard to avoid.
+  /// behaviour to copy.
   ///
   /// A NaN would survive into the payload and
   /// reach `rnstatus` as a printed "nan %".
@@ -184,7 +184,7 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   /// naming which server, radio or tunnel each one belongs to.
   func testEverySpawnedInterfaceNamesItsParent() throws {
     // Each case holds its parent for the length of the check: the back-references are weak,
-    // and a parent collected mid-test would quietly turn this into an assertion about the
+    // and a parent collected mid-test would turn this into an assertion about the
     // absent-parent path instead.
     let server = TCPServerInterface(name: "tcpserver-parent", port: 4246)
     let i2p = I2PInterface(
@@ -249,8 +249,8 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   }
 
   /// A spawned interface whose parent has gone away publishes nothing rather than a
-  /// placeholder—the references are weak, and upstream's `!= None` test has the same
-  /// effect once Python collects the parent.
+  /// placeholder: the references are weak, and upstream's `!= None` test has the
+  /// same effect once Python collects the parent.
   func testASpawnedInterfaceWithADroppedParentOmitsTheKeys() throws {
     var peer: WeaveInterfacePeer! = nil
     do {
@@ -296,9 +296,9 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   /// `WeaveInterfacePeer` declares (`:1014`).
   ///
   /// Publishing all three from the peer describes
-  /// each peer as the switch, and leaves the interface actually attached to that switch
-  /// reporting nothing—`rnstatus` prints "Switch ID" from whichever row carries the key
-  /// (`rnstatus.py:543-553`).
+  /// each peer as the switch, and leaves the interface attached to that switch
+  /// reporting nothing: `rnstatus` prints "Switch ID" from whichever row carries the
+  /// key (`rnstatus.py:543-553`).
   func testAWeaveInterfacePublishesTheSwitchAndEndpointItIsAttachedTo() throws {
     let iface = weaveInterface(name: "weave-ids")
     let stats = try row(for: iface)

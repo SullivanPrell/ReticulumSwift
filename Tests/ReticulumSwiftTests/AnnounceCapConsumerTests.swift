@@ -71,7 +71,7 @@ final class AnnounceCapConsumerTests: XCTestCase {
         """)
     }
 
-    // And the caps are genuinely distinguishable: what a 50% cap admits, 2% doesn't.
+    // The caps are distinguishable: what a 50% cap admits, 2% doesn't.
     let fastWindow = txTime / 0.5 * 1.1
     XCTAssertTrue(admits(at: fastWindow, cap: 0.5))
     XCTAssertFalse(

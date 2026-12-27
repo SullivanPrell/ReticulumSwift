@@ -20,12 +20,12 @@ import XCTest
 /// Every one of them repeats legitimately on the wire: a keepalive repeats until the peer
 /// answers, a resource part repeats when its window times out, a channel message repeats
 /// until the far side acknowledges it. The hashable part of a packet excludes the hop count,
-/// so a retransmission hashes identically to the frame it retransmits—which is exactly why
-/// Python exempts them rather than relying on them differing.
+/// so a retransmission hashes identically to the frame it retransmits, so Python exempts
+/// them.
 final class PacketFilterContextExemptionTests: XCTestCase {
 
-  /// `KEEPALIVE`, `RESOURCE_REQ`, `RESOURCE_PRF`, `RESOURCE`, `CACHE_REQUEST`, `CHANNEL`—the
-  /// six and only six that `Transport.py:1635-1640` lets through.
+  /// `KEEPALIVE`, `RESOURCE_REQ`, `RESOURCE_PRF`, `RESOURCE`, `CACHE_REQUEST`, `CHANNEL`:
+  /// the only six that `Transport.py:1635-1640` lets through.
   private static let exemptContexts: [Packet.Context] = [
     .keepalive, .resourceRequest, .resourceProof, .resource, .cacheRequest, .channel,
   ]
@@ -66,9 +66,9 @@ final class PacketFilterContextExemptionTests: XCTestCase {
   }
 
   func testAnExemptContextPassesEvenWhenItsHashIsAlreadyRecorded() throws {
-    // Python stores these hashes like any other—`add_packet_hash` sits past the filter,
-    // in `preprocess_inbound` (`Transport.py:1959-1961`). What it never does is consult
-    // the entry, so a stored hash has to stay inert for these six.
+    // Python stores these hashes like any other: `add_packet_hash` sits past the
+    // filter, in `preprocess_inbound` (`Transport.py:1959-1961`). It never consults the
+    // entry, so a stored hash has to stay inert for these six.
     for context in Self.exemptContexts {
       let t = Transport()
       let exempt = packet(context: context)
@@ -83,9 +83,8 @@ final class PacketFilterContextExemptionTests: XCTestCase {
   }
 
   func testAContextPythonDoesNotExemptStillDeduplicates() {
-    // RESOURCE_ADV (0x02) sits between two exempt values and is deliberately absent from
-    // Python's list, which is the point: the exemption is a fixed set, not "anything
-    // resource-shaped".
+    // RESOURCE_ADV (0x02) sits between two exempt values and is absent from Python's
+    // list: the exemption is a fixed set, not "anything resource-shaped".
     let t = Transport()
     let advertisement = packet(context: .resourceAdvertisement)
     XCTAssertTrue(t.filterAndRecord(packet: advertisement))

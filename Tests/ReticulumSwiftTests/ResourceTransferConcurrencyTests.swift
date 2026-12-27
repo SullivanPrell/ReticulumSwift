@@ -139,7 +139,7 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
       done.fulfill()
     }
     wait(for: [done], timeout: 60)
-    // No assertion on final state—the point is "no crash, no TSan race, no deadlock".
+    // No assertion on final state. This checks for crashes, TSan races and deadlocks.
     _ = rt.status
   }
 

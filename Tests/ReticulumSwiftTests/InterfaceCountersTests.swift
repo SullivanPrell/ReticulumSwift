@@ -43,9 +43,9 @@ final class InterfaceCountersTests: XCTestCase {
     XCTAssertEqual(counters.rxBytes, total * 3)
   }
 
-  /// A reader must never observe a half-applied update—`snapshot()` takes
-  /// all four counters under one lock acquisition, so bytes and packets are
-  /// always consistent with each other.
+  /// A reader must never observe a half-applied update: `snapshot()` takes all
+  /// four counters under one lock acquisition, so bytes and packets are always
+  /// consistent with each other.
   func testSnapshotIsInternallyConsistent() {
     let counters = InterfaceCounters()
     let done = expectation(description: "writer finished")
@@ -131,7 +131,7 @@ final class InterfaceCountersTests: XCTestCase {
 // MARK: - Mock transport
 
 /// Minimal `BLEMeshTransport` whose `send` is safe to call from several queues
-/// at once—the interface, not the mock, is what's under test here.
+/// at once, because the interface is under test, not the mock.
 private final class ThreadSafeMockBLETransport: BLEMeshTransport, @unchecked Sendable {
   var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)?
   var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)?

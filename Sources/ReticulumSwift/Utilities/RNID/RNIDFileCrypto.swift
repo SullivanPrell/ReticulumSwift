@@ -10,7 +10,7 @@
 
 import Foundation
 
-/// Chunked file encryption and decryption—the `.rfe` format.
+/// Chunked file encryption and decryption: the `.rfe` format.
 ///
 /// Python reference: `encrypt` (rnid.py:847-888) and `decrypt` (rnid.py:890-939).
 ///
@@ -38,14 +38,14 @@ public enum RNIDFileCrypto {
     /// Maps to ``RNIDApp/Result/decryptFailed`` (exit 12).
     case decryptFailed
     case missingPrivateKey
-    /// Unreachable in Swift—every `Identity` holds a public key.
+    /// Unreachable in Swift: every `Identity` holds a public key.
     case missingPublicKey
   }
 
   /// The encrypted size of an `n`-byte plaintext chunk.
   ///
-  /// `32 (ephemeral pub) + 16 (IV) + padded(n) + 32 (HMAC)`, where
-  /// `padded(n) = n + (16 - n % 16)`—always at least one full pad block.
+  /// `32 (ephemeral pub) + 16 (IV) + padded(n) + 32 (HMAC)`, where `padded(n) =
+  /// n + (16 - n % 16)`, always at least one full pad block.
   public static func encryptedChunkSize(plaintextChunk n: Int) -> Int {
     let padded = n + (PKCS7.blockSize - n % PKCS7.blockSize)
     return Constants.halfKeySize + 16 + padded + 32
@@ -54,8 +54,8 @@ public enum RNIDFileCrypto {
   /// Python: the `encrypt` loop (rnid.py:874-883).
   ///
   /// `onProgress` fires on **every** iteration including the terminating one, because
-  /// Python's progress `print` sits *outside* the `if chunk` block—so an empty input file
-  /// still produces exactly one `"Wrote 0 B"` line and a zero-byte output.
+  /// Python's progress `print` sits *outside* the `if chunk` block, so an empty input
+  /// file still produces exactly one `"Wrote 0 B"` line and a zero-byte output.
   @discardableResult
   public static func encryptStream(
     identity: Identity,
@@ -79,8 +79,8 @@ public enum RNIDFileCrypto {
 
   /// Python: the `decrypt` loop (rnid.py:925-935).
   ///
-  /// `onProgress` fires only **inside** the `if chunk` branch—the exact opposite of
-  /// encrypt—so an empty `.rfe` prints nothing at all.
+  /// `onProgress` fires only **inside** the `if chunk` branch (the exact opposite
+  /// of encrypt), so an empty `.rfe` prints nothing at all.
   ///
   /// Every failure from `Identity.decrypt` / `Token` / `PKCS7` becomes
   /// ``CryptoError/decryptFailed``, matching Python's `if not decrypted:` test which can't

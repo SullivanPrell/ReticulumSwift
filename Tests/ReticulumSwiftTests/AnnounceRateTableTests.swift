@@ -103,7 +103,7 @@ final class AnnounceRateTableTests: XCTestCase {
     // First announce (always allowed, seeds the table)
     _ = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
 
-    // Second announce 1 second later—violates 10 seconds target
+    // Second announce 1 second later: violates 10 seconds target
     now += 1.0
     let blocked = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
     // With grace=0, first violation should block.
@@ -188,7 +188,8 @@ final class AnnounceRateTableTests: XCTestCase {
     now += 1.0
     _ = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
 
-    // Now send a compliant announce (6 seconds gap > target 5 seconds)—violation count decreases
+    // Now send a compliant announce (6 seconds gap > target 5 seconds): violation count
+    // decreases
     now += 6.0
     let blocked = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
     XCTAssertFalse(

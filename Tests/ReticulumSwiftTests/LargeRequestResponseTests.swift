@@ -88,7 +88,7 @@ final class LargeRequestResponseTests: XCTestCase {
     // Comfortably over the base MDU, and over one resource part, so the response has to
     // travel as a multi-part resource.
     let page = incompressible(64 * 1024)
-    // `allow: .all`—the default is `.none`, which refuses every request.
+    // `allow: .all`: the default is `.none`, which refuses every request.
     bDest.registerRequestHandler(path: "/page/large.mu", allow: .all) { _, _, _, _, _ in page }
 
     let got = expectation(description: "response received")

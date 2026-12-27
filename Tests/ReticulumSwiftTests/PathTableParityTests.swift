@@ -38,8 +38,8 @@ final class PathTableParityTests: XCTestCase {
 
   // MARK: - Fixture
 
-  /// A transport holding one learned path, with the announce that established it in the cache—the
-  /// state the reference persists and restores from.
+  /// A transport holding one learned path, with the announce that established it in the cache,
+  /// the state the reference persists and restores from.
   private struct Fixture {
     let transport: Transport
     let interface: LoopbackInterface
@@ -261,7 +261,7 @@ final class PathTableParityTests: XCTestCase {
   }
 
   /// `announce_packet.hops += 1` (`Transport.py:337-339`), asserted at the step that produces
-  /// the packet—the gate `apply` gets its go/no-go from—because that's the only place the
+  /// the packet, the gate `apply` gets its go/no-go from, because that's the only place the
   /// value exists.
   ///
   /// The hop count isn't part of a packet's hashable part, so the increment
@@ -294,8 +294,9 @@ final class PathTableParityTests: XCTestCase {
       "the increment must not move the announce hash — hops is not hashable")
   }
 
-  /// `if announce_packet != None and receiving_interface != None`—an entry failing either
-  /// gate is dropped whole, not installed with a placeholder (`Transport.py:334-345`).
+  /// `if announce_packet != None and receiving_interface != None`: an entry failing
+  /// either gate is dropped whole, not installed with a placeholder
+  /// (`Transport.py:334-345`).
   func testEntryWithNoCachedAnnounceIsDropped() throws {
     let fixture = try makeFixture(cacheAnnounce: false)
     try PathStore.snapshot(of: fixture.transport).write(to: tableURL)
@@ -313,8 +314,8 @@ final class PathTableParityTests: XCTestCase {
       """)
   }
 
-  /// The identity comes back through `known_destinations`, not through the path entry—`Identity.recall(destination_hash)`,
-  /// loaded at `Reticulum.py:344` *before* the path table
+  /// The identity comes back through `known_destinations`, not through the path entry:
+  /// `Identity.recall(destination_hash)`, loaded at `Reticulum.py:344` *before* the path table
   /// is read at `:346`.
   ///
   /// The entry carries no public key of its own.

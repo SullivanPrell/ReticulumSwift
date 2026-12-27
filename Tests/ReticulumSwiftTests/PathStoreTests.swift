@@ -37,9 +37,9 @@ final class PathStoreTests: XCTestCase {
     super.tearDown()
   }
 
-  /// Same type and same name on both sides, so `Interface.hash`—`fullHash(displayName)`—matches
-  /// across the round trip, exactly as it does for a real interface rebuilt from the
-  /// same config.
+  /// Same type and same name on both sides, so `Interface.hash` (`fullHash(displayName)`)
+  /// matches across the round trip, as it does for a real interface rebuilt from the same
+  /// config.
   ///
   /// The cache directory is shared for the same reason: the announce cache is on
   /// disk and outlives the process.
@@ -73,9 +73,9 @@ final class PathStoreTests: XCTestCase {
     XCTAssertEqual(entry.cachedAnnounceHash, installed.announceHash)
   }
 
-  /// The identity comes back through `known_destinations`, not through the path entry—so a
-  /// transport that has loaded it resolves the entry's identity hash, and one that hasn't
-  /// still routes.
+  /// The identity comes back through `known_destinations`, not through the path entry, so
+  /// a transport that has loaded it resolves the entry's identity hash, and one that
+  /// hasn't still routes.
   ///
   /// Mirrors `Identity.recall` at `Transport.py:331` and the load order at
   /// `Reticulum.py:344-346`.
@@ -123,7 +123,7 @@ final class PathStoreTests: XCTestCase {
   /// Only the most recent `PERSIST_RANDOM_BLOBS` blobs are persisted, newest preserved.
   ///
   /// The reference truncates to this bound when persisting its tunnel paths
-  /// (`Transport.py:3468`) and—inconsistently—doesn't when persisting the destination
+  /// (`Transport.py:3468`) and, inconsistently, doesn't when persisting the destination
   /// table, where the in-memory `MAX_RANDOM_BLOBS` cap of 64 is what reaches disk. Either is
   /// readable by either implementation, since the reader takes the list as it finds it; the
   /// documented bound is kept.

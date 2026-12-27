@@ -97,7 +97,7 @@ final class RPCServerBindTests: XCTestCase {
   }
 
   /// And the ordinary case still works: a free port binds, and the socket is reachable when
-  /// `start()` returns—so a caller may talk to it immediately rather than racing the bind.
+  /// `start()` returns, so a caller may talk to it immediately rather than racing the bind.
   func testStartBindsAndIsReachableOnReturn() throws {
     let port = freePort()
     let server = RPCServer(port: port, authkey: Data(repeating: 0x02, count: 32))

@@ -12,8 +12,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Dialling and monitoring discovered endpoints—Python's `Discovery.InterfaceDiscovery`
-/// autoconnect half (`Discovery.py:602-781`).
+/// Dialling and monitoring discovered endpoints: Python's
+/// `Discovery.InterfaceDiscovery` autoconnect half (`Discovery.py:602-781`).
 ///
 /// The receive side has persisted discovered endpoints since RNS 1.4.0 and nothing ever dialled
 /// them, so `rnstatus -D` listed peers an operator then had to add to their config by hand.
@@ -116,7 +116,8 @@ final class DiscoveryAutoconnectTests: XCTestCase {
 
   // MARK: - The address filters
 
-  /// Python: `is_ygg_ipv6` (`Discovery.py:877-879`)—`200::/7`, which is the Yggdrasil range.
+  /// Python: `is_ygg_ipv6` (`Discovery.py:877-879`): `200::/7`, which is the Yggdrasil
+  /// range.
   ///
   /// Anything in it is only reachable through a running Yggdrasil node, and nothing here can
   /// tell whether one is running.
@@ -132,7 +133,8 @@ final class DiscoveryAutoconnectTests: XCTestCase {
     XCTAssertFalse(InterfaceDiscoveryHelpers.isYggIPv6("not an address"))
   }
 
-  /// Python: `is_onion_address` (`Discovery.py:881-883`)—suffix match, case-insensitive.
+  /// Python: `is_onion_address` (`Discovery.py:881-883`): suffix match,
+  /// case-insensitive.
   func testOnionAddressesAreRecognised() {
     XCTAssertTrue(InterfaceDiscoveryHelpers.isOnionAddress("expyuzz4wqqyqhjn.onion"))
     XCTAssertTrue(InterfaceDiscoveryHelpers.isOnionAddress("EXAMPLE.ONION"))
@@ -140,8 +142,8 @@ final class DiscoveryAutoconnectTests: XCTestCase {
     XCTAssertFalse(InterfaceDiscoveryHelpers.isOnionAddress(""))
   }
 
-  /// Python: `is_invalid_ip_address` (`Discovery.py:885-888`)—a two-entry deny list, not a
-  /// range check. `127.0.0.2` is a loopback address and is *not* on it.
+  /// Python: `is_invalid_ip_address` (`Discovery.py:885-888`), a two-entry deny list, not
+  /// a range check. `127.0.0.2` is a loopback address and is *not* on it.
   func testTheInvalidAddressListIsExactlyTwoEntries() {
     XCTAssertTrue(InterfaceDiscoveryHelpers.isInvalidIPAddress("127.0.0.1"))
     XCTAssertTrue(InterfaceDiscoveryHelpers.isInvalidIPAddress("0.0.0.0"))
@@ -195,7 +197,7 @@ final class DiscoveryAutoconnectTests: XCTestCase {
   /// Only a Backbone is dialled (`AUTOCONNECT_TYPES`).
   ///
   /// An RNode is discoverable but not
-  /// dialable—there's no radio at the other end of a hostname.
+  /// dialable, because there's no radio at the other end of a hostname.
   func testUndialableTypesAreSkipped() {
     for type in ["RNodeInterface", "I2PInterface", "TCPClientInterface", "KISSInterface"] {
       discovery.autoconnect(discovered(type: type))
@@ -236,7 +238,8 @@ final class DiscoveryAutoconnectTests: XCTestCase {
   }
 
   /// An endpoint the operator already configured by hand is matched on host and port, not on
-  /// the autoconnect hash—which a configured interface doesn't carry (`Discovery.py:700-712`).
+  /// the autoconnect hash, which a configured interface doesn't carry
+  /// (`Discovery.py:700-712`).
   func testAConfiguredInterfaceToTheSameEndpointSuppressesTheDial() {
     transport.register(
       interface: BackboneInterface(
@@ -298,8 +301,8 @@ final class DiscoveryAutoconnectTests: XCTestCase {
 
   // MARK: - Monitoring
 
-  /// A monitored interface that goes offline is stamped, and stamped once—the timestamp is
-  /// how long it's been down, so re-stamping every pass would keep it alive forever
+  /// A monitored interface that goes offline is stamped, and stamped once: the timestamp
+  /// is how long it's been down, so re-stamping every pass would keep it alive forever
   /// (`Discovery.py:625-630`).
   func testAnOfflineInterfaceIsStampedOnce() throws {
     let iface = monitored()
@@ -336,8 +339,9 @@ final class DiscoveryAutoconnectTests: XCTestCase {
     XCTAssertEqual(discovery.autoconnectCount(), 0)
   }
 
-  /// A configured interface is never detached by the monitor, however long it's been down—it
-  /// isn't in `monitored_interfaces` at all.
+  /// A configured interface is never detached by the monitor, however long it's been down.
+  ///
+  /// It isn't in `monitored_interfaces` at all.
   func testAConfiguredInterfaceIsNeverDetached() {
     let manual = MonitoredInterface(name: "manual")
     transport.register(interface: manual)
@@ -366,8 +370,10 @@ final class DiscoveryAutoconnectTests: XCTestCase {
     XCTAssertEqual(discovery.bootstrapInterfaceCount(), 0)
   }
 
-  /// And when every auto-connected interface is down and no bootstrap interface is left, they
-  /// come back—otherwise a node that lost its peers has no way to find new ones
+  /// When every auto-connected interface is down and no bootstrap interface is left, they
+  /// come back.
+  ///
+  /// Otherwise a node that lost its peers has no way to find new ones
   /// (`Discovery.py:650-654`).
   func testLosingEveryPeerReenablesTheBootstrapInterfaces() {
     let reenabled = Locked(wrappedValue: 0)

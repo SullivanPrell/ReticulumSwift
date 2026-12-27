@@ -12,8 +12,8 @@ import Foundation
 
 /// Errors surfaced while saving a received resource.
 ///
-/// Python has no error type—each failure is a log line or a `print`—so the cases here
-/// map one-to-one onto the messages in rncp.py:281-313 / 490-521.
+/// Python has no error type (each failure is a log line or a `print`), so the cases
+/// here map one-to-one onto the messages in rncp.py:281-313 / 490-521.
 public enum RNCopyError: Swift.Error, Equatable {
   /// `resource.metadata == None` → "Invalid data received, ignoring resource".
   case missingMetadata
@@ -47,8 +47,8 @@ extension RNCopyApp {
   ///
   /// Python moves the RNS temp file with `shutil.move(resource.data.name, …)`; Swift
   /// receives the plaintext as in-memory `Data`, so this writes it instead. Everything else
-  ///—basename collapsing, `--save` containment, the `-O` unlink, the `.1`/`.2` rename
-  /// counter—matches exactly.
+  /// (basename collapsing, `--save` containment, the `-O` unlink, the `.1`/`.2`
+  /// rename counter) matches exactly.
   public static func saveReceivedResource(
     payload: Data,
     metadata: Data?,
@@ -67,7 +67,8 @@ extension RNCopyApp {
       return .failure(.writeFailed("'name'"))
     }
 
-    // Python: os.path.basename(...)—collapses a hostile "../../etc/passwd" to "passwd".
+    // Python: os.path.basename(...): collapses a hostile "../../etc/passwd" to
+    // "passwd".
     let filename = basename(name)
     let resolution = resolveSaveTarget(
       filename: filename,
@@ -95,12 +96,12 @@ extension RNCopyApp {
   }
 }
 
-/// The receiving half of `rncp`—Python's `listen()` plus the module-level
+/// The receiving half of `rncp`: Python's `listen()` plus the module-level
 /// `client_link_established` / `receive_sender_identified` / `receive_resource_*`
 /// callbacks and the `fetch_request` handler (rncp.py:75-232, 234-316).
 ///
 /// Everything that touches a terminal stays in `Sources/rncp/main.swift`; this type logs
-/// through ``Reticulum/log(_:level:)`` exactly as Python logs through `RNS.log`, and also
+/// through ``Reticulum/log(_:level:)`` as Python logs through `RNS.log`, and also
 /// publishes typed events so XCTest can assert without a console.
 ///
 /// ## Deliberate parity quirks
@@ -111,7 +112,7 @@ extension RNCopyApp {
 ///   A client fetching from a listener without `-F` gets *no response at all* and times
 ///   out into `unknown`.
 /// * Path containment (both the fetch jail and `--save`) is lexical, never symlink
-///   resolving—see ``RNCopyApp/absolutePath(_:cwd:)``.
+///   resolving; see ``RNCopyApp/absolutePath(_:cwd:)``.
 /// * Python's allow-list gate uses `ALLOW_LIST`, which silently sends nothing when the
 ///   caller isn't on the list. Swift's `Destination.registerNativeRequestHandler` takes
 ///   `[Identity]` and rncp only ever has bare hashes, so the handler is registered with
@@ -257,7 +258,7 @@ public final class RNCopyListener: @unchecked Sendable {
       ) { [weak self] _, requestData, _, link, _ in
         guard let self else { return nil }
         // Python's request data is a str, and `fetch_request` calls
-        // `data.startswith(...)` on it—anything else is a remote-side error.
+        // `data.startswith(...)` on it: anything else is a remote-side error.
         guard let requested = requestData.asString else { return nil }
         return self.serveFetchRequest(requested: requested, link: link)
       }
@@ -274,8 +275,8 @@ public final class RNCopyListener: @unchecked Sendable {
 
   /// Announce the listening destination.
   ///
-  /// **Upstream quirk, reproduced deliberately.** `-b` defaults to `-1`; `listen()` then
-  /// does `if announce < 0: announce = False`, and the following gate `if announce >= 0:`
+  /// **Upstream quirk, reproduced here.** `-b` defaults to `-1`; `listen()` then does `if
+  /// announce < 0: announce = False`, and the following gate `if announce >= 0:`
   /// evaluates `False >= 0` → **True** in Python. So rncp always emits one announce at
   /// listener startup even with the default that the help text implies means "never"
   /// (rncp.py:86-87, 222-230). The CLI mirrors that: announce once unconditionally, then
@@ -293,8 +294,8 @@ public final class RNCopyListener: @unchecked Sendable {
     link.onRemoteIdentified = { [weak self] link, identity in
       self?.handleRemoteIdentified(link, identity: identity)
     }
-    // Swift's default is `.acceptNone`, which actively replies RESOURCE_RCL—this
-    // assignment is mandatory, not cosmetic.
+    // Swift's default is `.acceptNone`, which actively replies RESOURCE_RCL, so
+    // this assignment is required.
     link.resourceStrategy = .acceptApp
     link.onResourceAdvertised = { [weak self] advertisement, link in
       self?.acceptResource(advertisement: advertisement, from: link) ?? false
@@ -422,9 +423,9 @@ public final class RNCopyListener: @unchecked Sendable {
   ///
   /// Python moves the RNS temp file with `shutil.move(resource.data.name, …)`; Swift moves
   /// `storagePath` (a multi-segment receive's ``ResourceTransfer/storagePath``) the same
-  /// way and otherwise writes the in-memory payload. Everything
-  /// else—basename collapsing, `--save` containment, `-O` unlink, the `.1`/`.2` rename
-  /// counter—matches rncp.py:287-309 exactly.
+  /// way and otherwise writes the in-memory payload. Everything else (basename collapsing,
+  /// `--save` containment, `-O` unlink, the `.1`/`.2` rename
+  /// counter) matches rncp.py:287-309 exactly.
   public func saveReceivedResource(payload: Data, metadata: Data?, storagePath: URL? = nil)
     -> Swift.Result<String, RNCopyError>
   {
@@ -450,13 +451,13 @@ public final class RNCopyListener: @unchecked Sendable {
   ///
   /// Python: `fetch_request` (rncp.py:172-209).
   ///
-  /// Returns the scalar that goes into the response envelope
-  /// `msgpack([request_id, <value>])`, or `nil` to send no response at all—which is
-  /// what Python's `ALLOW_LIST` denial and its `target_link == None` branch both do.
+  /// Returns the scalar that goes into the response envelope `msgpack([request_id,
+  /// <value>])`, or `nil` to send no response at all, which is what Python's
+  /// `ALLOW_LIST` denial and its `target_link == None` branch both do.
   ///
   /// The file itself is advertised as an **ordinary** resource on the link (not a
   /// response resource, no request id), so the RESOURCE_ADV goes out *before* the scalar
-  /// response packet—same ordering as Python.
+  /// response packet, same ordering as Python.
   public func serveFetchRequest(requested: String, link: Link) -> MsgPack.Value? {
     // Python's ALLOW_LIST gate, relocated into the handler (see the type doc).
     if !configuration.allowAll {

@@ -60,9 +60,9 @@ final class OwnAnnounceTests: XCTestCase {
   func testAnAnnounceForADestinationTheNodeDoesNotOwnStillArrives() throws {
     let net = try makeReflectingPair()
 
-    // Same wire path, same handler, one input changed: a destination the node doesn't own.
-    // Without this, the preceding `received.isEmpty` would pass against a transport that had simply
-    // stopped dispatching announces at all.
+    // Same wire path, same handler, one input changed: a destination the node doesn't own. Without
+    // this, the preceding `received.isEmpty` would pass against a transport that had stopped
+    // dispatching announces.
     let strangerIdentity = Identity()
     let stranger = try Destination(
       identity: strangerIdentity, direction: .in, kind: .single,

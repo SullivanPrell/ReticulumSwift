@@ -58,7 +58,7 @@ final class LinkParityTests: XCTestCase {
     }
   }
 
-  /// Spy interface—delivers AND records sent packets.
+  /// Spy interface: delivers AND records sent packets.
   final class SpyInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate = 0
@@ -263,8 +263,8 @@ final class LinkParityTests: XCTestCase {
 
   // MARK: - 5. LinkRoute stores destinationHash
 
-  /// Python: `link_entry[IDX_LT_DSTHASH]`—the relay stores the destination hash
-  /// so it can call `_used_destination_data` after forwarding LRPROOF.
+  /// Python: `link_entry[IDX_LT_DSTHASH]`: the relay stores the destination
+  /// hash so it can call `_used_destination_data` after forwarding LRPROOF.
   func testLinkRouteStoresDestinationHash() throws {
     let (bT, rT, aT, aDest, _) = try makeRelayTopology()
     _ = aT

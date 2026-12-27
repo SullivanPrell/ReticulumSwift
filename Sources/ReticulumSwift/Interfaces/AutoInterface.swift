@@ -20,7 +20,7 @@ import Darwin
 ///   the IPv6 multicast address every `announceInterval` seconds.
 /// - Verifies received beacons and tracks peers by their link-local address.
 /// - Exchanges raw Reticulum packet bytes with peers via unicast UDP on
-///   `dataPort`. No HDLC framing—each datagram is one packet.
+///   `dataPort`. No HDLC framing. Each datagram is one packet.
 ///
 /// Default group: "reticulum" (matches Python default).
 /// Default ports: discovery=29716, data=42671.
@@ -75,8 +75,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   /// Called with each inbound frame, before packet decoding.
   @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -193,7 +193,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     let ifnames = Array(adoptedInterfaces.keys)
     peersLock.unlock()
     guard !ifnames.isEmpty else {
-      return  // No suitable IPv6 interfaces—stay offline but don't throw
+      return  // No suitable IPv6 interfaces: stay offline but don't throw
     }
     try setupDataSocket()
     try setupDiscoverySocket(joining: ifnames)
@@ -421,11 +421,11 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   private func startReceiveLoops() {
     let generation = socketGeneration
     let (discovery, data) = (discoverySocket, dataSocket)
-    // Discovery socket—receive peer beacons.
+    // Discovery socket: receive peer beacons.
     queue.async { [weak self] in
       self?.discoveryReceiveLoop(on: discovery, generation: generation)
     }
-    // Data socket—receive packet datagrams.
+    // Data socket: receive packet datagrams.
     queue.async { [weak self] in
       self?.dataReceiveLoop(on: data, generation: generation)
     }

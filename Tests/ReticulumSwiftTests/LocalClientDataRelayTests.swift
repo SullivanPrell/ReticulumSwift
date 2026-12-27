@@ -124,7 +124,7 @@ final class LocalClientDataRelayTests: XCTestCase {
     t.register(interface: meshA)
     t.register(interface: meshB)
 
-    // Known mesh destination F via meshA (hops ≥ 1—NOT a local client).
+    // Known mesh destination F via meshA (hops ≥ 1, NOT a local client).
     let id = Identity()
     let dest = try Destination(identity: id, direction: .in, kind: .single, appName: "peer")
     t.injectPath(

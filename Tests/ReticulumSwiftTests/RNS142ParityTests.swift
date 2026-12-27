@@ -21,7 +21,7 @@ import XCTest
 final class RNS142ParityTests: XCTestCase {
 
   /// Mock interface with a settable `isOnline`, so an interface can be taken
-  /// down without being deregistered—which is the state Python 1.4.2's new
+  /// down without being deregistered, which is the state Python 1.4.2's new
   /// guard exists for.
   final class ToggleableInterface: Interface, @unchecked Sendable {
     var name: String

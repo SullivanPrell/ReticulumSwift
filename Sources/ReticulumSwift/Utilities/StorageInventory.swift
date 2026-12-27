@@ -67,7 +67,7 @@ public enum StorageInventory {
     /// The path of the entry relative to the configuration directory.
     public var relativePath: String { components.joined(separator: "/") }
 
-    /// The entry's own name—the last path component.
+    /// The entry's own name: the last path component.
     ///
     /// Callers that build a URL from a parent directory they already hold need this
     /// rather than ``relativePath``; the initializer rejects an empty `components`, so
@@ -101,8 +101,8 @@ public enum StorageInventory {
   /// Resolve an entry against a storage directory.
   ///
   /// ``Reticulum/Configuration/storagePath`` is settable independently of the configuration
-  /// directory—tests point it at a temporary directory, and platforms where two instances
-  /// can't share a config directory rely on it—so a caller holding only the storage path
+  /// directory (tests point it at a temporary directory, and platforms where two instances
+  /// can't share a config directory rely on it), so a caller holding only the storage path
   /// can't re-derive the configuration directory from it. Traps for an entry that doesn't
   /// live under `storage/`: that's a programming error at the call site, not a runtime
   /// condition.
@@ -127,7 +127,7 @@ extension StorageInventory.Entry {
 
   // The configuration directory itself.
 
-  /// `<configdir>/config`—the INI configuration file.
+  /// `<configdir>/config`: the INI configuration file.
   ///
   /// Python: `Reticulum.py:245`.
   public static let config = StorageInventory.Entry(
@@ -143,7 +143,7 @@ extension StorageInventory.Entry {
     authority: .reference("Reticulum.py:246")
   )
 
-  /// `<configdir>/interfaces`—external interface modules.
+  /// `<configdir>/interfaces`: external interface modules.
   ///
   /// Python: `Reticulum.py:252`.
   public static let interfaceModules = StorageInventory.Entry(
@@ -153,7 +153,7 @@ extension StorageInventory.Entry {
 
   // Identity material.
 
-  /// `storage/identity`—this node's primary identity.
+  /// `storage/identity`: this node's primary identity.
   ///
   /// Python: `Identity.to_file` /
   /// `Reticulum.py` identity handling.
@@ -162,8 +162,8 @@ extension StorageInventory.Entry {
     authority: .reference("Identity.py:to_file / from_file")
   )
 
-  /// `storage/transport_identity`—the transport identity, loaded at `Transport.start` and
-  /// created if absent.
+  /// `storage/transport_identity`: the transport identity, loaded at `Transport.start`
+  /// and created if absent.
   ///
   /// Python: `Transport.py:223-231`.
   public static let transportIdentity = StorageInventory.Entry(
@@ -171,7 +171,7 @@ extension StorageInventory.Entry {
     authority: .reference("Transport.py:223-231")
   )
 
-  /// `storage/ratchets`—per-destination ratchet files.
+  /// `storage/ratchets`: per-destination ratchet files.
   ///
   /// Python: `Identity.py:293,426,453,487`.
   public static let ratchets = StorageInventory.Entry(
@@ -198,7 +198,7 @@ extension StorageInventory.Entry {
 
   // Routing state, with Python's names and encodings.
 
-  /// `storage/known_destinations`—umsgpack dict, hash → 5-element list.
+  /// `storage/known_destinations`: umsgpack dict, hash → 5-element list.
   ///
   /// Python: `Identity.py:198` (write), `:220` (read).
   public static let knownDestinations = StorageInventory.Entry(
@@ -206,8 +206,8 @@ extension StorageInventory.Entry {
     authority: .reference("Identity.py:198,220")
   )
 
-  /// `storage/known_destinations.db`—RNS 1.6.0's SQLite store of known destinations and
-  /// their ratchets, which replaces the file above and the `ratchets` directory.
+  /// `storage/known_destinations.db`: RNS 1.6.0's SQLite store of known destinations
+  /// and their ratchets, which replaces the file above and the `ratchets` directory.
   ///
   /// Python: `Identity.py:261,278`.
   public static let knownDestinationsDatabase = StorageInventory.Entry(
@@ -232,8 +232,8 @@ extension StorageInventory.Entry {
     authority: .reference("Storage.py:238")
   )
 
-  /// `storage/known_destinations.imported`—the legacy file, renamed once the database has
-  /// imported it.
+  /// `storage/known_destinations.imported`: the legacy file, renamed once the database
+  /// has imported it.
   ///
   /// Python: `Identity.py:290`.
   public static let knownDestinationsImported = StorageInventory.Entry(
@@ -241,7 +241,7 @@ extension StorageInventory.Entry {
     authority: .reference("Identity.py:290")
   )
 
-  /// `storage/destination_table`—umsgpack list of 8-element entries.
+  /// `storage/destination_table`: umsgpack list of 8-element entries.
   ///
   /// Python: `Transport.py:3405-3408` (write), `:307-360` (read).
   public static let destinationTable = StorageInventory.Entry(
@@ -249,7 +249,7 @@ extension StorageInventory.Entry {
     authority: .reference("Transport.py:3405-3408,307-360")
   )
 
-  /// `storage/tunnels`—umsgpack list of 4-element entries.
+  /// `storage/tunnels`: umsgpack list of 4-element entries.
   ///
   /// Python: `Transport.py:3490-3493` (write), `:368-405` (read).
   public static let tunnels = StorageInventory.Entry(
@@ -257,7 +257,7 @@ extension StorageInventory.Entry {
     authority: .reference("Transport.py:3490-3493,368-405")
   )
 
-  /// `storage/packet_hashlist.raw`—raw concatenated 32-byte hashes.
+  /// `storage/packet_hashlist.raw`: raw concatenated 32-byte hashes.
   ///
   /// Python: `Transport.py:3314-3316` (write), `:242-251` (read).
   public static let packetHashlist = StorageInventory.Entry(
@@ -265,7 +265,7 @@ extension StorageInventory.Entry {
     authority: .reference("Transport.py:3314-3316,242-251")
   )
 
-  /// `storage/announce_rate_table`—the `RNSART` columnar rate table.
+  /// `storage/announce_rate_table`: the `RNSART` columnar rate table.
   ///
   /// Python: `Transport.py:4701-4706` (write), `:466-473` (read), RNS 1.6.1.
   public static let announceRateTable = StorageInventory.Entry(
@@ -283,8 +283,8 @@ extension StorageInventory.Entry {
     authority: .reference("Reticulum.py:247")
   )
 
-  /// `storage/cache/announces`—one file per cached announce, keyed by full packet hash in
-  /// lowercase hex, holding umsgpack `[raw, interface_name]`.
+  /// `storage/cache/announces`: one file per cached announce, keyed by full packet hash
+  /// in lowercase hex, holding umsgpack `[raw, interface_name]`.
   ///
   /// Python: `Transport.py:2646-2657` (write), `:2663-2690` (read).
   ///
@@ -295,7 +295,7 @@ extension StorageInventory.Entry {
     authority: .reference("Transport.py:2646-2657,2663-2690")
   )
 
-  /// `storage/resources`—in-progress resource transfers.
+  /// `storage/resources`: in-progress resource transfers.
   ///
   /// Python: `Reticulum.py:248`.
   public static let resources = StorageInventory.Entry(
@@ -303,14 +303,15 @@ extension StorageInventory.Entry {
     authority: .reference("Reticulum.py:248")
   )
 
-  /// `storage/identities`—`Reticulum.identitypath`, the identity store the utilities
-  /// (`rncp`, `rnx`) keep their keys in.
+  /// `storage/identities`: `Reticulum.identitypath`, the identity store the
+  /// utilities (`rncp`, `rnx`) keep their keys in.
   public static let identities = StorageInventory.Entry(
     ["storage", "identities"], .directory,
     authority: .reference("Reticulum.py:249,320")
   )
 
-  /// `storage/blackhole`—a *directory* in the reference, created with `os.makedirs`.
+  /// `storage/blackhole`: a *directory* in the reference, created with
+  /// `os.makedirs`.
   ///
   /// Python: `Reticulum.py:250,324`.
   public static let blackhole = StorageInventory.Entry(
@@ -318,7 +319,7 @@ extension StorageInventory.Entry {
     authority: .reference("Reticulum.py:250,324")
   )
 
-  /// `storage/blackhole/local`—this node's own blackhole entries, umsgpack.
+  /// `storage/blackhole/local`: this node's own blackhole entries, umsgpack.
   ///
   /// The rest of the
   /// directory is one file per remote source, named by its identity hash (`Discovery.py:794`,
@@ -328,7 +329,8 @@ extension StorageInventory.Entry {
     authority: .reference("Transport.py:3652-3657")
   )
 
-  /// `storage/blackhole/local.tmp`—the write-then-rename temporary for the preceding entry.
+  /// `storage/blackhole/local.tmp`: the write-then-rename temporary for the preceding
+  /// entry.
   ///
   /// The
   /// reference's own name: `tmppath = f"{localpath}.tmp"`.
@@ -348,8 +350,8 @@ extension StorageInventory.Entry {
     authority: .reference("Discovery.py:451-452")
   )
 
-  /// `storage/discovery/interfaces`—one msgpack record per discovered interface, named by
-  /// `hexrep(discovery_hash, delimit=False)`, holding the announce's `info` dict plus
+  /// `storage/discovery/interfaces`: one msgpack record per discovered interface, named
+  /// by `hexrep(discovery_hash, delimit=False)`, holding the announce's `info` dict plus
   /// `discovered`, `last_heard` and `heard_count`.
   ///
   /// Python: `Discovery.py:451-452` (path), `:510-560` (write), `:463-467` (read).
@@ -367,7 +369,8 @@ extension StorageInventory.Entry {
     authority: .reference("I2PInterface.py:90-91")
   )
 
-  /// `storage/stamps`—this node's own destination stamps, one `<hash>.dstamp` each.
+  /// `storage/stamps`: this node's own destination stamps, one `<hash>.dstamp`
+  /// each.
   ///
   /// Python: `Stamps.py:872-886` (RNS 1.6.0).
   public static let stamps = StorageInventory.Entry(

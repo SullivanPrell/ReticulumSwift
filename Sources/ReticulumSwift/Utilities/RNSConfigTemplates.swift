@@ -14,8 +14,8 @@ import Foundation
 /// and the file Python writes from the second.
 ///
 /// Python reference:
-/// - ``exampleConfig``: `RNS/Utilities/rnsd.py` lines 90-692, `__example_rns_config__`—what
-///   `rnsd --exampleconfig` prints.
+/// - ``exampleConfig``: `RNS/Utilities/rnsd.py` lines 90-692, `__example_rns_config__`,
+///   what `rnsd --exampleconfig` prints.
 /// - ``defaultConfig``: `RNS/Reticulum.py` line 2425+, `__default_rns_config__`, which
 ///   `Reticulum.__create_default_config()` passes through ConfigObj and writes on a first run
 ///   as ``defaultConfigFile``.

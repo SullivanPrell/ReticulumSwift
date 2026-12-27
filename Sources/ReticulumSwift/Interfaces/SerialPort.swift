@@ -60,7 +60,7 @@ public protocol SerialPortTransport: AnyObject {
   /// Close the port.
   func close()
 
-  /// Write data; returns number of bytes actually written.
+  /// Write data; returns number of bytes written.
   @discardableResult
   func write(_ data: Data) throws -> Int
 
@@ -73,8 +73,8 @@ public protocol SerialPortTransport: AnyObject {
 /// Python's `reconnect_port` loop, shared by every serial-family interface: on device loss the
 /// interface goes offline and redials every `wait` seconds until an attempt succeeds or the
 /// interface is stopped (`SerialInterface.py:203-221`, `KISSInterface.py:371-380`,
-/// `AX25KISSInterface.py:384-393`, `RNodeInterface.py:1167-1187`—all `while True:
-/// sleep(5); try open`).
+/// `AX25KISSInterface.py:384-393`, `RNodeInterface.py:1167-1187`: all `while True: sleep(5);
+/// try open`).
 ///
 /// One implementation so five interfaces can't drift.
 ///

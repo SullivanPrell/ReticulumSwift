@@ -58,10 +58,10 @@ final class LocalInterfaceReadinessTests: XCTestCase {
 
   // MARK: - The interface itself
 
-  /// The core contract: once `start()` returns, `send()` must actually put
-  /// bytes on the wire.
+  /// The core contract: once `start()` returns, `send()` must put bytes on the
+  /// wire.
   ///
-  /// No sleep, no polling for `isOnline`—exactly what a
+  /// No sleep, no polling for `isOnline`, which is what a
   /// utility does when it announces on the line after attaching.
   func testStartBlocksUntilTheInterfaceCanSend() throws {
     let server = try startServer()
@@ -156,13 +156,14 @@ final class LocalInterfaceReadinessTests: XCTestCase {
   func testStartupAnnounceReachesTheSharedInstancePathTable() throws {
     let server = try startServer()
 
-    // Daemon side—a non-transport shared instance, as most rnsd installs are.
+    // Daemon side: a non-transport shared instance, as most rnsd installs are.
     let daemon = Transport.unstamped()
     daemon.transportEnabled = false
     daemon.register(interface: server)
     defer { daemon.stop() }
 
-    // Client side—exactly what InstanceConnection.attach does for a local client.
+    // Client side, which is what InstanceConnection.attach does for a local
+    // client.
     let client = Transport.unstamped()
     client.transportEnabled = false
     client.isConnectedToSharedInstance = true

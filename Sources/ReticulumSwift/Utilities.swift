@@ -151,15 +151,15 @@ public enum RNSUtilities {
 
   /// Human-readable sub-second duration, after Python `RNS.prettyshorttime(time, verbose, compact)`.
   ///
-  /// **Deliberate divergence** in the microsecond component. Python keeps microseconds as a
-  /// float—`time*1e6` then `round(time, 2)` (`RNS/__init__.py:296`, `:305`)—so RNS 1.4.2
-  /// emits float artifacts: `1e-6` → `"1.0µs"`, `0.0015` → `"1ms and 500.0µs"`, and `1.001` →
-  /// `"1s and 1000.0µs"` (1.001×1e6 = 1000999.9999…, so a 1000.0µs component beside the
-  /// seconds). This port pre-rounds to integer microseconds instead, which both drops the
-  /// `.0` suffixes and keeps components in range. The function has no production caller in
-  /// Swift, and Python prints it only in local log/profiler strings—nothing crosses the
-  /// wire—so bug-for-bug float artifacts aren't worth porting. Pinned as a divergence by
-  /// the annotated assertions in `PrettyTimeTests`.
+  /// Differs from Python in the microsecond component. Python keeps microseconds as a float:
+  /// `time*1e6` then `round(time, 2)` (`RNS/__init__.py:296`, `:305`), so RNS 1.4.2 emits
+  /// float artifacts: `1e-6` → `"1.0µs"`, `0.0015` → `"1ms and 500.0µs"`, and `1.001` → `"1s
+  /// and 1000.0µs"` (1.001×1e6 = 1000999.9999…, so a 1000.0µs component beside the seconds).
+  /// This port pre-rounds to integer microseconds instead, which both drops the `.0` suffixes
+  /// and keeps components in range. The function has no production caller in Swift, and
+  /// Python prints it only in local log/profiler strings. Nothing crosses the wire, so
+  /// bug-for-bug float artifacts aren't worth porting. Pinned as a divergence by the
+  /// annotated assertions in `PrettyTimeTests`.
   public static func prettyshorttime(
     _ time: TimeInterval, verbose: Bool = false, compact: Bool = false
   ) -> String {
@@ -167,7 +167,8 @@ public enum RNSUtilities {
     let neg = t < 0
     if neg { t = -t }
 
-    // Integer microseconds—the divergence described earlier lives on this line.
+    // Integer microseconds: the divergence described earlier lives on this
+    // line.
     let totalMicros = Int((t * 1_000_000).rounded())
     let seconds = totalMicros / 1_000_000
     let milliseconds = (totalMicros % 1_000_000) / 1_000

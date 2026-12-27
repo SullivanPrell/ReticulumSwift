@@ -16,27 +16,28 @@ import Foundation
 ///
 /// Python reference: `RNS/Reticulum.py:1868-1894`. The entry dict is
 /// `{"hash", "timestamp", "via", "hops", "expires", "value", "used", "lr_cost", "interface"}`
-/// and that **insertion order is observable**—`rnpath -t -j` emits `json.dumps` of these dicts
-/// directly. A daemon before RNS 1.6.0 sends no `value`, `used` or `lr_cost`.
+/// and that **insertion order is observable**: `rnpath -t -j` emits `json.dumps` of these
+/// dicts directly. A daemon before RNS 1.6.0 sends no `value`, `used` or `lr_cost`.
 ///
 /// This is a separate type from ``Transport/PathTableEntry`` for four reasons:
 ///
 /// 1. `Transport.PathTableEntry.lastHeard` / `.expires` are `Date`, while Python's
-///    `timestamp` / `expires` are float seconds—and the JSON output prints the float.
+///    `timestamp` / `expires` are float seconds, and the JSON output prints the
+///    float.
 /// 2. A remote `/path` response arrives as MsgPack and must decode into the same type the
 ///    local path produces, so both feed one renderer.
 /// 3. Python's `via` is **never** `None`: `Transport.py:1796` stores
 ///    `received_from = packet.destination_hash` for a direct peer, where Swift stores `nil`.
 ///    ``resolvedVia`` applies that substitution in exactly one place.
 /// 4. `Transport.PathTableEntry.interfaceName` carries `Interface.name` (the short config
-///    section name) where Python carries `str(receiving_interface)`—Swift's
-///    ``Interface/displayName``. Because the interface string is the *primary sort key*,
-///    resolving it late would order the table correctly looking but wrong.
+///    section name) where Python carries `str(receiving_interface)` (Swift's
+///    ``Interface/displayName``). Because the interface string is the *primary sort key*,
+///    resolving it late would put the table in a wrong order that looks right.
 public struct RNPathTableEntry: Equatable {
 
   /// Python key `"hash"`.
   public var destinationHash: Data
-  /// Python key `"timestamp"`—last-heard, seconds since the epoch.
+  /// Python key `"timestamp"`: last-heard, seconds since the epoch.
   public var timestamp: TimeInterval
   /// Python key `"via"`.
   ///
@@ -44,19 +45,21 @@ public struct RNPathTableEntry: Equatable {
   public var via: Data?
   /// Python key `"hops"`.
   public var hops: UInt8
-  /// Python key `"expires"`—seconds since the epoch.
+  /// Python key `"expires"`: seconds since the epoch.
   public var expires: TimeInterval
-  /// Python key `"interface"`—`str(receiving_interface)`, that is, `Interface.displayName`.
+  /// Python key `"interface"`: `str(receiving_interface)`, that is,
+  /// `Interface.displayName`.
   public var interfaceName: String
-  /// Python key `"value"`—the stamp value of the destination's last announce, 0 when it
-  /// carried none, nil when the destination is unknown.
+  /// Python key `"value"`: the stamp value of the destination's last announce, 0 when
+  /// it carried none, nil when the destination is unknown.
   public var value: Double?
-  /// Python key `"used"`—when the path was last used, 0 when never.
+  /// Python key `"used"`, when the path was last used, 0 when never.
   ///
   /// Nil only for a row from a daemon before RNS 1.6.0, which sends none of the three stamp and
   /// usage keys.
   public var used: TimeInterval?
-  /// Python key `"lr_cost"`—the link-request cost the destination announced, if any.
+  /// Python key `"lr_cost"`: the link-request cost the destination announced, if
+  /// any.
   public var lrCost: Double?
   /// Python key `"interface_hash"` (RNS 1.6.1, `Reticulum.py:2050`); nil from an older daemon.
   public var interfaceHash: Data?
@@ -117,8 +120,8 @@ public struct RNPathTableEntry: Equatable {
   /// destination hash itself when an announce carries no transport id).
   public var resolvedVia: Data { via ?? destinationHash }
 
-  /// MsgPack shape in Python's key order—what `get_path_table()` returns and a Python
-  /// `/path` handler sends back.
+  /// MsgPack shape in Python's key order, what `get_path_table()` returns and a
+  /// Python `/path` handler sends back.
   public func msgpackValue() -> MsgPack.Value {
     var pairs: [(MsgPack.Value, MsgPack.Value)] = [
       (.string("hash"), .bytes(destinationHash)),
@@ -178,8 +181,8 @@ public struct RNPathTableEntry: Equatable {
 
   /// Python: `sorted(table, key=lambda e: (e["interface"], e["hops"]))` (rnpath.py:254).
   ///
-  /// Applied to the **local** table only—the remote branch prints the server's order
-  /// unchanged.
+  /// Applied to the **local** table only. The remote branch prints the server's
+  /// order unchanged.
   ///
   /// Python's `sorted` is stable, so rows sharing an interface *and* a hop count keep the
   /// order `get_path_table()` produced. Swift's `sort` isn't stable, so the input index
@@ -201,9 +204,9 @@ public struct RNPathTableEntry: Equatable {
 
 /// One row of `rnpath -r`, in the shape Python's `Reticulum.get_rate_table()` produces.
 ///
-/// Python reference: `RNS/Reticulum.py:1490-1509`—`{"hash",
-/// "last", "rate_violations", "blocked_until", "timestamps"}`, again in an
-/// observable insertion order because `-r -j` dumps it directly.
+/// Python reference: `RNS/Reticulum.py:1490-1509`: `{"hash", "last",
+/// "rate_violations", "blocked_until", "timestamps"}`, again in an observable
+/// insertion order because `-r -j` dumps it directly.
 public struct RNPathRateEntry: Equatable {
 
   /// Destination the rate is tracked for.
@@ -277,8 +280,8 @@ public struct RNPathRateEntry: Equatable {
     return elements.compactMap { decode($0) }
   }
 
-  /// Python: `sorted(table, key=lambda e: e["last"])` (rnpath.py:326)—applied in **both**
-  /// the local and the remote case, unlike the path table's sort.
+  /// Python: `sorted(table, key=lambda e: e["last"])` (rnpath.py:326): applied in
+  /// **both** the local and the remote case, unlike the path table's sort.
   ///
   /// Stable, for the same
   /// reason as ``RNPathTableEntry/sortedForDisplay(_:)``.
@@ -294,7 +297,7 @@ public struct RNPathRateEntry: Equatable {
 
 /// One row of `rnpath -b` / `rnpath -p`.
 ///
-/// Python reference: `Transport.blackholed_identities`—a dict keyed by 16-byte identity
+/// Python reference: `Transport.blackholed_identities`: a dict keyed by 16-byte identity
 /// hash whose values are `{"source": bytes|None, "until": float|None, "reason": str|None}`
 /// (Transport.py:3578-3584, and `Reticulum.get_blackholed_identities()`).
 public struct RNPathBlackholeEntry: Equatable {
@@ -356,13 +359,12 @@ public struct RNPathBlackholeEntry: Equatable {
   ///
   /// Python iterates a dict in insertion order, so its `-b` line order is stable across
   /// runs of the same daemon. Swift's `Dictionary` is unordered, so a deterministic order
-  /// is imposed here—a documented divergence, chosen over letting scripted consumers
-  /// see the lines churn between invocations.
+  /// is imposed here, so scripted consumers don't see lines move between runs.
   public static func list(from table: [Data: Transport.BlackholeEntry]) -> [RNPathBlackholeEntry] {
     sorted(table.map { RNPathBlackholeEntry(identityHash: $0.key, entry: $0.value) })
   }
 
-  /// Deterministic ordering by identity hash—see ``list(from:)``.
+  /// Deterministic ordering by identity hash; see ``list(from:)``.
   public static func sorted(_ entries: [RNPathBlackholeEntry]) -> [RNPathBlackholeEntry] {
     entries.sorted { $0.identityHash.lexicographicallyPrecedes($1.identityHash) }
   }

@@ -315,7 +315,7 @@ public struct RNGitRepositoryReader: Sendable {
   /// The branch `HEAD` points at, or `nil` where it points at nothing symbolic.
   ///
   /// Mirrors Python's inline `git symbolic-ref HEAD`, replacing every `refs/heads/` in the
-  /// answer rather than only stripping it as a prefix, exactly as the reference does.
+  /// answer rather than only stripping it as a prefix, as the reference does.
   public func defaultBranch(of repository: String) -> String? {
     guard let resolved = git(["symbolic-ref", "HEAD"], in: repository), resolved.status == 0
     else { return nil }

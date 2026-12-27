@@ -22,8 +22,8 @@ final class RNStatusStatsTests: XCTestCase {
 
   /// One interface map.
   ///
-  /// Only the keys a test cares about are supplied, which is exactly
-  /// how Python's builder behaves—most fields are `hasattr`-gated.
+  /// Only the keys a test cares about are supplied, which is how Python's
+  /// builder behaves: most fields are `hasattr`-gated.
   static func interface(_ pairs: [(String, MsgPack.Value)]) -> MsgPack.Value {
     .map(pairs.map { (.string($0.0), $0.1) })
   }
@@ -73,12 +73,12 @@ final class RNStatusStatsTests: XCTestCase {
     XCTAssertNil(stats.networkID)  // present but nil
     XCTAssertEqual(stats.transportUptime, 3600)
     XCTAssertEqual(stats.probeResponder, Data(repeating: 0xCD, count: 16))
-    // Python: `"transport_id" in stats and stats["transport_id"] != None`—an absent
-    // key and a nil value must both read as "no transport".
+    // Python: `"transport_id" in stats and stats["transport_id"] != None`: an
+    // absent key and a nil value must both read as "no transport".
     XCTAssertFalse(RNStatusStats(Self.stats([]))!.hasTransportID)
   }
 
-  /// The single most load-bearing decode property: `if "key" in ifstat` must be
+  /// The decode property the rest depends on: `if "key" in ifstat` must be
   /// distinguishable from `ifstat["key"] != None`, because they select different output.
   func testPresenceIsDistinguishableFromNil() {
     let keys = [
@@ -98,7 +98,8 @@ final class RNStatusStatsTests: XCTestCase {
   }
 
   func testModeDescription() {
-    // Python: rnstatus.py:421-427. Anything unrecognized—including MODE_FULL—is "Full".
+    // Python: rnstatus.py:421-427. Anything unrecognized, including MODE_FULL, is
+    // "Full".
     let cases: [(Int64, String)] = [
       (0x01, "Full"), (0x02, "Point-to-Point"), (0x03, "Access Point"),
       (0x04, "Roaming"), (0x05, "Boundary"), (0x06, "Gateway"),
@@ -183,8 +184,8 @@ final class RNStatusStatsTests: XCTestCase {
   }
 
   func testBurstFilterWithEmptyNameFilterDoesNotMatch() {
-    // Python: `nfilt = … if name_filter else False`—the empty string is falsy here,
-    // unlike in the plain name-filter branch.
+    // Python: `nfilt = … if name_filter else False`: the empty string is falsy
+    // here, unlike in the plain name-filter branch.
     let quiet = Self.named(
       "X", [("burst_active", .bool(false)), ("pr_burst_active", .bool(false))])
     XCTAssertFalse(RNStatusStats.passesFilters(quiet, nameFilter: "", burstFilter: true))
@@ -221,7 +222,7 @@ final class RNStatusStatsTests: XCTestCase {
   }
 
   func testEverySortTokenOrdersDescendingByDefault() {
-    // Python: `reverse = not sort_reverse`—descending unless -r is given.
+    // Python: `reverse = not sort_reverse`: descending unless -r is given.
     XCTAssertEqual(names(.rate), ["B", "C", "A"])
     XCTAssertEqual(names(.bitrate), ["B", "C", "A"])
     XCTAssertEqual(names(.rx), ["A", "C", "B"])

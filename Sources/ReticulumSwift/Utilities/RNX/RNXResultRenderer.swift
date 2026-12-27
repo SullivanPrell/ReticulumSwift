@@ -80,8 +80,8 @@ public enum RNXResultRenderer {
     stdoutLimitArg: Int?,
     stderrLimitArg: Int?
   ) -> Rendered {
-    // Python: nothing at all is printed on the not-executed path—both output blocks
-    // live inside `if executed:` (rnx.py:459). The caller prints
+    // Python: nothing at all is printed on the not-executed path, because both
+    // output blocks live inside `if executed:` (rnx.py:459). The caller prints
     // "Remote could not execute command" and exits 248.
     guard result.executed else {
       return Rendered(stdoutBytes: Data(), stderrBytes: Data(), trailer: "")
@@ -97,8 +97,8 @@ public enum RNXResultRenderer {
     var lines: [String] = []
 
     if detailed {
-      // Python: print("\n--- End of remote output, rnx done ---")—a blank line,
-      // then the marker.
+      // Python: print("\n--- End of remote output, rnx done ---"): a blank
+      // line, then the marker.
       lines.append("")
       lines.append("--- End of remote output, rnx done ---")
 
@@ -120,7 +120,7 @@ public enum RNXResultRenderer {
           "Transferred " + UtilityFormatting.sizeStr(totalSize)
           + transferDurationPhrase(transferDuration)
         // Python: `total_size/transfer_duration` is a ZeroDivisionError when the
-        // duration rounds to 0.0. The rate is simply omitted instead.
+        // duration rounds to 0.0. The rate is omitted instead.
         if transferDuration != 0 {
           line +=
             ", effective rate "
@@ -164,14 +164,14 @@ public enum RNXResultRenderer {
 
   // MARK: - Python number formatting
 
-  /// Python's `round(value, decimals)`—round-half-to-even on the exact binary value,
-  /// which is what `printf("%.*f")` does under the default rounding mode.
+  /// Python's `round(value, decimals)`: round-half-to-even on the exact binary
+  /// value, which is what `printf("%.*f")` does under the default rounding mode.
   public static func pythonRound(_ value: Double, decimals: Int) -> Double {
     unsafe Double(String(format: "%.\(decimals)f", value)) ?? value
   }
 
-  /// Python's `str(float)`—the shortest representation that round-trips, always
-  /// carrying at least one decimal digit.
+  /// Python's `str(float)`: the shortest representation that round-trips,
+  /// always carrying at least one decimal digit.
   ///
   /// Swift's default `Double` description matches.
   public static func pythonRepr(_ value: Double) -> String { "\(value)" }
@@ -193,9 +193,9 @@ public enum RNXResultRenderer {
 
   /// Byte-exact port of `rnx.pretty_time` (rnx.py:697-737).
   ///
-  /// Deliberately **not** `RNSUtilities.prettytime`, which differs in two visible ways:
+  /// **Not** `RNSUtilities.prettytime`, which differs in two visible ways:
   /// - it collapses a whole-number seconds component to `"5s"`, where Python formats
-  ///   `str(round(t, 2))`—always a float repr—giving `"5.0s"`;
+  ///   `str(round(t, 2))`, always a float repr, giving `"5.0s"`;
   /// - it returns `"0s"` for an all-zero duration, where rnx's local copy ends with a
   ///   bare `return tstr` and yields `""`.
   ///
@@ -229,7 +229,7 @@ public enum RNXResultRenderer {
     for (index, component) in components.enumerated() {
       let position = index + 1
       if position == 1 {
-        // Python: `pass`—no separator before the first component.
+        // Python: `pass`: no separator before the first component.
       } else if position < components.count {
         result += ", "
       } else {

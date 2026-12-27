@@ -124,7 +124,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
   // MARK: - The type gate
 
   /// `DISCOVERABLE_INTERFACE_TYPES` (`Discovery.py:47-48`) gates the whole builder, and it
-  /// holds the *published* type name—so a spawned TCP client is judged as the
+  /// holds the *published* type name, so a spawned TCP client is judged as the
   /// `TCPClientInterface` it presents as.
   func testAnUndiscoverableTypeProducesNothing() throws {
     let udp = UDPInterface(name: "udp", listenPort: 4244)
@@ -154,8 +154,9 @@ final class InterfaceAnnouncerTests: XCTestCase {
   }
 
   /// `OP_ADDR` carries the operator's LXMF address and is present only when one is
-  /// configured (`Discovery.py:147`)—an absent key, not a nil value, so the payload of an
-  /// operator who hasn't published an address is byte-identical to the pre-1.5.0 shape.
+  /// configured (`Discovery.py:147`): an absent key, not a nil value, so the payload of
+  /// an operator who hasn't published an address is byte-identical to the pre-1.5.0
+  /// shape.
   func testTheOperatorAddressAppearsOnlyWhenConfigured() throws {
     let plain = try XCTUnwrap(try announcer().announceData(for: discoverableServer()))
     XCTAssertNil(try fields(plain)[0xF0])
@@ -217,7 +218,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
   }
 
   /// `publish_ifac` puts the segment's name and passphrase in the announce so a peer can
-  /// generate a config entry that actually joins it (`Discovery.py:203-205`).
+  /// generate a config entry that joins it (`Discovery.py:203-205`).
   ///
   /// Off by default,
   /// because the passphrase is the segment's shared secret.
@@ -463,8 +464,8 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
   // MARK: - Transport lifecycle
 
-  /// Python: `Transport.enable_discovery()` (`Transport.py:574-577`)—create the announcer once
-  /// and start it.
+  /// Python: `Transport.enable_discovery()` (`Transport.py:574-577`): create the announcer
+  /// once and start it.
   ///
   /// The second call is a no-op, so a stack that reloads its config doesn't end
   /// up with two announcers racing over `last_discovery_announce`.

@@ -11,19 +11,20 @@
 import Foundation
 import ReticulumSwift
 
-// `rnstatus`—Reticulum Network Stack Status.
+// `rnstatus`: Reticulum Network Stack Status.
 //
 // Python reference: RNS/Utilities/rnstatus.py (main + program_setup).
 //
-// This target is deliberately thin: argument parsing, source selection, printing and exit
-// codes only. Every rendering decision lives in ``RNStatusRenderer`` in the library, which
-// is why the golden output can be asserted from XCTest with no terminal and no daemon.
+// This target does argument parsing, source selection, printing and exit codes only. Every
+// rendering decision lives in ``RNStatusRenderer`` in the library, so the golden output
+// can be asserted from XCTest with no terminal and no daemon.
 
 // MARK: - Argument parsing
 
 let parser = RNStatusApp.makeParser()
 
-/// Python: `parser.error(msg)`—the usage block and `rnstatus: error: …` on stderr, exit 2.
+/// Python: `parser.error(msg)`: the usage block and `rnstatus: error: …` on stderr, exit
+/// 2.
 func usageError(_ detail: String) -> Never {
   FileHandle.standardError.write(Data((RNStatusApp.errorText(detail) + "\n").utf8))
   exit(RNStatusApp.Result.noStatus.rawValue)
@@ -119,7 +120,7 @@ func fail(_ message: String, _ code: RNStatusApp.Result) -> Never {
   exit(code.rawValue)
 }
 
-// Python: `except KeyboardInterrupt: print(""); exit()`—exit code 0.
+// Python: `except KeyboardInterrupt: print(""); exit()`: exit code 0.
 signal(SIGINT) { @Sendable _ in
   FileHandle.standardOutput.write(Data("\n".utf8))
   exit(RNStatusApp.Result.ok.rawValue)
@@ -193,15 +194,15 @@ if discoveredMode {
   let discovery = InterfaceDiscovery(storagePath: discoveryPath)
 
   func renderDiscovered() -> String {
-    // NOTE: listing isn't a pure read—it unlinks discovery files older than seven
-    // days or of a type that's no longer discoverable, exactly as Python's
+    // Listing isn't a pure read: it unlinks discovery files older than seven days or
+    // of a type that's no longer discoverable, as Python's
     // `list_discovered_interfaces()` does. Under -m it re-lists every refresh, because
     // Python re-enters program_setup each interval.
     let discovered = discovery.listDiscoveredInterfaces()
     let renderer = RNStatusRenderer(options: options)
     if jsonOutput {
-      // Python prints the blank line first, unconditionally, then the JSON array—and
-      // doesn't apply the positional name filter in this mode.
+      // Python prints the blank line first, unconditionally, then the JSON array,
+      // and doesn't apply the positional name filter in this mode.
       return "\n" + RNStatusJSON.encodeDiscovered(discovered) + "\n"
     }
     return detailsRequested
@@ -232,7 +233,7 @@ struct Snapshot {
   let stats: MsgPack.Value
   let linkCount: Int?
   /// Nil over the remote `/status` path, which returns only two slots and carries no
-  /// active count—matching Python, where the remote branch never assigns it.
+  /// active count, matching Python, where the remote branch never assigns it.
   var activeLinkCount: Int? = nil
 }
 
@@ -240,7 +241,8 @@ var remoteQuery: RemoteStatusQuery?
 var remoteIdentityHash = Data()
 
 if let remoteHex {
-  // Python: rnstatus.py:311-333—every failure here prints the message and exits 20.
+  // Python: rnstatus.py:311-333: every failure here prints the message and exits
+  // 20.
   guard let identityPath = managementIdentity else {
     fail(
       "Remote management requires an identity file. Use -i to specify the path to a management identity.",
@@ -282,7 +284,7 @@ func snapshot() -> Snapshot? {
       let (stats, linkCount) = try remoteQuery.requestBlocking(
         includeLinkStats: linkStats,
         progress: progressBanner)
-      emit(RNStatusApp.eraseSequence)  // rnstatus.py:151—not guarded by no_output
+      emit(RNStatusApp.eraseSequence)  // rnstatus.py:151, not guarded by no_output
       return Snapshot(stats: stats, linkCount: linkCount)
     } catch RemoteStatusQuery.QueryError.linkTimedOut {
       if !jsonOutput {
@@ -321,7 +323,7 @@ func snapshot() -> Snapshot? {
   if let rpc = connection.rpc {
     if linkStats {
       linkCount = try? rpc.linkCount()
-      // A daemon predating the verb answers nil, and the suffix simply doesn't render.
+      // A daemon predating the verb answers nil, and the suffix doesn't render.
       activeLinkCount = try? rpc.activeLinkCount()
     }
     guard let stats = try? rpc.interfaceStats() else { return nil }

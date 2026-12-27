@@ -63,7 +63,7 @@ final class AnnounceQueue {
   ///
   /// The Transport fetches a
   /// queue object (under its own `queueLock`), releases that lock, then calls
-  /// `shouldTransmit`/`drain` here—so the same queue is mutated concurrently
+  /// `shouldTransmit`/`drain` here, so the same queue is mutated concurrently
   /// by the inbound thread and the jobs-timer thread. Self-contained leaf lock:
   /// the bodies below make no callouts, so it never nests with any other lock.
   private let lock = NSLock()
@@ -106,7 +106,7 @@ final class AnnounceQueue {
       return true
     }
 
-    // Rate-limited—queue if room.
+    // Rate-limited: queue if room.
     enqueue(
       Entry(
         destinationHash: packet.destinationHash,
@@ -123,9 +123,9 @@ final class AnnounceQueue {
   /// Caller must hold `lock` (called only from `shouldTransmit`).
   private func enqueue(_ entry: Entry) {
     if queuedDests.contains(entry.destinationHash) {
-      // Duplicate destination already queued—keep the fresher announce.
-      // Rare path (only when the same destination re-queues), so the linear
-      // scan to find it is acceptable.
+      // Duplicate destination already queued: keep the fresher announce. Rare
+      // path (only when the same destination re-queues), so the linear scan to
+      // find it is acceptable.
       if let idx = entries.firstIndex(where: { $0.destinationHash == entry.destinationHash }),
         entry.emitted > entries[idx].emitted
       {

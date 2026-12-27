@@ -119,7 +119,7 @@ public enum HDLC {
           let end = unsafe src[start...].firstIndex(of: HDLC.flag) ?? src.count
           if inFrame, end > start {
             // Bound a runaway/unterminated partial frame. Once past the bound the rest of
-            // the run is outside any frame, exactly as the per-byte check left it.
+            // the run is outside any frame, as the per-byte check left it.
             if let hwMtu, buffer.count + (end - start) > hwMtu * 2 {
               buffer.removeAll(keepingCapacity: true)
               inFrame = false
@@ -133,7 +133,7 @@ public enum HDLC {
           if inFrame, !buffer.isEmpty {
             let frame = HDLC.unescape(buffer)
             if let hwMtu, frame.count > hwMtu + ifacSize {
-              // Oversized frame—drop it (Python check_frame_len
+              // Oversized frame: drop it (Python check_frame_len
               // upper bound). Small frames are still emitted and
               // rejected downstream by Packet.unpack.
             } else {

@@ -124,8 +124,8 @@ public enum RNGitNodeRuntime {
 
   /// The line written about a request `identityHash` made.
   ///
-  /// A request from a blocked identity says so, and is said quietly enough that a node under one
-  /// does not fill its log with it.
+  /// A request from a blocked identity is logged at a low level, so a flood of them doesn't fill
+  /// the log.
   public static func requestLine(
     _ message: String, from identityHash: Data?, settings: RNGitNodeSettings
   ) -> LogLine {

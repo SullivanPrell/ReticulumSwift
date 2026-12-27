@@ -15,18 +15,18 @@ import Foundation
 /// Resolves the device strings in a config file to the transports interface construction needs.
 ///
 /// `RNodeInterface`, `KISSInterface`, `AX25KISSInterface` and `I2PInterface` all take an injected
-/// transport by design—radio I/O is decoupled from BLE/USB, and serial ports exist on macOS
+/// transport by design: radio I/O is decoupled from BLE/USB, and serial ports exist on macOS
 /// while BLE exists on iOS. That availability split lives *here*, as which factories are
 /// registered, so `synthesizeInterfaces` contains no platform conditionals: it asks the registry
 /// and either gets a transport or a thrown error naming what's missing.
 ///
-/// The alternative—`#if os(iOS)` inside the construction switch—was rejected because the iOS
+/// The alternative, `#if os(iOS)` inside the construction switch, was rejected because the iOS
 /// branch could never be exercised from a host-platform test run and would ship unobserved. With
 /// a registry, a test registers a stub factory and drives both the constructed and the
 /// unavailable path on any platform.
 ///
-/// An application substitutes its own factory to extend a family—for example, RetiOS registering a
-/// CoreBluetooth-backed `rnode` factory for `ble://` device strings. Registration is
+/// An application substitutes its own factory to extend a family, for example, RetiOS registering
+/// a CoreBluetooth-backed `rnode` factory for `ble://` device strings. Registration is
 /// whole-closure replacement; a custom factory that wants the platform default for other device
 /// strings calls `defaultRNodeFactory` from its own closure.
 public enum InterfaceTransportFactories {
@@ -35,9 +35,9 @@ public enum InterfaceTransportFactories {
   /// `/dev/ttyUSB0` becomes an unopened serial transport.
   ///
   /// Opening happens in the interface's
-  /// own `start()`, so constructing an interface never touches hardware—absent hardware
-  /// fails at bring-up with the cause, exactly as the reference's open failure does, while
-  /// invalid *configuration* fails at construction (`RNodeInterface.py:346` vs `:354-360`).
+  /// own `start()`, so constructing an interface never touches hardware: absent hardware
+  /// fails at bring-up with the cause, as the reference's open failure does, while invalid
+  /// *configuration* fails at construction (`RNodeInterface.py:346` vs `:354-360`).
   public static var serial: (@Sendable (_ device: String) throws -> SerialPortTransport)? {
     get { serialStorage.wrappedValue }
     set { serialStorage.wrappedValue = newValue }
@@ -99,8 +99,8 @@ public enum InterfaceTransportFactories {
 
   // MARK: Platform defaults
 
-  /// POSIX serial on macOS; nothing elsewhere—iOS and its relatives have no serial devices,
-  /// and the honest answer there is a thrown error, not a stub that opens nothing.
+  /// POSIX serial on macOS; nothing elsewhere: iOS and its relatives have no serial
+  /// devices, so there the factory throws.
   static var defaultSerialFactory: (@Sendable (String) throws -> SerialPortTransport)? {
     #if os(macOS)
     return { _ in POSIXSerialPort() }
@@ -119,8 +119,8 @@ public enum InterfaceTransportFactories {
   }
 
   /// `/dev/…` → the serial factory wrapped in the KISS-framing adapter an RNode speaks.
-  /// `ble://…` is refused with the registration hint, on every platform—BLE lives in the
-  /// application layer.
+  /// `ble://…` is refused with the registration hint, on every platform: BLE lives in
+  /// the application layer.
   static var defaultRNodeFactory: (@Sendable (String) throws -> RNodeTransport)? {
     { device in
       if device.hasPrefix("ble://") {
@@ -186,8 +186,8 @@ enum NetworkDeviceAddress {
 /// A config block that names an interface but can't produce it.
 ///
 /// Thrown from
-/// `synthesizeInterfaces`, whose callers propagate—taking the daemon down with the cause,
-/// which is the reference's own behaviour for a failed interface construction
+/// `synthesizeInterfaces`, whose callers propagate, taking the daemon down with the
+/// cause, which is the reference's own behaviour for a failed interface construction
 /// (`Reticulum.py:1087-1090` logs and calls `RNS.panic()`).
 public enum InterfaceConstructionError: Error, LocalizedError, Equatable {
   case missingKey(interface: String, key: String)
@@ -210,7 +210,8 @@ public enum InterfaceConstructionError: Error, LocalizedError, Equatable {
 
 // MARK: - Serial-backed RNode transport
 
-/// An `RNodeTransport` over a plain serial port—the USB half of the BLE/USB split.
+/// An `RNodeTransport` over a plain serial port: the USB half of the BLE/USB
+/// split.
 ///
 /// RNode framing (KISS escaping and command bytes) is the interface's business; this adapter
 /// only moves bytes, matching what the reference's `self.serial` does for its
@@ -225,8 +226,8 @@ public final class SerialRNodeTransport: RNodeTransport, @unchecked Sendable {
   /// Called with each batch of bytes read from the device.
   @Locked public var byteHandler: (@Sendable (Data) -> Void)?
 
-  /// Forwarded straight to the serial port—this adapter adds no failure modes of its own,
-  /// so the interface hears exactly what the device layer reports.
+  /// Forwarded straight to the serial port: this adapter adds no failure modes of its
+  /// own, so the interface hears exactly what the device layer reports.
   public var onTransportError: (@Sendable (Error) -> Void)? {
     get { serial.onTransportError }
     set { serial.onTransportError = newValue }
@@ -412,8 +413,8 @@ public final class POSIXSerialPort: SerialPortTransport, @unchecked Sendable {
     readSource = source
   }
 
-  /// Close the descriptor and surface the loss exactly once—the read source can fire
-  /// repeatedly against a dead fd before the interface reacts.
+  /// Close the descriptor and surface the loss exactly once: the read source can
+  /// fire repeatedly against a dead fd before the interface reacts.
   private func reportLoss(_ cause: Error) {
     lock.lock()
     let callback = errorCallback

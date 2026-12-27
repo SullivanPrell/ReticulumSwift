@@ -75,7 +75,7 @@ final class PathTableViaTests: XCTestCase {
   // MARK: - Transport.getPathTable
 
   func testDirectPathReportsTheDestinationItself() throws {
-    // No transport id—Python's `else` branch stores the destination hash.
+    // No transport id: Python's `else` branch stores the destination hash.
     let transport = try makeTransport()
     addPath(transport, hops: 0, nextHop: nil)
 
@@ -97,10 +97,10 @@ final class PathTableViaTests: XCTestCase {
 
   func testInterfaceIsPublishedAsItsDisplayName() throws {
     // Python: `"interface": str(receiving_interface)` (Reticulum.py:1485), that is, the
-    // display name—"LocalInterface[56156]", not the short config name. A path entry
-    // stores only the short name, so the producer has to resolve it, exactly as `via`
-    // has to fall back. Same failure mode: visible only to a client that isn't
-    // Swift's own rnpath, which compensated for this in its bridging init.
+    // display name, "LocalInterface[56156]", not the short config name. A path entry
+    // stores only the short name, so the producer has to resolve it, as `via` has to
+    // fall back. Same failure mode: visible only to a client that isn't Swift's own
+    // rnpath, which compensated for this in its bridging init.
     let transport = try makeTransport()
     let iface = UDPInterface(name: "Bridge", listenPort: 0)
     transport.register(interface: iface)
@@ -122,7 +122,7 @@ final class PathTableViaTests: XCTestCase {
     XCTAssertEqual(entry.interfaceName, "TestIface")
   }
 
-  // MARK: - What actually reaches a Python client
+  // MARK: - What reaches a Python client
 
   func testRemotePathHandlerNeverPublishesNilVia() throws {
     // Python: rnpath -R -t → prettyhexrep(path["via"]).

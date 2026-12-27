@@ -68,7 +68,8 @@ enum InterfaceConformers {
     all.append(TCPClientInterface(name: "tcp0", host: "127.0.0.1", port: 4242))
     all.append(UDPInterface(name: "udp0", listenPort: 4244))
 
-    // Serial family—these need a transport; the mocks live alongside their own suites.
+    // Serial family: these need a transport; the mocks live alongside their own
+    // suites.
     all.append(
       SerialInterface(
         name: "serial0", port: "/dev/null",
@@ -206,7 +207,7 @@ final class InterfaceConformerCoverageTests: XCTestCase {
       "expectedTypeNames lists type(s) that no longer conform: \(stale.sorted())")
   }
 
-  /// The registry must actually build every one of them.
+  /// The registry must build every one of them.
   func testRegistryConstructsEveryListedType() throws {
     let all = try InterfaceConformers.everyConcreteInterface()
     let built = Set(all.map { String(describing: type(of: $0)) })

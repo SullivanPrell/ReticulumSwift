@@ -16,9 +16,9 @@ import XCTest
 
 /// In-memory stand-in for a CoreBluetooth-backed `BLEMeshTransport`.
 ///
-/// Lets tests simulate peer connect/disconnect and byte arrival without
-/// any live radio hardware—exactly the role `MockRNodeTransport` plays
-/// for `RNodeInterfaceTests`.
+/// Lets tests simulate peer connect/disconnect and byte arrival without any
+/// live radio hardware, the role `MockRNodeTransport` plays for
+/// `RNodeInterfaceTests`.
 private final class MockBLEMeshTransport: BLEMeshTransport {
   var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)?
   var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)?
@@ -111,8 +111,8 @@ final class BLEMeshInterfaceTests: XCTestCase {
   func testDisplayNameMatchesTypeQualifiedConvention() {
     let iface = BLEMeshInterface(name: "phone-mesh", transport: MockBLEMeshTransport())
     XCTAssertEqual(iface.displayName, "BLEMeshInterface[phone-mesh]")
-    // hash / getHash() must agree, be a well-formed SHA-256 digest, and—mirroring
-    // Python's `get_hash()` = `full_hash(str(self).encode())`—be
+    // hash / getHash() must agree, be a well-formed SHA-256 digest, and,
+    // mirroring Python's `get_hash()` = `full_hash(str(self).encode())`, be
     // derived from the type-qualified `displayName`, not the bare `name`.
     XCTAssertEqual(iface.hash, iface.getHash())
     XCTAssertEqual(iface.hash.count, 32)
@@ -168,7 +168,7 @@ final class BLEMeshInterfaceTests: XCTestCase {
   func testSendIsNoOpWhileOffline() throws {
     let transport = MockBLEMeshTransport()
     let iface = BLEMeshInterface(name: "ble0", transport: transport)
-    // Never started—interface is offline.
+    // Never started: interface is offline.
     try iface.send(makePacket())
     XCTAssertEqual(transport.sent.count, 0)
     XCTAssertEqual(iface.txBytes, 0)

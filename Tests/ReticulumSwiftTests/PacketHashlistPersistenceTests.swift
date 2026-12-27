@@ -109,7 +109,7 @@ final class PacketHashlistPersistenceTests: XCTestCase {
       FileManager.default.fileExists(atPath: hashlistURL.path),
       "stop() should persist packet_hashlist file")
 
-    // Start a fresh instance—hash should be seen as duplicate
+    // Start a fresh instance: hash should be seen as duplicate
     let rns2 = try Reticulum(configuration: config)
     try rns2.start()
     XCTAssertTrue(

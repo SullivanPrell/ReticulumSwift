@@ -13,7 +13,7 @@ import XCTest
 @testable import ReticulumSwift
 
 /// Tests for Destination.expandName / expandName-derived helpers and
-/// Destination.loadPublicKey()—all mirroring Python Destination class methods.
+/// Destination.loadPublicKey(), all mirroring Python Destination class methods.
 ///
 /// Python reference (Destination.py):
 ///   Destination.expand_name(identity, app_name, *aspects)
@@ -21,11 +21,11 @@ import XCTest
 ///   Destination.load_public_key(key)
 ///     → always raises TypeError; SINGLE keys live in Identity, not Destination
 ///
-/// Swift already has expandName(identity:appName:aspects:)—these tests
+/// Swift already has expandName(identity:appName:aspects:): these tests
 /// document its contract and cover the missing loadPublicKey(_:) method.
 final class DestinationExpandNameTests: XCTestCase {
 
-  // MARK: - expandName (already implemented—contract tests)
+  // MARK: - expandName (contract tests)
 
   func testExpandNameWithoutIdentity() {
     let name = Destination.expandName(

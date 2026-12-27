@@ -55,7 +55,7 @@ final class TunnelPathRestoreTests: XCTestCase {
     let identity = Identity()
     let interfaceHash = Hashes.randomHash() + Hashes.randomHash()
 
-    /// `full_hash(public_key + interface_hash)`—`Transport.py:2794-2795`.
+    /// `full_hash(public_key + interface_hash)` (`Transport.py:2794-2795`).
     var tunnelID: Data { Hashes.fullHash(identity.publicKeyBytes + interfaceHash) }
   }
 
@@ -125,7 +125,8 @@ final class TunnelPathRestoreTests: XCTestCase {
     iface.inboundHandler?(try Packet.unpack(packet.pack()), iface)
   }
 
-  /// A random blob whose last five bytes carry `emittedAt`—`Transport.py:3725-3726`.
+  /// A random blob whose last five bytes carry `emittedAt`
+  /// (`Transport.py:3725-3726`).
   private func blob(emittedAt: TimeInterval) -> Data {
     var data = Data(Hashes.randomHash().prefix(5))
     let seconds = UInt64(emittedAt)

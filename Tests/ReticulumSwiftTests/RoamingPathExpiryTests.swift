@@ -149,7 +149,7 @@ final class RoamingPathExpiryTests: XCTestCase {
     transport.register(interface: iface)
     let hash = Data(repeating: 0xCD, count: 16)
 
-    // 7-day path that's only 6 hours old—shouldn't be swept.
+    // 7-day path that's only 6 hours old, so it shouldn't be swept.
     var entry = Transport.PathEntry(
       destinationHash: hash,
       nextHopInterface: iface,
@@ -195,7 +195,7 @@ final class RoamingPathExpiryTests: XCTestCase {
     transport.register(interface: iface)
     let hash = Data(repeating: 0x12, count: 16)
 
-    // 7-day path that's only 1 day old—must not be swept.
+    // 7-day path that's only 1 day old, so it must not be swept.
     var entry = Transport.PathEntry(
       destinationHash: hash,
       nextHopInterface: iface,

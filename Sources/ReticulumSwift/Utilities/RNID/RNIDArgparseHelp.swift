@@ -151,7 +151,7 @@ public enum RNIDArgparseHelp {
 
   // MARK: - Text wrapping
 
-  /// Python: `textwrap.wrap(text, width)`—greedy, breaking only on whitespace.
+  /// Python: `textwrap.wrap(text, width)`: greedy, breaking only on whitespace.
   static func wrap(_ text: String, to width: Int) -> [String] {
     let words = text.split(separator: " ").map(String.init)
     guard !words.isEmpty else { return [""] }

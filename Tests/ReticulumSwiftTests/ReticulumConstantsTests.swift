@@ -18,7 +18,7 @@ import XCTest
 ///   Reticulum.ANNOUNCE_CAP              = 2          (raw %, not fraction)
 ///   Reticulum.MAX_QUEUED_ANNOUNCES      = 16384
 ///   Reticulum.GRACIOUS_PERSIST_INTERVAL = 60*5  = 300 s
-///   Reticulum.PERSIST_INTERVAL          = 60*60*12   (already existed)
+///   Reticulum.PERSIST_INTERVAL          = 60*60*12
 ///   AnnounceQueue internal cap          = ANNOUNCE_CAP / 100.0 = 0.02
 ///   Reticulum.drop_announce_queues()    wraps Transport.drop_announce_queues()
 final class ReticulumConstantsTests: XCTestCase {

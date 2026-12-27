@@ -15,7 +15,7 @@ import XCTest
 /// Tests for Reticulum config parsing of `discover_interfaces` and `blackhole_sources`,
 /// and the wiring in Reticulum.Configuration for discoveryStampValidator.
 ///
-/// Mirrors Python's config-handling in Reticulum.__init__ lines 560–582.
+/// Mirrors Python's config-handling in Reticulum.__init__ lines 560 to 582.
 final class ReticulumDiscoveryConfigTests: XCTestCase {
 
   // MARK: - discover_interfaces parsing

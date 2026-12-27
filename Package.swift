@@ -68,11 +68,12 @@ let package = Package(
             path: "Sources/ReticulumSwift",
             // Every pointer, C call and `nonisolated(unsafe)` access is marked `unsafe`.
             swiftSettings: [.strictMemorySafety()],
-            // CI2PD embeds full i2pd (C++) + Boost + OpenSSL — needs C++ runtime.
+            // CI2PD embeds full i2pd (C++) + Boost + OpenSSL, so it needs the C++
+            // runtime.
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
-                // zlib — i2pd (CI2PD) references _crc32/_deflate/_deflateEnd for its
+                // zlib: i2pd (CI2PD) references _crc32/_deflate/_deflateEnd for its
                 // gzip + reseed code. libz ships in every Apple SDK (like the libbz2
                 // CBZip2 relies on). The iOS and iOS Simulator links need it named.
                 .linkedLibrary("z"),

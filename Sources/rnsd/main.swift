@@ -11,7 +11,7 @@
 import Foundation
 import ReticulumSwift
 
-/// `rnsd`—the Reticulum Network Stack Daemon.
+/// `rnsd`: the Reticulum Network Stack Daemon.
 ///
 /// Python reference: `RNS/Utilities/rnsd.py`. This target does argument capture, printing,
 /// signal handling and exit codes only; every decision it makes lives in
@@ -109,9 +109,9 @@ do {
   // client. Binding 37428 before interface synthesis eliminates the race where Python
   // grabs 37428 and then conflicts with the TCPServerInterface on 42422.
   //
-  // Interface synthesis is deliberately deferred: Python gates it on
-  // `is_shared_instance or is_standalone_instance` (Reticulum.py:756), so a process that
-  // attached to somebody else's shared instance must bring up no config interfaces at all.
+  // Interface synthesis is deferred: Python gates it on `is_shared_instance or
+  // is_standalone_instance` (Reticulum.py:756), so a process that attached to somebody
+  // else's shared instance must bring up no config interfaces at all.
   connection = try InstanceConnection.attach(
     configDirectory: paths.configDir,
     logLevel: bootstrapped.logLevel,

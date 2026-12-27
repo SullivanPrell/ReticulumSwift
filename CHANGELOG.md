@@ -2487,8 +2487,8 @@ operator's own tool raise `KeyError` instead of printing a listing.
 `tri-test`'s `make test-utilities` runs Python 1.5.2's `rn*` utilities against this port's
 daemon, and this port's utilities against a Python daemon: 136 passed, 1 xfailed.
 `test_json_payload_shape_is_identical` compares `rnstatus -j` key by key in order, so the
-payload matches the reference field for field, not only in the fields some renderer happens
-to read.
+payload matches the reference field for field, including fields no renderer
+reads.
 
 ### Keys this port emits
 
@@ -2932,7 +2932,7 @@ With `LinkRoute.validated` set at the one place this port checks a signature, RN
 `active_link_count` becomes portable. `getActiveLinkCount()`, the `active_link_count` RPC verb
 and the `(N active)` suffix `rnstatus` renders beside the table size are all present.
 
-The count deliberately differs from upstream's. `sum(1 for e in (True for entry in
+The count differs from upstream's on purpose. `sum(1 for e in (True for entry in
 Transport.link_table if entry[IDX_LT_VALIDATED]))` (`Transport.py:3215`) iterates a dict, so
 `entry` is a link ID and `entry[7]` is that ID's eighth byte rather than the validated flag. It
 reports roughly 255 of every 256 entries as active however many the relay verified. This port
@@ -2940,7 +2940,7 @@ counts the entries that expression aimed at. Reproducing the bug would show
 an operator a meaningless number.
 
 Nil and 0 both render no suffix, matching Python's truthiness guard, so a daemon predating the
-verb prints exactly what it printed before.
+verb prints what it printed before.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2.
 
@@ -3044,7 +3044,7 @@ it reports.
 returns for every interface except a Backbone *server* (`Interface.py:341,344`), which this
 port doesn't implement. `txdrp`, `txdrb`, `txstalled` and `txbuffered` report zero and
 false: Python mutates them only from the `TransmitBuffer` dataplane in `LocalInterface` and
-`BackboneInterface`, which this port deliberately doesn't carry.
+`BackboneInterface`, which this port doesn't carry.
 
 `Reticulum.rnsProtocolVersion` stays at 1.4.2. This closes one 1.5.2 gap, not all of them.
 
@@ -3142,7 +3142,7 @@ serial-backed `RNodeTransport` adapter, RNode station identification
 unread interface-block keys, including `device`, which now binds the named network device's
 address on UDP and TCP server instead of the wildcard. An unknown interface type is a loud
 error naming the type, matching the current reference's external-module miss
-(`Reticulum.py:1055-1061`); it no longer silently vanishes.
+(`Reticulum.py:1055-1061`); it no longer vanishes.
 
 New storage inventory entry: `storage/i2p` (`I2PInterface.py:90-91`), the embedded daemon's
 data directory when a config block constructs the interface.
@@ -3298,11 +3298,11 @@ now detected and logged at CRITICAL, naming what has become unreachable.
 
 **Expect one cold start.** A daemon upgrading past this release meets none of its own
 previous state files and starts with an empty path table, no known destinations, and an
-empty replay window, relearning them from announces. That's exactly what the reference does on a
+empty replay window, relearning them from announces. That's what the reference does on a
 fresh install, and what it does for any file it can't find (`Identity.py:238-240`,
 `Transport.py:243`).
 
-There is deliberately no migration reader. A converter for the port's own earlier formats
+There is no migration reader. A converter for the port's own earlier formats
 would be implementation-specific code, which this change exists to remove, and the reference has no
 counterpart to it.
 
@@ -3439,7 +3439,7 @@ falsified both. They're corrected here.
   real interface through the rendered output, for any configured name.
 
 - **Sockets this port accepted or listened on took Network.framework's defaults**
-  (`bugs/023`). Python configures the socket it accepts exactly as the one it dials, so
+  (`bugs/023`). Python configures the socket it accepts as it does the one it dials, so
   direction must not decide whether the options apply. All socket options now come from a
   single `RNSSocketOptions` factory, and a structural test fails if any other file
   constructs them. Six sites were bypassing it:
@@ -3480,7 +3480,7 @@ falsified both. They're corrected here.
   peer. Old-receiver/new-sender works by accident (the old receiver follows the
   advertisement); new-receiver/old-sender now reports the mismatch instead of timing out.
 - `Transport.PathEntry` and `Transport.LinkRoute` gain interface references and hand-written
-  `==`; the name-only `PathEntry` initialiser still exists but builds a deliberately
+  `==`; the name-only `PathEntry` initialiser still exists but builds an
   unroutable entry, and production code is forbidden from using it by a structural test.
 - **Persisted path entries are keyed on `Interface.hash`.** Since that derives from
   `displayName` and eleven display names changed, a daemon upgrading across this release drops
@@ -3735,8 +3735,8 @@ ported:
 - `Discovery.py` began caching the blackholed identity set for 60 s inside
   `list_discovered_interfaces`. Python pays an RPC round-trip to the shared instance per
   `is_blackholed` call; here it's a dictionary lookup under a lock, so the cache would buy
-  nothing and would delay a fresh blackhole by up to a minute. Deliberately not adopted,
-  and a test now pins the immediacy that decision preserves.
+  nothing and would delay a fresh blackhole by up to a minute. It isn't adopted,
+  and a test pins that a blackhole takes effect at once.
 
 ### Known divergences
 
@@ -3777,7 +3777,7 @@ converges differently than before, in the same direction Python now does.
   is essential because the child, not the parent, is what Transport records as
   a path's receiving interface.
 
-  A gravity takeover deliberately doesn't reset the path's responsiveness
+  A gravity takeover doesn't reset the path's responsiveness
   state; Python's gravity branch is the one place that omits
   `mark_path_unknown_state`, so a working path keeps its known-good status
   across the swap.
@@ -3813,7 +3813,7 @@ converges differently than before, in the same direction Python now does.
 - **Ingress burst control could latch on indefinitely.** Clearing the burst
   flag required 6 samples (`IC_BURST_MIN_SAMPLES`) in a frequency deque that a
   subsiding burst never refills, so the flag could only clear if new
-  announces arrived, which is exactly what it was suppressing. It now needs 2
+  announces arrived, which is what it was suppressing. It now needs 2
   (`IC_DEQUE_MIN_SAMPLE`), matching the upstream fix.
 - **Ingress limiting released one call early.** The call that clears the burst
   flag now still reports "limited"; Python's `return True` sits outside the

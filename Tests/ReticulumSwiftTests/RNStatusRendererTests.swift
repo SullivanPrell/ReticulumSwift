@@ -19,7 +19,7 @@ import XCTest
 /// Running the **real** Python produced every expected string in this file:
 /// `rnstatus.program_setup()` against the same synthetic stats dict, with `sys.stdout`
 /// redirected and `time.time` pinned to `Self.now`. Trailing whitespace is significant and
-/// intentional—Python pads the frequency/traffic columns and then appends possibly empty
+/// intentional. Python pads the frequency/traffic columns and then appends possibly empty
 /// suffixes.
 final class RNStatusRendererTests: XCTestCase {
 
@@ -239,7 +239,7 @@ final class RNStatusRendererTests: XCTestCase {
       ])
       return Self.renderer().render(stats: stats, linkCount: nil)
     }
-    // Python: cnum = max(clients-1, 0)—rnstatus subtracts its own attachment.
+    // Python: cnum = max(clients-1, 0): rnstatus subtracts its own attachment.
     XCTAssertTrue(serving(4).contains("    Serving   : 3 programs\n"))
     XCTAssertTrue(serving(2).contains("    Serving   : 1 program\n"))
     XCTAssertTrue(serving(0).contains("    Serving   : 0 programs\n"))
@@ -411,7 +411,7 @@ final class RNStatusRendererTests: XCTestCase {
         + "    Network   : testnet\n"
         + "    Status    : Up\n"
         + "    Mode      : Roaming\n"
-        + "    Rate      : 9.60 kbps\n"  // lowercase k—speed_str, not prettyspeed
+        + "    Rate      : 9.60 kbps\n"  // lowercase k: speed_str, not prettyspeed
         + "    Battery   : 87% (Discharging)\n"
         + "    Airtime   : 0.35% (15s), 0.12% (1h)\n"
         + "    Ch. Load  : 1.2% (15s), 0.8% (1h)\n"
@@ -445,7 +445,7 @@ final class RNStatusRendererTests: XCTestCase {
         + "    Switch ID : aa:bb:cc\n"
         + "    Endpoint  : Unknown\n"  // present-but-nil → "Unknown"
         + "    Via       : dd:ee\n"
-        + "    Peers     : 3 reachable\n"  // yes, a second "Peers" line—Python too
+        + "    Peers     : 3 reachable\n"  // yes, a second "Peers" line: Python too
         + "    I2P       : Tunnel Active\n"
         + "    I2P B32   : abcdef.b32.i2p\n"
         + "    Traffic   : ↑1.20 MB    0 bps\n"
@@ -919,7 +919,8 @@ final class RNStatusRendererTests: XCTestCase {
   }
 
   func testPythonRoundMatchesPythonsRound() {
-    // Python: round(3.07455, 4) == 3.0745—rounds the exact decimal, half to even.
+    // Python: round(3.07455, 4) == 3.0745: rounds the exact decimal, half to
+    // even.
     XCTAssertEqual(RNStatusRenderer.pythonRound(3.07455, 4), "3.0745")
     XCTAssertEqual(RNStatusRenderer.pythonRound(138.55425, 4), "138.5542")
     XCTAssertEqual(RNStatusRenderer.pythonRound(55.0, 4), "55.0")
@@ -928,7 +929,7 @@ final class RNStatusRendererTests: XCTestCase {
   }
 
   func testThousandsSeparators() {
-    // Python f"{867200000:,}"—and the integral form must not leak a ".0".
+    // Python f"{867200000:,}", and the integral form must not leak a ".0".
     XCTAssertEqual(RNStatusRenderer.thousands(867_200_000), "867,200,000")
     XCTAssertEqual(RNStatusRenderer.thousands(125_000), "125,000")
     XCTAssertEqual(RNStatusRenderer.thousands(999), "999")

@@ -27,8 +27,9 @@ final class TCPInterfaceNamingTests: XCTestCase {
   // MARK: - Python name shapes
 
   /// Python: `"TCPInterface["+str(self.name)+"/"+ip_str+":"+str(self.target_port)+"]"`,
-  /// where `target_ip` is the configured `target_host` *verbatim*—Python never
-  /// resolves it for display (`TCPInterface.py:151`, `:456-462`).
+  /// where `target_ip` is the configured `target_host` *verbatim*.
+  ///
+  /// Python never resolves it for display (`TCPInterface.py:151`, `:456-462`).
   func testConfiguredClientUsesThePythonNameShape() {
     let iface = TCPClientInterface(
       name: "wisco.network TCP",
@@ -52,8 +53,9 @@ final class TCPInterfaceNamingTests: XCTestCase {
   /// (`TCPInterface.py:680-686`).
   ///
   /// Not on the hide list, so this one was merely
-  /// mis-named rather than invisible—but the name feeds `Interface.hash`, so a Swift
-  /// listener published a different identity than the Python listener beside it.
+  /// mis-named rather than invisible, but the name feeds `Interface.hash`, so a
+  /// Swift listener published a different identity than the Python listener beside
+  /// it.
   func testServerUsesThePythonNameShape() {
     let iface = TCPServerInterface(name: "TCP Server", port: 4242)
     XCTAssertEqual(iface.displayName, "TCPServerInterface[TCP Server/0.0.0.0:4242]")
@@ -65,7 +67,7 @@ final class TCPInterfaceNamingTests: XCTestCase {
   }
 
   /// The spawned client is the case the hide rule exists for, so it must keep the
-  /// `Client on` form—and carry the *peer* address, as Python does
+  /// `Client on` form, and carry the *peer* address, as Python does
   /// (`spawned_interface.target_ip = handler.client_address[0]`, `TCPInterface.py:609`).
   func testSpawnedServerClientKeepsTheHiddenForm() {
     let server = TCPServerInterface(name: "TCP Server", port: 4242)
@@ -180,9 +182,9 @@ final class TCPInterfaceNamingTests: XCTestCase {
   }
 
   /// Python builds a plain `TCPClientInterface` from an accepted socket
-  /// (`TCPInterface.py:591`)—there is no separate class—so `type` must say so.
-  /// `TCPServerClientInterface` is a Swift implementation detail, and publishing it made
-  /// a Swift daemon report an interface class that doesn't exist in RNS.
+  /// (`TCPInterface.py:591`), with no separate class, so `type` must say so.
+  /// `TCPServerClientInterface` is a Swift implementation detail, so publishing it would
+  /// make a Swift daemon report an interface class that doesn't exist in RNS.
   func testSpawnedServerClientPublishesPythonsClassName() {
     let server = TCPServerInterface(name: "TCP Server", port: 4242)
     let client = TCPServerClientInterface(

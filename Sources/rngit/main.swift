@@ -11,7 +11,7 @@
 import Foundation
 import ReticulumSwift
 
-// rngit—runs a repository node, and asks one to do things.
+// rngit: runs a repository node, and asks one to do things.
 //
 // Streams and the exit code live here; the behaviour is in ReticulumSwift's RNGit* types.
 

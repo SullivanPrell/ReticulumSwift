@@ -11,24 +11,24 @@
 import CryptoKit
 import Foundation
 
-/// A Reticulum Link—an ephemeral, encrypted, end-to-end session between
-/// two destinations.
+/// A Reticulum Link: an ephemeral, encrypted, end-to-end session between two
+/// destinations.
 ///
 /// Three packets establish a link:
-///   1. LRR—Link Request (initiator → destination)
+///   1. LRR: Link Request (initiator → destination)
 ///             `[X25519 pub 32][Ed25519 pub 32]`
-///             packet_type = LINKREQUEST, dest_type = SINGLE,
-///             destination_hash = destination.hash.
-///   2. LRPR—Link Request Proof (responder → initiator)
-///             `[Ed25519 signature 64][X25519 pub 32]`
+///             packet_type = LINKREQUEST, dest_type = SINGLE, destination_hash
+///             = destination.hash.
+///   2. LRPR: Link Request Proof (responder → initiator) `[Ed25519 signature
+///             64][X25519 pub 32]`
 ///             packet_type = PROOF, context = LRPROOF, dest_type = LINK,
 ///             destination_hash = link_id.
 ///             The signature covers `link_id || responder_eph_x25519_pub
 ///             || responder_identity_ed25519_pub`. The responder's signing
-///             public key is *not* on the wire—the initiator already has
-///             it via `destination.identity`.
-///   3. RTT—measured round-trip-time, msgpack-encoded float, encrypted
-///             with the link's derived key. dest_type = LINK,
+///             public key is *not* on the wire: the initiator already has it
+///             via `destination.identity`.
+///   3. RTT: measured round-trip-time, msgpack-encoded float, encrypted with
+///             the link's derived key. dest_type = LINK,
 ///             context = LRRTT, destination_hash = link_id.
 ///
 /// Once active, both sides hold a 32-byte HKDF-derived key (salt = link_id)
@@ -441,8 +441,8 @@ public final class Link: @unchecked Sendable {
   ///
   /// Test-and-set under `stateLock` rather than a read followed by a write, so
   /// two proofs arriving on different interface threads can't both pass the
-  /// guard. The caller must not hold `Transport.lock`—the established order
-  /// is Transport.lock last, never over a link's own lock.
+  /// guard. The caller must not hold `Transport.lock`: the established order is
+  /// Transport.lock last, never over a link's own lock.
   func claimRebalance(toHops hops: Int) -> Bool {
     stateLock.lock()
     defer { stateLock.unlock() }
@@ -457,11 +457,11 @@ public final class Link: @unchecked Sendable {
   /// Defaults to `establishmentTimeoutPerHop`
   /// seconds; scaled up by hop count when the path is known.
   ///
-  /// Guarded by `stateLock`, like `status`: `Link.initiate` starts the
-  /// watchdog before returning, so the watchdog thread is already reading
-  /// this by the time the caller assigns it on the very next line. Internal
-  /// code holding the lock must use `unsafeEstablishmentTimeout`—`stateLock` is
-  /// not recursive.
+  /// Guarded by `stateLock`, like `status`: `Link.initiate` starts the watchdog
+  /// before returning, so the watchdog thread is already reading this by the
+  /// time the caller assigns it on the very next line. Internal code holding
+  /// the lock must use `unsafeEstablishmentTimeout`; `stateLock` is not
+  /// recursive.
   private var unsafeEstablishmentTimeout: TimeInterval = Link.establishmentTimeoutPerHop
   /// Seconds to wait for the far end before the link fails.
   public var establishmentTimeout: TimeInterval {
@@ -513,9 +513,9 @@ public final class Link: @unchecked Sendable {
   @Locked public var onDataReceived: (@Sendable (Data, Link) -> Void)?
   /// Called when the link times out (establishment or stale).
   ///
-  /// Guarded by `stateLock` for the same reason as `establishmentTimeout`—the
-  /// watchdog takes and clears this callback while the caller that just
-  /// created the link is still installing it.
+  /// Guarded by `stateLock` for the same reason as `establishmentTimeout`: the
+  /// watchdog takes and clears this callback while the caller that just created
+  /// the link is still installing it.
   private var unsafeOnTimeout: (@Sendable (Link) -> Void)?
   /// Fires when the link times out, during establishment or once stale.
   public var onTimeout: (@Sendable (Link) -> Void)? {
@@ -596,10 +596,8 @@ public final class Link: @unchecked Sendable {
   /// Traffic statistics are written from whichever thread drives the link's
   /// I/O and read from another (the UI shows per-link throughput).
   ///
-  /// The writes
-  /// below were already inside `stateLock`, but these were plain stored
-  /// properties—so a *reader* on another thread still raced every write.
-  /// Routing them through `InterfaceCounters` guards both sides.
+  /// `stateLock` covers only the writes below, so a *reader* on another thread
+  /// would race them. `InterfaceCounters` guards both sides.
   private let counters = InterfaceCounters()
 
   /// Total outbound packet count.
@@ -659,7 +657,7 @@ public final class Link: @unchecked Sendable {
   ///
   /// Mirrors Python `Link.snr`.
   @Locked public private(set) var snr: Float?
-  /// Link quality 0–100 derived from SNR.
+  /// Link quality 0 to 100 derived from SNR.
   ///
   /// Mirrors Python `Link.q`.
   @Locked public private(set) var quality: Float?
@@ -716,7 +714,8 @@ public final class Link: @unchecked Sendable {
   /// ordering is Transport.lock > Link.stateLock and it's never inverted.
   let stateLock = NSLock()
 
-  // Request/response dispatch—populated by Link.request. Guarded by `stateLock`.
+  // Request/response dispatch: populated by Link.request. Guarded by
+  // `stateLock`.
   var pendingRequests: [Data: RequestReceipt] = [:]
 
   /// Channel attached to this link (lazy; created by `getChannel()`).
@@ -762,7 +761,7 @@ public final class Link: @unchecked Sendable {
   ///
   /// Wired to
   /// `RequestReceipt.onConclude` so timed-out and failed receipts are evicted (not
-  /// only successful ones)—bounding the dictionary. Idempotent.
+  /// only successful ones), bounding the dictionary. Idempotent.
   func evictPendingRequest(_ requestID: Data) {
     stateLock.lock()
     _ = pendingRequests.removeValue(forKey: requestID)
@@ -843,7 +842,7 @@ public final class Link: @unchecked Sendable {
   /// Mirrors Python's `Link.set_resource_strategy(resource_strategy)`.
   public func setResourceStrategy(_ strategy: ResourceStrategy) { resourceStrategy = strategy }
 
-  // Resource transfer state—managed by ResourceTransfer.
+  // Resource transfer state: managed by ResourceTransfer.
   var outgoingResources: [ResourceTransfer] = []
   var incomingResources: [ResourceTransfer] = []
 
@@ -940,7 +939,8 @@ public final class Link: @unchecked Sendable {
     return outgoingResources.isEmpty
   }
 
-  /// Called by ResourceTransfer when an incoming resource concludes—records window and EIFR.
+  /// Called by ResourceTransfer when an incoming resource concludes: records window and
+  /// EIFR.
   func recordIncomingResourceConclusion(window: Int, eifr: Double?) {
     stateLock.lock()
     lastResourceWindow = window
@@ -969,8 +969,8 @@ public final class Link: @unchecked Sendable {
     lastOutbound = ts
     if isData { lastData = ts }
     stateLock.unlock()
-    // Outside `stateLock`—the counters carry their own lock, and taking
-    // them separately keeps the two locks from ever nesting.
+    // Outside `stateLock`: the counters carry their own lock, and taking them
+    // separately keeps the two locks from ever nesting.
     if countPacket {
       counters.addTx(bytes: bytes)
       transport?.addLinkTraffic(tx: rawCount)  // `Packet.py:312`
@@ -1146,7 +1146,7 @@ public final class Link: @unchecked Sendable {
     link.linkID = Hashes.truncatedHash(try Link.linkIDHashable(for: packet, dataLength: body.count))
     link.requestTime = Date()
     // Scale establishment timeout by hop count and add first-hop propagation time.
-    // Mirrors Python Link.__init__ lines 283–284:
+    // Mirrors Python Link.__init__ lines 283 to 284:
     //   self.establishment_timeout  = RNS.Reticulum.get_instance().get_first_hop_timeout(destination.hash)
     //   self.establishment_timeout += Link.ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, hops_to(destination.hash))
     let hops = transport.hopsToOrUnknown(destination.hash)
@@ -1210,9 +1210,9 @@ public final class Link: @unchecked Sendable {
       throw LinkError.insufficientStamp
     }
 
-    // Responder's ephemeral X25519 is fresh. Its signing key is the
-    // owning identity's Ed25519 key—that's what the initiator already
-    // knows, so the link id is signed with it.
+    // Responder's ephemeral X25519 is fresh. Its signing key is the owning
+    // identity's Ed25519 key. That's what the initiator already knows, so the
+    // link id is signed with it.
     let link = Link(
       role: .responder,
       destination: destination,
@@ -1233,9 +1233,9 @@ public final class Link: @unchecked Sendable {
       try Link.linkIDHashable(for: packet, dataLength: packet.data.count))
     try link.deriveSharedKey()
 
-    // Mirror Python validate_request (lines 207–208 in Link.py):
-    //   link.establishment_timeout = ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, packet.hops) + KEEPALIVE
-    //   link.request_time = time.time()
+    // Mirror Python validate_request (lines 207 to 208 in Link.py): link.establishment_timeout =
+    //   ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, packet.hops) + KEEPALIVE link.request_time =
+    //   time.time()
     // The KEEPALIVE constant (360 s) gives the responder ample time to receive the RTT
     // packet on slow radio links or across many hops.
     link.requestTime = Date()
@@ -1306,7 +1306,7 @@ public final class Link: @unchecked Sendable {
   /// `lastReceivedDataPacketHash` holds the correct hash.
   ///
   /// Called by LXMRouter.delivery_packet (via link.onDataReceived) to prove
-  /// every inbound LXMF link packet—matching Python LXMF's explicit
+  /// every inbound LXMF link packet, matching Python LXMF's explicit
   /// `packet.prove()` at the top of `delivery_packet`.
   public func proveInboundData() {
     stateLock.lock()
@@ -1461,18 +1461,19 @@ public final class Link: @unchecked Sendable {
   /// Whether `packet` carries a valid link-request-proof signature for this
   /// link, without adopting any of it.
   ///
-  /// `validateProof` does the same check as its first step, but it also
-  /// activates the link. Path re-balancing has to establish that the proof is
-  /// genuine *before* it rewrites the path table—otherwise anyone able to
-  /// forge a proof could move a path—and it has to run before the link is
-  /// activated, so an `onEstablished` observer receives the corrected hop count.
-  /// Mirrors the inline signature check Python performs for exactly this
-  /// purpose in `Transport.inbound` (Transport.py:2279-2296).
+  /// `validateProof` does the same check as its first step, but it also activates the
+  /// link. Path re-balancing has to establish that the proof is genuine *before* it
+  /// rewrites the path table; otherwise anyone able to forge a proof could move a path,
+  /// and it has to run before the link is activated, so an `onEstablished` observer
+  /// receives the corrected hop count.
+  /// Mirrors the inline signature check Python performs for exactly this purpose in
+  /// `Transport.inbound` (Transport.py:2279-2296).
   /// Validate a link-request proof against a responder identity supplied by the caller.
   ///
-  /// The relay form of the check below. A transport node has no `Link` object—it holds a
-  /// routing entry and the responder's identity from an earlier announce—so it can't reach
-  /// the instance version, which reads `destination.identity` and `linkID` off `self`.
+  /// The relay form of the check below. A transport node has no `Link` object (it holds a
+  /// routing entry and the responder's identity from an earlier announce), so it can't
+  /// reach the instance version, which reads `destination.identity` and `linkID` off
+  /// `self`.
   /// Python has the same split: `Link.validate_proof` at the terminus, and an open-coded
   /// copy in `Transport.inbound` for the relay (`Transport.py:2646-2657`).
   ///
@@ -1484,8 +1485,9 @@ public final class Link: @unchecked Sendable {
     let signature = packet.data.prefix(Constants.signatureLength)
     let responderPubBytes = packet.data[Constants.signatureLength..<baseLen]
     // Python recomputes these from `mtu_from_lp_packet`/`mode_from_lp_packet` rather than
-    // slicing. The round-trip is exact—the mask and shift partition the same 24 bits—so
-    // slicing gives identical bytes, and matches how the instance check below reads them.
+    // slicing. The round-trip is exact (the mask and shift partition the same 24 bits),
+    // so slicing gives identical bytes, and matches how the instance check below reads
+    // them.
     let signallingBytes: Data =
       packet.data.count == baseLen + 3
       ? Data(packet.data[baseLen...])
@@ -1599,7 +1601,7 @@ public final class Link: @unchecked Sendable {
   /// Marks the link
   /// active and fires `onEstablished`.
   ///
-  /// Mirrors Python's `Link.rtt_packet` (lines 534–551 in Link.py):
+  /// Mirrors Python's `Link.rtt_packet` (lines 534 to 551 in Link.py):
   ///   measured_rtt = time.time() - self.request_time
   ///   rtt = umsgpack.unpackb(plaintext)
   ///   self.rtt = max(measured_rtt, rtt)
@@ -1612,7 +1614,7 @@ public final class Link: @unchecked Sendable {
     let reportedRTT = (try? MsgPack.decodeDouble(plaintext)) ?? 0
     stateLock.lock()
     // Take the maximum of the locally measured round-trip time and the initiator's
-    // reported value—whichever is larger is the more conservative estimate.
+    // reported value: whichever is larger is the more conservative estimate.
     let measuredRTT = requestTime.map { Date().timeIntervalSince($0) } ?? reportedRTT
     self.rtt = max(measuredRTT, reportedRTT)
     // Compute establishment rate if cost data exists.
@@ -1907,8 +1909,8 @@ public final class Link: @unchecked Sendable {
           shouldSendKeepalive = true
         }
         if inboundAge >= st {
-          // No inbound for stale_time: mark stale but don't tear down yet.
-          // The next tick—after rtt*KEEPALIVE_TIMEOUT_FACTOR + STALE_GRACE—tears
+          // No inbound for stale_time: mark stale but don't tear down yet. The
+          // next tick, after rtt*KEEPALIVE_TIMEOUT_FACTOR + STALE_GRACE, tears
           // down only if no inbound rescued the link in the meantime.
           // Mirrors Python RNS/Link.py:753-755; recovery is in receive()
           // (RNS/Link.py:939 `if self.status == Link.STALE: ... ACTIVE`).
@@ -1933,7 +1935,7 @@ public final class Link: @unchecked Sendable {
       rescheduleWatchdog(after: nextTick)
 
     case .stale:
-      // Grace expired with no inbound recovery—tear down now.
+      // Grace expired with no inbound recovery: tear down now.
       // Mirrors Python's STALE watchdog branch (RNS/Link.py:761-765).
       unsafeTeardownReason = .timeout
       stateLock.unlock()
@@ -1947,7 +1949,7 @@ public final class Link: @unchecked Sendable {
   }
 
   /// Install the next watchdog fire, unless a concurrent close()/teardown() has
-  /// already made the link terminal—in which case the freshly built timer is
+  /// already made the link terminal, in which case the freshly built timer is
   /// dropped so a stale tick can't resurrect a torn-down link's watchdog.
   private func rescheduleWatchdog(after nextTick: TimeInterval) {
     // Clamp every sleep to watchdogMaxSleep, as Python does (`Link.py:776`), so the watchdog sees a
@@ -2005,7 +2007,7 @@ public final class Link: @unchecked Sendable {
   /// Encrypt `body` and build a link REQUEST Packet.
   ///
   /// Returns `(packet, requestID)` where `requestID` is the wire-format
-  /// truncated packet hash—mirrors Python's `packet.getTruncatedHash()`.
+  /// truncated packet hash. Mirrors Python's `packet.getTruncatedHash()`.
   ///
   /// The caller must store the receipt in `pendingRequests[requestID]`
   /// **before** calling `sendPrebuiltPacket(_:)` so that a synchronous
@@ -2042,10 +2044,10 @@ public final class Link: @unchecked Sendable {
     // An initiator drops a keepalive probe before any accounting (Link.py:938).
     if role == .initiator, packet.context == .keepalive, packet.data == Data([0xFF]) { return }
     // A stale link still processes inbound traffic, and any inbound packet
-    // promotes it back to active—Python accepts every non-CLOSED status
-    // and recovers with `if self.status == Link.STALE: self.status =
-    // Link.ACTIVE` (RNS/Link.py:931-939). Rejecting stale here would make
-    // the watchdog's stale grace period meaningless.
+    // promotes it back to active. Python accepts every non-CLOSED status and
+    // recovers with `if self.status == Link.STALE: self.status = Link.ACTIVE`
+    // (RNS/Link.py:931-939). Rejecting stale here would make the watchdog's
+    // stale grace period meaningless.
     stateLock.lock()
     if unsafeStatus == .stale { unsafeStatus = .active }
     let curStatus = unsafeStatus
@@ -2053,14 +2055,14 @@ public final class Link: @unchecked Sendable {
     guard curStatus == .active else { throw LinkError.notActive }
     updatePhyStats(from: receivingInterface)
 
-    // Explicit link-data PROOF (context .none)—proof_data is
-    // `[full hash][signature]` and isn't link-encrypted (like RESOURCE_PRF).
-    // Sent by a peer's `prove_packet` to acknowledge a CHANNEL packet; match
-    // it to the pending `ChannelPacketHandle` so the sender's Channel window
-    // advances. Mirrors Python's Transport matching a link-DATA proof to the
-    // sending packet's receipt. Must be handled BEFORE the link-decrypt below,
-    // which would otherwise fail on the cleartext proof bytes. Python never
-    // routes this proof through `Link.__receive`, so it skips the accounting below.
+    // Explicit link-data PROOF (context .none): proof_data is
+    // `[full hash][signature]` and isn't link-encrypted (like RESOURCE_PRF). Sent
+    // by a peer's `prove_packet` to acknowledge a CHANNEL packet; match it to the
+    // pending `ChannelPacketHandle` so the sender's Channel window advances.
+    // Mirrors Python's Transport matching a link-DATA proof to the sending packet's
+    // receipt. Must be handled BEFORE the link-decrypt below, which would otherwise
+    // fail on the cleartext proof bytes. Python never routes this proof through
+    // `Link.__receive`, so it skips the accounting below.
     if packet.packetType == .proof, packet.context == .none {
       stateLock.lock()
       lastInbound = Date()
@@ -2077,14 +2079,14 @@ public final class Link: @unchecked Sendable {
       bytes: packet.data.count, isData: packet.context != .keepalive,
       rawCount: packet.rawByteCount)
 
-    // RESOURCE data parts—pre-encrypted by the resource layer; pass raw.
+    // RESOURCE data parts: pre-encrypted by the resource layer; pass raw.
     if packet.context == .resource {
       let data = packet.data
       for rt in snapshotIncomingResources() { rt.receivePart(data, rawSize: packet.rawByteCount) }
       return
     }
 
-    // RESOURCE_PRF proof—sent unencrypted (Python: "not encrypted").
+    // RESOURCE_PRF proof: sent unencrypted (Python: "not encrypted").
     if packet.packetType == .proof, packet.context == .resourceProof {
       let proofData = packet.data
       guard proofData.count >= Constants.hashLength else { return }
@@ -2130,24 +2132,24 @@ public final class Link: @unchecked Sendable {
         if let continuation = multiSegmentContinuation(for: adv) {
           continuation.receiveAdvertisement(plaintext)
         } else if adv.isRequest {
-          // Incoming request via Resource—only accept when the destination
-          // actually has request handlers registered; otherwise the whole
+          // Incoming request via Resource: only accept when the destination has request handlers
+          // registered; otherwise the whole
           // request resource would be downloaded and then dropped with no
           // handler to dispatch it. Mirrors Python Link.py `if self.destination.request_handlers`
           // (commit 3a36c367).
           if !destination.requestHandlers.isEmpty {
-            // RNS 1.4.1: reject an oversized request *at advertisement
-            // time*, before a single part is transferred. `adv.dataSize`
-            // is the advertised plaintext size, matching Python's
+            // RNS 1.4.1: reject an oversized request *at advertisement time*,
+            // before a single part is transferred. `adv.dataSize` is the
+            // advertised plaintext size, matching Python's
             // `ResourceAdvertisement.read_size(packet)`.
-            // Compare in UInt64: `adv.dataSize` comes straight off the
-            // wire and `ResourceAdvertisement.unpack` only bounds-checks
-            // the transfer size, so a hostile advertisement can carry any
-            // 64-bit `d`. `Int(_: UInt64)` is a *trapping* conversion—any
-            // d >= 2^63 would abort the process instead of rejecting
-            // the advertisement. Python compares arbitrary-precision ints
-            // and simply rejects. (A negative cap is impossible:
-            // setMaxRequestSize rejects it.)
+            // Compare in UInt64: `adv.dataSize` comes straight off the wire and
+            // `ResourceAdvertisement.unpack` only bounds-checks the transfer
+            // size, so a hostile advertisement can carry any 64-bit `d`.
+            // `Int(_: UInt64)` is a *trapping* conversion. Any d >= 2^63 would
+            // abort the process instead of rejecting
+            // the advertisement. Python compares arbitrary-precision ints and
+            // rejects. (A negative cap is impossible: setMaxRequestSize rejects
+            // it.)
             if let cap = destination.maxRequestSize, adv.dataSize > UInt64(cap) {
               Reticulum.log(
                 "Rejected request with excessive size \(adv.dataSize) B on \(self)", level: .debug)
@@ -2157,13 +2159,13 @@ public final class Link: @unchecked Sendable {
             }
           }
         } else if adv.isResponse, let reqID = adv.requestID {
-          // Incoming response via Resource—route to pending request.
+          // Incoming response via Resource: route to pending request.
           handleIncomingResponseResource(adv: adv, rawAdv: plaintext, requestID: reqID)
         } else if !incomingResourcesIsEmpty() {
           // Pre-registered receivers (via bindAsReceiver) take priority.
           for rt in snapshotIncomingResources() { rt.receiveAdvertisement(plaintext) }
         } else {
-          // No pre-registered receiver—apply resource strategy.
+          // No pre-registered receiver: apply resource strategy.
           switch resourceStrategy {
           case .acceptNone:
             _ = try? send(adv.resourceHash, context: .resourceReceiverCancel)
@@ -2178,11 +2180,11 @@ public final class Link: @unchecked Sendable {
           }
         }
       } catch {
-        // Malformed / invalid resource advertisement on an authenticated link.
-        // Forward to any pre-registered receiver; otherwise tear the link down—garbage
-        // on an authenticated link is treated as a hard error. Mirrors
-        // Python's try/except-teardown around RESOURCE_ADV handling (commit 3a36c367),
-        // paired with the ResourceAdvertisement transfer-size cap.
+        // Malformed / invalid resource advertisement on an authenticated link. Forward
+        // to any pre-registered receiver; otherwise tear the link down: garbage on an
+        // authenticated link is treated as a hard error. Mirrors Python's
+        // try/except-teardown around RESOURCE_ADV handling (commit 3a36c367), paired
+        // with the ResourceAdvertisement transfer-size cap.
         if !incomingResourcesIsEmpty() {
           for rt in snapshotIncomingResources() { rt.receiveAdvertisement(plaintext) }
         } else {
@@ -2222,16 +2224,15 @@ public final class Link: @unchecked Sendable {
         rt.reject()
       }
     case .request:
-      // REQUEST packet: dispatch to registered handler using the wire-format
-      // packet hash as request_id—mirrors Python's packet.getTruncatedHash().
-      // The hash is computed from the raw packet bytes (header nibble + dest hash +
-      // context + ciphertext), not from the plaintext, so the id matches what the
-      // initiator stored regardless of implementation language.
-      // RNS 1.4.1 `Destination.max_request_size`: drop an oversized request
-      // before unpacking its msgpack body—the point of the cap is to keep
-      // a hostile peer from forcing an allocation on its say-so. Python logs
-      // and silently ignores it (no rejection is sent on the packet path,
-      // unlike the Resource path below).
+      // REQUEST packet: dispatch to registered handler using the wire-format packet
+      // hash as request_id. Mirrors Python's packet.getTruncatedHash(). The hash is
+      // computed from the raw packet bytes (header nibble + dest hash + context +
+      // ciphertext), not from the plaintext, so the id matches what the initiator
+      // stored regardless of implementation language.
+      // RNS 1.4.1 `Destination.max_request_size`: drop an oversized request before
+      // unpacking its msgpack body. The cap keeps a hostile peer from forcing an
+      // allocation. Python logs and silently ignores it (no rejection is sent on
+      // the packet path, unlike the Resource path below).
       if let cap = destination.maxRequestSize, plaintext.count > cap {
         Reticulum.log(
           "Ignored request with excessive size \(plaintext.count) B on \(self)", level: .debug)
@@ -2249,8 +2250,8 @@ public final class Link: @unchecked Sendable {
     default:
       onPacketReceived?(plaintext, packet.packetType, packet.context, self)
       // Only fire the data callback for actual DATA packets with no special
-      // context—not for PROOF packets that happen to have context .none
-      // (for example, the explicit link data-proof sent by proveInboundData()).
+      // context, not for PROOF packets that happen to have context .none (for
+      // example, the explicit link data-proof sent by proveInboundData()).
       if packet.context == .none && packet.packetType == .data {
         // Capture full SHA-256 hash before callback so callers can prove receipt
         // (mirrors Python's PacketReceipt.hash = full_hash = 32 bytes).
@@ -2278,24 +2279,24 @@ public final class Link: @unchecked Sendable {
       guard let self else { return }
       // Report the CONCLUDING advertisement, not the first segment's. A
       // multi-segment resource re-advertises with a fresh resource hash per
-      // segment, and the receiver's `resourceHash` advances to the last one;
-      // a listener recovers a completed transfer (and its metadata—the
-      // filename) by matching that hash. Passing the captured first-segment
-      // `adv` made the match miss for any >1 MB transfer, so the file arrived
-      // intact but was discarded as "Invalid data received". Fall back to the
-      // first advertisement only if the transfer somehow exposes none.
+      // segment, and the receiver's `resourceHash` advances to the last one; a
+      // listener recovers a completed transfer (and its metadata: the filename)
+      // by matching that hash. Passing the captured first-segment `adv` made
+      // the match miss for any >1 MB transfer, so the file arrived intact but
+      // was discarded as "Invalid data received". Fall back to the first
+      // advertisement only if the transfer somehow exposes none.
       self.onResourceConcluded?(payload, transfer.advertisement ?? adv, self)
     }
     registerIncomingResource(rt)
     // The started callback has to fire from *inside* receiveAdvertisement,
     // between adopting the advertisement and starting the transfer, because
-    // that's the first moment `rt.resourceHash` holds the real hash.
-    // Calling it out here (as this did) handed every observer a transfer
-    // still carrying the empty initial hash—LXMF keys its inbound registry
-    // on exactly that value, so every concurrent transfer collided on
-    // `Data()` and `cancelInbound(resourceHash:)` could never match.
-    // Python has no such gap: `Resource.accept` populates the resource and
-    // only then calls `link.callbacks.resource_started` (Resource.py:224-230).
+    // that's the first moment `rt.resourceHash` holds the real hash. Calling it
+    // out here (as this did) handed every observer a transfer still carrying
+    // the empty initial hash: LXMF keys its inbound registry on exactly that
+    // value, so every concurrent transfer collided on `Data()` and
+    // `cancelInbound(resourceHash:)` could never match.
+    // Python has no such gap: `Resource.accept` populates the resource and only
+    // then calls `link.callbacks.resource_started` (Resource.py:224-230).
     rt.receiveAdvertisement(rawAdv) { [weak self] transfer in
       self?.onResourceStarted?(transfer)
     }
@@ -2316,11 +2317,12 @@ public final class Link: @unchecked Sendable {
         return 0
       }()
       guard case .bytes(let pathHash) = parts[1] else { return }
-      // Re-encode parts[2] exactly as the single-packet path does
+      // Re-encode parts[2] as the single-packet path does
       // (LinkRequest.handleIncomingRequest), and pass the raw value through. Without
       // `rawValue:` the parameter defaulted to `.nil`, so every NATIVE request
       // handler received `.nil` for any request whose envelope exceeded the packet
-      // threshold—for example, `rnx <dest> cat --stdin '<400+ bytes>'` arrived empty.
+      // threshold, for example, `rnx <dest> cat --stdin '<400+ bytes>'` arrived
+      // empty.
       let rawValue = parts[2]
       let reqPayload: Data? = {
         switch parts[2] {
@@ -2353,7 +2355,7 @@ public final class Link: @unchecked Sendable {
     guard let receipt else { return }
     // RNS 1.4.1 `max_response_size`, checked against the advertised size so an
     // oversized response is refused before any part is transferred. Python
-    // rejects the resource AND fails the receipt—do both, in that order.
+    // rejects the resource AND fails the receipt: do both, in that order.
     // UInt64 comparison for the same reason as the preceding request path: a
     // trapping Int conversion here would turn a hostile advertisement into a
     // remote process abort.
@@ -2365,16 +2367,16 @@ public final class Link: @unchecked Sendable {
       receipt.responseRejected()
       return
     }
-    // The response is arriving as a Resource. Disarm the fixed request
-    // timeout now—a large / slow page can take far longer to transfer than
-    // the request timeout, and from here the ResourceTransfer's own watchdog
-    // governs the transfer (retries, then eventual failure). Mirrors Python
-    // RequestReceipt entering RECEIVING (Link.py response_resource_progress),
-    // which stops the request-timeout job. Without this, any response Resource
-    // still in flight at the timeout is aborted mid-download.
+    // The response is arriving as a Resource. Disarm the fixed request timeout
+    // now: a large / slow page can take far longer to transfer than the request
+    // timeout, and from here the ResourceTransfer's own watchdog governs the
+    // transfer (retries, then eventual failure). Mirrors Python RequestReceipt
+    // entering RECEIVING (Link.py response_resource_progress), which stops the
+    // request-timeout job. Without this, any response Resource still in flight
+    // at the timeout is aborted mid-download.
     receipt.beginReceivingResponse(
       advertisedSize: adv.dataSize <= UInt64(Int.max) ? Int(adv.dataSize) : nil)
-    // Python: Link.py:1027-1031—response_size is set once from the advertisement's
+    // Python: Link.py:1027-1031: response_size is set once from the advertisement's
     // data size, response_transfer_size accumulates across segments. Both feed rnx's
     // The "Receiving result" spinner (<got> of <total>) and its -d transfer summary.
     receipt.setResponseSizes(
@@ -2386,8 +2388,8 @@ public final class Link: @unchecked Sendable {
     // sync for any observer; wire-neutral).
     rt.onProgress = { [weak receipt] p, _ in receipt?.updateProgress(p) }
     // If the transfer fails (for example, the resource watchdog gives up), conclude
-    // the receipt as failed so the caller's failedCallback fires—otherwise,
-    // with the request timeout now disarmed, the receipt would hang forever.
+    // the receipt as failed so the caller's failedCallback fires. Otherwise, with
+    // the request timeout now disarmed, the receipt would hang forever.
     rt.onFailed = { [weak self, weak receipt] _, status in
       self?.evictPendingRequest(requestID)
       receipt?.fail("response resource transfer failed (\(status))")
@@ -2396,7 +2398,7 @@ public final class Link: @unchecked Sendable {
       guard let self, let receipt else { return }
       self.evictPendingRequest(requestID)
       // A resource carrying metadata is a file response, and its payload is the file's
-      // bytes with no envelope around them—the request ID rode in the advertisement.
+      // bytes with no envelope around them: the request ID rode in the advertisement.
       // Python branches on the same flag (`Link.py:902-903`).
       if transfer.hasMetadata {
         let metadata = transfer.receivedMetadata.flatMap { try? MsgPack.decode($0) }
@@ -2512,10 +2514,10 @@ public final class Link: @unchecked Sendable {
   }
 
   private func handleKeepalive(_ plaintext: Data) {
-    // Initiator gets `0xFE` from the responder—nothing to do; the
-    // updated `lastInbound` already reset the watchdog.
-    // Responder gets `0xFF` from the initiator and replies `0xFE`—but only if
-    // it hasn't sent anything within the last `keepalive` interval. Suppressing the
+    // Initiator gets `0xFE` from the responder, nothing to do; the updated
+    // `lastInbound` already reset the watchdog.
+    // Responder gets `0xFF` from the initiator and replies `0xFE`, but only if it
+    // hasn't sent anything within the last `keepalive` interval. Suppressing the
     // echo when traffic is already flowing avoids redundant keepalives. Mirrors
     // Python Link.py:1099 (RNS 1.4.0, commit e64d8150).
     if role == .responder, plaintext == Data([0xFF]), noOutboundFor() >= effectiveKeepalive {
@@ -2571,8 +2573,8 @@ public final class Link: @unchecked Sendable {
 
   /// Send a LINKCLOSE packet to the peer and mark this side closed.
   ///
-  /// The packet body is `encrypt(link_id)`—the peer verifies the
-  /// plaintext matches its own link id before honoring the close.
+  /// The packet body is `encrypt(link_id)`: the peer verifies the plaintext
+  /// matches its own link id before honoring the close.
   public func teardown() throws {
     // Idempotency: a link that's already closed doesn't re-run close()
     // (which would re-fire onClosed and re-unregister) nor re-emit a
@@ -2595,8 +2597,8 @@ public final class Link: @unchecked Sendable {
       unsafeTeardownReason = (role == .initiator) ? .initiatorClosed : .destinationClosed
     }
     // Python emits the LINKCLOSE packet for any status except PENDING and
-    // CLOSED—including STALE (RNS/Link.py teardown / STALE watchdog
-    // branch __teardown_packet). A stale link's peer must still hear it.
+    // CLOSED, including STALE (RNS/Link.py teardown / STALE watchdog branch
+    // __teardown_packet). A stale link's peer must still hear it.
     let wasActive = (unsafeStatus == .active || unsafeStatus == .stale)
     stateLock.unlock()
 

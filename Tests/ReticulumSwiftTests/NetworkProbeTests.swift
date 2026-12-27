@@ -70,7 +70,7 @@ final class NetworkProbeTests: XCTestCase {
   // MARK: - Terminal-control constants
 
   func testSpinnerGlyphs() {
-    // Python: syms = "⢄⢂⢁⡁⡈⡐⡠" (rnprobe.py:86)—seven code points.
+    // Python: syms = "⢄⢂⢁⡁⡈⡐⡠" (rnprobe.py:86): seven code points.
     XCTAssertEqual(NetworkProbe.spinnerGlyphs.count, 7)
     let scalars = NetworkProbe.spinnerGlyphs.map { $0.unicodeScalars.first!.value }
     // Verified with ord() against the Python source; guards against a copy-paste of
@@ -110,7 +110,8 @@ final class NetworkProbeTests: XCTestCase {
 
 // MARK: - Validation
 
-/// Python reference: rnprobe.py:44-67—everything before the Reticulum instance exists.
+/// Python reference: rnprobe.py:44-67: everything before the Reticulum instance
+/// exists.
 final class NetworkProbeValidationTests: XCTestCase {
 
   func testMissingFullNameMessage() {
@@ -247,8 +248,8 @@ final class NetworkProbeValidationTests: XCTestCase {
   func testDestinationHelperGenuinelyDiffers() {
     // Paired negative assertion: Destination.appAndAspects DROPS empty components, so
     // reusing it would change the name hash and therefore the destination hash. If
-    // someone "fixes" Destination this fails loudly, and the probe's own splitter can
-    // then be retired deliberately rather than by accident.
+    // someone "fixes" Destination this fails, and the probe's own splitter can then
+    // be retired.
     let (_, libraryAspects) = Destination.appAndAspects(fromFullName: "lxmf..delivery")
     XCTAssertEqual(libraryAspects, ["delivery"])
     let (_, probeAspects) = NetworkProbe.appAndAspects(fromFullName: "lxmf..delivery")
@@ -320,7 +321,8 @@ final class NetworkProbeFormattingTests: XCTestCase {
   }
 
   func testVerbosityMapping() {
-    // Python: rnprobe.py:69-77—both branches decrement, so loglevel = 3+(count-1).
+    // Python: rnprobe.py:69-77: both branches decrement, so loglevel =
+    // 3+(count-1).
     let expected: [(Int, Bool, Reticulum.LogLevel)] = [
       (0, false, .warning), (1, true, .notice), (2, true, .info),
       (3, true, .verbose), (4, true, .debug), (5, true, .pathing), (6, true, .extreme),
@@ -340,14 +342,14 @@ final class NetworkProbeFormattingTests: XCTestCase {
   }
 
   func testEffectiveTimeoutPrecedence() {
-    // Python: `timeout or max(DEFAULT_TIMEOUT+fht, mpt)` parenthesises as
-    // `timeout or max(...)`, and 0/0.0 are falsy. A zero medium timeout—the value on a
-    // node whose interfaces haven't been prioritised—leaves the 1.4.x behaviour intact,
-    // which is why these cases still read the same.
+    // Python: `timeout or max(DEFAULT_TIMEOUT+fht, mpt)` parenthesises as `timeout or
+    // max(...)`, and 0/0.0 are falsy. A zero medium timeout (the value on a node whose
+    // interfaces haven't been prioritised) leaves the 1.4.x behaviour intact, so these
+    // cases read the same.
     XCTAssertEqual(NetworkProbe.effectiveTimeout(nil, firstHopTimeout: 6, mediumPathTimeout: 0), 18)
     XCTAssertEqual(NetworkProbe.effectiveTimeout(0, firstHopTimeout: 6, mediumPathTimeout: 0), 18)
     XCTAssertEqual(NetworkProbe.effectiveTimeout(4, firstHopTimeout: 6, mediumPathTimeout: 0), 4)
-    // A negative -t yields a deadline in the past: reproduced, not guarded—and the
+    // A negative -t yields a deadline in the past: reproduced, not guarded, and the
     // medium timeout doesn't rescue it, because an explicit `-t` short-circuits the max.
     XCTAssertEqual(
       NetworkProbe.effectiveTimeout(-5, firstHopTimeout: 6, mediumPathTimeout: 900), -5)
@@ -515,7 +517,7 @@ final class NetworkProbeArgumentTests: XCTestCase {
 
   func testUnrecognisedOptionIsPlural() {
     // argparse says "unrecognized arguments" (plural) even for one token; the house
-    // ArgumentError.description says "unrecognized argument" and is deliberately unused.
+    // ArgumentError.description says "unrecognized argument" and is unused.
     XCTAssertEqual(
       usageErrorDetail(["rnprobe", "--bogus"]),
       "unrecognized arguments: --bogus")
@@ -562,7 +564,8 @@ final class NetworkProbeArgumentTests: XCTestCase {
 
 // MARK: - run()
 
-/// Python reference: rnprobe.py:44-206—the whole of `program_setup`, byte for byte.
+/// Python reference: rnprobe.py:44-206: the whole of `program_setup`, byte for
+/// byte.
 final class NetworkProbeRunTests: XCTestCase {
 
   /// A destination hash that really is the hash of ("lxmf", ["delivery"]) for `identity`,
@@ -723,7 +726,7 @@ final class NetworkProbeRunTests: XCTestCase {
 
     let result = harness.probe.run(options: options(f.hex, size: 400))
     XCTAssertEqual(result, .mtuExceeded)
-    // Note "exceed", not "exceeds"—rnprobe's own wording, not the exception's.
+    // Note "exceed", not "exceeds", rnprobe's own wording, not the exception's.
     XCTAssertEqual(
       harness.output.stdout,
       "Error: Probe packet size of 515 bytes exceed MTU of 500 bytes\n")
@@ -786,7 +789,7 @@ final class NetworkProbeRunTests: XCTestCase {
     for index in 1...3 {
       XCTAssertTrue(harness.output.stdout.contains("Sent probe \(index) (16 bytes) to "))
     }
-    // Python: `if sent > 0: time.sleep(wait)`—N probes incur (N-1) waits.
+    // Python: `if sent > 0: time.sleep(wait)`: N probes incur (N-1) waits.
     XCTAssertEqual(harness.clock.sleeps, [0.5, 0.5])
     XCTAssertEqual(harness.entropy.callCount, 3)
     XCTAssertEqual(Set(network.transmitted).count, 3, "each probe must carry fresh entropy")
@@ -925,7 +928,7 @@ final class NetworkProbeRunTests: XCTestCase {
   }
 
   func testSharedInstanceWithoutProofPacketEmitsNothing() {
-    // Python raises AttributeError here (rnprobe.py:167); the port degrades quietly.
+    // Python raises AttributeError here (rnprobe.py:167); the port doesn't.
     let f = fixture()
     let network = MockProbeNetwork()
     network.identity = f.identity
@@ -1105,7 +1108,7 @@ final class NetworkProbeCryptoTests: XCTestCase {
     XCTAssertEqual(plaintext.count, 16)
     XCTAssertNotEqual(packet.data, plaintext, "the probe payload must not go out in the clear")
     XCTAssertEqual(try identity.decrypt(packet.data), plaintext)
-    // 32 (ephemeral X25519 pub) + 16 (IV) + 32 (AES-CBC over PKCS7—a 16-byte
+    // 32 (ephemeral X25519 pub) + 16 (IV) + 32 (AES-CBC over PKCS7: a 16-byte
     // plaintext pads to a FULL extra block) + 32 (HMAC-SHA256)
     XCTAssertEqual(packet.data.count, 112)
     XCTAssertEqual(try packet.pack().count, 19 + 112)  // HEADER_1 is 19 bytes
@@ -1151,7 +1154,7 @@ final class NetworkProbeCryptoTests: XCTestCase {
     XCTAssertNotNil(result.ratchetID, "the probe must be encrypted to the ratchet")
 
     // Negative guard: Destination.encrypt is ratchet-BLIND, so swapping it in would
-    // silently drop ratchet parity. Assert that it genuinely doesn't use the ratchet.
+    // silently drop ratchet parity. Assert that it doesn't use the ratchet.
     let destination = try Destination(
       identity: identity, direction: .out, kind: .single,
       appName: "lxmf", aspects: ["delivery"])

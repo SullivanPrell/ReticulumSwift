@@ -83,7 +83,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
       // (TCPInterface.py:456-462) with the peer address in the tail.
       return "TCPInterface[\(i.name)/\(ipString(i.peerHost)):\(i.peerPort)]"
     case let i as TCPClientInterface:
-      // TCPInterface.py:456-462—note the string is "TCPInterface[…]", not the
+      // TCPInterface.py:456-462: note the string is "TCPInterface[…]", not the
       // Swift/Python class name "TCPClientInterface".
       return "TCPInterface[\(i.name)/\(ipString(i.host)):\(i.port)]"
     case let i as TCPServerInterface:
@@ -97,7 +97,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
     // MARK: - Forms that ignore `name` entirely
 
     case let i as LocalInterface:
-      // LocalInterface.py:372-374—the port, not the name.
+      // LocalInterface.py:372-374: the port, not the name.
       return "LocalInterface[\(i.port)]"
     case let i as LocalServerClientInterface:
       // A spawned LocalClientInterface's target_port is the client's port
@@ -105,17 +105,18 @@ final class InterfaceDisplayNameTests: XCTestCase {
       return "LocalInterface[\(i.peerPort)]"
     case let i as PosixTCPServer:
       // Swift's PosixTCPServer is Python's LocalServerInterface, whose __str__ is
-      // "Shared Instance[<bind_port>]" (LocalInterface.py:496-498)—a literal,
+      // "Shared Instance[<bind_port>]" (LocalInterface.py:496-498), a literal,
       // independent of `name`. Python hardcodes name = "Reticulum" (:391), so a Swift
-      // form built from `name` only matches while the caller happens to pass
-      // "Shared Instance".
+      // form built from `name` only matches while the caller happens to pass "Shared
+      // Instance".
       return "Shared Instance[\(i.port)]"
 
     // MARK: - Forms derived from a parent or a peer address
 
     case let i as RNodeSubInterface:
-      // RNodeMultiInterface.py:1152-1153—the *parent's* name, then the sub's own.
-      // Resolved from the registry so this doesn't hardcode the parent's name.
+      // RNodeMultiInterface.py:1152-1153: the *parent's* name, then the sub's
+      // own. Resolved from the registry so this doesn't hardcode the parent's
+      // name.
       let parent = all.compactMap { $0 as? RNodeMultiInterface }.first
       guard let parentName = parent?.name else {
         XCTFail(
@@ -125,7 +126,7 @@ final class InterfaceDisplayNameTests: XCTestCase {
       }
       return "\(parentName)[\(i.name)]"
     case let i as WeaveInterfacePeer:
-      // WeaveInterface.py:1022-1023—`RNS.hexrep(endpoint_addr)`, which is
+      // WeaveInterface.py:1022-1023: `RNS.hexrep(endpoint_addr)`, which is
       // colon-delimited by default (RNS/__init__.py:176-183).
       return "WeaveInterfacePeer[\(RNSUtilities.hexrep(i.endpointAddr))]"
 

@@ -23,7 +23,7 @@ import XCTest
 /// ACTIVE.
 final class ResourceMTUSegmentationTests: XCTestCase {
 
-  /// Python's `sdu` for a link, spelled exactly as the reference spells it.
+  /// Python's `sdu` for a link, spelled as the reference spells it.
   private func referenceSDU(mtu: Int) -> Int {
     mtu - Constants.headerMaxSize - Constants.ifacMinSize
   }

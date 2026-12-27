@@ -109,8 +109,8 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
     set { onlineFlag.value = newValue }
   }
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -145,10 +145,10 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
 
   // MARK: - AX.25 configuration
 
-  /// Source callsign (uppercased, 3–6 characters).
+  /// Source callsign (uppercased, 3 to 6 characters).
   public let srcCallsign: String
 
-  /// Source SSID (0–15).
+  /// Source SSID (0 to 15).
   public let srcSSID: Int
 
   // MARK: - Serial / KISS configuration
@@ -189,8 +189,8 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
 
   // MARK: - Init
 
-  /// - Throws: `AX25KISSInterfaceError.invalidCallsign` if `callsign` isn't 3–6 characters.
-  ///           `AX25KISSInterfaceError.invalidSSID` if `ssid` isn't 0–15.
+  /// - Throws: `AX25KISSInterfaceError.invalidCallsign` if `callsign` isn't 3 to 6
+  ///           characters. `AX25KISSInterfaceError.invalidSSID` if `ssid` isn't 0 to 15.
   public init(
     name: String,
     port: String,
@@ -389,7 +389,7 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
 
   /// Prepend AX.25 header, KISS-frame, and write to the TNC.
   ///
-  /// Python: `process_outgoing(data)`—builds AX.25 UI frame then KISS-escapes.
+  /// Python: `process_outgoing(data)`: builds AX.25 UI frame then KISS-escapes.
   public func processOutgoing(_ data: Data) {
     // Decide send-vs-enqueue atomically under `lock` (see KISSInterface):
     // `interfaceReady` and `packetQueue` are one flow-control state.
@@ -421,8 +421,8 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
       ax25.append(data)
 
       let framed = KISS.frame(ax25)
-      // Counted only on success—a failed write isn't traffic (the failure reaches
-      // `handleTransportLoss` through the transport's error callback).
+      // Counted only on success: a failed write isn't traffic (the failure
+      // reaches `handleTransportLoss` through the transport's error callback).
       guard (try? transport.write(framed)) != nil else { return }
       counters.addTx(bytes: data.count)  // Python counts original payload
     } else {

@@ -148,8 +148,8 @@ final class RNStatus152SurfaceTests: XCTestCase {
     XCTAssertNil(RNStatusApp.Sort(rawValue: "announce"))
   }
 
-  /// The `-s` help string appears twice—once for the option table, once wrapped
-  /// inside ``RNStatusApp/helpText``.
+  /// The `-s` help string appears twice: once for the option table, once
+  /// wrapped inside ``RNStatusApp/helpText``.
   ///
   /// Re-join the wrapped rows and the two must agree,
   /// so adding a key to one and not the other fails here rather than shipping.
@@ -165,8 +165,9 @@ final class RNStatus152SurfaceTests: XCTestCase {
     XCTAssertEqual(chunks.joined(separator: " "), RNStatusApp.sortHelp)
   }
 
-  /// Every token in the help list has to be a case the enum accepts—otherwise `--help`
-  /// advertises a sort the tool ignores.
+  /// Every token in the help list has to be a case the enum accepts.
+  ///
+  /// Otherwise `--help` advertises a sort the tool ignores.
   func testEveryAdvertisedSortTokenIsAccepted() throws {
     let inside = try XCTUnwrap(RNStatusApp.sortHelp.range(of: "["))
     let closing = try XCTUnwrap(RNStatusApp.sortHelp.range(of: "]"))

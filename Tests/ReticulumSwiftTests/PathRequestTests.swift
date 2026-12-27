@@ -65,7 +65,7 @@ final class PathRequestTests: XCTestCase {
     relay.register(interface: relayFromRequester)
     relay.register(interface: relayFromDest)
 
-    // 1) Dest announces—relay caches.
+    // 1) Dest announces: relay caches.
     let destIdentity = Identity()
     let destination = try Destination(
       identity: destIdentity, direction: .in, kind: .single,
@@ -155,7 +155,7 @@ final class PathRequestTests: XCTestCase {
     outPair.paired = outIface
     relay.register(interface: inIface)
     relay.register(interface: outIface)
-    // inIface.mode defaults to .full—not in DISCOVER_PATHS_FOR
+    // inIface.mode defaults to .full, not in DISCOVER_PATHS_FOR
 
     let unknownDest = Hashes.truncatedHash(Data("unknown".utf8))
     let tag = Data(repeating: 0xCD, count: Constants.truncatedHashLength)

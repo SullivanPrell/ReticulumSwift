@@ -56,8 +56,8 @@ public final class PacketReceipt: @unchecked Sendable {
   /// Mirrors Python's `PacketReceipt.proof_packet` (Packet.py:411), which is likewise
   /// only populated by `validate_proof_packet` → `validate_proof(proof, proof_packet)`
   /// (Packet.py:427-431) and legitimately stays `None` otherwise. Its value to callers
-  /// is the physical-layer metadata the receiving interface stamped on it—`rssi`,
-  /// `snr`, `quality`—which `rnprobe` reports for a delivered probe.
+  /// is the physical-layer metadata the receiving interface stamped on it (`rssi`,
+  /// `snr`, `quality`) which `rnprobe` reports for a delivered probe.
   public var proofPacket: Packet? { stateLock.withLock { unsafeProofPacket } }
 
   /// Timeout interval in seconds.

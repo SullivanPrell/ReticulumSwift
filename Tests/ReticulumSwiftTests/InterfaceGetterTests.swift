@@ -60,9 +60,9 @@ final class InterfaceGetterTests: XCTestCase {
   /// `__str__`), not the bare `name`.
   ///
   /// This must hold via dynamic dispatch for
-  /// every concrete interface that overrides `displayName`—`displayName` is
-  /// declared as a protocol requirement specifically so these resolve to the
-  /// override rather than the `Interface` extension's `{ name }` default.
+  /// every concrete interface that overrides `displayName`: `displayName` is
+  /// declared as a protocol requirement so these resolve to the override rather
+  /// than the `Interface` extension's `{ name }` default.
   func testHashDerivesFromOverriddenDisplayNameViaDynamicDispatch() {
     let auto = AutoInterface(name: "auto0")
     XCTAssertEqual(auto.displayName, "AutoInterface[auto0]")

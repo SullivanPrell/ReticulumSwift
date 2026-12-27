@@ -83,9 +83,10 @@ final class RemainingConstructionTests: XCTestCase {
 
   // MARK: - The parser must see sub-blocks as sub-blocks
 
-  /// A `[[[sub]]]` line begins with `[[` and ends with `]]`, so the parser's subsection check
-  /// matched it first and every RNodeMulti sub-interface became a *top-level* interface named
-  /// `[High Datarate]` with type Unknown—the multi block itself lost its radio rows.
+  /// A `[[[sub]]]` line begins with `[[` and ends with `]]`, so a subsection check that ran
+  /// first would match it, and every RNodeMulti sub-interface would become a *top-level*
+  /// interface named `[High Datarate]` with type Unknown while the multi block lost its radio
+  /// rows.
   func testTripleBracketBlocksParseAsSubInterfacesNotInterfaces() {
     let cfg = parse(
       """
@@ -152,8 +153,8 @@ final class RemainingConstructionTests: XCTestCase {
   }
 
   /// Weave is disabled: its WDCL protocol still churns on RNS `master` and isn't documented
-  /// well enough to port, so a `WeaveInterface` block takes the unknown-type path—an ERROR
-  /// log and no interface—while the rest of the config still comes up.
+  /// well enough to port, so a `WeaveInterface` block takes the unknown-type path (an ERROR
+  /// log and no interface) while the rest of the config still comes up.
   func testAWeaveBlockIsSkippedWhileWeaveIsDisabled() throws {
     let stack = makeStack()
     try stack.synthesizeInterfaces(
@@ -239,8 +240,9 @@ final class RemainingConstructionTests: XCTestCase {
   }
 
   /// A sub-block is enabled when its own `interface_enabled` is true **or the parent used the
-  /// literal `enabled` spelling** (`RNodeMultiInterface.py:178`,`:188`)—a parent enabled via
-  /// `interface_enabled` doesn't blanket-enable its subs.
+  /// literal `enabled` spelling** (`RNodeMultiInterface.py:178`,`:188`).
+  ///
+  /// A parent enabled via `interface_enabled` doesn't blanket-enable its subs.
   ///
   /// Faithfully quirky.
   func testSubInterfaceEnablementFollowsThePythonQuirk() {

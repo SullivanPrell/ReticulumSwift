@@ -38,7 +38,7 @@ final class ConfigDirectoryHomeTests: XCTestCase {
       NSHomeDirectory())
   }
 
-  /// The end a caller actually observes: the config directory follows the sandboxed home.
+  /// What a caller observes: the config directory follows the sandboxed home.
   func testConfigDirectoryFollowsTheSandboxedHome() {
     let home = URL(fileURLWithPath: "/tmp/sandbox-home")
     let resolved = InstanceConnection.resolveConfigDirectory(

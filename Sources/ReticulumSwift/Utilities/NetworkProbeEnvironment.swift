@@ -33,14 +33,15 @@ extension PacketReceipt: ProbeReceipt {
   /// Python: `receipt.proof_packet.snr` (rnprobe.py:185).
   public var proofSnr: Float? { proofPacket?.snr }
 
-  /// Python: `receipt.proof_packet.packet_hash`—the FULL 32-byte SHA-256
+  /// Python: `receipt.proof_packet.packet_hash`: the FULL 32-byte SHA-256
   /// (Packet.py:342-344), which is what rnprobe passes to `get_packet_rssi` and friends.
   public var proofPacketFullHash: Data? {
     guard let proofPacket else { return nil }
     return try? proofPacket.packetHash()
   }
 
-  /// The 16-byte form of the same hash—the key a Swift daemon's PHY caches use.
+  /// The 16-byte form of the same hash: the key a Swift daemon's PHY caches
+  /// use.
   public var proofPacketTruncatedHash: Data? {
     guard let proofPacket else { return nil }
     return try? proofPacket.truncatedPacketHash()
@@ -52,12 +53,12 @@ extension PacketReceipt: ProbeReceipt {
 /// Live ``ProbeNetwork`` over a running `Transport`, optionally augmented by an
 /// ``RPCClient`` when this process is attached to a shared instance.
 ///
-/// This deliberately does **not** delegate to `Reticulum.getNextHop`,
-/// `getNextHopIfName`, `getFirstHopTimeout`, `getPacketRssi`, `getPacketSnr` or
-/// `getPacketQ`. Those look exactly like their Python namesakes but are pure `transport.*`
-/// pass-throughs with no shared-instance branch, whereas every Python original switches to
-/// RPC when `is_connected_to_shared_instance` (Reticulum.py:1547-1638). Routing through
-/// them would silently disable the whole RPC half of the probe's reporting.
+/// This doesn't delegate to `Reticulum.getNextHop`, `getNextHopIfName`,
+/// `getFirstHopTimeout`, `getPacketRssi`, `getPacketSnr` or `getPacketQ`. Those look
+/// exactly like their Python namesakes but are pure `transport.*` pass-throughs with no
+/// shared-instance branch, whereas every Python original switches to RPC when
+/// `is_connected_to_shared_instance` (Reticulum.py:1547-1638). Routing through them would
+/// silently disable the whole RPC half of the probe's reporting.
 public final class TransportProbeNetwork: ProbeNetwork {
 
   private let transport: Transport
@@ -66,7 +67,7 @@ public final class TransportProbeNetwork: ProbeNetwork {
   /// - Parameters:
   ///   - transport: the local stack. Even as a local client this owns a real path table,
   ///     populated from the shared instance over the `LocalInterface`, so `hasPath` and
-  ///     `hops_to` are answered locally exactly as Python answers them.
+  ///     `hops_to` are answered locally as Python answers them.
   ///   - rpc: the management channel, non-nil only when attached as a local client.
   public init(transport: Transport, rpc: RPCClient? = nil) {
     self.transport = transport
@@ -105,9 +106,10 @@ public final class TransportProbeNetwork: ProbeNetwork {
     return transport.nextHop(to: destinationHash)
   }
 
-  /// Python: `str(RNS.Transport.next_hop_interface(dh))`—the interface's `__str__`.
-  /// `Transport.nextHopInterfaceName(for:)` returns `Interface.name`, which is a
-  /// different string, so the live object's `displayName` is used instead.
+  /// Python: `str(RNS.Transport.next_hop_interface(dh))`: the interface's
+  /// `__str__`. `Transport.nextHopInterfaceName(for:)` returns `Interface.name`,
+  /// which is a different string, so the live object's `displayName` is used
+  /// instead.
   public func nextHopInterfaceDisplayName(for destinationHash: Data) -> String? {
     if isConnectedToSharedInstance, let rpc {
       return try? rpc.nextHopInterfaceName(destinationHash: destinationHash)
@@ -262,7 +264,7 @@ public final class SecureProbeEntropy: ProbeEntropy {
 /// Unbuffered stdout/stderr sink.
 ///
 /// The tool emits bare `\r` and `\b` control characters with no newline, so every fragment
-/// is flushed. Python only flushes at rnprobe.py:82, :90, :139 and :147—flushing
+/// is flushed. Python only flushes at rnprobe.py:82, :90, :139 and :147. Flushing
 /// everywhere changes on-screen timing, never the byte stream.
 public final class StandardProbeOutput: ProbeOutput {
   /// Creates an output writing to the standard streams.

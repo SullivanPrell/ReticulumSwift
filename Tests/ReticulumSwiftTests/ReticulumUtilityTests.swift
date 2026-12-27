@@ -16,11 +16,11 @@ import XCTest
 /// methods on `Reticulum`.
 ///
 /// Python reference (RNS/__init__.py):
-///   RNS.rand()—secure random float in [0, 1)
-///   RNS.version()—semantic version string
-///   RNS.sl(level)—should-log predicate: loglevel >= level
-///   RNS.phyparams()—print physical-layer parameters (no return value)
-///   RNS.loglevelname(level)—human-readable level name
+///   RNS.rand(): secure random float in [0, 1)
+///   RNS.version(): semantic version string
+///   RNS.sl(level): should-log predicate: loglevel >= level
+///   RNS.phyparams(): print physical-layer parameters (no return value)
+///   RNS.loglevelname(level): human-readable level name
 final class ReticulumUtilityTests: XCTestCase {
 
   // MARK: - rand()
@@ -61,7 +61,7 @@ final class ReticulumUtilityTests: XCTestCase {
       "version should be semver (at least X.Y)")
   }
 
-  // MARK: - sl(level:)—should-log predicate
+  // MARK: - sl(level:): should-log predicate
 
   func testSlReturnsTrueWhenLevelAtOrBelowGlobal() {
     let saved = Reticulum.globalLogLevel

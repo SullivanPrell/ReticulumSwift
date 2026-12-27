@@ -39,7 +39,8 @@ final class PacketHashlistParityTests: XCTestCase {
     tmpDir.appendingPathComponent(StorageInventory.Entry.packetHashlist.components.last!)
   }
 
-  /// `for packet_hash in Transport.packet_hashlist.copy(): file.write(packet_hash)`—`Transport.py:3315-3323`.
+  /// `for packet_hash in Transport.packet_hashlist.copy(): file.write(packet_hash)`
+  /// (`Transport.py:3315-3323`).
   ///
   /// No delimiters, no length prefix, no encoding.
   func testFileIsRawConcatenatedHashes() throws {
@@ -59,8 +60,9 @@ final class PacketHashlistParityTests: XCTestCase {
       (:246-250).
       """)
 
-    // Order is a set's order on both sides, so compare as sets—but every 32-byte window
-    // must be one of the hashes, which is the property the framing question turns on.
+    // Order is a set's order on both sides, so compare as sets, but every 32-byte
+    // window must be one of the hashes, which is the property the framing question
+    // turns on.
     var recovered: Set<Data> = []
     var cursor = raw.startIndex
     while raw.distance(from: cursor, to: raw.endIndex) >= Constants.fullHashLength {
@@ -74,8 +76,8 @@ final class PacketHashlistParityTests: XCTestCase {
   }
 
   /// `packet_hash = file.read(hashlen); if len(packet_hash) == hashlen: add … else: done = True`
-  /// (`Transport.py:246-250`)—a file whose length isn't a multiple of the hash length gives
-  /// up the trailing partial record and keeps everything before it.
+  /// (`Transport.py:246-250`): a file whose length isn't a multiple of the hash length gives up
+  /// the trailing partial record and keeps everything before it.
   func testTrailingPartialRecordIsConsumed() throws {
     let whole = (0..<3).map { Data(repeating: UInt8($0 + 10), count: Constants.fullHashLength) }
     var raw = Data()

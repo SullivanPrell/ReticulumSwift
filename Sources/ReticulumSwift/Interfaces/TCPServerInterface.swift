@@ -17,7 +17,7 @@ import Network
 /// Wire-compatible with `RNS.Interfaces.TCPServerInterface` (Python).
 ///
 /// Each accepted connection spawns a `TCPServerClientInterface` which is
-/// registered with Transport as a distinct routing endpoint—matching Python's
+/// registered with Transport as a distinct routing endpoint, matching Python's
 /// per-connection `TCPServerInterfaceClient` model. The server itself isn't a
 /// routing endpoint (`isRoutingEndpoint == false`); only the spawned clients are.
 ///
@@ -62,7 +62,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// Whether the MTU is negotiated with each peer.
   public let autoconfigureMtu: Bool = true
 
-  // Not a routing endpoint—spawned clients are registered separately.
+  // Not a routing endpoint: spawned clients are registered separately.
   /// Whether traffic may be routed to this interface directly.
   public var isRoutingEndpoint: Bool { false }
 
@@ -89,8 +89,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// Transport deregisters the sub-interface.
   @Locked public var onClientDisconnected: (@Sendable (any Interface) -> Void)?
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -103,9 +103,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// `"TCPServerInterface["+self.name+"/"+ip_str+":"+str(self.bind_port)+"]"`, with an
   /// IPv6 literal bracketed.
   ///
-  /// The old `"TCPInterface[Server on …]"` form matched no
-  /// Python string at all, which put a different `Interface.hash`—it's
-  /// `fullHash(displayName)`—on the wire than the Python listener beside it.
+  /// Any other form would put a different `Interface.hash` (it's
+  /// `fullHash(displayName)`) on the wire than the Python listener beside it.
   public var displayName: String {
     let ipString = bindIP.contains(":") ? "[\(bindIP)]" : bindIP
     return "TCPServerInterface[\(name)/\(ipString):\(port)]"
@@ -230,7 +229,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
 
     // Python: `{"name": "Client on "+self.name, …}` (TCPInterface.py:590). Every
     // spawned client on one server shares this name; they're told apart by the peer
-    // address in `displayName`, exactly as in Python.
+    // address in `displayName`, as in Python.
     let clientName = "Client on \(name)"
     Reticulum.log("Accepted TCP connection \(clientIndex) on \(name)", level: .verbose)
 
@@ -359,9 +358,9 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   /// IFAC token size in bytes.
   @Locked public var ifacSize: Int
 
-  /// Lock-guarded—inbound frames are counted from the parent server's
-  /// delivery queue while `send` runs on the caller's thread and the UI
-  /// reads from a third.
+  /// Lock-guarded: inbound frames are counted from the parent server's delivery
+  /// queue while `send` runs on the caller's thread and the UI reads from a
+  /// third.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -381,9 +380,9 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   public let peerPort: UInt16
 
   /// A spawned client shares the `TCPClientInterface.__str__` format, but its `name` is
-  /// `"Client on "+servername` (`TCPInterface.py:590`)—which is exactly the prefix
-  /// `rnstatus` hides (`rnstatus.py:397`), because these are per-connection
-  /// sub-interfaces rather than anything an operator configured.
+  /// `"Client on "+servername` (`TCPInterface.py:590`), which is the prefix `rnstatus`
+  /// hides (`rnstatus.py:397`), because these are per-connection sub-interfaces rather
+  /// than anything an operator configured.
   ///
   /// Python distinguishes
   /// concurrent clients by the peer address in the tail, not by the name.

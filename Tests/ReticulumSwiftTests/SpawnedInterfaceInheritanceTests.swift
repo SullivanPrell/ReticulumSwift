@@ -123,7 +123,7 @@ final class SpawnedInterfaceInheritanceTests: XCTestCase {
   }
 
   /// Inheritance is a copy, not a shared reference: reconfiguring the parent afterwards must not
-  /// silently retune every already-connected client.
+  /// retune every already-connected client.
   func testInheritanceIsACopyNotAliasing() {
     let server = TCPServerInterface(name: "hub3", port: 4252)
     server.mode = .gateway

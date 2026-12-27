@@ -124,7 +124,7 @@ final class BlackholePersistenceFormatTests: XCTestCase {
   }
 
   func testIgnoresLegacyJSONFileInsteadOfCrashing() throws {
-    // Files written by an older Swift build are simply skipped.
+    // Files in any other format are skipped.
     try Data("{}".utf8).write(to: localFile)
     let transport = Transport()
     XCTAssertNoThrow(try transport.reloadBlacklist(fromDirectory: directory, allowedSources: []))

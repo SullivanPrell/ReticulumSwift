@@ -20,7 +20,7 @@ import XCTest
 final class TransportConcurrencyStressTests: XCTestCase {
 
   /// Minimal interface with ingress + rate control enabled so the ingress /
-  /// rate-table code paths actually execute (not just early return).
+  /// rate-table code paths execute instead of returning early.
   private final class StressIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 9600

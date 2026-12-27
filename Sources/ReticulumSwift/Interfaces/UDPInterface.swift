@@ -14,7 +14,7 @@ import Foundation
 /// with `RNS.Interfaces.UDPInterface`.
 ///
 /// One datagram carries exactly one
-/// raw `Packet`—no HDLC framing.
+/// raw `Packet`: no HDLC framing.
 ///
 /// Provide a `listenPort` to receive datagrams, and a
 /// `forwardHost`/`forwardPort` to address outbound traffic. Either
@@ -54,8 +54,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   /// IFAC authentication field size in bytes.
   @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -86,8 +86,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   /// `bind_ip` is the configured `listen_ip` (`UDPInterface.py:63`, `:91`).
   ///
   /// Hardcoding
-  /// `0.0.0.0` here made a loopback-bound Swift interface report a different name—and
-  /// so a different `Interface.hash`—than the Python interface beside it.
+  /// `0.0.0.0` here would make a loopback-bound Swift interface report a different
+  /// name, and so a different `Interface.hash`, than the Python interface beside it.
   public var displayName: String {
     let ip = bindIP.contains(":") ? "[\(bindIP)]" : bindIP
     let port = listenPort ?? forwardPort ?? 0

@@ -187,7 +187,7 @@ public final class WDCLTransport: @unchecked Sendable {
   /// Python: `self.switch_identity = RNS.Identity()`
   private let signingKey: Curve25519.Signing.PrivateKey
 
-  /// Last 4 bytes of the signing public key—used as this switch_id.
+  /// Last 4 bytes of the signing public key: used as this switch_id.
   /// Python: `self.switch_id = self.switch_identity.sig_pub_bytes[-4:]`
   public let switchID: Data
 
@@ -340,18 +340,17 @@ public final class WeaveDevice: @unchecked Sendable {
   /// Serializes every access to `unsafeEndpoints`.
   ///
   /// The registry is mutated from the WDCL receive thread (`endpointAlive` /
-  /// `endpointVia`, reached via `incomingFrame`) and both read and pruned
-  /// from the periodic jobs thread (`WeaveInterface.peerJobs` →
-  /// `pruneEndpoints`). Those run on *different* threads—the Python
-  /// reference gets away with it under the GIL, but Swift has none, so an
-  /// unsynchronized `Dictionary` here races and can crash ("Fatal error:
-  /// Duplicate keys" / heap corruption). Every touch of `unsafeEndpoints` funnels
-  /// through this lock.
+  /// `endpointVia`, reached via `incomingFrame`) and both read and pruned from
+  /// the periodic jobs thread (`WeaveInterface.peerJobs` → `pruneEndpoints`).
+  /// Those run on *different* threads. The Python reference gets away with it
+  /// under the GIL, but Swift has none, so an unsynchronized `Dictionary` here
+  /// races and can crash ("Fatal error: Duplicate keys" / heap corruption). Every
+  /// touch of `unsafeEndpoints` funnels through this lock.
   private let endpointsLock = NSLock()
 
   /// Backing store for the endpoint registry.
   ///
-  /// Never touch directly—go
+  /// Never touch directly: go
   /// through `endpoints` (reads) or the locked mutators below (writes).
   private var unsafeEndpoints: [Data: WeaveEndpoint] = [:]
 
@@ -384,7 +383,7 @@ public final class WeaveDevice: @unchecked Sendable {
   /// (`WeaveInterface.py:763`). Upstream stores the result and only recomputes it when a
   /// memory frame arrives, so it reads 0 until the switch first reports; computing it on
   /// demand from `memTotal == 0` gives the same 0 without duplicating state. The guard also
-  /// keeps a switch that reports a zero total from yielding a NaN—upstream raises
+  /// keeps a switch that reports a zero total from yielding a NaN: upstream raises
   /// `ZeroDivisionError` on that frame instead.
   public var memUsedPct: Double {
     guard memTotal > 0 else { return 0 }
@@ -484,11 +483,11 @@ public final class WeaveDevice: @unchecked Sendable {
 
   /// Drop endpoints last heard from more than `timeout` seconds before `now`.
   ///
-  /// The registry is otherwise append-only—the Python reference never
-  /// prunes `WeaveDevice.endpoints`, so on a long-lived link it grows
-  /// unbounded as endpoints come and go. `WeaveInterface.peerJobs()` calls
-  /// this on the same `PEERING_TIMEOUT` it uses to expire peers, so the
-  /// device registry and the interface peer table stay in lock-step.
+  /// The registry is otherwise append-only: the Python reference never prunes
+  /// `WeaveDevice.endpoints`, so on a long-lived link it grows unbounded as
+  /// endpoints come and go. `WeaveInterface.peerJobs()` calls this on the same
+  /// `PEERING_TIMEOUT` it uses to expire peers, so the device registry and the
+  /// interface peer table stay in lock-step.
   ///
   /// Internally synchronized (via `endpointsLock`), so it's safe to invoke
   /// from the jobs thread while the WDCL receive thread keeps learning
@@ -506,7 +505,7 @@ public final class WeaveDevice: @unchecked Sendable {
     return expired
   }
 
-  /// An RNS packet arrived from `source`—deliver it to the interface.
+  /// An RNS packet arrived from `source`: deliver it to the interface.
   /// Python: `WeaveDevice.received_packet(source, data)`
   public func receivedPacket(source: Data, data: Data) {
     endpointAlive(endpointID: source)
@@ -661,8 +660,8 @@ public final class WeaveInterface: Interface, @unchecked Sendable {
     set { onlineFlag.value = newValue }
   }
 
-  /// Lock-guarded—a peer accumulates into its parent's counters from the
-  /// WDCL transport queue while the UI reads them.
+  /// Lock-guarded: a peer accumulates into its parent's counters from the WDCL
+  /// transport queue while the UI reads them.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -822,9 +821,9 @@ public final class WeaveInterface: Interface, @unchecked Sendable {
     }
     let peer = WeaveInterfacePeer(owner: self, endpointAddr: endpointAddr)
     peer.bitrate = bitrate
-    // Mirrors Python's `spawned_interface.gravity = self.gravity`
-    // (RNS 1.4.1, commit 3ca71527)—the peer, not the parent, is what
-    // Transport records as a path's receiving interface.
+    // Mirrors Python's `spawned_interface.gravity = self.gravity` (RNS 1.4.1,
+    // commit 3ca71527): the peer, not the parent, is what Transport records as
+    // a path's receiving interface.
     peer.gravity = gravity
     // `spawned_interface.hop_limiter = self.hop_limiter` (`WeaveInterface.py:978`).
     peer.interfaceState.hopLimiter = interfaceState.hopLimiter
@@ -853,7 +852,7 @@ public final class WeaveInterface: Interface, @unchecked Sendable {
     peer.processIncoming(data: data, endpointAddr: endpointAddr)
   }
 
-  /// Not used on the parent interface—peers handle outgoing traffic.
+  /// Not used on the parent interface: peers handle outgoing traffic.
   public func send(_ packet: Packet) throws {}
   /// No-op: outgoing traffic is framed by the per-peer interfaces.
   public func processOutgoing(_ data: Data) {}
@@ -935,8 +934,8 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked S
     set { onlineFlag.value = newValue }
   }
 
-  /// Lock-guarded—a peer accumulates into its parent's counters from the
-  /// WDCL transport queue while the UI reads them.
+  /// Lock-guarded: a peer accumulates into its parent's counters from the WDCL
+  /// transport queue while the UI reads them.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -987,7 +986,7 @@ public final class WeaveInterfacePeer: Interface, SpawnedInterface, @unchecked S
   public var switchID: Data? { owner?.device.switchID }
   /// The endpoint ID for this peer, derived from the endpoint address.
   ///
-  /// Mirrors Python `peer.endpoint_id`—the 8-byte endpoint address.
+  /// Mirrors Python `peer.endpoint_id`: the 8-byte endpoint address.
   public var endpointID: Data? { endpointAddr }
 
   // MARK: - Back-reference

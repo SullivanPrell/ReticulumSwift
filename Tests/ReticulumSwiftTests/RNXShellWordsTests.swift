@@ -14,10 +14,11 @@ import XCTest
 
 /// Parity table for ``RNXShellWords/split(_:)`` against CPython's `shlex.split`.
 ///
-/// Python reference: RNS/Utilities/rnx.py:36, 179—`subprocess.Popen(shlex.split(command))`.
+/// Python reference: RNS/Utilities/rnx.py:36, 179:
+/// `subprocess.Popen(shlex.split(command))`.
 ///
 /// Running the real `shlex.split` on this machine produced every expectation below
-/// (Python 3.12), not derived from the docs—several of these cases are surprising.
+/// (Python 3.12). Several of these cases are surprising.
 final class RNXShellWordsTests: XCTestCase {
 
   private func assertSplit(
@@ -97,14 +98,14 @@ final class RNXShellWordsTests: XCTestCase {
 
   func testBackslashIsLiteralBeforeOtherCharactersInsideDoubleQuotes() {
     // Python: escapedquotes is '"' and only \" and \\ are escapes there, so
-    // shlex.split('echo "a\\nb"') == ['echo', 'a\\nb']—the backslash survives.
+    // shlex.split('echo "a\\nb"') == ['echo', 'a\\nb']: the backslash survives.
     assertSplit("echo \"a\\nb\"", ["echo", "a\\nb"])
   }
 
   func testBackslashBeforeSingleQuoteInsideDoubleQuotesKeepsBackslash() {
     // Python: shlex.split('echo "a\\\'b"') == ['echo', "a\\'b"].
-    // NOTE the porting spec claimed ['echo', "a'b"] here; the real shlex disagrees,
-    // because ' isn't the enclosing quote and not the escape character.
+    // The real shlex doesn't return ['echo', "a'b"] here, because ' is neither the
+    // enclosing quote nor the escape character.
     assertSplit("echo \"a\\'b\"", ["echo", "a\\'b"])
   }
 
@@ -123,7 +124,8 @@ final class RNXShellWordsTests: XCTestCase {
   }
 
   func testVerticalTabAndFormFeedAreNotWhitespace() {
-    // Python: shlex.whitespace is ' \t\r\n'—0x0B and 0x0C are ordinary characters.
+    // Python: shlex.whitespace is ' \t\r\n': 0x0B and 0x0C are ordinary
+    // characters.
     assertSplit("a\u{0B}b", ["a\u{0B}b"])
     assertSplit("a\u{0C}b", ["a\u{0C}b"])
   }

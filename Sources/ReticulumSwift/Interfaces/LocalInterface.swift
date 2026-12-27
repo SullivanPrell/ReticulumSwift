@@ -87,8 +87,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// IFAC authentication field size in bytes.
   @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -133,7 +133,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   private var connection: NWConnection?
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
-  /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
+  /// recorded because it's the only thing assertable; see ``RNSSocketOptions``.
   @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
   private let queue: DispatchQueue
   /// The current connection's frame decoder, replaced with it under `stateLock`.
@@ -171,8 +171,8 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   /// `rnstatus` uses this to filter out the client-side local interface.
   public var displayName: String { "LocalInterface[\(socketPath ?? String(port))]" }
 
-  /// This class is Python's `LocalClientInterface`—the client half of the shared
-  /// instance.
+  /// This class is Python's `LocalClientInterface`: the client half of the
+  /// shared instance.
   ///
   /// The Swift name says "LocalInterface", which is Python's `__str__`, not its
   /// class name, so the stats payload would otherwise publish the wrong kind.
@@ -194,7 +194,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
   }
 
   /// Connect to the shared instance, returning only once the interface can
-  /// actually send—or throwing if it can't connect at all.
+  /// actually send, or throwing if it can't connect at all.
   ///
   /// Python's `LocalClientInterface.connect()` is a blocking `socket.connect()`
   /// that sets `online = True` on the line after it returns, so by the time
@@ -299,12 +299,12 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
       guard let self else { return }
       // Every arm below acts on "the interface's connection". After a
       // stop()/start() cycle this handler can still fire for a superseded
-      // connection—its .cancelled arrives after the replacement is already
-      // live—and acting on that would take the *healthy* connection
-      // offline and schedule a reconnect that abandons it uncancelled: a
-      // leaked socket the shared instance still counts as an attached
-      // client, plus two concurrent receive loops on one HDLC decoder.
-      // Python guards the same window with `if not self.reconnecting`.
+      // connection (its .cancelled arrives after the replacement is already
+      // live), and acting on that would take the *healthy* connection offline
+      // and schedule a reconnect that abandons it uncancelled: a leaked socket
+      // the shared instance still counts as an attached client, plus two
+      // concurrent receive loops on one HDLC decoder. Python guards the same
+      // window with `if not self.reconnecting`.
       let isCurrent: Bool = {
         self.stateLock.lock()
         defer { self.stateLock.unlock() }
@@ -338,14 +338,14 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
         unsafe pendingReady = nil
         self.beginReceiveLoop()
       case .waiting:
-        // A refused connection surfaces as .waiting, not .failed—NWConnection
+        // A refused connection surfaces as .waiting, not .failed: NWConnection
         // keeps retrying a connect that has no listener.
-        // For the initial connect that's precisely the "nothing is
-        // running on 37428" case, which must fail fast: start() is called
-        // sequentially for every configured interface, so blocking here
-        // for the full connectTimeout stalls all of them (and freezes the
-        // UI if the caller is on the main thread). Python's blocking
-        // socket.connect() gets ECONNREFUSED back in milliseconds.
+        // For the initial connect that's the "nothing is running on 37428"
+        // case, which must fail fast: start() is called sequentially for every
+        // configured interface, so blocking here for the full connectTimeout
+        // stalls all of them (and freezes the UI if the caller is on the main
+        // thread). Python's blocking socket.connect() gets ECONNREFUSED back in
+        // milliseconds.
         //
         // A redial nothing answers is cancelled too, and the `.cancelled` arm below schedules
         // the next on `reconnectWait`. Left in .waiting, Network.framework retries it only on a

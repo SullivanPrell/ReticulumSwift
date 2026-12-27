@@ -52,21 +52,21 @@ security review and doesn't replace the reference implementation. The Python
 implementation is the authority on how Reticulum behaves. Where this port
 differs from it, the port is wrong.
 
-| Layer | State |
-|-------|-------|
-| Cryptography (Curve25519, Token, HKDF, HMAC, ratchets) | ✅ |
-| Identity / Destination / Packet / Announce | ✅ wire-compatible |
-| Transport (routing, paths, relay, dedup, blackholing, rate-limit) | ✅ |
-| Link (handshake, keepalive, MTU, request/response) | ✅ |
-| Resource (segmented transfer + windowed retransmit) | ✅ |
-| Channel / Buffer | ✅ |
-| IFAC (deterministic Ed25519) | ✅ wire-compatible |
-| `rnsd` daemon + RPC + shared instance | ✅ configuration-compatible |
+These layers are implemented:
+
+- Cryptography: Curve25519, Token, HKDF, HMAC, and ratchets
+- Identity, Destination, Packet, and Announce, wire-compatible with Python
+- Transport: routing, paths, relay, deduplication, blackholing, and rate limits
+- Link: handshake, keepalive, MTU, and request/response
+- Resource: segmented transfer with windowed retransmission
+- Channel and Buffer
+- IFAC with deterministic Ed25519, wire-compatible with Python
+- The `rnsd` daemon, RPC, and shared instance, which read Python's configuration
 
 An XCTest suite covers about 78% of lines, and a live interoperability suite
 tests wire compatibility against Python RNS. See
-[Interoperability](Sources/ReticulumSwift/ReticulumSwift.docc/Interoperability.md). The tests show interoperation in the cases
-they cover, not parity in every case.
+[Interoperability](Sources/ReticulumSwift/ReticulumSwift.docc/Interoperability.md).
+Behavior the tests don't cover can still differ from Python.
 
 ### Interfaces
 

@@ -15,20 +15,20 @@ import Synchronization
 ///
 /// ## Why this exists
 ///
-/// Every interface reports four running totals—`rxBytes`, `txBytes`,
+/// Every interface reports four running totals: `rxBytes`, `txBytes`,
 /// `rxPackets`, `txPackets` (Python's `Interface.rxb`/`txb`/`rxp`/`txp`). They
 /// are written from whichever queue that interface's I/O happens to run on:
 /// CoreBluetooth's dispatch queue for `BLEMeshInterface`, an `NWConnection`
 /// queue for the TCP/UDP family, a serial read thread for `SerialInterface`.
-/// They're *read* from somewhere else entirely—the app polls them on the
-/// main thread to draw the interface list, and `rnstatus`-style reporting reads
-/// them from the caller's thread.
+/// They're *read* from somewhere else entirely: the app polls them on the main
+/// thread to draw the interface list, and `rnstatus`-style reporting reads them
+/// from the caller's thread.
 ///
 /// `Int` isn't atomic in Swift, and `counter += 1` is a load-modify-store. Two
 /// queues incrementing concurrently silently drop updates, and a reader racing
 /// a writer can observe a torn value. That's undefined behaviour under the
-/// Swift memory model—not merely an inaccurate statistic—and it's exactly
-/// what the Thread Sanitizer flags on these properties.
+/// Swift memory model, and it's what the Thread Sanitizer flags on these
+/// properties.
 ///
 /// Each interface holds one instance and exposes the four values as computed properties.
 ///
@@ -40,9 +40,9 @@ import Synchronization
 ///
 /// Exists for `Interface.isOnline`, which every interface flips from its own
 /// I/O queue (an `NWConnection` state handler, a CoreBluetooth callback, a
-/// serial reader) while callers read it from elsewhere—`Transport` consults
-/// it before routing, and apps read it for every row of an interface list.
-/// A racing `Bool` is undefined behaviour just as a racing `Int` is.
+/// serial reader) while callers read it from elsewhere: `Transport` consults it
+/// before routing, and apps read it for every row of an interface list. A
+/// racing `Bool` is undefined behaviour just as a racing `Int` is.
 ///
 /// Interfaces expose `isOnline` as a computed property over one of these.
 public final class LockedFlag: Sendable {
@@ -105,9 +105,9 @@ public final class InterfaceCounters: Sendable {
   /// A consistent view of all four counters, taken under a single lock
   /// acquisition.
   ///
-  /// Reading the properties one at a time is safe but can
-  /// straddle an update—a snapshot can't, so `txBytes` and `txPackets`
-  /// always describe the same set of packets.
+  /// Reading the properties one at a time is safe but can straddle an update; a
+  /// snapshot can't, so `txBytes` and `txPackets` always describe the same set
+  /// of packets.
   public struct Snapshot: Sendable, Equatable {
     /// Bytes received at the time of the snapshot.
     public internal(set) var rxBytes: Int
@@ -143,9 +143,11 @@ public final class InterfaceCounters: Sendable {
 
   // MARK: - Writing
 
-  /// Records inbound traffic. `packets` defaults to 1—pass 0 when adding
-  /// bytes that don't correspond to a whole packet (for example, counting raw
-  /// stream bytes on an interface that tallies packets elsewhere).
+  /// Records inbound traffic. `packets` defaults to 1.
+  ///
+  /// Pass 0 when adding bytes that don't correspond to a whole packet (for
+  /// example, counting raw stream bytes on an interface that tallies packets
+  /// elsewhere).
   public func addRx(bytes: Int, packets: Int = 1) {
     totals.withLock {
       $0.rxBytes += bytes

@@ -72,7 +72,7 @@ final class ReticulumWireConstantsTests: XCTestCase {
 
   /// `getInstance()` returns nil before start(), matching Python's get_instance() convention.
   func testGetInstanceNilBeforeStart() {
-    // This test must NOT call Reticulum.start()—this only verifies the accessor works.
+    // This test must NOT call Reticulum.start(): this only verifies the accessor works.
     // (A live test would need tearDown to stop it; here the check is only the API shape.)
     let _ = Reticulum.getInstance()  // must not crash; may be nil or a previous instance
   }

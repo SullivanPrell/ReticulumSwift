@@ -10,8 +10,8 @@
 
 import Foundation
 
-/// A port of CPython's `shlex.split(s)`—the exact call `rnx` uses to turn a command
-/// string into an argv before handing it to `subprocess.Popen`.
+/// A port of CPython's `shlex.split(s)`: the exact call `rnx` uses to turn a
+/// command string into an argv before handing it to `subprocess.Popen`.
 ///
 /// Python reference: `RNS/Utilities/rnx.py:36, 179`, backed by CPython's
 /// `shlex.split` / `shlex.shlex.read_token` in POSIX mode.
@@ -27,24 +27,25 @@ import Foundation
 ///   `'it\'s'` raises ``ShellWordsError/noClosingQuotation(_:)``.
 /// - Inside double quotes a backslash escapes only `"` and `\`; before anything else the
 ///   backslash survives, so `"a\nb"` is the four characters `a \ n b`.
-/// - Outside quotes a backslash escapes the next character verbatim—including a
-///   newline, which yields a **literal newline** rather than a line continuation.
+/// - Outside quotes a backslash escapes the next character verbatim, including
+///   a newline, which yields a **literal newline** rather than a line
+///   continuation.
 /// - `#` isn't a comment introducer (`commenters` is cleared), so
 ///   `echo # comment` → `["echo", "#", "comment"]`.
 ///
 /// There is no shell involved: pipes, redirects, globs and `&&` all come out as plain
-/// argv elements, exactly as in Python. Don't "fix" this—it's wire-visible behaviour.
+/// argv elements, as in Python. Don't "fix" this. It's wire-visible behaviour.
 public enum RNXShellWords {
 
   /// Python: `shlex.shlex.whitespace = ' \t\r\n'`.
   ///
-  /// Deliberately excludes `\u{0B}`/`\u{0C}`.
+  /// Excludes `\u{0B}`/`\u{0C}`.
   public static let whitespace: Set<Character> = [" ", "\t", "\r", "\n"]
 
   /// Python: `shlex.shlex.quotes = '\'"'`.
   private static let quotes: Set<Character> = ["'", "\""]
 
-  /// Python: `shlex.shlex.escapedquotes = '"'`—backslash escaping only happens
+  /// Python: `shlex.shlex.escapedquotes = '"'`: backslash escaping only happens
   /// inside double quotes, never inside single quotes.
   private static let escapedQuotes: Set<Character> = ["\""]
 
@@ -55,7 +56,7 @@ public enum RNXShellWords {
     /// Python: `ValueError("No closing quotation")`. Carries the quote character that
     /// was left open, which CPython's message doesn't.
     case noClosingQuotation(Character)
-    /// Python: `ValueError("No escaped character")`—a trailing lone backslash.
+    /// Python: `ValueError("No escaped character")`: a trailing lone backslash.
     case noEscapedCharacter
   }
 

@@ -16,7 +16,7 @@ import Foundation
 /// Python reference: `RNS/__init__.py:96` (`logging_lock`), `98-109` (`loglevelname`),
 /// `126-161` (`log`, including the file write, the 5 MiB rotation and the failure fallback).
 ///
-/// Two things about the Swift side are worth knowing before using this type:
+/// On the Swift side:
 ///
 /// 1. ``Reticulum/logHandler`` receives the **raw, unformatted** message and level
 ///    (`Reticulum.swift`, `log(_:level:)`), unlike Python's `LOG_CALLBACK`, which receives the
@@ -35,8 +35,8 @@ public final class FileLogSink: @unchecked Sendable {
   /// `+ loglevelname(level) + " " + msg` (`RNS/__init__.py:131`).
   ///
   /// `loglevelname` returns a **10-character padded** string (`"[Notice]  "`), and `log()`
-  /// then appends one more space—so most levels are followed by more than one space.
-  /// The resulting gap after the bracketed level name is: 1 for `[Critical]`, 2 for
+  /// then appends one more space, so most levels are followed by more than one space. The
+  /// resulting gap after the bracketed level name is: 1 for `[Critical]`, 2 for
   /// `[Warning]`/`[Verbose]`/`[Pathing]`, 3 for `[Notice]`, 4 for `[Error]`/`[Debug]`/
   /// `[Extra]`, 5 for `[Info]`.
   ///
@@ -44,9 +44,10 @@ public final class FileLogSink: @unchecked Sendable {
   ///   - message: the raw message.
   ///   - level: severity; supplies the padded level name.
   ///   - timestamps: Python's `RNS.logtimestamps`.
-  ///   - compact: Python's `RNS.compact_log_fmt`—drops the level name, keeps the timestamp.
-  ///   - precise: Python's `pt=True`—millisecond timestamps, and the timestamp is emitted
-  ///     even when `timestamps` is false.
+  ///   - compact: Python's `RNS.compact_log_fmt`: drops the level name, keeps the
+  ///     timestamp.
+  ///   - precise: Python's `pt=True`: millisecond timestamps, and the timestamp is
+  ///     emitted even when `timestamps` is false.
   ///   - date: the instant to format. Python always uses "now"; injectable here for tests.
   /// - Returns: The formatted line, without a trailing newline.
   public static func formatLogLine(
@@ -58,9 +59,10 @@ public final class FileLogSink: @unchecked Sendable {
     at date: Date = Date()
   ) -> String {
     if precise {
-      // Python: `"["+precise_timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg`
-      //—unconditional timestamp, and `precise_timestamp_str` ignores its argument and
-      // formats `datetime.now()`, a quirk `RNSUtilities.preciseTimestampStr()` inherits.
+      // Python: `"["+precise_timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg`:
+      // unconditional timestamp, and `precise_timestamp_str` ignores its argument and
+      // formats `datetime.now()`, a quirk `RNSUtilities.preciseTimestampStr()`
+      // inherits.
       return "[\(preciseTimestampStr(date))] \(Reticulum.loglevelname(level)) \(message)"
     }
 
@@ -108,7 +110,7 @@ public final class FileLogSink: @unchecked Sendable {
   /// Python: `RNS.logfile`.
   public let fileURL: URL
 
-  /// `<configdir>/logfile.1`—the single generation Python keeps.
+  /// `<configdir>/logfile.1`: the single generation Python keeps.
   public let rotatedFileURL: URL
 
   /// Python: `RNS.LOG_MAXSIZE = 5*1024*1024`.
@@ -127,7 +129,7 @@ public final class FileLogSink: @unchecked Sendable {
 
   private let fileManager: FileManager
   /// Python holds `logging_lock` across the whole dispatch, and its failure path re-enters
-  /// `log()` three times—recursive is mandatory, not an optimisation.
+  /// `log()` three times, so the lock must be recursive.
   private let lock = NSRecursiveLock()
 
   /// Creates a sink writing to `fileURL` and rotating it at `maxSize`.
@@ -179,8 +181,8 @@ public final class FileLogSink: @unchecked Sendable {
     do {
       try appendAndRotate(line)
     } catch {
-      // Python sets the latch *before* logging, so the three follow-up messages—and
-      // everything after them—take the console branch.
+      // Python sets the latch *before* logging, so the three follow-up messages,
+      // and everything after them, take the console branch.
       fellBackToConsole = true
       emit("Exception occurred while writing log message to log file: \(error)", level: .critical)
       emit("Dumping future log events to console!", level: .critical)
@@ -190,10 +192,10 @@ public final class FileLogSink: @unchecked Sendable {
 
   /// Append one already-formatted line, then rotate if the file has grown past `maxSize`.
   ///
-  /// Python: `with open(logfile,"a") as file: file.write(logstring+"\n")`, then
-  /// `if os.path.getsize(logfile) > LOG_MAXSIZE:` unlink `<logfile>.1` and rename.
-  /// The size check happens **after** the write, so the live file may exceed the limit by
-  /// one line before it rotates—reproduced deliberately.
+  /// Python: `with open(logfile,"a") as file: file.write(logstring+"\n")`, then `if
+  /// os.path.getsize(logfile) > LOG_MAXSIZE:` unlink `<logfile>.1` and rename. The size
+  /// check happens **after** the write, so the live file may exceed the limit by one line
+  /// before it rotates, as in Python.
   public func write(_ line: String) {
     lock.lock()
     defer { lock.unlock() }

@@ -79,8 +79,8 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   /// IFAC authentication field size in bytes.
   @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
-  /// Lock-guarded—written from every connection's I/O while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from every connection's I/O while the UI and status
+  /// reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()

@@ -125,8 +125,8 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
 
   // MARK: - Statistics (override Interface default extensions that return 0)
 
-  /// Lock-guarded—the parent counts traffic on this sub-channel from the
-  /// RNode read thread while the UI reads it.
+  /// Lock-guarded: the parent counts traffic on this sub-channel from the RNode
+  /// read thread while the UI reads it.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -154,7 +154,8 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
 
   /// Called with each packet decoded from this radio.
   @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)? = nil
-  /// Raw inbound handler—not used on sub-interfaces (parent multi handles raw delivery).
+  /// Raw inbound handler, not used on sub-interfaces (parent multi handles raw
+  /// delivery).
   @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? = nil
   /// Identity deriving the IFAC key, when IFAC is configured.
   @Locked public var ifacIdentity: Identity? = nil
@@ -172,9 +173,9 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   /// Sends are routed through the parent `RNodeMultiInterface`, which owns the single
   /// physical transport all sub-interfaces share.
   ///
-  /// A sub with no parent—which only a
-  /// hand-built test object can be—has nowhere to send, and says so rather than
-  /// silently discarding the packet.
+  /// A sub with no parent, which only a
+  /// hand-built test object can be, has nowhere to send, and says so rather
+  /// than silently discarding the packet.
   public func send(_ packet: Packet) throws {
     guard let parent = parentInterface else {
       throw RNodeMultiInterface.MultiInterfaceError.noParentInterface
@@ -373,7 +374,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   // MARK: - Interface lifecycle
 
-  /// Bound on the wait for the device's detect response—same gate as
+  /// Bound on the wait for the device's detect response: same gate as
   /// `RNodeInterface.detectTimeout`.
   @Locked public var detectTimeout: TimeInterval = 5.0
 
@@ -383,13 +384,14 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     RNodeMultiInterface.reconnectWait)
   private let reconnector = TransportReconnector()
 
-  /// Where the bring-up's bounded wait runs—never the caller's thread, for the reason
+  /// Where the bring-up's bounded wait runs, never the caller's thread, for the reason
   /// spelled out on `RNodeInterface.bringUpQueue`: a transport may deliver its bytes on the
   /// very thread that called `start()`.
   private let bringUpQueue = DispatchQueue(label: "ReticulumSwift.RNodeMultiInterface.bringUp")
   private let bringUpSettled = DispatchSemaphore(value: 0)
 
-  /// Set by ``stop()``, cleared by ``start()``—Python's `detached` gate on the retry loop.
+  /// Set by ``stop()``, cleared by ``start()``: Python's `detached` gate on the retry
+  /// loop.
   @Locked private var stopped = false
 
   /// Opens the device, detects it and brings every sub-interface radio up.
@@ -626,7 +628,8 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   /// Asks the device for its detect, firmware, platform, MCU and interface responses.
   ///
-  /// Python: detect()—sends 5 KISS frames asking for detect / fw / platform / mcu / interfaces
+  /// Python: detect(): sends 5 KISS frames asking for detect / fw / platform / mcu /
+  /// interfaces
   public func detect() throws {
     let cmd = Data([
       KISS.fend, KISS.cmdDetect, KISS.detectReq,
@@ -708,8 +711,8 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     guard channelIndex < subInterfaces.count else { return }
     let sub = subInterfaces[channelIndex]
     sub.noteRx(bytes: payload.count)
-    // Pass the RNodeSubInterface instance directly—it now conforms to Interface,
-    // so callers can downcast `any Interface → RNodeSubInterface` for channel ID.
+    // Pass the RNodeSubInterface instance directly. It conforms to Interface, so
+    // callers can downcast `any Interface → RNodeSubInterface` for channel ID.
     if let h = rawInboundHandler {
       h(payload, sub)
     } else if let packet = try? Packet.unpack(payload) {
@@ -806,9 +809,9 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   /// Records the vport-to-chipset mapping the device reports.
   ///
-  /// Python: CMD_INTERFACES—each pair of bytes is [vport, interface_type]
+  /// Python's CMD_INTERFACES: each pair of bytes is [vport, interface_type]
   private func processInterfacesPayload(_ payload: Data) {
-    // Rebuild from scratch each CMD_INTERFACES frame—otherwise repeated
+    // Rebuild from scratch each CMD_INTERFACES frame: otherwise repeated
     // detect()/reconnect cycles accumulate stale entries without bound.
     var types: [String] = []
     var i = payload.startIndex

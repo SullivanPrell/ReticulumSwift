@@ -27,8 +27,8 @@ public final class BLEMeshInterface: Interface, @unchecked Sendable {
   /// Conservative throughput estimate for a BLE 5 GATT link.
   ///
   /// Mirrors the `bitrateGuess` convention
-  /// used by `I2PInterface`/`AX25KISSInterface`—a configurable estimate
-  /// for link-quality heuristics, not a measured value.
+  /// used by `I2PInterface`/`AX25KISSInterface`: a configurable estimate for
+  /// link-quality heuristics, not a measured value.
   public static let bitrateGuess: Int = 1_000_000
 
   /// Default IFAC size in bytes.
@@ -110,7 +110,7 @@ public final class BLEMeshInterface: Interface, @unchecked Sendable {
   /// - Parameters:
   ///   - name: Interface name, as configured by the user.
   ///   - transport: Platform-concrete BLE radio adapter (for example, a
-  ///     CoreBluetooth implementation supplied by the host app—see
+  ///     CoreBluetooth implementation supplied by the host app; see
   ///     `BLEMeshTransport` for why this is injected rather than owned).
   ///   - bitrate: Optional override of `bitrateGuess`.
   public init(

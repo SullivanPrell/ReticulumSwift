@@ -14,16 +14,17 @@ import Foundation
 ///
 /// Python reference: `RNS/Utilities/rnsd.py` (`main`, lines 62-88), `RNS/Utilities/rnir.py`
 /// (lines 53-76) and `RNS/Utilities/rnpkg.py` (lines 51-76). All three build an
-/// `argparse.ArgumentParser` from the same handful of declarations; `rnsd` additionally
-/// declares `-s/--service` and `-i/--interactive`.
+/// `argparse.ArgumentParser` from the same handful of declarations; `rnsd` also declares
+/// `-s/--service` and `-i/--interactive`.
 ///
-/// Parsing itself is delegated to the package's shared ``ArgumentParser``. What lives here is
-/// everything `argparse` does around parsing that the shared parser deliberately doesn't:
-/// the wrapped `usage:` block, the per-parser help gutter, the two help-less rows for
-/// `-v`/`-q`, unambiguous-prefix expansion of long options, and the `prog: error: …` line.
-/// The rendered text is byte-compared against real `argparse` output in `RNSDAppTests`.
+/// Parsing itself is delegated to the package's shared ``ArgumentParser``. This covers
+/// everything `argparse` does around parsing that the shared parser doesn't: the wrapped
+/// `usage:` block, the per-parser help gutter, the two help-less rows for `-v`/`-q`,
+/// unambiguous-prefix expansion of long options, and the `prog: error: …` line. The rendered
+/// text is byte-compared against real `argparse` output in `RNSDAppTests`.
 ///
-/// Everything in this type is string-in / string-out—no terminal, no filesystem, no network.
+/// Everything in this type is string-in / string-out, with no terminal, filesystem or
+/// network.
 public enum RNSDApp {
 
   // MARK: - Program identity
@@ -44,11 +45,9 @@ public enum RNSDApp {
 
   /// Which of the three tools sharing this parser this value names.
   ///
-  /// They differ along two independent axes—the service flags and `--exampleconfig`—so a
-  /// single boolean could only ever express one of them. It expressed the service flags,
-  /// and `rnir` silently inherited an `--exampleconfig` that `rnir.py:54-58` doesn't
-  /// declare. Carrying the tool itself, rather than a description of one of its
-  /// properties, is what keeps a third axis from repeating that.
+  /// They differ on two independent axes, the service flags and `--exampleconfig` (which
+  /// `rnir.py:54-58` doesn't declare), so this carries the tool itself instead of a
+  /// boolean per property.
   ///
   /// | tool    | `-s`/`-i` | `--exampleconfig` |
   /// |---------|-----------|-------------------|
@@ -97,8 +96,8 @@ public enum RNSDApp {
   public static let logMaxSize: Int = Reticulum.logMaxSize
 
   /// Python's `rnpkg` defines its own one-line example config
-  /// (`__example_rnpkg_config__`, `rnpkg.py:75`)—**not** the RNS config.
-  /// 57 bytes including the trailing newline; `print()` makes stdout 58.
+  /// (`__example_rnpkg_config__`, `rnpkg.py:75`), **not** the RNS config. 57
+  /// bytes including the trailing newline; `print()` makes stdout 58.
   public static let rnpkgExampleConfig: String =
     "# This is an example package manager configuration file.\n"
 
@@ -122,7 +121,7 @@ public enum RNSDApp {
 
   /// The parsed command line, in Python's `args` shape.
   public struct Options: Equatable, Sendable {
-    /// Python: `--config`—a config **directory**, not a file (`rnsd.py:65`).
+    /// Python: `--config`: a config **directory**, not a file (`rnsd.py:65`).
     public var configDir: String?
     /// Python: `-v/--verbose`, `action='count', default=0`.
     public var verbose: Int
@@ -181,7 +180,8 @@ public enum RNSDApp {
       case counted
       case value(metavar: String)
     }
-    /// All accepted spellings, first one first—`argparse` uses the first for `usage:`.
+    /// All accepted spellings, first one first: `argparse` uses the first for
+    /// `usage:`.
     let names: [String]
     let kind: Kind
     /// `nil` means the declaration carries no `help=`, which `argparse` renders as a bare
@@ -223,11 +223,11 @@ public enum RNSDApp {
   /// Swift `rnsd` accepted them with exactly this meaning (a config *directory*).
   ///
   /// They're rewritten to `--config` before parsing, so they never appear in `usage:` or
-  /// the options table and never participate in prefix abbreviation—`--conf` therefore
+  /// the options table and never participate in prefix abbreviation. `--conf` therefore
   /// resolves to `--config` as it does in Python, instead of becoming ambiguous.
   ///
-  /// Python's own `-c` is **not** accepted (verified: `rnsd -c /tmp/x` → exit 2), and the
-  /// pre-parity Swift `-c` meant a config *file*, so it's deliberately not carried over.
+  /// Python's own `-c` is **not** accepted (verified: `rnsd -c /tmp/x` → exit 2), so this
+  /// port doesn't take it either.
   static let configDirectoryAliases: [String] = ["--config-dir", "-d"]
 
   /// Returns the options a tool variant declares.
@@ -271,7 +271,7 @@ public enum RNSDApp {
 
   /// The shared parser configured with this tool's declarations.
   ///
-  /// Note the returned parser's own ``ArgumentParser/usage`` is *not* `argparse`-shaped—use
+  /// The returned parser's own ``ArgumentParser/usage`` is *not* `argparse`-shaped; use
   /// ``helpText(_:)`` for that.
   public static func parser(_ variant: Variant) -> ArgumentParser {
     var parser = ArgumentParser(program: variant.appName, overview: variant.toolDescription)
@@ -322,8 +322,9 @@ public enum RNSDApp {
       throw ArgumentError.unrecognisedArguments(unconsumed(normalised, specs: specs))
     }
 
-    // Python: `if args.config: configarg = args.config else: configarg = None`—`--config
-    // ''` is falsy and falls back to the default search order (`rnsd.py:79-82`).
+    // Python: `if args.config: configarg = args.config else: configarg = None`:
+    // `--config ''` is falsy and falls back to the default search order
+    // (`rnsd.py:79-82`).
     let rawConfig = parsed.value("--config")
     let configDir = (rawConfig?.isEmpty == false) ? rawConfig : nil
 
@@ -342,9 +343,9 @@ public enum RNSDApp {
   ///
   /// Long-option prefix abbreviation (`--conf` → `--config`, `--ver` → ambiguous) is
   /// `argparse`'s `allow_abbrev`; ``ArgumentParser`` handles it for every utility,
-  /// so it's deliberately absent here. Only the aliases are rnsd's own business, and
-  /// rewriting them up front is what keeps them out of `usage:` and out of the
-  /// abbreviation candidate pool.
+  /// so it's absent here. Only the aliases are rnsd's own business, and rewriting
+  /// them up front is what keeps them out of `usage:` and out of the abbreviation
+  /// candidate pool.
   ///
   /// - Parameters:
   ///   - argv: Arguments to rewrite.
@@ -501,7 +502,7 @@ public enum RNSDApp {
       let invocation = spec.invocation
       guard let help = spec.help, !help.trimmingCharacters(in: .whitespaces).isEmpty else {
         // Python: `if not action.help:` comes first, so the row is just the
-        // invocation—no padding, no trailing whitespace.
+        // invocation, with no padding or trailing whitespace.
         lines.append("  " + invocation)
         continue
       }
@@ -524,8 +525,8 @@ public enum RNSDApp {
   ///
   /// `argparse`'s `action='version'` output, without a trailing newline.
   ///
-  /// Python emits `RNS.__version__` (1.4.0). The Swift port emits ``Reticulum/version``—the
-  /// port's own release—for consistency with the RetiOS About screen.
+  /// Python emits `RNS.__version__` (1.4.0). The Swift port emits ``Reticulum/version``,
+  /// the port's own release, for consistency with the RetiOS About screen.
   /// ``Reticulum/rnsProtocolVersion`` carries the RNS release this build matches.
   public static func versionText(_ variant: Variant, version: String = Reticulum.version) -> String
   {

@@ -19,8 +19,8 @@ import XCTest
 /// These tests cover the receive side: a node must read all three from a Python announce.
 final class DiscoveryOperatorAddressTests: XCTestCase {
 
-  /// These tests are about payload decoding, so the proof-of-work gate is stubbed out—a
-  /// real stamp would make every fixture below depend on a mining run.
+  /// These tests are about payload decoding, so the proof-of-work gate is stubbed out,
+  /// because a real stamp would make every fixture below depend on a mining run.
   ///
   /// Named locally rather
   /// than shared, matching the file-private doubles in the other discovery suites.
@@ -36,8 +36,8 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
   private static let stamp = Data(repeating: 0xAB, count: 32)
   private static let transportID = Data(repeating: 0x11, count: 16)
 
-  /// A 16-byte LXMF destination hash—`RNS.Identity.TRUNCATED_HASHLENGTH//8`, the only
-  /// length `Discovery.py:429` accepts.
+  /// A 16-byte LXMF destination hash: `RNS.Identity.TRUNCATED_HASHLENGTH//8`, the
+  /// only length `Discovery.py:429` accepts.
   private static let operatorAddress = Data((0..<16).map { UInt8(0xA0 + $0) })
 
   private func payload(_ fields: [(MsgPack.Value, MsgPack.Value)]) -> Data {
@@ -141,8 +141,8 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
   }
 
   func testAnExplicitlyNilOperatorAddressIsAccepted() throws {
-    // `type(unpacked[OP_ADDR]) not in [type(None), bytes]` (Discovery.py:428)—None is
-    // explicitly permitted, so a nil here must not reject the whole announce.
+    // `type(unpacked[OP_ADDR]) not in [type(None), bytes]` (Discovery.py:428): None
+    // is explicitly permitted, so a nil here must not reject the whole announce.
     let info = try XCTUnwrap(
       decode(backbone(extra: [(.uint(0xF0), .nil)])),
       "an explicit nil OP_ADDR is legal and must not drop the announce")
@@ -151,9 +151,9 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
 
   func testAWrongLengthOperatorAddressIsIgnoredButTheAnnounceSurvives() throws {
     // `if unpacked[OP_ADDR] and len(unpacked[OP_ADDR]) == TRUNCATED_HASHLENGTH//8`
-    // (Discovery.py:429): a short or long value simply fails the length test. The
-    // surrounding announce is still valid and must still be discovered—dropping it would
-    // let one malformed optional field blackhole an otherwise reachable node.
+    // (Discovery.py:429): a short or long value fails the length test. The surrounding
+    // announce is still valid and must still be discovered: dropping it would let one
+    // malformed optional field blackhole an otherwise reachable node.
     for wrong in [Data(repeating: 0x0F, count: 15), Data(repeating: 0x0F, count: 17), Data()] {
       let info = try XCTUnwrap(
         decode(backbone(extra: [(.uint(0xF0), .bytes(wrong))])),
@@ -168,7 +168,7 @@ final class DiscoveryOperatorAddressTests: XCTestCase {
   func testANonBytesOperatorAddressRejectsTheAnnounce() {
     // `raise ValueError("Invalid data in operator LXMF address field of announce")`
     // (Discovery.py:428). Python raises *inside* the handler's try, so the announce is
-    // abandoned—a type violation is treated as a malformed announce, unlike a merely
+    // abandoned, because a type violation is treated as a malformed announce, unlike a
     // wrong-length one.
     XCTAssertNil(
       decode(backbone(extra: [(.uint(0xF0), .string("deadbeef"))])),

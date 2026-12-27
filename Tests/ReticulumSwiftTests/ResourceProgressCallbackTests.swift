@@ -29,8 +29,8 @@ final class ResourceProgressCallbackTests: XCTestCase {
     /// Deliver on a serial queue instead of inside the caller's stack.
     ///
     /// Synchronous delivery makes a resource transfer run to completion inside
-    /// the first `send`, which hides every intermediate state from the sender—its
-    /// own progress emits all land after the last part has gone out. Real
+    /// the first `send`, which hides every intermediate state from the sender.
+    /// Its own progress emits all land after the last part has gone out. Real
     /// interfaces never behave that way. Ordering is still FIFO.
     var asynchronous: Bool = false
     private let queue: DispatchQueue
@@ -58,7 +58,7 @@ final class ResourceProgressCallbackTests: XCTestCase {
 
   private var transports: [Transport] = []
 
-  /// Incompressible, so it stays over the link MDU on the wire and is actually
+  /// Incompressible, so it stays over the link MDU on the wire and is
   /// transferred as a multi-part Resource.
   private func incompressible(_ count: Int) -> Data {
     Data((0..<count).map { _ in UInt8.random(in: 0...255) })

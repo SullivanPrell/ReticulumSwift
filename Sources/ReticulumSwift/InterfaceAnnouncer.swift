@@ -43,8 +43,8 @@ public final class InterfaceAnnouncer {
 
   // MARK: - Constants
 
-  /// Python: `InterfaceAnnouncer.JOB_INTERVAL`—how often the job wakes, not how often an
-  /// interface announces.
+  /// Python: `InterfaceAnnouncer.JOB_INTERVAL`: how often the job wakes, not how often
+  /// an interface announces.
   public static let jobInterval: TimeInterval = 60
 
   /// Python: `InterfaceAnnouncer.DEFAULT_STAMP_VALUE`, moved 14 → 16 in RNS 1.5.0.
@@ -172,7 +172,7 @@ public final class InterfaceAnnouncer {
   // MARK: - Announce data
 
   /// Build one interface's announce payload: a flags byte, the msgpack-packed info, and the
-  /// stamp—encrypted to the network identity when the interface asks for it.
+  /// stamp, encrypted to the network identity when the interface asks for it.
   ///
   /// Mirrors `Discovery.get_interface_announce_data` (`Discovery.py:106-228`). Returns `nil`
   /// wherever Python aborts the announce, which it does rather than publishing an endpoint
@@ -321,10 +321,10 @@ public final class InterfaceAnnouncer {
           Self.optionalInt(interface.discoveryBandwidth)
         ))
       // Python passes the modulation through `sanitize()` here (`Discovery.py:201`),
-      // which raises on the int its own config parser produced—so upstream's KISS branch
-      // only survives an *unset* modulation. A decimal string is what `sanitize` would
-      // have yielded, reads correctly on both receive sides, and renders into the config
-      // entry a discovering node builds.
+      // which raises on the int its own config parser produced, so upstream's KISS
+      // branch only survives an *unset* modulation. A decimal string is what `sanitize`
+      // would have yielded, reads correctly on both receive sides, and renders into the
+      // config entry a discovering node builds.
       info.append(
         (
           .uint(DiscoveryFieldKey.modulation.rawValue),
@@ -390,7 +390,8 @@ public final class InterfaceAnnouncer {
 
   // MARK: - Sanitize
 
-  /// Python: `InterfaceAnnouncer.sanitize` (`Discovery.py:99-104`)—newlines out, then trim.
+  /// Python: `InterfaceAnnouncer.sanitize` (`Discovery.py:99-104`): newlines out, then
+  /// trim.
   ///
   /// Every published string goes through it, so a stray newline in a config value can't split
   /// the config entry a discovering node renders.
@@ -489,8 +490,8 @@ public final class InterfaceAnnouncer {
   /// Python gates the whole mechanism on `not is_windows()` (`Discovery.py:111`, `:157`).
   /// The equivalent gate here is `os(macOS)`: `Foundation.Process` doesn't exist on iOS,
   /// tvOS or watchOS, which is the same reason `PipeInterface` is macOS only. On those
-  /// platforms a configured value is always taken literally—and a config that points at a
-  /// script there couldn't have worked anyway.
+  /// platforms a configured value is always taken literally, and a config that points at
+  /// a script there couldn't have worked anyway.
   static func runIfExecutable(_ path: String) -> ScriptResult {
     #if os(macOS)
     // `$HOME`, not the account's real home. Python resolves both paths through `os.path.expanduser`

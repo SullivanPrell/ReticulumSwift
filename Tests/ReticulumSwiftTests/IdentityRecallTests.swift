@@ -61,8 +61,8 @@ final class IdentityRecallTests: XCTestCase {
     XCTAssertNotNil(recalled, "should recall identity after announce")
     XCTAssertEqual(recalled?.hash, bId.hash)
 
-    // Static Identity.recall should also work via shared transport
-    // (requires Reticulum.shared—skip that form; test transport directly)
+    // Static Identity.recall should also work via shared transport (requires
+    // Reticulum.shared, so this tests the transport directly)
     _ = (aT, bT)
   }
 

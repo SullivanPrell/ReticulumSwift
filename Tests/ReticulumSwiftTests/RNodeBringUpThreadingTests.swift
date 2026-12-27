@@ -20,9 +20,9 @@ import XCTest
 /// owns, and a caller that wants to wait asks for it.
 final class RNodeBringUpThreadingTests: XCTestCase {
 
-  /// A transport whose byte delivery is serialized on the **same** queue its caller uses—the
-  /// CoreBluetooth shape. `write` hands the response to `deliveryQueue` rather than
-  /// calling `byteHandler` inline, so a blocked delivery queue really does starve it.
+  /// A transport whose byte delivery is serialized on the **same** queue its caller uses,
+  /// the CoreBluetooth shape. `write` hands the response to `deliveryQueue` rather than
+  /// calling `byteHandler` inline, so a blocked delivery queue starves it.
   private final class QueueDeliveredTransport: RNodeTransport, @unchecked Sendable {
     var byteHandler: (@Sendable (Data) -> Void)?
     var onTransportError: (@Sendable (Error) -> Void)?
@@ -86,8 +86,8 @@ final class RNodeBringUpThreadingTests: XCTestCase {
     }
     wait(for: [returned], timeout: 2.0)
 
-    // If start() blocked here, the detect response—which can only be delivered on this same
-    // queue—couldn't arrive until after the wait had already given up.
+    // If start() blocked here, the detect response, which can only be delivered on this
+    // same queue, couldn't arrive until after the wait had already given up.
     let deadline = Date().addingTimeInterval(3.0)
     while !iface.isOnline && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
     XCTAssertTrue(

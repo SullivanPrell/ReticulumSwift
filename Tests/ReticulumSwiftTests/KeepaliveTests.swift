@@ -65,7 +65,7 @@ final class KeepaliveTests: XCTestCase {
   ///
   /// Immediately after link
   /// establishment the responder has just sent its link proof, so it suppresses the
-  /// echo—the responder receives the initiator's probe but never answers it.
+  /// echo: the responder receives the initiator's probe but never answers it.
   func testKeepaliveProbeSuppressedWhenResponderRecentlyActive() throws {
     let (aLink, bLink) = try establishLink()
 

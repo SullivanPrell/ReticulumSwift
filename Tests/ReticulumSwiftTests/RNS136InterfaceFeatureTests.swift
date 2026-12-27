@@ -13,9 +13,9 @@ import XCTest
 @testable import ReticulumSwift
 
 /// RNS 1.3.6 added two interface features:
-///   • `MODE_INTERNAL` (0x07)—added to DISCOVER_PATHS_FOR, with announce
+///   • `MODE_INTERNAL` (0x07): added to DISCOVER_PATHS_FOR, with announce
 ///     suppression when the next-hop interface is roaming/boundary.
-///   • `recursive_prs`—forces path discovery on path requests regardless of
+///   • `recursive_prs`: forces path discovery on path requests regardless of
 ///     the interface's mode.
 final class RNS136InterfaceFeatureTests: XCTestCase {
 

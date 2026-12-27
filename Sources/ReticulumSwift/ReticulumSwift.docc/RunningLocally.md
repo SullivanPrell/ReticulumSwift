@@ -20,7 +20,7 @@ swift build -c release      # optimized
 swift test                  # runs the full test suite
 ```
 
-> Hitting `SwiftShims` module-cache errors? `rm -rf .build && swift test`.
+For `SwiftShims` module-cache errors, run `rm -rf .build && swift test`.
 
 ## 3. Run the `rnsd` daemon
 
@@ -35,7 +35,7 @@ swift run rnsd --help
 ```
 
 On first run, if no config exists at `~/.reticulum/config`, `rnsd` writes a
-default one and starts with sane defaults. It does the following:
+default one. It then does the following:
 
 - create `~/.reticulum/storage/` for identity, path table, and ratchet state;
 - if `share_instance` is enabled, bind the shared-instance port `37428` and

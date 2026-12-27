@@ -11,12 +11,12 @@
 import Foundation
 import ReticulumSwift
 
-// rncp—Reticulum File Transfer Utility.
+// rncp: Reticulum File Transfer Utility.
 //
 // Python reference: RNS/Utilities/rncp.py.
 //
-// This file is deliberately thin: argument parsing, terminal rendering (ANSI erase, the
-// Braille spinner, exact space counts), SIGINT handling and exit codes. Every protocol,
+// This file holds only argument parsing, terminal rendering (ANSI erase, the Braille
+// spinner, exact space counts), SIGINT handling and exit codes. Every protocol,
 // file-system and formatting decision lives in ReticulumSwift's RNCopy* types so it can be
 // unit-tested with no terminal and no network.
 
@@ -24,7 +24,7 @@ import ReticulumSwift
 
 /// `erase_str = "\33[2K\r"` (rncp.py:73).
 let erase = RNCopyApp.eraseString
-/// `es = " "`—the single space appended by `print(end=es)` (rncp.py:72).
+/// `es = " "`: the single space appended by `print(end=es)` (rncp.py:72).
 let endSpace = RNCopyApp.endSpace
 
 /// `print(..., end=terminator)` + flush.
@@ -35,12 +35,13 @@ func emit(_ text: String, terminator: String = "\n") {
   fflush(stdout)
 }
 
-/// One spinner cell, advanced modulo 7 exactly as Python does.
+/// One spinner cell, advanced modulo 7 as Python does.
 final class Spinner: @unchecked Sendable {
   @Locked private var index = 0
   var frame: Character { RNCopyApp.spinnerFrames[index] }
   func advance() { $index.withLock { $0 = ($0 + 1) % RNCopyApp.spinnerFrames.count } }
-  /// Python: `print(("\b\b"+syms[i]+" "), end="")`—two backspaces, frame, space.
+  /// Python: `print(("\b\b"+syms[i]+" "), end="")`: two backspaces, frame,
+  /// space.
   func tick() {
     emit("\u{8}\u{8}\(frame) ", terminator: "")
     advance()
@@ -56,7 +57,8 @@ func prettyHex(_ hash: Data) -> String { RNSUtilities.prettyhexrep(hash) }
 let rawArguments = Array(CommandLine.arguments.dropFirst())
 let parser = RNCopyApp.makeArgumentParser()
 
-/// Python: `parser.error(msg)`—usage block plus `rncp: error: …` on stderr, exit 2.
+/// Python: `parser.error(msg)`: usage block plus `rncp: error: …` on stderr, exit
+/// 2.
 func usageError(_ detail: String) -> Never {
   let usage = RNCopyApp.helpText.components(separatedBy: "\n\n")[0]
   FileHandle.standardError.write(Data("\(usage)\nrncp: error: \(detail)\n".utf8))
@@ -98,7 +100,7 @@ let saveArgument = arguments.value("--save")
 let identityArgument = arguments.value("-i")
 let configArgument = arguments.value("--config")
 /// argparse converts `type=`d options as it consumes them, so a value it can't parse is a
-/// usage error—not a silently defaulted argument.
+/// usage error, not a silently defaulted argument.
 func converted<T>(
   _ name: String, typeName: String, default defaultValue: T,
   convert: (String) -> T?
@@ -140,7 +142,7 @@ func printHelpAndExit() -> Never {
 /// Bring up the Reticulum stack the way `RNS.Reticulum(configdir=…, loglevel=…)` does.
 func startReticulum() -> InstanceConnection {
   // Reticulum.Configuration.logLevel is stored but never applied by start(), so assign
-  // the global here—exactly as Sources/rnsd/main.swift does.
+  // the global here, as Sources/rnsd/main.swift does.
   Reticulum.globalLogLevel = logLevel
   do {
     return try InstanceConnection.attach(
@@ -269,7 +271,7 @@ func runListen() -> Never {
   }
 
   if printIdentity {
-    // Python: print("Identity     : "+str(identity))—str(identity) is prettyhexrep.
+    // Python: print("Identity: "+str(identity)): str(identity) is prettyhexrep.
     emit("Identity     : " + prettyHex(identity.hash))
     emit("Listening on : " + prettyHex(listener.destination.hash))
     exit(RNCopyApp.Result.ok.code)
@@ -328,8 +330,8 @@ func runListen() -> Never {
   listener.start()
 
   // Upstream quirk (rncp.py:86-87, 222-230): `-b` defaults to -1, which `listen()` turns
-  // into Python `False`, and `False >= 0` is True—so the announce thread ALWAYS starts
-  // and rncp always emits one announce at startup. Reproduced deliberately.
+  // into Python `False`, and `False >= 0` is True, so the announce thread ALWAYS starts
+  // and rncp always emits one announce at startup. This port does the same.
   DispatchQueue.global(qos: .utility).async {
     _ = try? listener.announce()
     if announceInterval > 0 {
@@ -357,15 +359,15 @@ func runSend(file: String, destination: String) -> Never {
     exit(RNCopyApp.Result.generalError.code)
   }
 
-  // Python: print(f"{erase_str}", end="")—send only; fetch doesn't do this.
+  // Python: print(f"{erase_str}", end=""): send only; fetch doesn't do this.
   emit(erase, terminator: "")
 
   let connection = startReticulum()
   connection.reticulum.wantsDestinationType("\(RNCopyApp.appName).receive")  // rncp.py:390, 647
   let identity = prepareIdentity(connection: connection)
   // `estab_timeout = time.time()+max(timeout, reticulum.get_medium_path_timeout())`
-  // (rncp.py:404, 660). In `rncp` the `-w` value feeds nothing but that one deadline—which
-  // covers the path wait and the link wait together—so flooring it once here is
+  // (rncp.py:404, 660). In `rncp` the `-w` value feeds nothing but that one deadline,
+  // which covers the path wait and the link wait together, so flooring it once here is
   // exactly Python's expression.
   let timeout = max(timeout, connection.mediumPathTimeout())
 
@@ -497,8 +499,8 @@ func runFetch(file: String, destination: String) -> Never {
   connection.reticulum.wantsDestinationType("\(RNCopyApp.appName).receive")  // rncp.py:390, 647
   let identity = prepareIdentity(connection: connection)
   // `estab_timeout = time.time()+max(timeout, reticulum.get_medium_path_timeout())`
-  // (rncp.py:404, 660). In `rncp` the `-w` value feeds nothing but that one deadline—which
-  // covers the path wait and the link wait together—so flooring it once here is
+  // (rncp.py:404, 660). In `rncp` the `-w` value feeds nothing but that one deadline,
+  // which covers the path wait and the link wait together, so flooring it once here is
   // exactly Python's expression.
   let timeout = max(timeout, connection.mediumPathTimeout())
 

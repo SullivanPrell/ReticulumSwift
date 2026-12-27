@@ -45,9 +45,8 @@ final class StorageStartupTests: XCTestCase {
   /// as it found them.
   ///
   /// Two halves, and both matter. Starting empty is the reference's behaviour on a file it does
-  /// not find. Leaving the bytes alone is the decision: a converting reader would be a
-  /// divergence of its own, and silently deleting an operator's file to tidy up is worse than
-  /// either.
+  /// not find. The bytes are left alone: a converting reader would differ from Python, and
+  /// deleting an operator's file would be worse.
   func testPreParityFilesAreLeftUntouched() throws {
     // JSON files with names that Python doesn't use.
     let legacy: [String: Data] = [
@@ -125,7 +124,7 @@ final class StorageStartupTests: XCTestCase {
   // MARK: - Damaged files
 
   /// `except Exception … "Could not load destination table from storage"` and continue
-  /// (`Transport.py:357-359`)—a truncated table costs the path table, not the daemon.
+  /// (`Transport.py:357-359`): a truncated table costs the path table, not the daemon.
   func testTruncatedTableDoesNotPreventStart() throws {
     // A well-formed table, then cut mid-entry.
     let seed = Reticulum(configuration: .init(storagePath: dir))

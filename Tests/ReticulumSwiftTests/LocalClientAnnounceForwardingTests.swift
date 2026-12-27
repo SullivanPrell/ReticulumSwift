@@ -102,8 +102,8 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
     )
     let announce = try Announce.make(for: destination)
 
-    // Simulate the announce itself arriving FROM the local client
-    // (for example, a local app originating it)—it must not be echoed back.
+    // Simulate the announce itself arriving FROM the local client (for example,
+    // a local app originating it). It must not be echoed back.
     localClient.inboundHandler?(announce, localClient)
 
     XCTAssertEqual(localClient.sent.count, 0)
@@ -136,7 +136,9 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
 
   /// A non-transport shared instance (enable_transport = No) must still
   /// propagate an announce originated by one of its connected clients out to
-  /// the wider mesh—otherwise no peer ever learns the client's destination.
+  /// the wider mesh.
+  ///
+  /// Otherwise no peer ever learns the client's destination.
   ///
   /// Mirrors Python `if (transport_enabled or is_from_local_client) and
   /// context != PATH_RESPONSE:` (Transport.py:2351) with immediate retransmit
@@ -170,8 +172,8 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
     XCTAssertEqual(mesh.sent.first?.transportID, transport.transportInstanceID)
   }
 
-  /// Guard: a plain MESH announce (not from a local client) must NOT be
-  /// relayed by a non-transport node—only transport nodes relay mesh
+  /// Guard: a plain MESH announce (not from a local client) must NOT be relayed
+  /// by a non-transport node, because only transport nodes relay mesh
   /// announces.
   ///
   /// This is the boundary the local-client OR-clause must not cross.

@@ -12,11 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for ``InstanceConnection``—the shared-instance attach logic every `rn*`
-/// utility starts with.
+/// Tests for ``InstanceConnection``: the shared-instance attach logic every
+/// `rn*` utility starts with.
 ///
-/// Python reference: `RNS/Reticulum.py`—config-directory resolution in `__init__`
-/// and the become-shared-instance / connect-as-client branch in `__start_local_interface`.
+/// Python reference: `RNS/Reticulum.py`: config-directory resolution in `__init__` and the
+/// become-shared-instance / connect-as-client branch in `__start_local_interface`.
 final class InstanceConnectionTests: XCTestCase {
 
   private var temporaryDirectories: [URL] = []

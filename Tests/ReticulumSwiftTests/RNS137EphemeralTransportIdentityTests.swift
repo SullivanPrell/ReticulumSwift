@@ -195,7 +195,7 @@ final class RNS137EphemeralTransportIdentityTests: XCTestCase {
     XCTAssertFalse(warned(node))
   }
 
-  /// The old pre-scan promoted the identity for a disabled block too; nothing does now.
+  /// Nothing promotes the identity for a disabled block.
   func testADisabledDiscoverableInterfaceLeavesTheIdentityEphemeral() throws {
     let storage = tmp.appendingPathComponent("storage")
     let r = try makeReticulum(storage: storage, configText: discoverableConfig(enabled: false))

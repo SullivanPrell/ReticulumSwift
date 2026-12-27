@@ -53,7 +53,7 @@ final class SocketOptionsTests: XCTestCase {
   }
 
   /// A fresh instance per call, because one already handed to a live connection can't be
-  /// reused—and because a shared mutable options object would let one interface's
+  /// reused, and because a shared mutable options object would let one interface's
   /// configuration leak into another's socket.
   func testFactoryReturnsAFreshInstancePerCall() {
     XCTAssertFalse(RNSSocketOptions.tcpOptions() === RNSSocketOptions.tcpOptions())
@@ -178,7 +178,7 @@ final class SocketOptionsTests: XCTestCase {
       .deletingLastPathComponent()  // package root
       .appendingPathComponent("Sources")
 
-    /// The file that's *allowed* to construct options—the factory itself.
+    /// The file that's *allowed* to construct options: the factory itself.
     let sanctioned = "SocketOptions.swift"
 
     /// Patterns that mean "a socket configured by something other than the factory".

@@ -21,8 +21,8 @@ import Foundation
 /// and separately on **value** (`ifstat["noise_floor"] != None`). Those two tests select
 /// different output: a present-but-nil `cpu_temp` prints a line, an absent one prints
 /// nothing. Decoding into a struct of `Optional`s collapses the distinction, so this type
-/// deliberately keeps the ordered `[(String, MsgPack.Value)]` pairs and exposes
-/// ``has(_:)`` alongside the typed readers.
+/// keeps the ordered `[(String, MsgPack.Value)]` pairs and exposes ``has(_:)`` alongside
+/// the typed readers.
 public struct RNStatusInterfaceStats {
 
   /// The interface map exactly as it arrived, in wire order.
@@ -82,8 +82,8 @@ public struct RNStatusInterfaceStats {
 
   /// Python: the `modestr` chain at rnstatus.py:421-427.
   ///
-  /// Every unrecognized value—including
-  /// `MODE_FULL` itself—falls through to `"Full"`.
+  /// Every unrecognized value, including
+  /// `MODE_FULL` itself, falls through to `"Full"`.
   public var modeDescription: String {
     switch mode {
     case InterfaceMode.accessPoint.rawValue: return "Access Point"
@@ -102,7 +102,7 @@ public struct RNStatusInterfaceStats {
 /// The whole `interface_stats` dictionary.
 public struct RNStatusStats {
 
-  /// The top-level map in wire order—`interfaces`, `rxb`, `txb`, `rxs`, `txs`,
+  /// The top-level map in wire order: `interfaces`, `rxb`, `txb`, `rxs`, `txs`,
   /// optionally the transport block, then `rss` last.
   public let pairs: [(String, MsgPack.Value)]
 
@@ -124,8 +124,9 @@ public struct RNStatusStats {
 
   /// Python: `"transport_id" in stats and stats["transport_id"] != None` (rnstatus.py:663).
   ///
-  /// Note the *value* test as well as presence—Python emits `transport_id` only when
-  /// transport is enabled, but a nil value must render identically to an absent key.
+  /// Note the *value* test as well as presence. Python emits `transport_id` only
+  /// when transport is enabled, but a nil value must render identically to an absent
+  /// key.
   public var hasTransportID: Bool { transportID != nil }
 
   /// Transport identity hash, or `nil` when the instance is not a transport node.
@@ -152,7 +153,7 @@ public struct RNStatusStats {
   ///
   /// Python subscripts the traffic-aggregate,
   /// packet-rate and queue keys bare, so an absent one raises there; the port renders a
-  /// zero instead, which is what an instance without that counter actually measured.
+  /// zero instead, which is what an instance without that counter measured.
   public func double(_ key: String) -> Double { index[key]?.asDouble ?? 0 }
 
   /// The integer form of ``double(_:)``, for the packet counts and drop counters.
@@ -160,8 +161,8 @@ public struct RNStatusStats {
 
   /// Decode the map returned by `get_interface_stats()`.
   ///
-  /// Returns nil for anything without an `interfaces` array—which is also the guard
-  /// that catches a malformed `/status` response from a remote instance.
+  /// Returns nil for anything without an `interfaces` array, which is also the
+  /// guard that catches a malformed `/status` response from a remote instance.
   public init?(_ value: MsgPack.Value) {
     guard case .map(let raw) = value else { return nil }
     var ordered: [(String, MsgPack.Value)] = []
@@ -184,10 +185,10 @@ public struct RNStatusStats {
   /// Two properties matter and are easy to get wrong:
   /// - The **default direction is descending** (`reverse=not sort_reverse`); `-r` makes
   ///   it ascending.
-  /// - Python's sort is **stable in both directions**—`reverse=True` preserves the
-  ///   original order of equal elements. Swift's `sort` gives no such guarantee, so this
-  ///   decorates each element with its input index and breaks ties on that, ascending,
-  ///   regardless of direction.
+  /// - Python's sort is **stable in both directions**: `reverse=True` preserves the
+  ///   original order of equal elements. Swift's `sort` gives no such guarantee, so
+  ///   this decorates each element with its input index and breaks ties on that,
+  ///   ascending, regardless of direction.
   ///
   /// An unrecognized token leaves the order untouched, matching Python's silent no-op.
   public func sortedInterfaces(by sort: RNStatusApp.Sort?, reverse sortReverse: Bool)
@@ -197,7 +198,7 @@ public struct RNStatusStats {
 
     // Python would raise TypeError comparing None against int when any interface
     // reports `bitrate: None` and `-s rate` is given (rnstatus.py:365). Swift treats a
-    // missing/nil numeric as 0 instead of aborting—see the deviation note in the
+    // missing/nil numeric as 0 instead of aborting; see the deviation note in the
     // rnstatus port summary. Swift daemons never emit a nil bitrate.
     func key(_ i: RNStatusInterfaceStats) -> Double {
       switch sort {
@@ -259,8 +260,8 @@ public struct RNStatusStats {
 
   /// Whether an interface is excluded from the render.
   ///
-  /// Python nests two gates (rnstatus.py:393-403): `-a` bypasses the outer one,
-  /// the inner one—a non-connectable `I2PInterface[`—is applied unconditionally and
+  /// Python nests two gates (rnstatus.py:393-403): `-a` bypasses the outer one, the
+  /// inner one (a non-connectable `I2PInterface[`) is applied unconditionally and
   /// therefore hides the interface even under `-a`.
   public static func shouldHide(_ stats: RNStatusInterfaceStats, showAll: Bool) -> Bool {
     let name = stats.name
@@ -269,7 +270,7 @@ public struct RNStatusStats {
       && stats.has("i2p_connectable")
       && stats.bool("i2p_connectable") == false
 
-    // rnstatus.py:403—re-applied outside the `dispall or …` guard.
+    // rnstatus.py:403: re-applied outside the `dispall or …` guard.
     if i2pNonConnectable { return true }
     if showAll { return false }
     return hiddenPrefixes.contains { name.hasPrefix($0) }
@@ -278,12 +279,11 @@ public struct RNStatusStats {
   /// The name / burst filter applied inside the visibility gate (rnstatus.py:404-413).
   ///
   /// Python's first branch (`name_filter == None and burst_filter == None`) is dead in
-  /// practice because `main()` always passes `burst_filter=args.burst`, a bool—which is
-  /// why `burstFilter` is a plain `Bool` here rather than an Optional.
+  /// practice because `main()` always passes `burst_filter=args.burst`, a bool, so
+  /// `burstFilter` is a plain `Bool` here rather than an Optional.
   ///
-  /// Worth knowing: `-B` on its own renders no burst indicator at all, because
-  /// `burst_str` only appears on the Announces/Path Rqs. continuation lines, which need
-  /// `-A`/`-P`.
+  /// `-B` on its own renders no burst indicator at all, because `burst_str` only
+  /// appears on the Announces/Path Rqs. continuation lines, which need `-A`/`-P`.
   public static func passesFilters(
     _ stats: RNStatusInterfaceStats,
     nameFilter: String?,

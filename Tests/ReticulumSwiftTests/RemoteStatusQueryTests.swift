@@ -12,8 +12,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `rnstatus -R <hash>`—destination derivation, the `/status` request wire format and
-/// response decoding.
+/// `rnstatus -R <hash>`: destination derivation, the `/status` request wire format
+/// and response decoding.
 ///
 /// Python reference: `get_remote_status` (`RNS/Utilities/rnstatus.py:66-153`) and the
 /// responder, `Transport.remote_status_handler` (`RNS/Transport.py:2849-2864`).
@@ -119,8 +119,8 @@ final class RemoteStatusQueryTests: XCTestCase {
       (.string("txb"), .int(2)),
     ])
     let payload = MsgPack.encode(.array([stub, stub]))
-    // It's an array, and slot 0 is a perfectly good map—only the missing
-    // "interfaces" key catches it.
+    // It's an array, and slot 0 is a valid map. Only the missing "interfaces"
+    // key catches it.
     assertMalformed(payload, "an array of interface stubs must not decode as stats")
   }
 
@@ -150,7 +150,7 @@ final class RemoteStatusQueryTests: XCTestCase {
   }
 
   /// Stands up a responder with a real `rnstransport.remote.management` destination and
-  /// an identified initiator link to it—the exact arrangement `rnstatus -R` creates.
+  /// an identified initiator link to it, the exact arrangement `rnstatus -R` creates.
   private func makeIdentifiedLink(allowClient: Bool = true) throws -> Fixture {
     let serverIdentity = Identity()
     let clientIdentity = Identity()
@@ -192,7 +192,7 @@ final class RemoteStatusQueryTests: XCTestCase {
 
     let responded = expectation(description: "response")
     let payload = Locked<Data?>(wrappedValue: nil)
-    // Python: link.request("/status", data=[include_lstats], …)—a NATIVE array
+    // Python: link.request("/status", data=[include_lstats], …): a NATIVE array
     // holding one boolean. The `data: Data?` overload would wrap it as msgpack BIN and
     // the responder's `isinstance(data, list)` check would fail.
     let receipt = try fixture.link.request(
@@ -222,11 +222,10 @@ final class RemoteStatusQueryTests: XCTestCase {
     else {
       return XCTFail("expected success")
     }
-    // Zero, not one: the responder *terminates* the management link, and Python's
-    // `link_count()` is `len(link_table)`, which counts only relayed links. The slot is
-    // still populated—the preceding `parts[1].asInt` is non-nil—so this distinguishes "the second
-    // slot decoded as 0" from "there was no second slot", which is what the next test
-    // covers.
+    // Zero, not one: the responder *terminates* the management link, and Python's `link_count()`
+    // is `len(link_table)`, which counts only relayed links. The slot is still populated (the
+    // preceding `parts[1].asInt` is non-nil), so this distinguishes "the second slot decoded as
+    // 0" from "there was no second slot", which is what the next test covers.
     XCTAssertEqual(linkCount, 0)
   }
 
@@ -284,8 +283,8 @@ final class RemoteStatusQueryTests: XCTestCase {
 
   func testRequestBodyIsANativeArrayNotBytes() throws {
     // Python's Link.request packs [time.time(), truncated_hash(path), data]
-    // (RNS/Link.py:485-487). Slot 2 must be the native array—the `data: Data?`
-    // overload would put a msgpack BIN there instead.
+    // (RNS/Link.py:485-487). Slot 2 must be the native array, because the
+    // `data: Data?` overload would put a msgpack BIN there instead.
     let pathHash = Hashes.truncatedHash(Data(RNStatusApp.statusRequestPath.utf8))
     XCTAssertEqual(pathHash.count, Constants.truncatedHashLength)
 

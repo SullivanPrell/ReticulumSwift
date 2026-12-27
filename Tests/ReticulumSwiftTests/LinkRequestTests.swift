@@ -186,7 +186,7 @@ final class LinkRequestTests: XCTestCase {
 
     let handlerCalled = expectation(description: "handler-blocked")
     handlerCalled.isInverted = true
-    // Default allow policy is .none—handler should never fire.
+    // Default allow policy is .none: handler should never fire.
     bDestination.registerRequestHandler(path: "secret") { _, _, _, _, _ in
       handlerCalled.fulfill()
       return Data("secret".utf8)
@@ -256,7 +256,7 @@ final class LinkRequestTests: XCTestCase {
 
   func testRequestReceiptTimeoutFiresFailedCallback() throws {
     let (aLink, _, _) = try establishLink()
-    // No handler registered—response never arrives.
+    // No handler registered: response never arrives.
     let failed = expectation(description: "timeout")
     let receipt = try aLink.request(path: "noreply", timeout: 0.1)
     receipt.onFailed = { _, _ in failed.fulfill() }
@@ -333,8 +333,8 @@ final class LinkRequestTests: XCTestCase {
     guard let rtt = aLink.rtt else { return }
     let expected = rtt * Link.trafficTimeoutFactor + Link.requestTimeoutGrace
 
-    // Fire a request with no explicit timeout—the receipt should have the RTT-derived timeout.
-    // Direct inspection of the timeout isn't possible; check that it's sane.
+    // Fire a request with no explicit timeout, so the receipt should have the RTT-derived
+    // timeout. Direct inspection of the timeout isn't possible; check that it's sane.
     // If rtt is very small (in-process loopback), expected ≈ requestTimeoutGrace + ε.
     XCTAssertGreaterThan(expected, Link.requestTimeoutGrace - 0.001)
   }
@@ -342,7 +342,7 @@ final class LinkRequestTests: XCTestCase {
   func testExplicitTimeoutOverridesDefault() throws {
     let (aLink, bLink, bDest) = try establishLink()
     bDest.registerRequestHandler(path: "/slow", allow: .all) { _, _, _, _, _ in
-      // Don't respond—let the explicit timeout fire.
+      // Don't respond: let the explicit timeout fire.
       nil
     }
 
@@ -405,7 +405,7 @@ final class LinkRequestTests: XCTestCase {
     }
     let receipt = try aLink.request(path: "/nil-native", nativeValue: .nil)
     XCTAssertEqual(receipt.status, .sent)
-    // Brief wait—no response expected.
+    // Brief wait: no response expected.
     let noResp = expectation(description: "no-resp")
     noResp.isInverted = true
     receipt.onResponse = { _, _ in noResp.fulfill() }

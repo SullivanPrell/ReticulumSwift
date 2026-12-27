@@ -85,7 +85,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
     try t.persistBlacklist(toDirectory: tmpDir)
 
-    // Reload—only own entries should come back from "local".
+    // Reload: only own entries should come back from "local".
     let t2 = Transport()
     t2.transportIdentity = ownIdentity
     try t2.reloadBlacklist(fromDirectory: tmpDir, allowedSources: [])
@@ -144,7 +144,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
     let t = Transport()
     t.transportIdentity = ownIdentity
-    // allowedSources is empty—external source isn't allowed.
+    // allowedSources is empty: external source isn't allowed.
     try t.reloadBlacklist(fromDirectory: tmpDir, allowedSources: [])
 
     XCTAssertFalse(
@@ -277,7 +277,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
   // MARK: - Fixture helper
 
-  /// Encode a blackhole source file exactly as Python's `persist_blackhole` does:
+  /// Encode a blackhole source file as Python's `persist_blackhole` does:
   /// msgpack, keyed by the raw 16-byte identity hash.
   ///
   /// Reference: `RNS/Transport.py:3550`.

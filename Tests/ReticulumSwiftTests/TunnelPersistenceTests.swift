@@ -115,8 +115,8 @@ final class TunnelPersistenceTests: XCTestCase {
 
   // MARK: - The shape
 
-  /// `serialised_tunnel = [tunnel_id, interface_hash, serialised_paths, expires]`—`Transport.py:3942`,
-  /// indexed positionally at `:373-376`.
+  /// `serialised_tunnel = [tunnel_id, interface_hash, serialised_paths, expires]`
+  /// (`Transport.py:3942`), indexed positionally at `:373-376`.
   func testEntryIsTheReferenceFourElementList() throws {
     let (live, iface) = makeTransport()
     let tunnelID = Hashes.fullHash(Data("shape".utf8))
@@ -151,7 +151,7 @@ final class TunnelPersistenceTests: XCTestCase {
   }
 
   /// `if interface != None: interface_hash = interface.get_hash() else: interface_hash = None`
-  /// (`Transport.py:3912-3913`)—a tunnel whose interface has gone is still written, with a
+  /// (`Transport.py:3912-3913`): a tunnel whose interface has gone is still written, with a
   /// null interface. `TunnelEntry.iface` is weak here, so this is the state after the interface
   /// is deregistered, not a hypothetical.
   func testTunnelWithNoInterfaceIsStillWritten() throws {
@@ -172,8 +172,8 @@ final class TunnelPersistenceTests: XCTestCase {
       "a tunnel whose interface is gone writes None, not a placeholder")
   }
 
-  /// `if announce_packet != None: … tunnel_paths[destination_hash] = tunnel_path` and
-  /// `if len(tunnel_paths) > 0` (`Transport.py:483-498`)—a tunnel all of whose paths lost
+  /// `if announce_packet != None: … tunnel_paths[destination_hash] = tunnel_path` and `if
+  /// len(tunnel_paths) > 0` (`Transport.py:483-498`): a tunnel all of whose paths lost
   /// their announce isn't restored at all.
   func testTunnelWithNoRestorablePathIsDropped() throws {
     let (live, iface) = makeTransport()
@@ -195,9 +195,9 @@ final class TunnelPersistenceTests: XCTestCase {
       """)
   }
 
-  /// The restored tunnel's interface is null, exactly as `tunnel = [tunnel_id, None,
-  /// tunnel_paths, expires]` sets it (`Transport.py:498`): the tunnel is re-attached to a live
-  /// interface when the endpoint reappears, not by the restore.
+  /// The restored tunnel's interface is null, as `tunnel = [tunnel_id, None, tunnel_paths,
+  /// expires]` sets it (`Transport.py:498`): the tunnel is re-attached to a live interface
+  /// when the endpoint reappears, not by the restore.
   func testRestoredTunnelHasNoInterfaceUntilTheEndpointReappears() throws {
     let (live, iface) = makeTransport()
     let tunnelID = Hashes.fullHash(Data("reattach".utf8))

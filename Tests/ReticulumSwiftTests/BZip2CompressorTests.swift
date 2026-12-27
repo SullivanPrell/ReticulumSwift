@@ -13,9 +13,9 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for BZip2Compressor—wire-compatible bz2 round-trip,
-/// correct StreamDataMessage compressed flag handling, and fallback
-/// when no compressor is registered.
+/// Tests for BZip2Compressor: wire-compatible bz2 round-trip, correct
+/// StreamDataMessage compressed flag handling, and fallback when no compressor
+/// is registered.
 final class BZip2CompressorTests: XCTestCase {
 
   private let compressor = BZip2Compressor()
@@ -111,8 +111,8 @@ final class BZip2CompressorTests: XCTestCase {
       "bounded decompress must reject output > maxLength")
   }
 
-  /// Bounded decompress reports `.error` for genuinely malformed bz2 data
-  /// (distinct from the `.exceededMaxLength` bomb signal).
+  /// Bounded decompress reports `.error` for malformed bz2 data (distinct from
+  /// the `.exceededMaxLength` bomb signal).
   func testBoundedDecompressErrorOnGarbage() {
     let garbage = Data([0xFF, 0xFE, 0x00, 0x01, 0x02, 0x03])
     let result = compressor.decompress(garbage, maxLength: 4096)
@@ -187,8 +187,8 @@ final class BZip2CompressorTests: XCTestCase {
 
   func testResourceCompressorDefaultsToBZip2() {
     // The default is BZip2Compressor (matching Python), so a compressible
-    // payload round-trips through the default compressor. This is what lets
-    // the app receive compressed resources from Python peers out of the box.
+    // payload round-trips through the default compressor. This lets the app
+    // receive compressed resources from Python peers out of the box.
     let c = Resource.compressor
     let data = Data(repeating: 0xAA, count: 2048)
     let compressed = c.compress(data)

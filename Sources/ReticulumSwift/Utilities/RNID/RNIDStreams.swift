@@ -136,8 +136,8 @@ public final class RNIDFileWriter: RNIDByteWriter {
 
 /// Everything `rnid` does to the file system, behind one protocol.
 public protocol RNIDFileSystem: AnyObject {
-  /// Python: `os.path.expanduser(path)`. Applied at ten call sites and deliberately
-  /// skipped at two—see ``RNIDOperations`` for the full matrix.
+  /// Python: `os.path.expanduser(path)`. Applied at ten call sites and skipped at
+  /// two; see ``RNIDOperations`` for the full matrix.
   func expandTilde(_ path: String) -> String
   /// Python: `os.path.isfile(path)`.
   func fileExists(atPath path: String) -> Bool
@@ -293,11 +293,11 @@ public enum RNIDFileSystemError: Error, CustomStringConvertible, Equatable {
 
 /// Everything `rnid` prints.
 ///
-/// Python: bare `print()` calls—no color, no ANSI, no stderr.
+/// Python: bare `print()` calls: no color, no ANSI, no stderr.
 public protocol RNIDOutput: AnyObject {
   /// Python: `print(text)`.
   func line(_ text: String)
-  /// Python: `print(text, end="")`—the `\r`-prefixed progress line.
+  /// Python: `print(text, end="")`: the `\r`-prefixed progress line.
   func partial(_ text: String)
 }
 
@@ -340,8 +340,8 @@ public protocol RNIDEditor: AnyObject {
 ///
 /// Python: `spin(until, msg, timeout)` (rnid.py:1061-1076).
 ///
-/// The return value is deliberately advisory: Python **discards** `spin`'s result and
-/// re-invokes the predicate itself (rnid.py:259), so the resolver must do the same.
+/// The return value is advisory: Python **discards** `spin`'s result and re-invokes
+/// the predicate itself (rnid.py:259), so the resolver must do the same.
 public protocol RNIDPathWaiter: AnyObject {
   @discardableResult
   func wait(until condition: () -> Bool, message: String, timeout: TimeInterval) -> Bool

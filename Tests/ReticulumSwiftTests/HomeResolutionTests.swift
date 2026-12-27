@@ -32,7 +32,7 @@ final class HomeResolutionTests: XCTestCase {
   /// The one sanctioned exception, which must keep working (`InstanceConnection.swift:116`).
   func testUnsetHOMEFallsBackToThePlatformHome() {
     XCTAssertEqual(InstanceConnection.homeDirectory(environment: [:]).path, NSHomeDirectory())
-    // An empty HOME is falsy in Python too—`os.path.expanduser` ignores it.
+    // An empty HOME is falsy in Python too: `os.path.expanduser` ignores it.
     XCTAssertEqual(
       InstanceConnection.homeDirectory(environment: ["HOME": ""]).path,
       NSHomeDirectory())
@@ -68,14 +68,14 @@ final class HomeResolutionTests: XCTestCase {
       InstanceConnection.expandTilde("relative/path", environment: env),
       "relative/path")
     XCTAssertEqual(InstanceConnection.expandTilde("", environment: env), "")
-    // `~user` is CPython's pwd-database lookup, which RNS never uses—left alone rather
-    // than silently resolved to $HOME.
+    // `~user` is CPython's pwd-database lookup, which RNS never uses, so it's left
+    // alone rather than resolved to $HOME.
     XCTAssertEqual(InstanceConnection.expandTilde("~root/x", environment: env), "~root/x")
     // A tilde that isn't leading isn't special.
     XCTAssertEqual(InstanceConnection.expandTilde("/a/~/b", environment: env), "/a/~/b")
   }
 
-  /// `expandingTildeInPath` disagrees with `$HOME`, which is why nothing here uses it.
+  /// `expandingTildeInPath` disagrees with `$HOME`, so nothing here uses it.
   func testExpandTildeDisagreesWithThePlatformExpansionUnderARelocatedHOME() {
     let relocated = "/tmp/rns-home-probe"
     let ours = InstanceConnection.expandTilde(
@@ -136,8 +136,8 @@ final class HomeResolutionTests: XCTestCase {
     ]
 
     /// The documented fallback for `HOME` unset, and the only exception. It must keep
-    /// working: `homeDirectoryForCurrentUser` was deliberately *not* used there because it's
-    /// macOS-only and this type ships in the library for iOS, tvOS and watchOS too.
+    /// working: `homeDirectoryForCurrentUser` isn't used there because it's macOS-only and
+    /// this type ships in the library for iOS, tvOS and watchOS too.
     let sanctionedFile = "InstanceConnection.swift"
 
     var offences: [String] = []

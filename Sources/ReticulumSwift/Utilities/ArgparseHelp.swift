@@ -15,13 +15,13 @@ import Foundation
 /// Byte-faithful reproduction of Python `argparse.HelpFormatter`'s layout.
 ///
 /// The `rn*` utilities are all argparse programs, and their `--help` output is part of
-/// their user-facing contract—column positions, the wrapped usage block and the
+/// their user-facing contract: column positions, the wrapped usage block and the
 /// "invocation on its own line" rule for long flag spellings are all reproduced here so a
 /// Swift port can be diffed byte-for-byte against the installed Python tool.
 ///
-/// ``ArgumentParser/usage`` deliberately renders a simpler, hand-padded table; it predates
-/// this type and is kept as-is so existing callers don't shift. New utilities that need
-/// exact parity should render through ``ArgparseHelp`` instead.
+/// ``ArgumentParser/usage`` renders a simpler, hand-padded table, kept as is so existing
+/// callers don't shift. New utilities that need exact parity should render through
+/// ``ArgparseHelp`` instead.
 ///
 /// Python reference: `Lib/argparse.py`, `HelpFormatter._format_usage`,
 /// `HelpFormatter._format_action` and `HelpFormatter.format_help`.
@@ -82,11 +82,11 @@ public enum ArgparseHelp {
     let prefix = "usage: "
     let flat = ([program] + optionals + positionals).joined(separator: " ")
 
-    // Python: `if len(prefix) + len(usage) > text_width:`—otherwise one line.
+    // Python: `if len(prefix) + len(usage) > text_width:`: otherwise one line.
     guard prefix.count + flat.count > width else { return prefix + flat + "\n\n" }
 
-    // Python: `if len(prefix) + len(prog) <= 0.75 * text_width:`—a short program
-    // name lets the first group ride along on the `usage:` line.
+    // Python: `if len(prefix) + len(prog) <= 0.75 * text_width:`: a short
+    // program name lets the first group ride along on the `usage:` line.
     guard Double(prefix.count + program.count) <= 0.75 * Double(width) else {
       // Long program name: every group starts on its own indented line.
       let indent = String(repeating: " ", count: prefix.count)
@@ -120,7 +120,7 @@ public enum ArgparseHelp {
     var lines: [String] = []
     var line: [String] = []
     // Python seeds the running length with `len(prefix) - 1` (or `len(indent) - 1`),
-    // because every part contributes `1 + len(part)`—the leading separator space.
+    // because every part contributes `1 + len(part)`: the leading separator space.
     var lineLength = (firstPrefix?.count ?? indent.count) - 1
 
     for part in parts {
@@ -133,7 +133,8 @@ public enum ArgparseHelp {
       lineLength += 1 + part.count
     }
     if !line.isEmpty { lines.append(indent + line.joined(separator: " ")) }
-    // Python: `lines[0] = lines[0][len(indent):]`—the caller re-prepends `prefix`.
+    // Python: `lines[0] = lines[0][len(indent):]`: the caller re-prepends
+    // `prefix`.
     if firstPrefix != nil, let first = lines.first {
       lines[0] = String(first.dropFirst(indent.count))
     }
@@ -144,9 +145,9 @@ public enum ArgparseHelp {
 
   /// Render the complete `--help` text, terminated by exactly one newline.
   ///
-  /// Python: `ArgumentParser.format_help`—usage block, description, then each
+  /// Python: `ArgumentParser.format_help`: usage block, description, then each
   /// non-empty section. `format_help` collapses runs of blank lines and finishes with
-  /// `formatted.strip('\n') + '\n'`, which is why there is no trailing blank line.
+  /// `formatted.strip('\n') + '\n'`, so there's no trailing blank line.
   public static func help(
     program: String,
     description: String,
@@ -212,7 +213,7 @@ public enum ArgparseHelp {
   }
 
   /// Greedy word wrap, matching `textwrap.wrap` for the single-space, no-hyphen text
-  /// the utilities actually use for help strings.
+  /// the utilities use for help strings.
   private static func wrapText(_ text: String, width: Int) -> [String] {
     let words = text.split(separator: " ").map(String.init)
     guard !words.isEmpty else { return [""] }

@@ -106,8 +106,8 @@ final class StorageInventoryTests: XCTestCase {
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
 
-    // A daemon that learns a path, an identity, a ratchet and a replay entry—so every
-    // table has something to write, not just the directories.
+    // A daemon that learns a path, an identity, a ratchet and a replay entry, so
+    // every table has something to write, not just the directories.
     let rns = Reticulum(configuration: .init(storagePath: dir))
     try rns.start()
     let iface = LoopbackInterface(name: "created0")
@@ -222,9 +222,9 @@ final class StorageInventoryTests: XCTestCase {
   /// Every path component a literal names in production sources, outside comments.
   ///
   /// Two forms name one: `appendingPathComponent("literal")`, and a `"/literal"` concatenated
-  /// onto a path. The second form is read because a whole subsystem can use it alone—no file
-  /// under `Utilities/RNGit` calls `appendingPathComponent` with a literal at all—and a scan that
-  /// reads only the first reports a clean tree it never looked at.
+  /// onto a path. The second form is read because a whole subsystem can use it alone (no file
+  /// under `Utilities/RNGit` calls `appendingPathComponent` with a literal at all), and a scan
+  /// that reads only the first reports a clean tree it never looked at.
   ///
   /// Interpolated components are skipped: they name per-invocation temporaries (`rnid-<uuid>.tmp`)
   /// rather than a persisted path, and there is nothing stable to declare.

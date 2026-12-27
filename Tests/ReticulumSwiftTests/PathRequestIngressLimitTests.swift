@@ -42,7 +42,7 @@ final class PathRequestIngressLimitTests: XCTestCase {
     func send(_ packet: Packet) throws { sent.append(packet) }
   }
 
-  /// `target || requestor transport id || tag`—the three-field body shape
+  /// `target || requestor transport id || tag`, the three-field body shape
   /// `path_request_handler` parses (`Transport.py:3391-3402`).
   private func request(for target: Data, on t: Transport, tag: Data) -> Packet {
     Packet(
@@ -56,8 +56,8 @@ final class PathRequestIngressLimitTests: XCTestCase {
   }
 
   /// Fill the incoming path-request deque with a full deque's worth of samples inside the
-  /// last half-second of *real* time, so that the limiter—which reads the wall clock—observes
-  /// a burst well above threshold.
+  /// last half-second of *real* time, so that the limiter, which reads the wall clock,
+  /// observes a burst well above threshold.
   private func floodPathRequests(_ t: Transport, on iface: any Interface) {
     let start = Date().timeIntervalSince1970 - 0.5
     for i in 0..<InterfaceFreqTracker.maxSamples {
@@ -113,8 +113,8 @@ final class PathRequestIngressLimitTests: XCTestCase {
   func testTheGateOnlySuppressesDiscoveryNotAKnownAnswer() throws {
     // Python evaluates `should_ingress_limit` at the top of `path_request` but consumes it
     // only inside the `should_search_for_unknown` branch. A node that can answer from its
-    // own path table still answers while limited—the limit is on amplification, not on
-    // being useful.
+    // own path table still answers while limited, because the limit is only on
+    // amplification.
     let (t, ingress, egress) = makePair()
     let identity = Identity()
     let dest = try Destination(

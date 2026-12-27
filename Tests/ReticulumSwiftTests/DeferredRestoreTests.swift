@@ -89,8 +89,8 @@ final class DeferredRestoreTests: XCTestCase {
       "an entry installed on the spot must not also be held pending")
   }
 
-  /// An interface that never arrives costs the entry, as it does in the reference—the wait is
-  /// bounded, not indefinite.
+  /// An interface that never arrives costs the entry, as it does in the reference: the wait
+  /// is bounded, not indefinite.
   ///
   /// Otherwise a discovered interface registering minutes later would
   /// install a path the reference had already discarded.

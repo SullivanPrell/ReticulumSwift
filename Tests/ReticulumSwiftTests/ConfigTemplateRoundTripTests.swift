@@ -18,7 +18,7 @@ import XCTest
 /// derived from `RNSConfigTemplates`, so a key added to a template is always checked.
 final class ConfigTemplateRoundTripTests: XCTestCase {
 
-  // MARK: - Extracting what the templates actually emit
+  // MARK: - Extracting what the templates emit
 
   /// One `key = value` line in a template, with the section it belongs to.
   private struct TemplateKey: Hashable {
@@ -97,7 +97,7 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
         let stripped = line.trimmingCharacters(in: .whitespaces)
         guard stripped.hasPrefix("#") else { return line }
         let body = stripped.drop(while: { $0 == "#" }).trimmingCharacters(in: .whitespaces)
-        // Only uncomment things that are actually `key = value` directives.
+        // Only uncomment things that are `key = value` directives.
         guard let eq = body.range(of: "="),
           case let key = String(body[body.startIndex..<eq.lowerBound])
             .trimmingCharacters(in: .whitespaces),
@@ -348,8 +348,8 @@ final class ConfigTemplateRoundTripTests: XCTestCase {
   /// `String(describing:)` of every stored property of one parsed section.
   ///
   /// Reflection rather than `Equatable` so a field added to `ReticulumSection` is compared
-  /// without anyone updating this test—the same reason the key list is derived rather than
-  /// listed.
+  /// without anyone updating this test, the same reason the key list is derived rather
+  /// than listed.
   private static func dump(_ config: ReticulumConfig, section: String) -> String {
     let sections: [String: Any] = [
       "logging": config.logging, "stamps": config.stamps, "filter": config.filter,

@@ -87,7 +87,7 @@ public struct RNGitRepositoryActivity: Equatable, Sendable {
   public let activityScore: Int
 
   /// The days the points are spread over: from the first day anything was viewed, fetched or
-  /// pushed—inside the window or not—to today, and never more than `lookbackDays`.
+  /// pushed (inside the window or not) to today, and never more than `lookbackDays`.
   public let actualDays: Int
 
   /// How busy the repository has been, by its points over `actualDays`.

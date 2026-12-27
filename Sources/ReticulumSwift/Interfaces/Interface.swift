@@ -12,9 +12,9 @@ import Foundation
 
 /// Operating mode of a Reticulum interface.
 ///
-/// Mirrors Python's `Interface.MODE_*` constants (0x01–0x07).
-/// The mode controls how a transport node interacts with the interface,
-/// for example, whether unknown-path requests are propagated outward.
+/// Mirrors Python's `Interface.MODE_*` constants (0x01 to 0x07). The mode
+/// controls how a transport node interacts with the interface, for example,
+/// whether unknown-path requests are propagated outward.
 public enum InterfaceMode: UInt8, Sendable, Equatable {
   case full = 0x01
   case pointToPoint = 0x02
@@ -39,8 +39,8 @@ public enum InterfaceMode: UInt8, Sendable, Equatable {
   /// recursive path requests onto.
   ///
   /// RNS 1.4.1 lets boundary interfaces search
-  /// for unknown destinations, but only towards boundary and gateway peers—never
-  /// back out over access-point/roaming/internal segments.
+  /// for unknown destinations, but only towards boundary and gateway peers,
+  /// never back out over access-point/roaming/internal segments.
   /// Mirrors Python's `Interface.BOUNDARY_SEARCH_MODES`.
   public static let boundarySearchModes: Set<InterfaceMode> = [.boundary, .gateway]
 
@@ -121,12 +121,12 @@ public protocol Interface: AnyObject, Sendable {
   /// ```
   var interfaceState: InterfaceState { get }
 
-  /// Human-readable display name matching Python's `str(interface)` format,
-  /// for example, `"AutoInterface[local]"`, `"TCPClientInterface[...]"`.
-  /// Declared as a protocol requirement (rather than left to the extension)
-  /// so that `hash`/`getHash()` dispatch dynamically to overrides—a plain
-  /// extension member here would be statically dispatched and always resolve
-  /// to the default, silently hashing `name` instead of the type-qualified string.
+  /// Human-readable display name matching Python's `str(interface)` format, for
+  /// example, `"AutoInterface[local]"`, `"TCPClientInterface[...]"`. Declared as a
+  /// protocol requirement (rather than left to the extension) so that
+  /// `hash`/`getHash()` dispatch dynamically to overrides: a plain extension
+  /// member here would be statically dispatched and always resolve to the default,
+  /// silently hashing `name` instead of the type-qualified string.
   /// Mirrors Python's `Interface.__str__`.
   var displayName: String { get }
 
@@ -157,7 +157,8 @@ public protocol Interface: AnyObject, Sendable {
   var rssi: Float? { get }
   /// Last received signal-to-noise ratio in dB, if available. Mirrors Python Interface.r_stat_snr.
   var snr: Float? { get }
-  /// Link quality 0–100 derived from SNR, if available. Mirrors Python Interface.r_stat_q.
+  /// Link quality 0 to 100 derived from SNR, if available. Mirrors Python
+  /// Interface.r_stat_q.
   var quality: Float? { get }
 
   /// Physical (hardware) MTU of this interface in bytes, or nil if unknown.
@@ -347,8 +348,8 @@ public protocol Interface: AnyObject, Sendable {
   /// instead of silently announcing without one.
   var discoveryListenPort: Int? { get }
 
-  /// An address peers dial that isn't a hostname or IP—today only I2P's `b32`, published as
-  /// `REACHABLE_ON` and gated on the tunnel being connectable (`Discovery.py:185-186`).
+  /// An address peers dial that isn't a hostname or IP: today only I2P's `b32`, published
+  /// as `REACHABLE_ON` and gated on the tunnel being connectable (`Discovery.py:185-186`).
   var discoveryEndpointAddress: String? { get }
 
   /// The radio's live operating parameters, published by the RNode branch
@@ -368,7 +369,7 @@ public protocol Interface: AnyObject, Sendable {
   /// Transport verifies the IFAC code and parses the packet internally.
   var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? { get set }
 
-  // MARK: - IFAC properties (optional—nil means no IFAC on this interface)
+  // MARK: - IFAC properties (optional: nil means no IFAC on this interface)
 
   /// Ed25519 identity derived from the network name / access key.
   var ifacIdentity: Identity? { get set }
@@ -429,11 +430,11 @@ public protocol MtuAutoconfiguringInterface: Interface {
 /// One implementation shared by every caller, so no interface can carry its own drifted copy.
 ///
 /// RNS 1.5.1 made **every** rung inclusive. Through 1.4.2 only the top rung was `>=` and the
-/// other nine were `>`, so a bitrate sitting exactly on a boundary—and the class-constant
-/// guesses do sit exactly on boundaries, 10e6 for TCP and 100e6 for a dialing Backbone—selected
-/// one rung *lower* than Python now selects. That value is advertised to every
-/// directly connected peer in the 3-byte LINKREQUEST MTU signalling, so the stale `>` was a
-/// live disagreement about link MTU with any 1.5.x peer, not a cosmetic difference.
+/// other nine were `>`, so a bitrate sitting exactly on a boundary (and the class-constant
+/// guesses do sit exactly on boundaries, 10e6 for TCP and 100e6 for a dialing Backbone)
+/// selected one rung *lower* than Python now selects. That value is advertised to every
+/// directly connected peer in the 3-byte LINKREQUEST MTU signalling, so `>` would disagree on
+/// link MTU with any 1.5.x peer.
 public enum RNSInterfaceMtu {
   /// Returns the MTU tier `bitrate` qualifies for, or `nil` when it qualifies for none.
   public static func optimised(forBitrate bitrate: Int) -> Int? {
@@ -549,7 +550,7 @@ extension Interface {
   public var rxPackets: Int { 0 }
   public var txPackets: Int { 0 }
 
-  // HW MTU—unknown by default
+  // HW MTU: unknown by default
   public var hwMtu: Int? { nil }
   public var autoconfigureMtu: Bool { false }
   public var fixedMtu: Bool { false }
@@ -558,8 +559,7 @@ extension Interface {
   ///
   /// Every interface this library ships declares `public let interfaceState = InterfaceState()`,
   /// which is the intended form. This default keeps the protocol adoptable by conformers defined
-  /// elsewhere, and still yields genuine per-instance state—see
-  /// `InterfaceState.FallbackStorage`.
+  /// elsewhere, and still yields per-instance state; see `InterfaceState.FallbackStorage`.
   public var interfaceState: InterfaceState {
     InterfaceState.fallbackStorage.state(for: self)
   }
@@ -756,12 +756,13 @@ extension Interface {
 
   public var tunnelsAllowed: Bool { false }
 
-  // PHY stats—no radio hardware by default
+  // PHY stats: no radio hardware by default
   public var rssi: Float? { nil }
   public var snr: Float? { nil }
   public var quality: Float? { nil }
 
-  // IFAC defaults—no IFAC enabled (no-op storage for types that don't override)
+  // IFAC defaults: no IFAC enabled (no-op storage for types that don't
+  // override)
   public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)? {
     get { nil }
     set {}
@@ -826,7 +827,7 @@ extension Interface {
     let hasIfacFlag = raw.count >= 1 && (raw[0] & 0x80) == 0x80
 
     guard let key = ifacKey else {
-      // No IFAC on this interface—drop if IFAC flag is set.
+      // No IFAC on this interface: drop if IFAC flag is set.
       return hasIfacFlag ? nil : raw
     }
 
@@ -843,7 +844,7 @@ extension Interface {
       if i <= 1 || i > ifacSize + 1 {
         unmasked.append(raw[i] ^ mask[i])
       } else {
-        unmasked.append(raw[i])  // IFAC bytes—not unmasked
+        unmasked.append(raw[i])  // IFAC bytes, not unmasked
       }
     }
 

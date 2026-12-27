@@ -64,8 +64,8 @@ public final class SerialInterface: Interface, @unchecked Sendable {
     set { onlineFlag.value = newValue }
   }
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -263,7 +263,8 @@ public final class SerialInterface: Interface, @unchecked Sendable {
 
   /// HDLC-frame `data` and write to the serial port.
   ///
-  /// Python: `process_outgoing(data)`—wraps in FLAG delimiters, writes to serial.
+  /// Python: `process_outgoing(data)`: wraps in FLAG delimiters, writes to
+  /// serial.
   public func processOutgoing(_ data: Data) {
     guard isOnline else { return }
     let framed = HDLC.frame(data)

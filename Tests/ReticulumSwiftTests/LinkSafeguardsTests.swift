@@ -21,8 +21,10 @@ import XCTest
 final class LinkSafeguardsTests: XCTestCase {
 
   /// Holds every object the link depends on. `Link.transport` is a weak
-  /// reference, so the caller must retain the Transport instances for
-  /// the duration of the test—otherwise link sends fail with `.invalidState`.
+  /// reference, so the caller must retain the Transport instances for the
+  /// duration of the test.
+  ///
+  /// Otherwise link sends fail with `.invalidState`.
   private final class LinkPair {
     let tA: Transport
     let tB: Transport

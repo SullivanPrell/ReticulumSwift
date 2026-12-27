@@ -12,15 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `active_link_count`—the validated subset of the link table, and the `(N active)` suffix
-/// `rnstatus` renders beside the table size.
+/// `active_link_count`: the validated subset of the link table, and the `(N active)`
+/// suffix `rnstatus` renders beside the table size.
 ///
 /// Upstream's own implementation reads the wrong operand:
 /// `sum(1 for e in (True for entry in Transport.link_table if entry[IDX_LT_VALIDATED]))`
 /// (`Transport.py:3215`) iterates a dict, so `entry` is a link ID and `entry[7]` is that ID's
 /// eighth byte rather than the validated flag. It reports roughly 255 of every 256 entries as
 /// active however many the relay verified. This port counts the entries that expression was
-/// meant to count, which needs `LinkRoute.validated` to mean what it says—see
+/// meant to count, which needs `LinkRoute.validated` to mean what it says; see
 /// `RelayLinkProofValidationTests`.
 final class ActiveLinkCountTests: XCTestCase {
 
@@ -74,7 +74,7 @@ final class ActiveLinkCountTests: XCTestCase {
     let iface = Hop(name: "r")
     t.register(interface: iface)
     // Both link IDs have a non-zero eighth byte, which is what upstream's expression
-    // actually tests. Reproducing that bug would report 2 here.
+    // tests. Reproducing that bug would report 2 here.
     route(t, iface, id: 0x08, validated: false)
     route(t, iface, id: 0x09, validated: false)
 

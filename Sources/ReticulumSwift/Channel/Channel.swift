@@ -71,12 +71,12 @@ public final class ChannelPacketHandle {
   public enum State { case sent, delivered, failed }
 
   /// Written from whichever thread the outlet confirms delivery on (a link
-  /// proof callback, a timeout work item) and read from another—`Channel`
-  /// polls it via `ChannelOutlet.getPacketState`, and `Link` filters its
-  /// proof waiters on it.
+  /// proof callback, a timeout work item) and read from another: `Channel`
+  /// polls it via `ChannelOutlet.getPacketState`, and `Link` filters its proof
+  /// waiters on it.
   ///
-  /// The writes below were already under `lock`, but
-  /// while this was a stored property every *read* still raced them.
+  /// `lock` guards only the writes below, so with a plain stored property every
+  /// *read* would race them.
   ///
   /// `lock` is a plain `NSLock` and is therefore NOT recursive: the mutators
   /// below must go through `unsafeState` directly, never this accessor, or they
@@ -106,7 +106,7 @@ public final class ChannelPacketHandle {
     lock.unlock()
   }
 
-  /// See `setTimeoutWork`—same reasoning.
+  /// See `setTimeoutWork` for why.
   func setDeliveredCallback(_ callback: (@Sendable (ChannelPacketHandle) -> Void)?) {
     lock.lock()
     deliveredCallback = callback
@@ -197,7 +197,7 @@ final class Envelope {
     guard let raw, raw.count >= 6 else { throw ChannelError.invalidMsgType }
     let msgtype = UInt16(raw[0]) << 8 | UInt16(raw[1])
     sequence = UInt16(raw[2]) << 8 | UInt16(raw[3])
-    // bytes 4-5 are length (unused—body is remainder)
+    // bytes 4-5 are length (unused: body is remainder)
     let body = raw.dropFirst(6)
     guard let ctor = messageFactories[msgtype] else {
       throw ChannelError.notRegistered(msgtype)
@@ -287,7 +287,7 @@ public final class Channel: @unchecked Sendable {
   public static let seqModulus: UInt32 = 0x10000
   /// Bytes consumed by the channel envelope header (msgtype + sequence + length).
   ///
-  /// Python: `Channel.MDU_OVERHEAD = 4 + 2` (actually 6).
+  /// Python: `Channel.MDU_OVERHEAD = 4 + 2` (6).
   public static let mduOverhead: Int = 6
 
   private let outlet: ChannelOutlet
@@ -547,7 +547,7 @@ public final class Channel: @unchecked Sendable {
       for m in toDeliver { runCallbacks(m) }
 
     } catch {
-      // Unknown message type or decode failure—drop silently.
+      // Unknown message type or decode failure: drop silently.
     }
   }
 
@@ -580,23 +580,23 @@ public final class Channel: @unchecked Sendable {
   ///
   /// Two cases:
   ///
-  /// * **Below `nextRxSequence`**—normally stale (already delivered), and
+  /// * **Below `nextRxSequence`**: normally stale (already delivered), and
   ///   dropped. The exception is a sequence that has *wrapped*: when
   ///   `nextRxSequence + windowMaxLimit` overflows the 16-bit sequence space,
   ///   sequence numbers from 0 up to that overflow point are legitimately
   ///   **future** frames and must be accepted, not dropped.
-  /// * **Above `nextRxSequence + windowMaxLimit`**—too far in the future to be
+  /// * **Above `nextRxSequence + windowMaxLimit`**: too far in the future to be
   ///   real, so dropped (RNS 1.4.1, commit a29a0871). This bounds how much a
   ///   peer can force buffering by sending a wild sequence number.
   ///
   /// Both the window bound and the future guard use the class-level
-  /// `windowMaxLimit` (48), not the adaptive per-instance `windowMax`—Python
-  /// reads `self.WINDOW_MAX`, which resolves to the class attribute because
-  /// the adaptive value lives under the distinct lowercase name `window_max`.
-  /// The future comparison is deliberately non-modular, matching Python: near
-  /// the top of the sequence space `nextRxSequence + windowMaxLimit` exceeds any
-  /// representable sequence, so the guard simply stops firing there rather
-  /// than wrapping around and rejecting valid frames.
+  /// `windowMaxLimit` (48), not the adaptive per-instance `windowMax`. Python
+  /// reads `self.WINDOW_MAX`, which resolves to the class attribute because the
+  /// adaptive value lives under the distinct lowercase name `window_max`. The
+  /// future comparison is non-modular, matching Python: near the top of the
+  /// sequence space `nextRxSequence + windowMaxLimit` exceeds any representable
+  /// sequence, so the guard stops firing there rather than wrapping around and
+  /// rejecting valid frames.
   private func isStaleSequence(_ seq: UInt16) -> Bool {
     let nrx = UInt32(nextRxSequence)
     let s = UInt32(seq)

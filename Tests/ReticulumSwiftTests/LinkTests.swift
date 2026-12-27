@@ -13,8 +13,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// In-memory loopback interface—`send` on one side delivers straight to
-/// the inbound handler of the paired interface, on the same Transport.
+/// In-memory loopback interface: `send` on one side delivers straight to the
+/// inbound handler of the paired interface, on the same Transport.
 final class LoopbackInterface: Interface, @unchecked Sendable {
   var name: String
   var bitrate: Int = 0

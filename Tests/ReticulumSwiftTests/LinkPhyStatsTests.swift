@@ -131,10 +131,10 @@ final class LinkPhyStatsTests: XCTestCase {
 
     // A's link should reflect B's interface stats (since that's where the packet originated).
     // In this model the receiving interface (aIface) propagates stats.
-    // For this test aIface has nil stats—check that tracking is enabled and no crash.
+    // For this test aIface has nil stats: check that tracking is enabled and no crash.
     XCTAssertTrue(aLink.trackPhyStats)
-    // rssi/snr may still be nil if aIface hasn't been updated; that's fine—the
-    // important thing is no crash and the flag is set.
+    // rssi/snr may still be nil if aIface hasn't been updated; this checks only
+    // that nothing crashes and the flag is set.
 
     _ = (aTransport, bTransport, aLink, bLink)
   }

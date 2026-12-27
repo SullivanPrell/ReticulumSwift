@@ -79,8 +79,8 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
   }
 
   /// The stats `type` field is `type(interface).__name__` (`Reticulum.py:1472`), and a dialing
-  /// backbone config constructs `BackboneClientInterface` on Python (`Reticulum.py:994-1000`)—the
-  /// class named `BackboneInterface` (`BackboneInterface.py:51`) is the listener.
+  /// backbone config constructs `BackboneClientInterface` on Python (`Reticulum.py:994-1000`):
+  /// the class named `BackboneInterface` (`BackboneInterface.py:51`) is the listener.
   ///
   /// The Swift
   /// class name would report the listener's name for a client, so consumers keying on
@@ -110,10 +110,10 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
 
   // MARK: - IFAC (Interface Access Code)
   //
-  // Real stored properties—the `Interface` protocol's default
-  // implementations are no-op storage, so without these `configureIfac`
-  // would silently discard the key and every outbound frame would go out
-  // un-masked (dropped by IFAC-protected Python peers).
+  // Real stored properties: the `Interface` protocol's default implementations
+  // are no-op storage, so without these `configureIfac` would silently discard
+  // the key and every outbound frame would go out un-masked (dropped by
+  // IFAC-protected Python peers).
   /// Identity authenticating this interface under IFAC, or `nil` when IFAC is off.
   @Locked public var ifacIdentity: Identity?
   /// Derived IFAC key used to sign and verify frames.
@@ -121,8 +121,8 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
   /// IFAC authentication field size in bytes.
   @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -254,11 +254,12 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
 
   // MARK: - Connection management
 
-  /// The same socket options the TCP client dials with—Python configures both identically
-  /// (`BackboneInterface.py:655-660`), and both take them from ``RNSSocketOptions``.
+  /// The same socket options the TCP client dials with. Python configures both
+  /// identically (`BackboneInterface.py:655-660`), and both take them from
+  /// ``RNSSocketOptions``.
 
   /// The exact `NWProtocolTCP.Options` instance the last dial handed to Network.framework,
-  /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
+  /// recorded because it's the only thing assertable; see ``RNSSocketOptions``.
   @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   /// The connection currently in use, for tests that check the dropped one is cancelled.
@@ -274,7 +275,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
       port: .orAny(port)
     )
     // Python: `set_timeouts_linux()` + `TCP_NODELAY` on every backbone socket
-    // (BackboneInterface.py:626-627, :655-660)—the same options the TCP client uses,
+    // (BackboneInterface.py:626-627, :655-660): the same options the TCP client uses,
     // for the same reason: without keepalive a peer that vanished without sending FIN
     // leaves this connection `.ready` forever and the reconnect below never fires.
     let socketOptions = RNSSocketOptions.tcpParameters(connectTimeout: Self.initialConnectTimeout)

@@ -129,7 +129,7 @@ public struct Packet: Equatable {
   public var rssi: Float?
   /// Signal-to-Noise Ratio in dB, if available.
   public var snr: Float?
-  /// Link quality 0–100, if available.
+  /// Link quality 0 to 100, if available.
   public var quality: Float?
 
   // MARK: - Delivery metadata (set by Transport; not part of the wire format)
@@ -142,7 +142,7 @@ public struct Packet: Equatable {
   /// Mirrors Python's `Packet.receiving_interface`.
   public var receivingInterface: (any Interface)?
 
-  /// Marks this packet as an *outbound* path request—used by Transport's
+  /// Marks this packet as an *outbound* path request: used by Transport's
   /// egress-control logic to throttle recursive PR rebroadcasts.
   ///
   /// Set when
@@ -219,11 +219,11 @@ public struct Packet: Equatable {
   /// Build the raw wire bytes for this packet **without** enforcing the
   /// transmit MTU cap.
   ///
-  /// A packet's identity (its hash) and byte size must be computable
-  /// regardless of whether it fits the base `Constants.mtu`—a link packet
-  /// can legitimately exceed 500 bytes once a larger link MTU has been
-  /// negotiated via MTU discovery. Hashing, deduplication and traffic
-  /// accounting therefore use this method, never the MTU-guarded `pack()`.
+  /// A packet's identity (its hash) and byte size must be computable regardless
+  /// of whether it fits the base `Constants.mtu`: a link packet can
+  /// legitimately exceed 500 bytes once a larger link MTU has been negotiated
+  /// via MTU discovery. Hashing, deduplication and traffic accounting therefore
+  /// use this method, never the MTU-guarded `pack()`.
   ///
   /// Mirrors Python, where `Packet.get_hashable_part()` slices the
   /// already-packed `self.raw` and only `Packet.pack()` raises on
@@ -277,9 +277,9 @@ public struct Packet: Equatable {
     let hops = raw[raw.startIndex + 1]
 
     // Reject packets whose hop count has reached or exceeded the maximum
-    // propagation distance—a valid packet can never legitimately carry
-    // hops >= PATHFINDER_M, so such a value indicates a corrupt/malformed
-    // header. Python (RNS 1.3.8): raise ValueError(f"Invalid hop count {hops}").
+    // propagation distance. A valid packet can never legitimately carry hops >=
+    // PATHFINDER_M, so such a value indicates a corrupt/malformed header. Python
+    // (RNS 1.3.8): raise ValueError(f"Invalid hop count {hops}").
     guard Int(hops) < Transport.pathfinderM else { throw UnpackError.malformed }
 
     guard
@@ -300,8 +300,8 @@ public struct Packet: Equatable {
       cursor += dstLen
       // `if len(self.transport_id) != DST_LEN: raise ValueError("Malformed Transport ID
       // field")` (`Packet.py:266`). The preceding length guard already makes a short slice
-      // impossible, so this is a structural assertion rather than a reachable branch—stated
-      // explicitly so the two implementations read the same and so a future change
+      // impossible, so this is a structural assertion rather than a reachable branch,
+      // stated explicitly so the two implementations read the same and so a future change
       // to the preceding guard can't silently drop the invariant.
       guard transportID?.count == dstLen else { throw UnpackError.malformed }
     }
@@ -320,7 +320,7 @@ public struct Packet: Equatable {
     // `if len(self.data) == 0: raise ValueError("Zero-length data field")` (`Packet.py:274`),
     // one of RNS 1.5.0's early protocol-violation checks. A structurally complete frame can
     // still carry no payload, and every 1.5.x peer now drops it. Accepting it here would
-    // admit a packet the rest of the network has already discarded—and on a transport-mode
+    // admit a packet the rest of the network has already discarded, and on a transport-mode
     // node, forward it onward. HDLC-framed interfaces separately drop empty *frames*; this
     // covers every interface, including those that deliver a payload without HDLC framing.
     guard !data.isEmpty else { throw UnpackError.malformed }
@@ -348,7 +348,7 @@ public struct Packet: Equatable {
 
   // MARK: - Hashing
 
-  /// "Hashable part" of the packet—used to derive a stable packet hash
+  /// "Hashable part" of the packet: used to derive a stable packet hash
   /// regardless of header type 1 vs 2 (transport ID is excluded).
   ///
   /// Mirrors `Packet.get_hashable_part` in Python.

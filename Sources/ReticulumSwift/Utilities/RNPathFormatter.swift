@@ -19,8 +19,8 @@ public enum RNPathFormatter {
 
   // MARK: - pretty_date
 
-  /// Python: `pretty_date(time)` (rnpath.py:528-547)—rnpath's own helper, **not**
-  /// `RNS.prettytime`.
+  /// Python: `pretty_date(time)` (rnpath.py:528-547): rnpath's own helper,
+  /// **not** `RNS.prettytime`.
   ///
   /// The thresholds are irregular on purpose (two identical `< 10` / `< 60` branches, a
   /// `< 70` special case producing "1 minute", minutes running up to two hours) and there
@@ -54,8 +54,9 @@ public enum RNPathFormatter {
 
   // MARK: - reason truncation
 
-  /// Python: `trunc(input_str)` with `rmlen = 64` (rnpath.py:178-181)—returns the string
-  /// unchanged at 64 or fewer characters, otherwise `input_str[:63] + "…"` (U+2026).
+  /// Python: `trunc(input_str)` with `rmlen = 64` (rnpath.py:178-181): returns the
+  /// string unchanged at 64 or fewer characters, otherwise `input_str[:63] + "…"`
+  /// (U+2026).
   ///
   /// Python slices by **code point**; Swift's `prefix(_:)` slices by grapheme cluster, so
   /// `"e\u{301}"` counts 1 in Swift and 2 in Python. Operating on `unicodeScalars` keeps
@@ -70,7 +71,7 @@ public enum RNPathFormatter {
 
   // MARK: - timestamps
 
-  /// `RNS.timestamp_str(t)`—local time, `"%Y-%m-%d %H:%M:%S"`.
+  /// `RNS.timestamp_str(t)`: local time, `"%Y-%m-%d %H:%M:%S"`.
   ///
   /// Locale and calendar are pinned to `en_US_POSIX` / Gregorian so a non-Gregorian system
   /// calendar can't shift the year field. ``RNSUtilities/timestampStr(_:)`` sets neither.
@@ -127,21 +128,21 @@ public enum RNPathFormatter {
   // MARK: - Rate table (-r)
 
   /// Message Python's `except` branch prints for an entry whose `timestamps` list is
-  /// empty—`entry["timestamps"][0]` raises `IndexError` and `str(e)` is this text
-  /// (rnpath.py:371-373).
+  /// empty, because `entry["timestamps"][0]` raises `IndexError` and `str(e)` is
+  /// this text (rnpath.py:371-373).
   public static let emptyTimestampsErrorMessage = "list index out of range"
 
   /// Python: rnpath.py:369.
   ///
   /// Returns `nil` for the entries Python fails on, that is, those with
-  /// an empty `timestamps` list—the caller then prints the two-line error and *continues*
-  /// with the remaining entries, exactly as the Python `except` does.
+  /// an empty `timestamps` list. The caller then prints the two-line error and
+  /// *continues* with the remaining entries, as the Python `except` does.
   public static func rateLine(_ entry: RNPathRateEntry, now: TimeInterval) -> String? {
     guard let startTimestamp = entry.timestamps.first else { return nil }
 
     let lastString = prettyDate(Int(entry.last), now: Date(timeIntervalSince1970: now))
-    // Python: span = max(time.time() - start_ts, 3600.0)—a one-hour floor, so a
-    // destination first heard 5 minutes ago is still reported per *hour*.
+    // Python: span = max(time.time() - start_ts, 3600.0): a one-hour floor, so
+    // a destination first heard 5 minutes ago is still reported per *hour*.
     let span = max(now - startTimestamp, 3600.0)
     let spanString = prettyDate(Int(startTimestamp), now: Date(timeIntervalSince1970: now))
     let rate = hourRateString(count: entry.timestamps.count, spanHours: span / 3600.0)
@@ -156,8 +157,8 @@ public enum RNPathFormatter {
 
     let blockedString: String
     if entry.blockedUntil > now {
-      // Python: bli = time.time()-(int(blocked_until)-time.time())—the remaining time
-      // expressed as a *past* timestamp so pretty_date can phrase it.
+      // Python: bli = time.time()-(int(blocked_until)-time.time()): the remaining
+      // time expressed as a *past* timestamp so pretty_date can phrase it.
       let reflected = now - (Double(Int(entry.blockedUntil)) - now)
       blockedString =
         ", new announces allowed in "
@@ -171,7 +172,8 @@ public enum RNPathFormatter {
       + violationString + blockedString
   }
 
-  /// Python: rnpath.py:372—the first of the two lines printed for a failing entry.
+  /// Python: rnpath.py:372: the first of the two lines printed for a failing
+  /// entry.
   public static func rateErrorLine(_ entry: RNPathRateEntry) -> String {
     "Error while processing entry for " + RNSUtilities.prettyhexrep(entry.destinationHash)
   }
@@ -180,7 +182,7 @@ public enum RNPathFormatter {
 
   /// Renders how long a path stays blocked.
   ///
-  /// Python: rnpath.py:189—`f"for {prettytime(max(0, until-now))}"` when `until` is
+  /// Python: rnpath.py:189: `f"for {prettytime(max(0, until-now))}"` when `until` is
   /// *truthy*, else `"indefinitely"`. An `until` of exactly 0 is falsy in Python and so
   /// renders "indefinitely", not "for 0s".
   private static func untilString(_ until: TimeInterval?, now: TimeInterval) -> String {
@@ -194,7 +196,8 @@ public enum RNPathFormatter {
     return " (\(truncateReason(reason)))"
   }
 
-  /// Python: rnpath.py:191—`f" by {prettyhexrep(source)}" if source != Transport.identity.hash else ""`.
+  /// Python: rnpath.py:191: `f" by {prettyhexrep(source)}" if source != Transport.identity.hash
+  /// else ""`.
   ///
   /// Two documented divergences: a `nil` source omits the fragment (Python would call
   /// `prettyhexrep(None)`, raise, and abort the whole listing with exit 20), and a `nil`
@@ -205,7 +208,7 @@ public enum RNPathFormatter {
     return " by " + RNSUtilities.prettyhexrep(source)
   }
 
-  /// Python: rnpath.py:199—the line that's actually printed.
+  /// Python: rnpath.py:199, the line that's printed.
   public static func blackholeLine(
     _ entry: RNPathBlackholeEntry,
     now: TimeInterval,
@@ -218,8 +221,8 @@ public enum RNPathFormatter {
       + byString(entry.source, localTransportIdentityHash: localTransportIdentityHash)
   }
 
-  /// Python: rnpath.py:192—the string the substring filter is matched against, which is
-  /// **not** the printed line.
+  /// Python: rnpath.py:192: the string the substring filter is matched against, which
+  /// is **not** the printed line.
   ///
   /// ```
   /// filter_str = f"{prettyhexrep(hash)} {until_str} {reason_str} {by_str}"
@@ -240,8 +243,8 @@ public enum RNPathFormatter {
       + " " + byString(entry.source, localTransportIdentityHash: localTransportIdentityHash)
   }
 
-  /// Python: `filter not in filter_str`—a plain, case-sensitive, code-point-literal
-  /// substring test.
+  /// Python: `filter not in filter_str`: a plain, case-sensitive,
+  /// code-point-literal substring test.
   ///
   /// `String.contains(_:)` matches canonically equivalent Unicode, so a precomposed needle
   /// would match a decomposed haystack where Python's `in` returns False. `.literal`
@@ -260,8 +263,8 @@ public enum RNPathFormatter {
   ///       +" away via "+next_hop+" on "+next_hop_interface)
   /// ```
   ///
-  /// `ms` is `""` for one hop here—unlike `pathTableLine(_:timeZone:)`, which uses a
-  /// space. The two branches genuinely differ.
+  /// `ms` is `""` for one hop here: unlike `pathTableLine(_:timeZone:)`, which uses
+  /// a space. The two branches differ.
   ///
   /// `interfaceName` must be the literal string `"None"` when unknown, because Python's
   /// local `get_next_hop_if_name` is `str(Transport.next_hop_interface(...))`.
@@ -283,7 +286,7 @@ public enum RNPathFormatter {
   /// `RNS.hexrep(v, delimit=False)` (rnpath.py:273-280).
   ///
   /// Hand-rolled because `JSONSerialization` preserves neither Python's key order nor its
-  /// float formatting. Key order is Python's dict-insertion order—hash, timestamp, via,
+  /// float formatting. Key order is Python's dict-insertion order: hash, timestamp, via,
   /// hops, expires, value, used, lr_cost, interface.
   ///
   /// A nil `via` is serialised as the destination hash, never `null`: Python's `via` is
@@ -332,7 +335,7 @@ public enum RNPathFormatter {
   /// Python's int 0 for "never used" or "no stamp", a float otherwise.
   static func jsonCost(_ value: Double) -> String { value == 0 ? "0" : jsonNumber(value) }
 
-  /// Python's `repr(float)`—the shortest representation that round-trips.
+  /// Python's `repr(float)`: the shortest representation that round-trips.
   ///
   /// Swift's `Double.description` uses the same rule, so an integral value prints `9.0`
   /// rather than `9`, matching `json.dumps`. Non-finite values use Python's `json.dumps`

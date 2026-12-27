@@ -287,7 +287,7 @@ final class SerialReconnectTests: XCTestCase {
     iface.stop()
   }
 
-  // MARK: - The POSIX layer actually reports loss
+  // MARK: - The POSIX layer reports loss
 
   #if os(macOS)
   /// The linchpin: `POSIXSerialPort` discarded device-gone reads (`guard count > 0 else

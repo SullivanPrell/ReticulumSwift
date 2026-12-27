@@ -306,15 +306,14 @@ final class ResourceMultiSegmentTests: XCTestCase {
   func testLargeMultiSegmentRoundTripViaLinkAcceptPath() throws {
     let (aLink, bLink) = try makeAsyncLinkedPair()
 
-    // 240 KB split at 200 KB → segment 1 ≈ 440 parts, segment 2 ≈ 87 parts. Segment 1 must
-    // be big enough to force SEVERAL hashmap-update rounds: each round rewinds the sender's
+    // 240 KB split at 200 KB → segment 1 ≈ 440 parts, segment 2 ≈ 87 parts. Segment 1 must be
+    // big enough to force SEVERAL hashmap-update rounds: each round rewinds the sender's
     // search cursor by WINDOW_MAX_FAST (75), so a segment needing only one round leaves the
     // cursor at 0 and the carried-over state is harmless. Only after multiple rounds does the
-    // cursor climb past the shorter second segment's part count—the exact state the
-    // cursor-reset fix clears. (The interop failure was 2261- then 2051-part segments.)
-    // A pseudo-random LCG fills the payload so bzip2 can't shrink it below the part
-    // count that drives those rounds; `autoCompress: false` below makes that guarantee exact.
-    // A deterministic LCG is used because the sandbox forbids `Math.random`.
+    // cursor climb past the shorter second segment's part count, which is the state the
+    // cursor reset clears. A pseudo-random LCG fills the payload so bzip2 can't shrink it
+    // below the part count that drives those rounds; `autoCompress: false` below makes that
+    // guarantee exact. The LCG is deterministic, so every run is the same.
     var lcg: UInt64 = 0x9E37_79B9_7F4A_7C15
     var payload = Data()
     payload.reserveCapacity(240_000)
@@ -363,16 +362,15 @@ final class ResourceMultiSegmentTests: XCTestCase {
   /// Sender progress must climb once across the whole split transfer, not once
   /// per segment.
   ///
-  /// The per-segment counters (`sentMapHashes` / `mapHashes`) are
-  /// both reset when a segment starts, so reading them alone reports 0→1 for
-  /// every segment—reaching 1.0 while the transfer is still running and then
-  /// going backwards. Python folds the segment position in
-  /// (Resource.py:1151-1167) and keeps a separate `get_segment_progress` for the
-  /// per-segment figure.
+  /// The per-segment counters (`sentMapHashes` / `mapHashes`) are both reset
+  /// when a segment starts, so reading them alone reports 0→1 for every segment,
+  /// reaching 1.0 while the transfer is still running and then going backwards.
+  /// Python folds the segment position in (Resource.py:1151-1167) and keeps a
+  /// separate `get_segment_progress` for the per-segment figure.
   func testSenderProgressIsMonotonicAcrossSegments() throws {
     // Async delivery: with a synchronous loopback the whole transfer runs
     // inside the first send and every progress emit unwinds afterwards, when
-    // the status is already .complete—so intermediate values are invisible.
+    // the status is already .complete, so intermediate values are invisible.
     let (aLink, bLink) = try makeAsyncLinkedPair()
     bLink.resourceStrategy = .acceptAll
 
@@ -479,7 +477,7 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
     // A different resource is advertised on the same link while it's parked.
     let foreign = ResourceTransfer(link: aLink)
-    gate.dropAll = true  // don't let the foreign transfer actually run
+    gate.dropAll = true  // don't let the foreign transfer run
     try? foreign.send(payload: Data(repeating: 0x5E, count: 64), autoCompress: false)
     let foreignAdv = try XCTUnwrap(foreign.advertisement)
     gate.dropAll = false

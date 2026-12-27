@@ -19,7 +19,7 @@ import XCTest
 ///     print(signed_data["message"].decode("utf-8"))       # rnid.py:733
 ///
 /// so a signed message containing arbitrary bytes raises `UnicodeDecodeError` *after*
-/// "Signature is valid …" has already been printed—an unhandled traceback, not a
+/// "Signature is valid …" has already been printed, an unhandled traceback, not a
 /// diagnostic. Nothing upstream catches it.
 ///
 /// This port decodes lossily instead: the signature verdict is still correct (that's
@@ -84,7 +84,7 @@ final class RNIDNonUTF8MessageTests: XCTestCase {
   }
 
   func testValidUTF8MessageIsUnaffected() throws {
-    // Guards against "fix" by simply dropping the message: normal text must round-trip.
+    // Guards against a "fix" that drops the message: normal text must round-trip.
     let identity = Identity()
     let text = "a perfectly ordinary message"
     let rsm = try makeSignedMessage(identity, message: Data(text.utf8))

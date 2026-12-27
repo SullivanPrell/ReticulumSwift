@@ -92,13 +92,14 @@ public enum RNIDCommandLine {
       ["-r", "--read"], metavar: "path",
       help: "input file path for operations with optional file input")
     parser.flag(["-f", "--force"], help: "write output even if it overwrites existing files")
-    // Python: help=argparse.SUPPRESS. `-I` is DEAD—never read anywhere in rnid.py.
+    // Python: help=argparse.SUPPRESS. `-I` is DEAD, never read anywhere in
+    // rnid.py.
     parser.flag(["-I", "--stdin"], help: "read input from STDIN instead of file", hidden: true)
     parser.flag(["-O", "--stdout"], help: "write output to STDOUT instead of file", hidden: true)
 
     // Information Flow
     parser.flag(["-R", "--request"], help: "request unknown Identities from the network")
-    // "never used cached" (sic)—Python's grammar, preserved verbatim.
+    // "never used cached" (sic): Python's grammar, preserved verbatim.
     parser.flag(["-N", "--no-cache"], help: "never used cached or network-sourced information")
     parser.option(
       ["-t"], metavar: "seconds", help: "identity request timeout before giving up",
@@ -235,12 +236,11 @@ public enum RNIDCommandLine {
 
     /// Python: `op_requires_identity = (args.sign or args.sign_message or args.encrypt or
     /// args.decrypt or args.announce or args.write or args.print_identity or
-    /// args.print_identity or args.export_pub or args.export_prv)`—note
-    /// `print_identity` appears twice, a harmless typo.
+    /// args.print_identity or args.export_pub or args.export_prv)`: note `print_identity`
+    /// appears twice, a harmless typo.
     ///
-    /// `args.hash` and `args.validate` are deliberately absent, which is exactly why they
-    /// are dispatched with `identity or args.identity` and must work with an unresolved
-    /// bare hex string.
+    /// `args.hash` and `args.validate` are absent, which is why they are dispatched with
+    /// `identity or args.identity` and must work with an unresolved bare hex string.
     public var operationRequiresIdentity: Bool {
       truthy(sign) || signMessageTruthy || truthy(encrypt) || truthy(decrypt)
         || truthy(announce) || truthy(write) || printIdentity
@@ -252,12 +252,13 @@ public enum RNIDCommandLine {
     /// Python truthiness for a string: `""` is falsy.
     public func truthy(_ text: String?) -> Bool { !(text ?? "").isEmpty }
 
-    /// The argument, or nil where Python reads it as falsy—absent or empty.
+    /// The argument, or nil where Python reads it as falsy: absent or empty.
     public func nonEmpty(_ text: String?) -> String? {
       (text?.isEmpty ?? true) ? nil : text
     }
 
-    /// The `nargs="*"` list, or nil where Python reads it as falsy—absent or `[]`.
+    /// The `nargs="*"` list, or nil where Python reads it as falsy: absent or
+    /// `[]`.
     public func nonEmpty(_ list: [String]?) -> [String]? {
       (list?.isEmpty ?? true) ? nil : list
     }

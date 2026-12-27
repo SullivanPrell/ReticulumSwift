@@ -18,7 +18,8 @@ extension RNGitPageHandler {
   // MARK: - Releases page
 
   /// One repository's published releases, newest first, each with the first line of its notes
-  /// and its creation day in `timeZone`—or nil where the reference raises and answers nothing.
+  /// and its creation day in `timeZone`, or nil where the reference raises and answers
+  /// nothing.
   ///
   /// Mirrors `serve_releases_page` (`pages.py:1295-1359`). It raises on a published release
   /// with no notes to preview, since it takes the first of their lines without checking there
@@ -109,8 +110,8 @@ extension RNGitPageHandler {
 
   // MARK: - Release page
 
-  /// One published release: its thanks, creation moment in `timeZone`, notes and artifacts—or
-  /// nil where the reference raises and answers nothing.
+  /// One published release: its thanks, creation moment in `timeZone`, notes and artifacts,
+  /// or nil where the reference raises and answers nothing.
   ///
   /// Mirrors `serve_release_page` (`pages.py:1361-1463`). A `tag` of `latest` names the release
   /// the `latest` file names, or else the newest release whether published or not. The

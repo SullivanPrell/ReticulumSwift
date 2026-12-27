@@ -83,8 +83,9 @@ final class PerInterfaceConfigTests: XCTestCase {
     XCTAssertEqual(try synthesise("    interface_mode = Access_Point").mode, .accessPoint)
   }
 
-  /// An unrecognized value leaves the default in place rather than throwing—Python's
-  /// if/elif chain simply falls through with `interface_mode` still `MODE_FULL`.
+  /// An unrecognized value leaves the default in place rather than throwing.
+  ///
+  /// Python's if/elif chain falls through with `interface_mode` still `MODE_FULL`.
   func testUnrecognisedModeLeavesTheDefault() throws {
     XCTAssertEqual(try synthesise("    interface_mode = nonsense").mode, .full)
   }
@@ -266,8 +267,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     // Both the new-interface and mature thresholds are set to the same value on each
     // interface, so the age branch can't decide the outcome. The synthesised interfaces'
     // `createdAt` is real wall-clock time while the announce timeline below is a synthetic
-    // 1000, which makes `age` negative and selects the *new* threshold—a detail worth
-    // pinning down rather than working around with a fabricated `ic_new_time`.
+    // 1000, which makes `age` negative and selects the *new* threshold.
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """
@@ -292,7 +292,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     let tolerant = try XCTUnwrap(byName["Tolerant"])
     let twitchy = try XCTUnwrap(byName["Twitchy"])
 
-    // The identical stream: 60 announces across one second—60 Hz.
+    // The identical stream: 60 announces across one second, 60 Hz.
     let base: TimeInterval = 1000
     for iface in [tolerant, twitchy] {
       for i in 0..<60 {

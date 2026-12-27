@@ -112,7 +112,7 @@ final class PacketCacheTests: XCTestCase {
     let t = Transport.unenforced()
     t.cacheDirectory = tmpDir
 
-    // Cache two announces—a path references one, but not the other.
+    // Cache two announces: a path references one, but not the other.
     let id1 = Identity()
     let id2 = Identity()
     let dest1 = try Destination(

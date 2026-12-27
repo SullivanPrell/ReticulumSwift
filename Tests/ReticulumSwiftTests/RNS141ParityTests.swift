@@ -54,7 +54,7 @@ final class RNS141ParityTests: XCTestCase {
   }
 
   /// A `StubInterface` that also hands what it sends to a paired peer, so a
-  /// link can actually complete its handshake.
+  /// link can complete its handshake.
   private final class LoopInterface: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
@@ -71,7 +71,7 @@ final class RNS141ParityTests: XCTestCase {
     }
   }
 
-  /// Feed an announce into Transport the way the wire does—through the
+  /// Feed an announce into Transport the way the wire does, through the
   /// interface's `inboundHandler`, which `register(interface:)` installs.
   private static func deliver(_ announce: Packet, on iface: any Interface) throws {
     let raw = try announce.pack()
@@ -186,8 +186,8 @@ final class RNS141ParityTests: XCTestCase {
         outboundMode: .internal, nextHopMode: .boundary,
         nextHopAnnouncesToInternal: true))
 
-    // Only an explicit true counts—Python tests `== True`, so nil/false
-    // both keep the block.
+    // Only an explicit true counts: Python tests `== True`, so nil/false both
+    // keep the block.
     XCTAssertFalse(
       Transport.shouldForwardAnnounce(
         outboundMode: .internal, nextHopMode: .boundary,
@@ -248,8 +248,8 @@ final class RNS141ParityTests: XCTestCase {
       t.paths[dest.hash]?.nextHopInterfaceName, "low",
       "first announce establishes the path")
 
-    // Exactly the same announce (same random blob → same emission timebase)
-    // arriving on the higher-gravity interface.
+    // The same announce (same random blob → same emission timebase) arriving on
+    // the higher-gravity interface.
     try Self.deliver(announce, on: high)
     XCTAssertEqual(
       t.paths[dest.hash]?.nextHopInterfaceName, "high",
@@ -306,9 +306,8 @@ final class RNS141ParityTests: XCTestCase {
   ///
   /// This is asserted via `markPathUnresponsive` rather than
   /// `markPathResponsive`, because `pathIsUnresponsive` can't distinguish
-  /// `stateResponsive` from `stateUnknown`—starting from *responsive* the
-  /// assertion would hold whether or not the reset happened, and would pass
-  /// with the behaviour it exists to pin removed.
+  /// `stateResponsive` from `stateUnknown`. Starting from *responsive*, the
+  /// assertion would hold whether or not the reset happened.
   func testGravitySwapResetsPathState() throws {
     let t = Transport.unenforced()
     let low = StubInterface(name: "low", gravity: 0)
@@ -444,7 +443,7 @@ final class RNS141ParityTests: XCTestCase {
 
   /// A link opened with no path entry has `expectedHops == nil`, which maps onto
   /// Python's PATHFINDER_M sentinel and therefore always disagrees with the
-  /// proof—so an ordinary establishment over a direct interface exercises the
+  /// proof, so an ordinary establishment over a direct interface exercises the
   /// re-balance path.
   ///
   /// The corrected hop count must be in place *before* the link
@@ -601,14 +600,14 @@ final class RNS141ParityTests: XCTestCase {
       return true
     }
 
-    // A far-future sequence must be DROPPED, not merely left undelivered.
+    // A far-future sequence must be DROPPED, not left undelivered.
     //
-    // Distinguishing the two takes care: an out-of-window frame that's
-    // buffered still delivers nothing on arrival (it isn't contiguous), so
-    // filling only 0..<windowMaxLimit can't tell "dropped" from "buffered"—both
-    // yield windowMaxLimit deliveries. Fill 0...windowMaxLimit instead, which
-    // advances nextRxSequence to windowMaxLimit+1: if the frame had been
-    // buffered it would now become contiguous and deliver too.
+    // An out-of-window frame that's buffered still delivers nothing on arrival
+    // (it isn't contiguous), so filling only 0..<windowMaxLimit can't tell
+    // "dropped" from "buffered". Both yield windowMaxLimit deliveries. Fill
+    // 0...windowMaxLimit instead, which advances nextRxSequence to
+    // windowMaxLimit+1: if the frame had been buffered it would now become
+    // contiguous and deliver too.
     ch.receive(Self.frame(seq: UInt16(Channel.windowMaxLimit + 1), value: 0x01))
     XCTAssertEqual(delivered.wrappedValue, 0, "an out-of-window frame delivers nothing on arrival")
 

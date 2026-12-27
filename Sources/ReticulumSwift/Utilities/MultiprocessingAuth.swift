@@ -15,7 +15,7 @@ import Foundation
 /// RNS instance-control RPC channel.
 ///
 /// Python reference: CPython `Lib/multiprocessing/connection.py`. RNS itself never
-/// implements this—it hands the socket to `multiprocessing.connection.Listener` /
+/// implements this. It hands the socket to `multiprocessing.connection.Listener` /
 /// `Client` with `authkey = RNS.Identity.full_hash(internal_identity.get_private_key())`
 /// (`RNS/Reticulum.py`, `rpc_key`), so the Swift side must speak CPython's protocol
 /// byte-for-byte to interoperate with `rnstatus`, `rnpath` and friends.
@@ -29,12 +29,12 @@ import Foundation
 ///   and the response is a bare HMAC-MD5 digest with no prefix.
 /// - **Modern** (CPython ≥ 3.12): the challenge payload is `{digest}` followed by 40
 ///   random bytes, and the response is `{digest}` followed by an HMAC taken over the
-///   *entire* message—the `{digest}` prefix included, which is what prevents a
-///   downgrade attack.
+///   *entire* message, the `{digest}` prefix included, which prevents a downgrade
+///   attack.
 ///
 /// A peer that sends a legacy challenge may still receive a modern (prefixed) response:
-/// CPython deliberately allows the answering side to upgrade to a stronger digest when
-/// the challenger didn't pin one.
+/// CPython allows the answering side to upgrade to a stronger digest when the
+/// challenger didn't pin one.
 ///
 /// ## Digest support
 ///
@@ -70,7 +70,7 @@ public enum MultiprocessingAuth {
   /// Python: `_LEGACY_LENGTHS = frozenset({16, 20})`.
   static let legacyLengths: Set<Int> = [16, 20]
 
-  /// Longest allowed digest name—`len("sha3_256")`.
+  /// Longest allowed digest name: `len("sha3_256")`.
   ///
   /// Python: `_MAX_DIGEST_LEN = max(len(_) for _ in _ALLOWED_DIGESTS)`.
   static let maxDigestNameLength = 8
@@ -145,7 +145,7 @@ public enum MultiprocessingAuth {
       throw AuthError.malformedMessage
     }
 
-    // Recognized by CPython but not computable here—reject loudly.
+    // Recognized by CPython but not computable here, so it's rejected.
     if unsupportedDigestNames.contains(name) { throw AuthError.unsupportedDigest(name) }
 
     guard let digest = Digest(rawValue: name) else { throw AuthError.malformedMessage }
@@ -158,8 +158,8 @@ public enum MultiprocessingAuth {
 
   /// Compute the response to a peer's challenge.
   ///
-  /// Python: `_create_response(authkey, message)`. Note that the MAC covers the whole
-  /// message including any `{digest}` prefix—not just the payload.
+  /// Python: `_create_response(authkey, message)`. The MAC covers the whole message
+  /// including any `{digest}` prefix, not just the payload.
   ///
   /// - Parameters:
   ///   - authkey: the shared secret (RNS uses `full_hash(internal_identity_private_key)`).

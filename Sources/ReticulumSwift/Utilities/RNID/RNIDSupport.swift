@@ -11,7 +11,7 @@
 import Foundation
 
 // Additions to `RNIDApp` (Sources/ReticulumSwift/Utilities/RNIDApp.swift) needed by the
-// `rnid` port. The constants already in that file are deliberately not repeated here.
+// `rnid` port. The constants already in that file aren't repeated here.
 //
 // Python reference: RNS/Utilities/rnid.py
 
@@ -68,10 +68,10 @@ extension RNIDApp {
 
 extension RNIDApp {
 
-  /// Split a dotted destination name the way Python's `str.split(".")` does—**preserving
-  /// empty components**.
+  /// Split a dotted destination name the way Python's `str.split(".")` does,
+  /// **preserving empty components**.
   ///
-  /// This is deliberately *not* ``Destination/appAndAspects(fromFullName:)``, which uses
+  /// This isn't ``Destination/appAndAspects(fromFullName:)``, which uses
   /// `split(separator:)` with the default `omittingEmptySubsequences: true` and therefore
   /// collapses `"rns."` to `["rns"]` and `"a..b"` to `["a","b"]`. Python yields
   /// `['rns','']` and `['a','','b']`, and both the `-a` `len(aspects) > 1` gate
@@ -105,7 +105,7 @@ public enum RNIDDestinationHash {
 
   /// Python: `Destination.hash_from_name_and_identity(full_name, identity_bytes)`.
   ///
-  /// The split uses Python semantics (empty components preserved)—see
+  /// The split uses Python semantics (empty components preserved); see
   /// ``RNIDApp/splitAspects(_:)``.
   public static func hash(fromFullName fullName: String, identityHash: Data) -> Data? {
     let components = RNIDApp.splitAspects(fullName)
@@ -149,7 +149,7 @@ extension RNIDApp {
     public var embedMetaWithoutPath: Bool = false
     /// Python: `--meta-spec <path>`.
     ///
-    /// Used raw—Python never expands it (rnid.py:813).
+    /// Used raw: Python never expands it (rnid.py:813).
     public var metaSpec: String? = nil
     /// Python: `-t <seconds>`, defaulting to `RNS.Transport.PATH_REQUEST_TIMEOUT`.
     public var timeout: TimeInterval = Transport.pathRequestTimeout
@@ -166,7 +166,7 @@ extension RNIDApp {
   /// The three mutual-exclusion checks `validate_args` performs before any work.
   ///
   /// Python: rnid.py:86-102. All three use a **raw `exit(1)`**, not ``Result/invalidArgs``
-  /// (250)—reproduce that in the executable.
+  /// (250), which the executable reproduces.
   ///
   /// Note the empty-list subtlety: `-e`/`-d`/`-V`/`-s` are `nargs="*"`, so a bare `-e`
   /// yields `[]`, which is falsy in Python and therefore contributes **zero** to the

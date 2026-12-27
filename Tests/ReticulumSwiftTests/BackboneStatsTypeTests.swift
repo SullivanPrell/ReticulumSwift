@@ -17,8 +17,8 @@ import XCTest
 ///
 /// Python instantiates `BackboneClientInterface` for
 /// any *dialing* backbone config (`Reticulum.py:994-1000`; the class literally named
-/// `BackboneInterface`, `BackboneInterface.py:51`, is the listener)—so a dialing interface
-/// must never report the listener's class name.
+/// `BackboneInterface`, `BackboneInterface.py:51`, is the listener), so a dialing
+/// interface must never report the listener's class name.
 final class BackboneStatsTypeTests: XCTestCase {
   func testADialingBackboneReportsTheClientClassName() {
     let iface = BackboneInterface(name: "Uplink", host: "10.0.0.1", port: 4242)

@@ -29,7 +29,7 @@ final class TCPKeepaliveTests: XCTestCase {
   ///
   /// It doesn't on macOS 14: `defaultProtocolStack`
   /// `.transportProtocol` returns a *different* `NWProtocolTCP.Options` instance than the
-  /// one passed in—`===` is false on every OS tested—and on 14 that re-wrapped
+  /// one passed in (`===` is false on every OS tested), and on 14 that re-wrapped
   /// instance reports framework defaults instead of the configured values.
   ///
   /// Probed with a control value rather than gated on an OS version, because the thing
@@ -45,8 +45,7 @@ final class TCPKeepaliveTests: XCTestCase {
   /// `TCP_PROBES = 12`, `TCP_USER_TIMEOUT = 24` (`TCPInterface.py:83-86`).
   ///
   /// Asserted on the object the interface constructs and hands to Network.framework, which
-  /// is the only place these values can be read back reliably—see
-  /// ``RNSSocketOptions``.
+  /// is the only place these values can be read back reliably; see ``RNSSocketOptions``.
   func testClientOptionsCarryPythonsKeepaliveTimers() {
     let options = RNSSocketOptions.tcpOptions()
     XCTAssertTrue(options.enableKeepalive, "keepalive must be on, as in Python")
@@ -77,9 +76,10 @@ final class TCPKeepaliveTests: XCTestCase {
     XCTAssertTrue(options.noDelay)
   }
 
-  /// The parameters a dial is built from must carry a TCP stack at all—true on every OS,
-  /// and the part of ``RNSSocketOptions/tcpParameters()`` worth pinning: it would break if
-  /// the initializer were ever changed to drop the options.
+  /// The parameters a dial is built from must carry a TCP stack.
+  ///
+  /// This holds on every OS, and breaks if ``RNSSocketOptions/tcpParameters()`` drops
+  /// the options.
   func testParametersCarryATCPStack() throws {
     _ = try XCTUnwrap(
       RNSSocketOptions.tcpParameters().parameters.defaultProtocolStack.transportProtocol
@@ -87,11 +87,11 @@ final class TCPKeepaliveTests: XCTestCase {
       "expected a TCP transport protocol in the stack")
   }
 
-  /// Where the platform's readback can be trusted, verify the values actually survive the
-  /// trip through `NWParameters` rather than only asserting the value set.
+  /// Where the platform's readback can be trusted, verify the values survive the trip
+  /// through `NWParameters` rather than only asserting the value set.
   ///
   /// This is the leg
-  /// that can't run on macOS 14—and the reason it's probed rather than skipped by OS
+  /// that can't run on macOS 14, and the reason it's probed rather than skipped by OS
   /// version is that a future OS regaining or losing the readback should change what runs
   /// here without anyone editing an availability check.
   func testValuesSurviveTheTripThroughParametersWhereReadableAtAll() throws {
@@ -112,7 +112,7 @@ final class TCPKeepaliveTests: XCTestCase {
 
   /// Every dial must get its own options object. `NWParameters` is a reference type, so
   /// handing the same instance to two connections lets Network.framework mutate shared
-  /// state—and a `NWParameters` already used by a live connection can't be reused.
+  /// state, and a `NWParameters` already used by a live connection can't be reused.
   func testEachDialGetsFreshParameters() {
     XCTAssertFalse(
       RNSSocketOptions.tcpParameters().parameters

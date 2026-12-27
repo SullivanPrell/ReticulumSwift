@@ -12,9 +12,9 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `rnstatus` running against its own in-process stack—the standalone / shared-instance
-/// path, where there is no RPC hop and `InterfaceStatsPayload.build` supplies the dict
-/// directly.
+/// `rnstatus` running against its own in-process stack, the standalone /
+/// shared-instance path, where there is no RPC hop and `InterfaceStatsPayload.build`
+/// supplies the dict directly.
 ///
 /// Python reference: `Reticulum.get_interface_stats()` (`RNS/Reticulum.py:1314-1468`) and
 /// `rnstatus.py:340`.
@@ -57,8 +57,8 @@ final class RNStatusInProcessTests: XCTestCase {
     transport.transportEnabled = true
     transport.register(interface: StubInterface(name: "stub"))
 
-    // Python: Reticulum.py:1459-1467—rss is appended AFTER the transport block, and
-    // `rnstatus -j` preserves insertion order, so the position is contractual.
+    // Python: Reticulum.py:1459-1467: rss is appended AFTER the transport block,
+    // and `rnstatus -j` preserves insertion order, so the position is contractual.
     let ordered = keys(InterfaceStatsPayload.build(transport))
     XCTAssertEqual(
       ordered,

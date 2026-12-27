@@ -166,9 +166,9 @@ final class IFACSendPathTests: XCTestCase {
     configureIfacFromConfigBlock(on: iface, netname: netname)
 
     let raw = try makePacket().pack()
-    // `framePacketBytes` is exactly the transformation `send(_:)` applies to
-    // the on-wire bytes (IFAC-wrap then HDLC-frame), factored out so it's
-    // testable without a live NWConnection.
+    // `framePacketBytes` is the transformation `send(_:)` applies to the
+    // on-wire bytes (IFAC-wrap then HDLC-frame), factored out so it's testable
+    // without a live NWConnection.
     let framed = iface.framePacketBytes(raw)
     let wrapped = try XCTUnwrap(HDLC.FrameDecoder().feed(framed).first)
     assertIfacWrapped(wrapped, unwrapsTo: raw, via: iface)
@@ -208,8 +208,8 @@ final class IFACSendPathTests: XCTestCase {
       defaultTcp.unwrapIfac(try wrapOnKiss(defaultKiss, mock: defaultsMock)),
       "different mask lengths must not cross-verify, as in Python")
 
-    // With `ifac_size` set on both—what an operator spanning a mixed segment must do—the
-    // key derivation is identical and the frame crosses.
+    // With `ifac_size` set on both, what an operator spanning a mixed segment must do,
+    // the key derivation is identical and the frame crosses.
     let mock = MockSerialPort()
     let kiss = KISSInterface(name: "K1", port: "/dev/null", transport: mock)
     configureIfacFromConfigBlock(
@@ -238,8 +238,10 @@ final class IFACSendPathTests: XCTestCase {
   }
 
   /// A wrong netkey is rejected. `ifac_size` is set explicitly on both sides so the *only*
-  /// difference between them is the passphrase—otherwise a mismatched mask length would
-  /// reject the frame regardless and this would pass without testing the key at all.
+  /// difference between them is the passphrase.
+  ///
+  /// Otherwise a mismatched mask length would reject the frame regardless and this would
+  /// pass without testing the key at all.
   func testCrossInterfaceMismatchedNetkeyRejected() throws {
     let mock = MockSerialPort()
     let kiss = KISSInterface(name: "K0", port: "/dev/null", transport: mock)

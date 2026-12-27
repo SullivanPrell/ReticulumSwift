@@ -22,9 +22,10 @@ import Foundation
 /// challenge-response (the same in every RNS version).  The RPC payloads
 /// (both call and response) are **MsgPack**-encoded using Python's
 /// `RNS.vendor.umsgpack` (RNS ≥ 1.3.0).  Each payload is preceded by a
-/// 4-byte big-endian signed-int length—Python `send_bytes` / `recv_bytes`.
+/// 4-byte big-endian signed-int length, as in Python's `send_bytes` /
+/// `recv_bytes`.
 ///
-/// Protocol: each connection is one-shot—one call, one response, close.
+/// Protocol: each connection is one-shot (one call, one response, close).
 public final class RPCServer: @unchecked Sendable {
   private let port: UInt16
   private let authkey: Data
@@ -52,7 +53,7 @@ public final class RPCServer: @unchecked Sendable {
   /// The listening descriptor, for tests that read its options back with `getsockopt`.
   var listeningDescriptorForTesting: Int32 { lock.withLock { listenFD } }
 
-  /// Live transport reference—set by `Reticulum.startRPC` after creation.
+  /// Live transport reference: set by `Reticulum.startRPC` after creation.
   ///
   /// Weak to avoid a retain cycle (Transport → Reticulum → RPCServer → Transport).
   public weak var transport: Transport?
@@ -215,7 +216,7 @@ public final class RPCServer: @unchecked Sendable {
   private func authenticate(_ conn: RPCSocket) -> Bool {
     // Modern (CPython ≥ 3.12) challenge: "{sha256}" + 40 random bytes. Legacy
     // clients (≤ 3.11) answer this with a bare HMAC-MD5 over the whole message,
-    // which `verifyChallenge` also accepts—so one challenge serves both.
+    // which `verifyChallenge` also accepts, so one challenge serves both.
     let message = MultiprocessingAuth.makeChallengeMessage(digest: .sha256)
     guard conn.sendFrame(RPCServer.challengePrefix + message) else {
       Reticulum.log("RPC challenge send failed: \(Self.currentPOSIXError())", level: .error)
@@ -287,7 +288,7 @@ public final class RPCServer: @unchecked Sendable {
       return respondGet(path: path, kv: kv)
     }
 
-    // Interface management—{"manage": "<action>", "name": <name>} (RNS 1.5.5,
+    // Interface management: {"manage": "<action>", "name": <name>} (RNS 1.5.5,
     // `Reticulum.py:1394-1398`). The reply is the tri-state verbatim: `rnstatus` prints a
     // different message for each value.
     if let manageKey = kv["manage"], case .string(let action) = manageKey {
@@ -300,7 +301,7 @@ public final class RPCServer: @unchecked Sendable {
       }
     }
 
-    // Drop calls—{"drop": "<target>", ...}
+    // Drop calls: {"drop": "<target>", ...}
     if let dropKey = kv["drop"], case .string(let target) = dropKey {
       return respondDrop(target: target, kv: kv)
     }
@@ -345,7 +346,7 @@ public final class RPCServer: @unchecked Sendable {
       // Python's rpc_loop returns the call's value verbatim (Reticulum.py:1234):
       // True lifted, None not blackholed, False rejected. `rnpath -U` prints a
       // different message for each, so replying .nil unconditionally would make
-      // every success read as "not blackholed"—in both directions.
+      // every success read as "not blackholed", in both directions.
       if let t = transport, let hash = binValue(ubhKey) {
         return msgpack(triState(t.unblackholeIdentity(hash)))
       }
@@ -369,7 +370,7 @@ public final class RPCServer: @unchecked Sendable {
           guard let r = kv["reason"], case .string(let s) = r else { return nil }
           return s
         }()
-        // Python: Reticulum.py:1230 returns the tri-state verbatim—see the
+        // Python: Reticulum.py:1230 returns the tri-state verbatim; see the
         // unblackhole_identity note earlier.
         return msgpack(triState(t.blackholeIdentity(hash, until: until, reason: reason)))
       }
@@ -455,7 +456,7 @@ public final class RPCServer: @unchecked Sendable {
       return msgpack(.nil)
 
     case "next_hop_if_name":
-      // Python: `str(RNS.Transport.next_hop_interface(destination))`—the
+      // Python: `str(RNS.Transport.next_hop_interface(destination))`: the
       // interface's `__str__` (Swift: `displayName`, NOT `Interface.name`), and the
       // literal string "None" when there is no interface. A Python `rnprobe` tests
       // the response against the *string* "None", so answering msgpack nil made it
@@ -511,11 +512,10 @@ public final class RPCServer: @unchecked Sendable {
     case "profiling_results":
       // Python: `Reticulum.get_profiling_results()` forwards this verb to the shared
       // instance (Reticulum.py:1862), which answers `RNS.Profiler.results()` or None.
-      // This port instruments nothing with `@RNS.Profiler.profile`, so there is
-      // never a result to return—the same answer an uninstrumented Python daemon
-      // gives, and `rnstatus -z` prints nothing for either. Handled explicitly rather
-      // than left to the unknown-path default so the answer is a decision, not a
-      // by-product of the fallback.
+      // This port instruments nothing with `@RNS.Profiler.profile`, so there is never
+      // a result to return: the same answer an uninstrumented Python daemon gives,
+      // and `rnstatus -z` prints nothing for either. Handled explicitly, so the
+      // answer doesn't depend on the unknown-path default.
       return msgpack(.nil)
 
     case "packet_snr":

@@ -12,7 +12,7 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The subprocesses a conversion is actually run as.
+/// The subprocesses a conversion is run as.
 ///
 /// The programs here stand in for an image encoder, so what is under test is the wiring between
 /// the two processes rather than any one encoder being installed.

@@ -74,7 +74,7 @@ final class RequestReceiptTimeoutTests: XCTestCase {
   ///
   /// The request timeout is disarmed by then, so Link wires the resource's onFailed to `fail`.
   func testFailAfterReceivingStartConcludesReceipt() {
-    let receipt = makeReceipt(timeout: 30)  // long—not the trigger here
+    let receipt = makeReceipt(timeout: 30)  // long, not the trigger here
     receipt.beginReceivingResponse()
     let failed = expectation(description: "explicit fail concludes receipt")
     receipt.onFailed = { _, _ in failed.fulfill() }

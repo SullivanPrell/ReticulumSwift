@@ -85,8 +85,8 @@ final class RNXProtocolCodingTests: XCTestCase {
   }
 
   func testRequestDecodeRejectsNonBytesCommand() {
-    // Python: data[0].decode("utf-8")—a str or int here raises AttributeError inside
-    // the response generator, and no response is sent.
+    // Python: data[0].decode("utf-8"): a str or int here raises AttributeError
+    // inside the response generator, and no response is sent.
     let value = MsgPack.Value.array([.string("ls"), .nil, .nil, .nil, .nil])
     XCTAssertThrowsError(try RNXRequest(unpacking: value)) { error in
       XCTAssertEqual(error as? RNXError, .malformedRequest)

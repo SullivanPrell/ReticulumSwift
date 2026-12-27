@@ -41,8 +41,8 @@ final class InterfaceConstructionTests: XCTestCase {
     func close() { opened = false }
     func write(_ data: Data) throws {
       // Behave like firmware, which `start()`'s bring-up gate now requires: answer a
-      // detect request, and echo every configuration command back verbatim—that echo
-      // is exactly what real RNode firmware sends as each parameter is applied.
+      // detect request, and echo every configuration command back verbatim, which is
+      // what real RNode firmware sends as each parameter is applied.
       let bytes = [UInt8](data)
       if bytes.count > 1, bytes[1] == KISS.cmdDetect {
         byteHandler?(Data([KISS.fend, KISS.cmdDetect, KISS.detectResp, KISS.fend]))
@@ -198,8 +198,9 @@ final class InterfaceConstructionTests: XCTestCase {
   // MARK: - an unknown type is loud, and takes nothing else down
 
   /// The current reference routes an unknown type through the external-interface-module
-  /// lookup and logs an ERROR when no module exists (`Reticulum.py:1055-1061`)—it doesn't
-  /// raise, and the other interfaces still come up.
+  /// lookup and logs an ERROR when no module exists (`Reticulum.py:1055-1061`).
+  ///
+  /// It doesn't raise, and the other interfaces still come up.
   ///
   /// This port loads no external modules, so
   /// the observable is the same: named error, everything else constructed.
@@ -306,7 +307,7 @@ final class InterfaceConstructionTests: XCTestCase {
   }
 
   /// BLE is an application concern (CoreBluetooth), so the *default* RNode factory refuses
-  /// `ble://` with the registration hint rather than pretending—on every platform.
+  /// `ble://` with the registration hint, on every platform.
   func testBLEDeviceStringWithoutAnAppFactoryNamesTheRegistration() {
     registerStubs()
     InterfaceTransportFactories.rnode = InterfaceTransportFactories.defaultRNodeFactory
@@ -339,10 +340,9 @@ final class InterfaceConstructionTests: XCTestCase {
     }
   }
 
-  /// A factory-created transport has no owner but the interface—`RNodeInterface.transport`
+  /// A factory-created transport has no owner but the interface: `RNodeInterface.transport`
   /// is `weak` (applications own their BLE controllers), so without an owning reference the
-  /// transport deallocates before `start()` and the radio is silently gone: the zombie-
-  /// interface shape, one level down.
+  /// transport deallocates before `start()` and the radio is gone.
   func testTheConstructedRNodeKeepsItsFactoryTransportAlive() throws {
     registerStubs()
     let stack = makeStack()
@@ -409,8 +409,8 @@ final class InterfaceConstructionTests: XCTestCase {
 
   /// The reference constructs an RNode whose port isn't yet usable and brings it up later
   /// (`open_port` failure → log + periodic reconnect, `RNodeInterface.py:354-360`); an
-  /// unfilled discovery suggestion must therefore construct rather than throw—the failure
-  /// belongs to `start()`, where the cause is a real open error.
+  /// unfilled discovery suggestion must therefore construct rather than throw: the
+  /// failure belongs to `start()`, where the cause is a real open error.
   func testAnUnfilledDiscoveryPortStillConstructs() throws {
     registerStubs()
     let stack = makeStack()

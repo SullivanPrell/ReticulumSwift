@@ -126,7 +126,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
   ///
   /// The one assertion here that `applyGlobalDefaults` can't make for itself. Every other test
   /// in this file drives that function directly for economy; if `applyConfig` ever stops
-  /// calling it, this is what notices.
+  /// calling it, this fails.
   func testAConfigFileOnDiskReachesTheGlobalsThroughStart() throws {
     let dir = scratchDirectory()
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -194,12 +194,12 @@ final class ReticulumSectionConfigTests: XCTestCase {
 
   /// Spec scenario: "MTU discovery can be disabled".
   ///
-  /// A documented divergence, not an oversight. Python assigns only on `True`
-  /// (`Reticulum.py:537-539`) against a default that's already `True` (`:105`), so
-  /// `link_mtu_discovery = no` can't disable anything in the reference. Every neighbouring
-  /// option in the same chain assigns both directions, and the spec requires this one to. It's
-  /// local policy—a node that declines to raise a link's MTU is indistinguishable to a peer
-  /// from one that never offered a larger MTU—so honouring it can't break interop.
+  /// A documented divergence. Python assigns only on `True` (`Reticulum.py:537-539`) against a
+  /// default that's already `True` (`:105`), so `link_mtu_discovery = no` can't disable
+  /// anything in the reference. Every neighbouring option in the same chain assigns both
+  /// directions, and the spec requires this one to. It's local policy (a node that declines to
+  /// raise a link's MTU is indistinguishable to a peer from one that never offered a larger
+  /// MTU), so honouring it can't break interop.
   func testLinkMtuDiscoveryCanBeDisabled() {
     XCTAssertTrue(Reticulum.linkMtuDiscovery(), "default matches Python's LINK_MTU_DISCOVERY")
     apply("link_mtu_discovery = no")
@@ -214,8 +214,8 @@ final class ReticulumSectionConfigTests: XCTestCase {
   /// them in `Interface.__init__` (`Interface.py:126-136`).
   ///
   /// Asserted on a freshly constructed
-  /// interface, not on the globals—reading the globals back would prove only that the parser
-  /// filled a struct.
+  /// interface, not on the globals. Reading the globals back would prove only that the
+  /// parser filled a struct.
   func testConfiguredIngressAndEgressDefaultsReachANewInterface() {
     apply(
       """

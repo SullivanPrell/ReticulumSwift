@@ -13,7 +13,7 @@ import Foundation
 /// The four text encodings `rnid` accepts and emits: hex, base32, URL-safe base64 and
 /// Reticulum's own base256 alphabet.
 ///
-/// Python reference: `RNS/Utilities/rnid.py`—`create_rsg` (:508-514), `get_rsg_data`
+/// Python reference: `RNS/Utilities/rnid.py`: `create_rsg` (:508-514), `get_rsg_data`
 /// (:397-411), the `-m`/`-M` import ladder (:282-358) and the `-p`/`-x`/`-X` printers
 /// (:971-1027).
 public enum RNIDEncoding {
@@ -66,8 +66,8 @@ public enum RNIDEncoding {
 
   // MARK: - Base64 (URL-safe)
 
-  /// Python: `base64.urlsafe_b64encode(data).decode("utf-8")`—the `-`/`_` alphabet,
-  /// `=` padding retained.
+  /// Python: `base64.urlsafe_b64encode(data).decode("utf-8")`: the `-`/`_`
+  /// alphabet, `=` padding retained.
   public static func base64URLEncode(_ data: Data) -> String {
     var encoded = data.base64EncodedString()
     encoded = encoded.replacingOccurrences(of: "+", with: "-")
@@ -91,7 +91,7 @@ public enum RNIDEncoding {
     if remainder == 1 { return nil }
     if remainder != 0 { normalised += String(repeating: "=", count: 4 - remainder) }
     // Foundation's decoder ignores unknown characters only when told to; the default
-    // options reject them, which is exactly the intended strictness.
+    // options reject them, which is the intended strictness.
     return Data(base64Encoded: normalised)
   }
 
@@ -138,10 +138,10 @@ public enum RNIDEncoding {
   /// The two shapes `rsg_is_legacy_format` / `validate_rsg` can consume: exactly the
   /// signature length (a legacy RSG), or a signature followed by a msgpack envelope.
   ///
-  /// Requiring the envelope to actually decode is stricter than Python's bare length test,
-  /// and it has to be: several of these alphabets are subsets of one another (every hex
-  /// string is a valid base64 string), so a length-only gate lets an earlier codec claim a
-  /// blob that belongs to a later one.
+  /// Requiring the envelope to decode is stricter than Python's bare length test, because
+  /// several of these alphabets are subsets of one another (every hex string is a valid
+  /// base64 string), so a length-only gate lets an earlier codec claim a blob that belongs
+  /// to a later one.
   private static func isPlausibleRSG(_ candidate: Data?) -> Bool {
     guard let candidate else { return false }
     if candidate.count == RSG.signatureLength { return true }

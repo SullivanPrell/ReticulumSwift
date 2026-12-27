@@ -17,7 +17,7 @@ import XCTest
 ///
 /// SINGLE announces bypass the
 /// packet-hash dedup filter, so without this gate a duplicate announce would be
-/// re-forwarded on every arrival—an announce storm on shared media.
+/// re-forwarded on every arrival, an announce storm on shared media.
 final class AnnounceForwardDedupTests: XCTestCase {
 
   final class RecordingInterface: Interface, @unchecked Sendable {
@@ -72,10 +72,10 @@ final class AnnounceForwardDedupTests: XCTestCase {
     inbound.inboundHandler?(try Announce.make(for: dest, timestamp: t0), inbound)
     XCTAssertEqual(outbound.sent.count, 1)
 
-    // A genuinely new announce (fresh random blob) is forwarded again. A real
-    // re-announce is emitted later, so it carries a strictly newer timestamp;
-    // the freshness gate ties same-second announces, so an emission bump is
-    // what distinguishes a genuine re-announce from a replayed duplicate.
+    // A new announce (fresh random blob) is forwarded again. A real re-announce
+    // is emitted later, so it carries a strictly newer timestamp; the freshness
+    // gate ties same-second announces, so an emission bump is what
+    // distinguishes a genuine re-announce from a replayed duplicate.
     inbound.inboundHandler?(try Announce.make(for: dest, timestamp: t0 + 2), inbound)
     XCTAssertEqual(outbound.sent.count, 2, "a fresh re-announce should be forwarded again")
   }

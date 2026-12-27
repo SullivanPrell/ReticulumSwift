@@ -50,8 +50,8 @@ final class VersionConstantTests: XCTestCase {
       """)
   }
 
-  /// The protocol version is a *different* contract—the Python RNS release whose wire
-  /// behaviour the port matches—and must not be quietly dragged along by a library bump.
+  /// The protocol version is a *different* contract (the Python RNS release whose wire
+  /// behaviour the port matches), and must not move with a library bump.
   func testTheProtocolVersionIsNotTheLibraryVersion() {
     XCTAssertNotEqual(
       Reticulum.version, Reticulum.rnsProtocolVersion,

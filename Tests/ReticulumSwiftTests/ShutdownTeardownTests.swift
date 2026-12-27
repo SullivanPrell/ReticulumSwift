@@ -38,7 +38,7 @@ final class ShutdownTeardownTests: XCTestCase {
   /// Delivers to its pair, and logs the order of what happened to it.
   ///
   /// The log, rather than a "was anything sent after stop?" flag, because Transport filters its
-  /// broadcast on `isOnline`—a close emitted after the interface was stopped never reaches
+  /// broadcast on `isOnline`: a close emitted after the interface was stopped never reaches
   /// `send(_:)` at all, so its absence there is indistinguishable from a close that was never
   /// emitted. The sequence is the only thing that distinguishes those.
   private final class PairedInterface: Interface, @unchecked Sendable {
@@ -71,8 +71,8 @@ final class ShutdownTeardownTests: XCTestCase {
 
   // MARK: - A peer observes the close promptly
 
-  /// Spec: "A peer observes a link closing promptly"—and not after a keepalive watchdog
-  /// timeout.
+  /// Spec: "A peer observes a link closing promptly", and not after a keepalive
+  /// watchdog timeout.
   func testStoppingAStackClosesItsLinksOnThePeer() throws {
     let aDir = tmpDir.appendingPathComponent("a")
     let bDir = tmpDir.appendingPathComponent("b")
@@ -190,11 +190,9 @@ final class ShutdownTeardownTests: XCTestCase {
       named: "public func stop()",
       in: sources.appendingPathComponent("ReticulumSwift/Reticulum.swift"))
 
-    // Comments stripped first. The first draft of this guard searched the raw body and was
-    // satisfied by the comment above the call that *mentions* `detachInterfaces()`—so it
-    // passed with the two calls in the wrong order. Caught by swapping them deliberately;
-    // a guard that can't fail is worse than no guard, and its own documentation is the
-    // likeliest thing to fool it.
+    // Strips comments first, because the comment above the call *mentions*
+    // `detachInterfaces()` and would satisfy a search of the raw body even with the two
+    // calls in the wrong order.
     let code = body.components(separatedBy: .newlines)
       .map { line -> String in
         let trimmed = line.trimmingCharacters(in: .whitespaces)

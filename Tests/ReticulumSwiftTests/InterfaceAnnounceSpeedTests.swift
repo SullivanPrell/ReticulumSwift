@@ -31,7 +31,7 @@ final class InterfaceAnnounceSpeedTests: XCTestCase {
     let (t, iface) = makeTransport()
     defer { t.deregister(interface: iface) }
 
-    // First pass only seeds the baseline—Python's `else` branch installs
+    // First pass only seeds the baseline: Python's `else` branch installs
     // `transport_traffic_counter` and computes nothing.
     t.sampleInterfaceSpeeds(now: 1_000)
     XCTAssertEqual(

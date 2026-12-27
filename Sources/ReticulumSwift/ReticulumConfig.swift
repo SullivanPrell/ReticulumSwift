@@ -362,7 +362,7 @@ public struct ReticulumConfig: Sendable {
     /// Python reads as floats (`Reticulum.py:791-813`).
     public func double(_ key: String) -> Double? { parameters[key].flatMap(Double.init) }
 
-    /// Nested `[[[sub]]]` blocks—configobj's third section level, which
+    /// Nested `[[[sub]]]` blocks: configobj's third section level, which
     /// `RNodeMultiInterface` reads as its per-radio rows (`RNodeMultiInterface.py:169-218`).
     ///
     /// Before these existed, a `[[[sub]]]` line satisfied the parser's `[[` / `]]` checks
@@ -465,7 +465,7 @@ public struct ReticulumConfig: Sendable {
         .trimmingCharacters(in: .whitespaces)
       guard !line.isEmpty else { continue }
 
-      // [[[Sub-block]]]—must be tested before `[[`, which its brackets also satisfy;
+      // [[[Sub-block]]]: must be tested before `[[`, which its brackets also satisfy;
       // that precedence inversion is what leaked RNodeMulti radio rows out as top-level
       // interfaces named `[sub]`.
       if line.hasPrefix("[[[") && line.hasSuffix("]]]") {
@@ -638,11 +638,11 @@ public struct ReticulumConfig: Sendable {
           // `LINK_MTU_DISCOVERY = True` (`:105`), so `link_mtu_discovery = no` can't
           // disable anything there. Every neighbouring option in the same chain
           // (`use_implicit_proof`, `discover_interfaces`, `publish_blackhole`) assigns
-          // both directions, so this reads as a slip rather than a decision—and the
+          // both directions, so this reads as a slip rather than a decision, and the
           // `interface-configuration` spec requires the key to be able to disable
-          // discovery. Honoured both ways here. Purely local policy: declining to raise
-          // a link's MTU is a case the negotiation already handles, so no peer can tell
-          // this apart from a node that simply didn't offer a larger MTU.
+          // discovery. Honoured both ways here. Local policy: declining to raise a
+          // link's MTU is a case the negotiation already handles, so no peer can tell
+          // this apart from a node that didn't offer a larger MTU.
           if let b = parseBool(value) { cfg.reticulum.linkMtuDiscovery = b }
         case "force_shared_instance_bitrate":
           if let n = Int(value) { cfg.reticulum.forceSharedInstanceBitrate = n }

@@ -55,8 +55,8 @@ final class RatchetTests: XCTestCase {
     let pubOnly = try Identity(publicKeyBytes: recipient.publicKeyBytes)
     let token = try pubOnly.encrypt(plaintext, ratchetPublicKey: oldPub)
 
-    // Recipient rotates *after* the message was sent—old priv now
-    // sits in history. Decrypt should still succeed via history.
+    // Recipient rotates *after* the message was sent. Old priv now sits in
+    // history. Decrypt should still succeed via history.
     recipient.rotateRatchet()
 
     let recovered = try recipient.decrypt(
@@ -119,12 +119,12 @@ final class RatchetTests: XCTestCase {
     identity.rotateRatchet()
     let pub1 = identity.activeRatchetPublicKey
 
-    // Within the interval—must not rotate.
+    // Within the interval: must not rotate.
     let pub2 = identity.rotateRatchetIfNeeded()
     XCTAssertEqual(pub1, pub2)
     XCTAssertEqual(identity.previousRatchetPrivateKeys.count, 0)
 
-    // Past the interval—rotates.
+    // Past the interval: rotates.
     let pub3 = identity.rotateRatchetIfNeeded(
       now: Date().addingTimeInterval(120)
     )

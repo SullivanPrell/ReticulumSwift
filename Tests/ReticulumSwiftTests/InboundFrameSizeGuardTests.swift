@@ -26,7 +26,7 @@ import XCTest
 final class InboundFrameSizeGuardTests: XCTestCase {
 
   /// Delivers raw bytes rather than pre-parsed packets, so the transport seam under test
-  /// actually runs.
+  /// runs.
   ///
   /// A double that calls `inboundHandler` instead would bypass every guard
   /// here and the suite would read as coverage while proving nothing.
@@ -68,9 +68,9 @@ final class InboundFrameSizeGuardTests: XCTestCase {
       destinationHash: destinationHash,
       data: Data(repeating: 0x5A, count: total - overhead))
     // `packedBytes()`, not `pack()`: `pack()` enforces the 500-byte packet MTU, so it
-    // can't produce the frames under test—which is the point. A peer on a
-    // large-MTU medium (Backbone's HW_MTU is 1 MiB) legitimately puts frames this size
-    // on the wire, and an attacker can put any size there at all.
+    // can't produce the frames under test, which is the point. A peer on a large-MTU
+    // medium (Backbone's HW_MTU is 1 MiB) legitimately puts frames this size on the
+    // wire, and an attacker can put any size there at all.
     let raw = try packet.packedBytes()
     XCTAssertEqual(raw.count, total, "fixture must be exactly the size under test")
     return raw
@@ -187,7 +187,7 @@ final class InboundFrameSizeGuardTests: XCTestCase {
       identity: Identity(), direction: .in,
       kind: .single, appName: "bloat")
     // Push the announce past `Reticulum.MTU` with oversized app data. Everything else
-    // about the announce—signature, ratchet, name hash—stays valid, so the *only*
+    // about the announce (signature, ratchet, name hash) stays valid, so the *only*
     // reason for a drop is the size.
     try sender.announce(
       destination: destination,

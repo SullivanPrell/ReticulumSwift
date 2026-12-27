@@ -39,7 +39,8 @@ public enum RNIDMeta {
   public enum MetaError: Error, Equatable, CustomStringConvertible {
     /// Python: `ValueError("Metadata did not pass spec validation")`.
     case specValidationFailed
-    /// No Python equivalent—Python's Validator supports far more checks than this port.
+    /// No Python equivalent: Python's Validator supports far more checks than this
+    /// port.
     case unsupportedCheck(String)
 
     /// The message printed for this failure.
@@ -201,7 +202,8 @@ public enum RNIDMeta {
       }
       return .array(converted)
     case "option":
-      // `option("a", "b")`—the raw value must be one of the listed alternatives.
+      // `option("a", "b")`: the raw value must be one of the listed
+      // alternatives.
       guard let text = value.asString else { throw MetaError.specValidationFailed }
       let inside = rawCheck.drop(while: { $0 != "(" }).dropFirst().dropLast()
       let allowed = inside.split(separator: ",").map {

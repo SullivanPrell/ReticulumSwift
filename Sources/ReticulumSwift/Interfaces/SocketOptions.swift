@@ -25,19 +25,20 @@ enum RNSSocketOptions {
 
   // MARK: - Python's constants (`TCPInterface.py:83-86`)
 
-  /// `TCP_KEEPIDLE`—idle seconds before the first probe.
+  /// `TCP_KEEPIDLE`: idle seconds before the first probe.
   ///
   /// Python `TCP_PROBE_AFTER`.
   static let probeAfter: Int = 5
-  /// `TCP_KEEPINTVL`—seconds between probes.
+  /// `TCP_KEEPINTVL`: seconds between probes.
   ///
   /// Python `TCP_PROBE_INTERVAL`.
   static let probeInterval: Int = 2
-  /// `TCP_KEEPCNT`—unanswered probes before the connection is dead.
+  /// `TCP_KEEPCNT`: unanswered probes before the connection is dead.
   ///
   /// Python `TCP_PROBES`.
   static let probes: Int = 12
-  /// `TCP_USER_TIMEOUT`—give up on unacknowledged data after this many seconds.
+  /// `TCP_USER_TIMEOUT`: give up on unacknowledged data after this many
+  /// seconds.
   ///
   /// Python
   /// `TCP_USER_TIMEOUT`; Network.framework spells it `connectionDropTime`.
@@ -59,8 +60,8 @@ enum RNSSocketOptions {
   /// Python's three timers, and the user timeout (`TCPInterface.py:145-149` dialling,
   /// `:241`/`:259-261` accepting).
   ///
-  /// A fresh instance per call—`NWProtocolTCP.Options` is a reference type and one already
-  /// handed to a live connection or listener can't be reused.
+  /// A fresh instance per call: `NWProtocolTCP.Options` is a reference type and one
+  /// already handed to a live connection or listener can't be reused.
   static func tcpOptions() -> NWProtocolTCP.Options {
     let options = NWProtocolTCP.Options()
     // Python: `SO_KEEPALIVE, 1` + TCP_KEEPIDLE / TCP_KEEPINTVL / TCP_KEEPCNT.
@@ -78,24 +79,24 @@ enum RNSSocketOptions {
     return options
   }
 
-  /// `TCP_NODELAY` only, with keepalive deliberately **off**—what Python's shared-instance
+  /// `TCP_NODELAY` only, with keepalive **off**, which is what Python's shared-instance
   /// interface sets, on its dial (`LocalInterface.py:147`) and on each socket its server
   /// accepts (`:100`). `LocalClientInterface` calls no `set_timeouts_*`; its only keepalive is
-  /// the application-level `phy_keepalive` flag Python raises on Android, which isn't a
-  /// socket option.
+  /// the application-level `phy_keepalive` flag Python raises on Android, which isn't a socket
+  /// option.
   ///
   /// Kept distinct from ``tcpOptions()`` rather than folded into it: enabling keepalive here
-  /// would exceed the reference on a loopback socket, and the point of this type is that the
-  /// option set is chosen deliberately at one place, not inherited by accident.
+  /// would exceed the reference on a loopback socket, and this type exists so that the
+  /// option set is chosen in one place.
   static func localOptions() -> NWProtocolTCP.Options {
     let options = NWProtocolTCP.Options()
     options.noDelay = true
     return options
   }
 
-  /// The option set for a socket carrying I2P-tunneled traffic—keepalive on, but with
-  /// Python's I2P timers rather than its direct-TCP ones (`TCPInterface.py:190-194`, `:204-207`,
-  /// reached because `I2PInterface` and `I2PInterfacePeer` both set `i2p_tunneled = True`,
+  /// The option set for a socket carrying I2P-tunneled traffic: keepalive on, but with Python's
+  /// I2P timers rather than its direct-TCP ones (`TCPInterface.py:190-194`, `:204-207`, reached
+  /// because `I2PInterface` and `I2PInterfacePeer` both set `i2p_tunneled = True`,
   /// `I2PInterface.py:742`, `:356`).
   static func i2pOptions() -> NWProtocolTCP.Options {
     let options = NWProtocolTCP.Options()
@@ -111,7 +112,7 @@ enum RNSSocketOptions {
   /// Parameters carrying ``tcpOptions()``, plus the options instance they were built from.
   ///
   /// Both are returned because the options object is the only one whose values can be read
-  /// back—see the type comment. A caller keeps `options` so a test can assert on the exact
+  /// back; see the type comment. A caller keeps `options` so a test can assert on the exact
   /// instance the framework was handed. A client passes `connectTimeout`, the socket timeout
   /// Python sets on every dial (`TCPInterface.py:241`, `BackboneInterface.py:976`).
   static func tcpParameters(connectTimeout: TimeInterval? = nil)
@@ -252,8 +253,8 @@ extension NWEndpoint.Port {
   ///
   /// `NWEndpoint.Port(rawValue:)` is failable, so each of the three dial sites
   /// (`TCPClientInterface`, `LocalInterface`, `BackboneInterface`) had to decide what a
-  /// rejected value means. They all mean the same thing—a port the interface was
-  /// configured with is not one Network.framework accepts—so the decision is made
+  /// rejected value means. They all mean the same thing: a port the interface was
+  /// configured with is not one Network.framework accepts, so the decision is made
   /// once, here.
   static func orAny(_ rawValue: UInt16) -> NWEndpoint.Port {
     NWEndpoint.Port(rawValue: rawValue) ?? .any

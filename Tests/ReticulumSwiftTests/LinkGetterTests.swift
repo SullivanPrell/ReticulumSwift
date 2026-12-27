@@ -31,7 +31,8 @@ final class LinkGetterTests: XCTestCase {
 
   func testGetExpectedRateNilOnPendingLink() throws {
     let link = try makeInitiatedLink()
-    // Link is pending (not yet established)—expected rate should be nil.
+    // Link is pending (not yet established), so the expected rate should be
+    // nil.
     XCTAssertNil(link.getExpectedRate())
   }
 

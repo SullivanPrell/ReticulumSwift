@@ -25,7 +25,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
 
   /// Records what it was asked to send.
   ///
-  /// Two of these share one `name`, exactly as Python's
+  /// Two of these share one `name`, as Python's
   /// spawned `"Client on <server>"` interfaces do.
   private final class RecordingInterface: Interface, @unchecked Sendable {
     let name: String
@@ -323,7 +323,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
 
   // MARK: - A vanished interface isn't a routing target
 
-  /// Spec: "A vanished client does not remain a routing target"—the deregistration half.
+  /// Spec: "A vanished client does not remain a routing target", for deregistration.
   ///
   /// A route through a client that's gone must stop resolving rather than silently falling
   /// back to a sibling that shares its name.

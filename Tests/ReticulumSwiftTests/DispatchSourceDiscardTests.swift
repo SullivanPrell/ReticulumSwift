@@ -49,8 +49,10 @@ final class DispatchSourceDiscardTests: XCTestCase {
       "a discarded source must be cancelled, so it can never fire")
   }
 
-  /// A source that was already running goes through the ordinary `cancel()`—the stored
-  /// timers' `stop…()` helpers do that, and `cancelUnstarted()` must not be required there.
+  /// A source that was already running goes through the ordinary `cancel()`.
+  ///
+  /// The stored timers' `stop…()` helpers do that, and `cancelUnstarted()` must not be
+  /// required there.
   func testAStartedSourceIsSafeToCancelAndRelease() {
     for _ in 0..<64 {
       let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))

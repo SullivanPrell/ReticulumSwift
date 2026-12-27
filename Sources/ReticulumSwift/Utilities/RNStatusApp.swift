@@ -13,10 +13,10 @@ import Foundation
 /// Constants and value types mirroring `RNS/Utilities/rnstatus.py`
 /// (Reticulum Network Stack Status).
 ///
-/// `rnstatus` prints the state of a running Reticulum instance: per-interface
-/// traffic / announce / path-request / radio statistics, optional traffic totals, the link
-/// count and a transport-instance footer—plus two side modes (`-d`/`-D` list discovered
-/// interfaces, `-R` fetches status from a remote transport instance over a `Link`).
+/// `rnstatus` prints the state of a running Reticulum instance: per-interface traffic /
+/// announce / path-request / radio statistics, optional traffic totals, the link count and
+/// a transport-instance footer, plus two side modes (`-d`/`-D` list discovered interfaces,
+/// `-R` fetches status from a remote transport instance over a `Link`).
 ///
 /// Everything terminal-facing (printing, `exit`, ANSI clear, SIGINT) lives in
 /// `Sources/rnstatus/main.swift`. This type holds only the constants and the exit-code /
@@ -117,11 +117,11 @@ public enum RNStatusApp {
 
   /// Human-readable bit rate, matching `speed_str` in rnstatus.py:760.
   ///
-  /// This is deliberately **not** ``RNSUtilities/prettyspeed(_:)``: `speed_str` uses a
-  /// lowercase `k` for kilo where `RNS.prettyspeed` (via `prettysize`) uses `K`, and it
-  /// prints two decimals at every magnitude including the base unit. Verified against
-  /// the live Python: `speed_str(9600) == "9.60 kbps"` but
-  /// `RNS.prettyspeed(9600) == "9.60 Kbps"`.
+  /// This isn't ``RNSUtilities/prettyspeed(_:)``: `speed_str` uses a lowercase `k` for
+  /// kilo where `RNS.prettyspeed` (via `prettysize`) uses `K`, and it prints two
+  /// decimals at every magnitude including the base unit. Verified against the live
+  /// Python: `speed_str(9600) == "9.60 kbps"` but `RNS.prettyspeed(9600) == "9.60
+  /// Kbps"`.
   ///
   /// Forwards to ``UtilityFormatting/speedStr(_:suffix:)``, which is the shared
   /// implementation of the identical helper found in rnstatus, rncp and rnx.
@@ -147,8 +147,8 @@ public enum RNStatusApp {
   /// The `rnstatus` option table, built on the house ``ArgumentParser``.
   ///
   /// Every spelling here is part of the user-facing contract and is asserted in
-  /// `RNStatusAppTests`. `-D`, `-R`, `-i` and `-w` deliberately have no long form,
-  /// matching Python.
+  /// `RNStatusAppTests`. `-D`, `-R`, `-i` and `-w` have no long form, matching
+  /// Python.
   public static func makeParser() -> ArgumentParser {
     var parser = ArgumentParser(program: appName, overview: description)
     parser.option(
@@ -271,7 +271,8 @@ public enum RNStatusApp {
   ///
   /// Python calls `exit(n)` directly at each site.
   public enum Result: Int32, Equatable, CaseIterable {
-    /// Success—also `--version`, `--help`, `-j`, `-d`/`-D` and `KeyboardInterrupt`.
+    /// Success: also `--version`, `--help`, `-j`, `-d`/`-D` and
+    /// `KeyboardInterrupt`.
     case ok = 0
     /// "No shared RNS instance available to get status from" (rnstatus.py:171).
     case noSharedInstance = 1
@@ -281,7 +282,8 @@ public enum RNStatusApp {
     case linkFailed = 10
     /// Path request to the remote management destination timed out (rnstatus.py:82).
     case pathRequestTimeout = 12
-    /// Remote setup error—missing `-i`, bad `-R`, unloadable identity (rnstatus.py:332).
+    /// Remote setup error: missing `-i`, bad `-R`, unloadable identity
+    /// (rnstatus.py:332).
     case remoteError = 20
   }
 

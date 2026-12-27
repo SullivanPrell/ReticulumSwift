@@ -180,8 +180,8 @@ final class InterfaceModeTests: XCTestCase {
         + "interface must never suppress itself")
 
     // The second sample crosses the floor, and only then does the (already-exceeded)
-    // frequency threshold take effect—which is what proves the preceding one-sample case was
-    // over the threshold all along and was held back by the floor, not by the rate.
+    // frequency threshold take effect, so the preceding one-sample case was over the
+    // threshold and was held back by the floor, not by the rate.
     t.notifyOutgoingPathRequest(on: iface, at: base - 0.48)
     XCTAssertTrue(
       t.shouldEgressLimitPR(on: iface, now: base),

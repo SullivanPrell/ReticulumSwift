@@ -133,9 +133,9 @@ public final class Destination: @unchecked Sendable {
   /// Python.
   @Locked public private(set) var ratchetsEnforced: Bool = false
 
-  /// 10-byte ID (`SHA256(ratchet_pub)[:10]`) of the most recent
-  /// ratchet that successfully decrypted an inbound packet on this
-  /// destination—or nil if the static identity key did.
+  /// 10-byte ID (`SHA256(ratchet_pub)[:10]`) of the most recent ratchet that
+  /// successfully decrypted an inbound packet on this destination, or nil if
+  /// the static identity key did.
   ///
   /// Mirrors
   /// Python's `Destination.latest_ratchet_id`.
@@ -150,7 +150,7 @@ public final class Destination: @unchecked Sendable {
   }
 
   /// Mirrors Python's `Destination.set_retained_ratchets`: `count` is the total number of
-  /// ratchets kept for decryption, the active one included—`self.ratchets[:n]`, where
+  /// ratchets kept for decryption, the active one included: `self.ratchets[:n]`, where
   /// `ratchets[0]` is the ratchet currently being announced (`Destination.py:209`, `:287`).
   ///
   /// This port stores the active ratchet outside the history, so the total sits one above
@@ -266,7 +266,7 @@ public final class Destination: @unchecked Sendable {
   ///
   /// Mirrors Python's `Destination.ALLOW_NONE / ALLOW_ALL / ALLOW_LIST`.
   public enum AllowPolicy: Sendable {
-    case none  // never answer (default—must opt in explicitly)
+    case none  // never answer (default: must opt in explicitly)
     case all  // answer requests from any peer
     case list  // answer only from identities in allowedList
   }
@@ -290,7 +290,7 @@ public final class Destination: @unchecked Sendable {
   /// Returns a MsgPack value embedded directly
   /// in the response array (Python-wire-compatible). Use for handlers that serve
   /// Python clients (for example, LXMF propagation node). `requestData` is the raw
-  /// MsgPack.Value from the incoming request—no double-encoding round-trip.
+  /// MsgPack.Value from the incoming request. No double-encoding round-trip.
   public typealias NativeRequestHandler =
     @Sendable (
       _ pathHash: Data,
@@ -370,10 +370,10 @@ public final class Destination: @unchecked Sendable {
 
   /// Sets the maximum accepted request size for registered request handlers.
   ///
-  /// Oversized requests are dropped before the msgpack body is unpacked—for
-  /// single-packet requests silently, and for requests advertised as a
-  /// Resource by rejecting the advertisement so the sender stops immediately
-  /// rather than transferring the whole payload first.
+  /// Oversized requests are dropped before the msgpack body is unpacked: for
+  /// single-packet requests silently, and for requests advertised as a Resource
+  /// by rejecting the advertisement so the sender stops immediately rather than
+  /// transferring the whole payload first.
   ///
   /// Mirrors Python's `Destination.set_max_request_size`, including its
   /// validation: a non-integer value is a type error, a negative one a range
@@ -414,7 +414,7 @@ public final class Destination: @unchecked Sendable {
   ///
   /// The handler receives the raw `MsgPack.Value` from the incoming request
   /// (not re-encoded bytes) and returns a `MsgPack.Value` embedded directly in
-  /// the response envelope—matching Python's `packb([request_id, response])`.
+  /// the response envelope, matching Python's `packb([request_id, response])`.
   ///
   /// Use this for handlers that must interoperate with Python RNS clients
   /// (for example, LXMF propagation node `message_get_request`).
