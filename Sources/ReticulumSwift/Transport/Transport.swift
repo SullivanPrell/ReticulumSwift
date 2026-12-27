@@ -5062,25 +5062,12 @@ public final class Transport: @unchecked Sendable {
 
   /// Conclude the receipt for a link data packet whose proof a `Link` has already validated.
   ///
-  /// Separate from ``deliverProof(packetHash:proof:)`` because the link's own signing key signs the
-  /// proof, and no receipt can verify that. See `Link.handleDataProof`.
+  /// The link's own signing key signs the proof, so no receipt can verify it. See `Link.handleDataProof`.
   func concludeLinkReceipt(packetHash: Data, proofPacket: Packet?) {
     receiptsLock.lock()
     let match = receipts.first { $0.packetHash == packetHash }
     receiptsLock.unlock()
     match?.markDeliveredByLinkProof(proofPacket)
-  }
-
-  /// Look up a receipt by packet hash and mark it delivered via
-  /// explicit proof (hash + Ed25519 signature).
-  ///
-  /// Mirrors Python's
-  /// `PacketReceipt.validate_proof`.
-  func deliverProof(packetHash: Data, proof: Data) {
-    receiptsLock.lock()
-    let match = receipts.first { $0.packetHash == packetHash }
-    receiptsLock.unlock()
-    match?.validateExplicitProof(proof)
   }
 
   // MARK: - Outbound

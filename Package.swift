@@ -81,122 +81,62 @@ let package = Package(
         .executableTarget(
             name: "rnsd",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnsd",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnsd"
         ),
         .executableTarget(
             name: "rnstatus",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnstatus",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnstatus"
         ),
         .executableTarget(
             name: "rnpath",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnpath",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnpath"
         ),
         .executableTarget(
             name: "rnprobe",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnprobe",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnprobe"
         ),
         .executableTarget(
             name: "rncp",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rncp",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rncp"
         ),
         .executableTarget(
             name: "rnid",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnid",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnid"
         ),
         .executableTarget(
             name: "rnx",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnx",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnx"
         ),
         .executableTarget(
             name: "rnir",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnir",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnir"
         ),
         .executableTarget(
             name: "rnpkg",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnpkg",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnpkg"
         ),
         .executableTarget(
             name: "rngcs",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rngcs",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rngcs"
         ),
         .executableTarget(
             name: "git-remote-rns",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/git-remote-rns",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/git-remote-rns"
         ),
         .executableTarget(
             name: "rngit",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rngit",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rngit"
         ),
         .testTarget(
             name: "ReticulumSwiftTests",

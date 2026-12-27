@@ -745,12 +745,12 @@ extension Link {
     let receipt = pendingRequests.removeValue(forKey: requestID)
     stateLock.unlock()
     guard let receipt else { return }
-    // Response data may be any msgpack value (Python sends native objects; old Swift sent bytes).
-    // Re-encode as bytes so callbacks receive a consistent Data payload to decode.
+    // A response may be any msgpack value. Callbacks take `Data`: the bytes of a bytes response,
+    // and the encoding of anything else.
     let responseData: Data
     switch parts[1] {
-    case .bytes(let b): responseData = Data(b)  // already bytes (old Swift encoding)
-    default: responseData = MsgPack.encode(parts[1])  // native value (Python encoding)
+    case .bytes(let b): responseData = Data(b)
+    default: responseData = MsgPack.encode(parts[1])
     }
     // RNS 1.4.1 `max_response_size`. Python measures
     // `len(umsgpack.packb(response_data)) - 2`—the response value re-encoded
@@ -775,13 +775,4 @@ extension Link {
     receipt.setResponseSizes(size: transferSize, transferSize: transferSize, accumulate: false)
     receipt.deliverReady(responseData, size: transferSize)
   }
-
-  // MARK: - Legacy stub (kept for call-site compatibility)
-
-  /// No-op.
-  ///
-  /// REQUEST and RESPONSE contexts are now dispatched directly in
-  /// `Link.receive()` using `packet.truncatedPacketHash()` for the request_id,
-  /// matching Python's `packet.getTruncatedHash()` wire-compat semantics.
-  func bindRequestDispatchIfNeeded() {}
 }

@@ -42,7 +42,6 @@ private func makePayload(
 }
 
 private let fakeTransportID = Data(repeating: 0x11, count: 16)
-private let fakeNetworkIDData = Data(repeating: 0x22, count: 16)
 
 private func backboneInfo(
   name: String = "TEST SERVER", reachableOn: String = "192.168.1.100", port: Int = 4965

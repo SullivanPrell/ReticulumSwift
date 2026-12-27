@@ -28,21 +28,6 @@ final class AnnounceCapTests: XCTestCase {
     super.tearDown()
   }
 
-  final class BandwidthInterface: Interface, @unchecked Sendable {
-    var name: String
-    var bitrate: Int
-    var isOnline: Bool = true
-    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
-    var sent: [Packet] = []
-    init(name: String, bitrate: Int) {
-      self.name = name
-      self.bitrate = bitrate
-    }
-    func start() throws {}
-    func stop() {}
-    func send(_ packet: Packet) throws { sent.append(packet) }
-  }
-
   // MARK: - AnnounceQueue cap behavior
 
   func testFastInterfaceTransmitsImmediately() {

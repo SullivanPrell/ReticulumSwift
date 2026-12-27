@@ -97,7 +97,7 @@ public final class ChannelPacketHandle {
 
   /// Replaces the pending timeout work item, cancelling any previous one.
   ///
-  /// Outlets must go through this method, because `markDelivered` and `markFailed` clear the same
+  /// Outlets must go through this method, because `markDelivered` clears the same
   /// field under `lock` from the delivery thread.
   func setTimeoutWork(_ work: DispatchWorkItem?) {
     lock.lock()
@@ -126,15 +126,6 @@ public final class ChannelPacketHandle {
     deliveredCallback = nil
     lock.unlock()
     cb?(self)
-  }
-
-  func markFailed() {
-    lock.lock()
-    unsafeState = .failed
-    timeoutWork?.cancel()
-    timeoutWork = nil
-    deliveredCallback = nil
-    lock.unlock()
   }
 }
 

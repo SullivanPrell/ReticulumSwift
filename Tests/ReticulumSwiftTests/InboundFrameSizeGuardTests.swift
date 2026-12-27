@@ -60,25 +60,6 @@ final class InboundFrameSizeGuardTests: XCTestCase {
     }
   }
 
-  /// Feed `raw` at the seam and report whether it reached the transport core.
-  private func reachesCore(_ raw: Data, hwMtu: Int?, ifacSize: Int = 0) throws -> Bool {
-    let t = Transport.unstamped()
-    let iface = RawLoopbackInterface(name: "in", hwMtu: hwMtu)
-    iface.ifacSize = ifacSize
-    t.register(interface: iface)
-
-    let identity = Identity()
-    let destination = try Destination(
-      identity: identity, direction: .in,
-      kind: .single, appName: "sizeguard")
-    t.register(destination: destination)
-
-    let delivered = Locked(wrappedValue: false)
-    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
-    iface.rawInboundHandler?(raw, iface)
-    return delivered.wrappedValue
-  }
-
   /// A DATA packet of exactly `total` bytes on the wire, addressed to `destinationHash`.
   private func frame(bytes total: Int, to destinationHash: Data) throws -> Data {
     let overhead = 2 + Constants.truncatedHashLength + 1

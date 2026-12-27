@@ -451,12 +451,6 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   }
 }
 
-// MARK: - Error
-
-private enum InterfaceError: Error {
-  case invalidConfiguration(String)
-}
-
 // MARK: - SpawnedClient (shared between server and client interface)
 
 /// `@unchecked Sendable`: `ioLock` guards the channel, and only the read handler feeds the
