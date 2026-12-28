@@ -248,8 +248,11 @@ public final class RNGitPageNode: @unchecked Sendable {
   /// A handler over the owner's store and statistics, answering with the page node's settings,
   /// links and directories.
   func makeHandler() -> RNGitPageHandler {
+    let runner: RNGitCommandRunner =
+      owner.runner is RNGitProcessRunner
+      ? RNGitProcessRunner(timeout: RNGitPage.commandTimeout) : owner.runner
     var handler = RNGitPageHandler(
-      access: RNGitPageAccess(control: owner.access), runner: owner.runner,
+      access: RNGitPageAccess(control: owner.access), runner: runner,
       destinationHash: Destination.hash(
         identity: owner.identity, appName: RNGitDestination.appName,
         aspects: [RNGitDestination.aspect]),

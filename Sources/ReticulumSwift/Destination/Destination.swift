@@ -757,6 +757,7 @@ public final class Destination: @unchecked Sendable {
   /// Mirrors Python's `Transport.await_path(destination_hash, timeout)`.
   ///
   /// - Returns: `true` if a path is available, `false` if timeout elapsed first.
+  @discardableResult
   public func awaitPath(
     using transport: Transport,
     timeout: TimeInterval = Transport.pathRequestTimeout

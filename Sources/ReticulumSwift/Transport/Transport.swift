@@ -833,12 +833,12 @@ public final class Transport: @unchecked Sendable {
 
   /// Reverse lookup table for multi-hop proof forwarding.
   ///
-  /// Maps truncated packet hash (16 bytes) → (receiveInterface, outboundInterface).
+  /// Maps truncated packet hash (16 bytes) to the interfaces the packet crossed and when.
   /// When Transport forwards a DATA packet, it stores the entry so the resulting
   /// proof can travel back to the originating interface.
   /// Mirrors Python's `Transport.reverse_table`.
-  private var reverseTable: [Data: (receiveIface: any Interface, outboundIface: any Interface)] =
-    [:]
+  private var reverseTable:
+    [Data: (receiveIface: any Interface, outboundIface: any Interface, timestamp: Date)] = [:]
   private let reverseTableLock = NSLock()
 
   /// Dedup keys (destination hash + tag) of path requests already processed, in two
@@ -989,6 +989,10 @@ public final class Transport: @unchecked Sendable {
   /// Mirrors Python's `RNS.Reticulum.cachepath`.
   /// Set by `Reticulum.start()`.
   public var cacheDirectory: URL?
+
+  /// Where the blackhole lists are saved, as Python's `Reticulum.blackholepath`, or `nil` to keep
+  /// them in memory only.
+  public var blackholeDirectory: URL?
 
   /// Blackholed identities: identity hash → BlackholeEntry.
   ///
@@ -4653,23 +4657,19 @@ public final class Transport: @unchecked Sendable {
     }
   }
 
-  /// Remove stale reverse-table entries.
+  /// Drops reverse-table entries older than ``reverseTimeout``, and those that name an interface
+  /// that has left.
   ///
-  /// Proofs that never arrive within
-  /// a reasonable window are dropped to prevent unbounded memory growth.
-  private func sweepReverseTable(maxAge: TimeInterval = 600) {
-    // The reverse table stores entries for proof forwarding. If a proof
-    // hasn't arrived within maxAge seconds, the entry is stale.
-    // In Python, the reverse table entries are removed when proofs arrive;
-    // a sweep handles the case where proofs never arrive.
-    // Simple approach: limit size (entries are at most a few hundred bytes each)
+  /// `Transport.py:1082-1089`. Tests pass `now` to step the clock.
+  func sweepReverseTable(now: Date = Date()) {
+    let registered = interfaces
     reverseTableLock.lock()
-    if reverseTable.count > 4096 {
-      // Drop oldest half when table grows too large
-      let keysToRemove = Array(reverseTable.keys.prefix(reverseTable.count / 2))
-      for key in keysToRemove { reverseTable.removeValue(forKey: key) }
+    defer { reverseTableLock.unlock() }
+    reverseTable = reverseTable.filter { _, entry in
+      now.timeIntervalSince(entry.timestamp) <= Transport.reverseTimeout
+        && registered.contains { $0 === entry.outboundIface }
+        && registered.contains { $0 === entry.receiveIface }
     }
-    reverseTableLock.unlock()
   }
 
   /// The jobs loop's link checks and link-table cull, and the path requests they queue.
@@ -5374,6 +5374,7 @@ public final class Transport: @unchecked Sendable {
   ///   Mirrors Python's `Destination.announce(attached_interface=...)`.
   /// - Parameter isPathResponse: If true, the announce is sent as a path response (not re-forwarded).
   ///   Mirrors Python's `Destination.announce(path_response=True)`.
+  @discardableResult
   public func announce(
     destination: Destination,
     appData: Data? = nil,
@@ -6282,7 +6283,7 @@ public final class Transport: @unchecked Sendable {
     reverseTableLock.lock()
     let reverseEntry = reverseTable.removeValue(forKey: proofKey)
     reverseTableLock.unlock()
-    if let (receiveIface, outboundIface) = reverseEntry {
+    if let (receiveIface, outboundIface, _) = reverseEntry {
       // Only forward if the proof arrived on the outbound interface (it
       // came from the direction of the destination, not the source).
       if (interface as AnyObject) === (outboundIface as AnyObject) {
@@ -7868,7 +7869,7 @@ public final class Transport: @unchecked Sendable {
     // Mirrors Python: Transport.reverse_table[packet.getTruncatedHash()] = entry.
     if let key = try? Hashes.truncatedHash(packet.hashablePart()) {
       reverseTableLock.lock()
-      reverseTable[key] = (receiveIface: sourceInterface, outboundIface: outbound)
+      reverseTable[key] = (sourceInterface, outbound, Date())
       reverseTableLock.unlock()
     }
 

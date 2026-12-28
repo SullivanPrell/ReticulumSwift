@@ -122,4 +122,55 @@ final class ProofForwardingTests: XCTestCase {
     XCTAssertEqual(receipt?.status, .delivered)
     XCTAssertTrue(receipt?.proved ?? false)
   }
+
+  /// A relay that has just forwarded one packet from `near` to `far`, and that packet's proof.
+  private func relayHoldingAReverseEntry() throws -> (
+    relay: Transport, near: LoopbackInterface, far: LoopbackInterface, proof: Packet
+  ) {
+    let relay = Transport()
+    relay.transportEnabled = true
+    let near = LoopbackInterface(name: "near")
+    let far = LoopbackInterface(name: "far")
+    relay.register(interface: near)
+    relay.register(interface: far)
+    let destination = Data(repeating: 0x11, count: 16)
+    relay.restore(
+      path: Transport.PathEntry(
+        destinationHash: destination, nextHopInterface: far, hops: 1, lastHeard: Date(),
+        identityHash: Data(count: 16)),
+      forDestination: destination)
+    let packet = Packet(
+      headerType: .type2, transportType: .transport, destinationType: .single,
+      packetType: .data, transportID: relay.transportInstanceID, destinationHash: destination,
+      data: Data(repeating: 1, count: 64))
+    near.inboundHandler?(packet, near)
+    let sent = expectation(for: NSPredicate { _, _ in !far.sentPackets.isEmpty }, evaluatedWith: nil)
+    wait(for: [sent], timeout: 5)
+    let proof = Packet(
+      destinationType: .single, packetType: .proof,
+      destinationHash: try Hashes.truncatedHash(packet.hashablePart()),
+      data: Data(repeating: 2, count: PacketReceipt.implicitProofLength))
+    return (relay, near, far, proof)
+  }
+
+  /// `REVERSE_TIMEOUT` (`Transport.py:1087`): a proof is relayed for three minutes, then dropped.
+  func testARelayForgetsAProofThatNeverCame() throws {
+    for (age, relayed) in [(Transport.reverseTimeout - 5, true), (Transport.reverseTimeout + 5, false)] {
+      let (relay, near, far, proof) = try relayHoldingAReverseEntry()
+      relay.sweepReverseTable(now: Date().addingTimeInterval(age))
+      far.inboundHandler?(proof, far)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+      XCTAssertEqual(near.sentPackets.contains { $0.packetType == .proof }, relayed, "after \(age) s")
+    }
+  }
+
+  /// `Transport.py:1088-1089`: an entry leaves with either of its interfaces.
+  func testARelayForgetsProofsForAnInterfaceThatLeft() throws {
+    let (relay, near, far, proof) = try relayHoldingAReverseEntry()
+    relay.deregister(interface: near)
+    relay.sweepReverseTable()
+    far.inboundHandler?(proof, far)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    XCTAssertFalse(near.sentPackets.contains { $0.packetType == .proof })
+  }
 }

@@ -169,31 +169,6 @@ final class BlackholeManagementTests: XCTestCase {
       "blackhole with future 'until' must not be removed by sweep")
   }
 
-  // MARK: - Persistence
-
-  func testBlackholePersistAndLoad() throws {
-    let t = Transport()
-    let id1 = Identity()
-    let id2 = Identity()
-    _ = t.blackholeIdentity(id1.hash)
-    _ = t.blackholeIdentity(id2.hash, until: Date().timeIntervalSince1970 + 3600, reason: "spam")
-
-    let url = tmpDir.appendingPathComponent("blackhole.json")
-    try t.saveBlacklist(to: url)
-
-    let t2 = Transport()
-    try t2.loadBlacklist(from: url)
-
-    XCTAssertTrue(t2.isBlackholed(id1.hash), "id1 must be blackholed after load")
-    XCTAssertTrue(t2.isBlackholed(id2.hash), "id2 must be blackholed after load")
-  }
-
-  func testLoadBlacklistFromMissingFileIsNoop() throws {
-    let t = Transport()
-    let url = tmpDir.appendingPathComponent("nonexistent.json")
-    XCTAssertNoThrow(try t.loadBlacklist(from: url))
-  }
-
   // MARK: - Announce filter
 
   func testBlackholedAnnounceIsDropped() throws {

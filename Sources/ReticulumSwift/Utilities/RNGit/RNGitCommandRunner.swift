@@ -87,52 +87,38 @@ extension RNGitCommandRunner {
 /// macOS, so every command answers `nil` elsewhere, as it would where `git` is absent.
 public struct RNGitProcessRunner: RNGitCommandRunner {
 
+  /// Seconds a command may run before it's killed and answers `nil`, or `nil` for no limit.
+  public let timeout: TimeInterval?
+
   /// Creates a runner.
-  public init() {}
+  public init(timeout: TimeInterval? = nil) { self.timeout = timeout }
 
   /// Runs `executable` with `arguments` in `directory`, or answers `nil` if it could not run.
   public func run(_ executable: String, arguments: [String], in directory: String?)
     -> RNGitCommandOutput?
   {
-    #if os(macOS)
-    let process = Process()
-    if executable.contains("/") {
-      process.executableURL = URL(fileURLWithPath: executable)
-      process.arguments = arguments
-    } else {
-      process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-      process.arguments = [executable] + arguments
-    }
-    if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
-
-    let output = Pipe()
-    let errors = Pipe()
-    process.standardOutput = output
-    process.standardError = errors
-
-    do {
-      try process.run()
-      let producedOutput = output.fileHandleForReading.readDataToEndOfFile()
-      let producedErrors = errors.fileHandleForReading.readDataToEndOfFile()
-      process.waitUntilExit()
-      guard let standardOutput = String(data: producedOutput, encoding: .utf8),
-        let standardError = String(data: producedErrors, encoding: .utf8)
-      else { return nil }
-      return RNGitCommandOutput(
-        status: process.terminationStatus, standardOutput: standardOutput,
-        standardError: standardError)
-    } catch {
-      return nil
-    }
-    #else
-    return nil
-    #endif
+    guard let ran = launch(executable, arguments: arguments, in: directory),
+      let standardOutput = String(data: ran.output, encoding: .utf8),
+      let standardError = String(data: ran.errors, encoding: .utf8)
+    else { return nil }
+    return RNGitCommandOutput(
+      status: ran.status, standardOutput: standardOutput, standardError: standardError)
   }
 
   /// Runs `executable` with `arguments` in `directory`, answering what it wrote as bytes.
   public func run(bytes executable: String, arguments: [String], in directory: String?)
     -> RNGitCommandBytes?
   {
+    launch(executable, arguments: arguments, in: directory).map {
+      RNGitCommandBytes(status: $0.status, standardOutput: $0.output)
+    }
+  }
+
+  /// Runs the command to its end, or kills it at ``timeout`` and answers `nil`, as
+  /// `subprocess.run` raises `TimeoutExpired`.
+  private func launch(_ executable: String, arguments: [String], in directory: String?)
+    -> (status: Int32, output: Data, errors: Data)?
+  {
     #if os(macOS)
     let process = Process()
     if executable.contains("/") {
@@ -148,16 +134,27 @@ public struct RNGitProcessRunner: RNGitCommandRunner {
     let errors = Pipe()
     process.standardOutput = output
     process.standardError = errors
+    do { try process.run() } catch { return nil }
 
-    do {
-      try process.run()
-      let produced = output.fileHandleForReading.readDataToEndOfFile()
-      _ = errors.fileHandleForReading.readDataToEndOfFile()
-      process.waitUntilExit()
-      return RNGitCommandBytes(status: process.terminationStatus, standardOutput: produced)
-    } catch {
-      return nil
+    let overran = LockedFlag(false)
+    let limit = DispatchWorkItem { [pid = process.processIdentifier] in
+      overran.value = true
+      kill(pid, SIGKILL)
     }
+    if let timeout { DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: limit) }
+
+    // Both pipes are read at once, because a command waits once either one is full.
+    let producedErrors = Locked(wrappedValue: Data())
+    let errorReader = DispatchQueue(label: "rngit.standard-error")
+    errorReader.async {
+      producedErrors.wrappedValue = errors.fileHandleForReading.readDataToEndOfFile()
+    }
+    let producedOutput = output.fileHandleForReading.readDataToEndOfFile()
+    errorReader.sync {}
+    process.waitUntilExit()
+    limit.cancel()
+    guard !overran.value else { return nil }
+    return (process.terminationStatus, producedOutput, producedErrors.wrappedValue)
     #else
     return nil
     #endif

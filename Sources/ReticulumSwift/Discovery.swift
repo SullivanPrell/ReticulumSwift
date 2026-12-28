@@ -66,8 +66,7 @@ public final class DestinationAnnouncer {
 /// Background service that periodically connects to trusted blackhole-list
 /// sources and merges their lists into the local blackhole table.
 ///
-/// Mirrors Python `RNS.Discovery.BlackholeUpdater`. Requires a live Transport
-/// to perform network fetches; the `tick()` method is exported for unit tests.
+/// Mirrors Python `RNS.Discovery.BlackholeUpdater`.
 public final class BlackholeUpdater: @unchecked Sendable {
 
   // MARK: - Constants (mirror Python)
@@ -75,10 +74,8 @@ public final class BlackholeUpdater: @unchecked Sendable {
   public static let initialWait: TimeInterval = 20
   /// Seconds between runs of the update job.
   public static let jobInterval: TimeInterval = 60
-  /// Seconds between blackhole list updates.
+  /// Seconds between blackhole list updates, unless `blackhole_update_interval` is set.
   public static let updateInterval: TimeInterval = 3600
-  /// Seconds to wait for a source to answer.
-  public static let sourceTimeout: TimeInterval = 25
 
   // MARK: - State
   /// Whether the updater is running.
@@ -89,7 +86,7 @@ public final class BlackholeUpdater: @unchecked Sendable {
   ///
   /// Guarded by `lock`.
   private var generation = 0
-  private var lastUpdates: [Data: Date] = [:]
+  @Locked private var lastUpdates: [Data: Date] = [:]
   private let lock = NSLock()
   private weak var transport: Transport?
 
@@ -145,101 +142,57 @@ public final class BlackholeUpdater: @unchecked Sendable {
     }
   }
 
-  /// Single iteration of the job loop.
+  /// Starts a fetch from each source whose ``Reticulum/blackholeUpdateInterval()`` has passed.
   ///
-  /// Checks each blackhole source and
-  /// initiates a fetch when `updateInterval` has elapsed.
-  /// Exported for unit tests (avoids needing a live background thread).
-  public func tick() {
-    let now = Date()
-    let sources = Reticulum.blackholeSources()
-    for identityHash in sources {
-      lock.lock()
-      let lastUpdate = lastUpdates[identityHash]
-      lock.unlock()
-
-      let elapsed = lastUpdate.map { now.timeIntervalSince($0) } ?? .infinity
-      // Use the configurable update interval (RNS commit 02924656).
-      guard elapsed >= Reticulum.blackholeUpdateInterval() else { continue }
-
-      lock.lock()
-      lastUpdates[identityHash] = now
-      lock.unlock()
-      scheduleUpdate(for: identityHash)
+  /// `Discovery.py:968-988`. Waits for each source's path, so it blocks the job's thread. A source
+  /// with no path is tried again on the next pass.
+  func tick() {
+    guard let transport else { return }
+    for source in Reticulum.blackholeSources() {
+      if let last = lastUpdates[source],
+        Date().timeIntervalSince(last) <= Reticulum.blackholeUpdateInterval()
+      {
+        continue
+      }
+      let nameHash = Destination.computeNameHash(
+        appName: "rnstransport", aspects: ["info", "blackhole"])
+      let destinationHash = Hashes.truncatedHash(nameHash + source)
+      guard transport.awaitPath(to: destinationHash) else {
+        Reticulum.log(
+          "No path available for blackhole list update from "
+            + "\(RNSUtilities.prettyhexrep(source)), retrying later", level: .verbose)
+        continue
+      }
+      do {
+        guard let identity = transport.recall(identity: destinationHash) else { continue }
+        let link = try Link.initiate(
+          destination: Destination(
+            identity: identity, direction: .out, kind: .single, appName: "rnstransport",
+            aspects: ["info", "blackhole"]),
+          transport: transport)
+        link.onEstablished = { [weak self] link in self?.fetchList(over: link, from: source) }
+        lastUpdates[source] = Date()
+      } catch {
+        Reticulum.log(
+          "Error while establishing link for blackhole list update from "
+            + "\(RNSUtilities.prettyhexrep(source)): \(error)", level: .error)
+      }
     }
   }
 
   // MARK: - Network fetch
 
-  private func scheduleUpdate(for identityHash: Data) {
-    guard let transport else { return }
-    guard transport.hasPath(to: identityHash) else {
-      try? transport.requestPath(for: identityHash)
-      return
-    }
-    guard let remoteIdentity = transport.recall(identity: identityHash) else { return }
-    guard
-      let destination = try? Destination(
-        identity: remoteIdentity,
-        direction: .out,
-        kind: .single,
-        appName: "rnstransport",
-        aspects: ["info", "blackhole"]
-      )
-    else { return }
-    guard let link = try? Link.initiate(destination: destination, transport: transport) else {
-      return
-    }
-    link.onEstablished = { [weak self, weak transport] l in
-      self?.fetchList(over: l, transport: transport, sourceIdentityHash: identityHash)
-    }
-  }
-
-  private func fetchList(over link: Link, transport: Transport?, sourceIdentityHash: Data) {
-    guard
-      let receipt = try? link.request(
-        path: "/list",
-        data: nil,
-        responseCallback: { [weak transport] data, _ in
-          transport.map { BlackholeUpdater.mergeList(data, into: $0, source: sourceIdentityHash) }
+  private func fetchList(over link: Link, from source: Data) {
+    do {
+      _ = try link.request(
+        path: "/list", data: nil,
+        responseCallback: { [weak transport] list, _ in
+          transport?.mergeBlacklist(list, from: source)
           try? link.teardown()
         },
-        failedCallback: { _, _ in try? link.teardown() }
-      )
-    else {
+        failedCallback: { _, _ in try? link.teardown() })
+    } catch {
       try? link.teardown()
-      return
-    }
-    _ = receipt
-  }
-
-  private static func mergeList(_ data: Data, into transport: Transport, source: Data) {
-    // The response is a msgpack map of { identity_hash_bytes -> entry_dict }.
-    guard case .map(let entries) = (try? MsgPack.decode(data)) else { return }
-    // This runs on a Link response-callback thread, concurrently with
-    // Transport's own thread and the RPC server. Serialize the whole
-    // check-then-insert under Transport's blackhole lock (the loop body has
-    // no callouts, so holding the lock across it is deadlock-free).
-    transport.blackholeLock.lock()
-    defer { transport.blackholeLock.unlock() }
-    for (k, v) in entries {
-      guard case .bytes(let hashBytes) = k else { continue }
-      guard transport.blackholedIdentities[hashBytes] == nil else { continue }
-      var until: TimeInterval? = nil
-      if case .map(let em) = v {
-        for (ek, ev) in em {
-          if case .string(let key) = ek, key == "until",
-            case .double(let t) = ev
-          {
-            until = t
-          }
-        }
-      }
-      transport.blackholedIdentities[hashBytes] = Transport.BlackholeEntry(
-        source: source,
-        until: until,
-        reason: "remote-source:\(RNSUtilities.hexrep(source, delimit: false))"
-      )
     }
   }
 }

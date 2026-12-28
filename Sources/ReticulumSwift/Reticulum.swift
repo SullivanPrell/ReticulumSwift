@@ -565,7 +565,7 @@ public final class Reticulum: @unchecked Sendable {
   /// Returns the list of transport identity hashes from which blackhole lists are sourced.
   ///
   /// Mirrors Python's `Reticulum.blackhole_sources()`.
-  public private(set) static var storedBlackholeSources: [Data] {
+  public internal(set) static var storedBlackholeSources: [Data] {
     get { storedBlackholeSourcesStorage.wrappedValue }
     set { storedBlackholeSourcesStorage.wrappedValue = newValue }
   }
@@ -583,7 +583,8 @@ public final class Reticulum: @unchecked Sendable {
     get { storedBlackholeUpdateIntervalStorage.wrappedValue }
     set { storedBlackholeUpdateIntervalStorage.wrappedValue = newValue }
   }
-  private static let storedBlackholeUpdateIntervalStorage = Locked<TimeInterval>(wrappedValue: 3600)
+  private static let storedBlackholeUpdateIntervalStorage = Locked<TimeInterval>(
+    wrappedValue: BlackholeUpdater.updateInterval)
   /// Returns the interval in seconds between blackhole list re-fetches.
   public static func blackholeUpdateInterval() -> TimeInterval { storedBlackholeUpdateInterval }
 
@@ -1315,17 +1316,16 @@ public final class Reticulum: @unchecked Sendable {
     loadKnownDestinations()
     transport.sweepKnownRatchets()
 
+    // Before the paths, which leave out the blackholed identities (`Transport.py:493, 583`).
+    let blackholeDirectory = StorageInventory.url(.blackhole, storage: configuration.storagePath)
+    transport.blackholeDirectory = blackholeDirectory
+    try? transport.reloadBlacklist(
+      fromDirectory: blackholeDirectory, allowedSources: Reticulum.blackholeSources())
+
     // `Transport.py:340` and `:404-408`: only a transport instance that isn't a local client
     // restores these. After known destinations, because a restored path resolves its identity
     // through `Identity.recall` (`Reticulum.py:351` before `:353`).
     if transport.restoresTransportTables { restoreTransportTables() }
-
-    // Load blackhole list from directory (mirrors Python's Transport.reload_blackhole()).
-    // Allows external sources listed in Reticulum.blackhole_sources().
-    let blackholePath = StorageInventory.url(.blackhole, storage: configuration.storagePath)
-    try? transport.reloadBlacklist(
-      fromDirectory: blackholePath,
-      allowedSources: Reticulum.blackholeSources())
 
     try transport.start()
 
@@ -1384,10 +1384,7 @@ public final class Reticulum: @unchecked Sendable {
 
       // Start blackhole-list updater when sources are configured.
       // Mirrors Python: if Reticulum.__blackhole_sources: RNS.Transport.enable_blackhole_updater()
-      if let parsedCfg = config, !parsedCfg.reticulum.blackholeSources.isEmpty {
-        Reticulum.storedBlackholeSources = parsedCfg.reticulum.blackholeSources
-        transport.enableBlackholeUpdater()
-      }
+      if !Reticulum.blackholeSources().isEmpty { transport.enableBlackholeUpdater() }
     }
 
     Reticulum.shared = self
@@ -1749,13 +1746,6 @@ public final class Reticulum: @unchecked Sendable {
         {
           try self.transport.saveAnnounceRateTable(
             to: StorageInventory.url(.announceRateTable, storage: storage))
-        }
-      ),
-      (
-        "blackhole list",
-        {
-          try self.transport.persistBlacklist(
-            toDirectory: StorageInventory.url(.blackhole, storage: storage))
         }
       ),
     ]
@@ -2817,6 +2807,7 @@ public final class Reticulum: @unchecked Sendable {
       Reticulum.storedRequiredDiscoveryValue = rdv
     }
     Reticulum.storedPublishBlackholeEnabled = cfg.reticulum.publishBlackholeEnabled
+    Reticulum.storedBlackholeSources = cfg.reticulum.blackholeSources
     if let bui = cfg.reticulum.blackholeUpdateInterval {
       Reticulum.storedBlackholeUpdateInterval = bui
     }

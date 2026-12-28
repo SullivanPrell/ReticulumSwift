@@ -19,7 +19,7 @@ extension Transport {
   // MARK: - Stored state (backed by Transport properties added below)
 
   /// Per-identity blackhole entry.
-  public struct BlackholeEntry: Codable {
+  public struct BlackholeEntry {
     /// Identity hash of whoever issued the blackhole.
     public var source: Data?
     /// Expiry timestamp, or `nil` when the entry is permanent.
@@ -71,6 +71,7 @@ extension Transport {
       reason: reason
     )
     blackholeLock.unlock()
+    saveOwnBlacklist()
     removeBlackholedPaths()
     return true
   }
@@ -82,10 +83,46 @@ extension Transport {
   @discardableResult
   public func unblackholeIdentity(_ identityHash: Data) -> Bool? {
     blackholeLock.lock()
-    defer { blackholeLock.unlock() }
-    guard blackholedIdentities[identityHash] != nil else { return nil }
-    blackholedIdentities.removeValue(forKey: identityHash)
+    let removed = blackholedIdentities.removeValue(forKey: identityHash)
+    blackholeLock.unlock()
+    guard removed != nil else { return nil }
+    saveOwnBlacklist()
     return true
+  }
+
+  /// Saves this node's own entries to ``blackholeDirectory``, if it has one.
+  private func saveOwnBlacklist() {
+    guard let blackholeDirectory else { return }
+    do { try persistBlacklist(toDirectory: blackholeDirectory) } catch {
+      Reticulum.log("Error while persisting blackhole list: \(error)", level: .error)
+    }
+  }
+
+  /// Adds the entries of a list `source` published, and saves the list under `source`'s hash.
+  ///
+  /// `BlackholeUpdater.update_link_established` (`Discovery.py:932-962`). An identity that's
+  /// blackholed already keeps its entry.
+  func mergeBlacklist(_ list: Data, from source: Data) {
+    guard case .map(let entries)? = try? MsgPack.decode(list) else { return }
+    var added = 0
+    blackholeLock.lock()
+    for case (.bytes(let hash), let value) in entries where blackholedIdentities[hash] == nil {
+      let fields = value.asDictionary ?? [:]
+      blackholedIdentities[hash] = BlackholeEntry(
+        source: fields["source"]?.asData, until: fields["until"]?.asDouble,
+        reason: fields["reason"]?.asString)
+      added += 1
+    }
+    blackholeLock.unlock()
+    guard added > 0, let blackholeDirectory else { return }
+    do {
+      try list.write(
+        to: blackholeDirectory.appendingPathComponent(source.hexString), options: .atomic)
+    } catch {
+      Reticulum.log(
+        "Error while persisting blackhole list from \(RNSUtilities.prettyhexrep(source)): \(error)",
+        level: .error)
+    }
   }
 
   /// Returns true if `identityHash` is blackholed.
@@ -140,36 +177,7 @@ extension Transport {
     for h in expired { blackholedIdentities.removeValue(forKey: h) }
   }
 
-  // MARK: - Persistence (simple file API, used by tests)
-
-  /// Persist the blackhole table to a JSON file.
-  public func saveBlacklist(to url: URL) throws {
-    blackholeLock.lock()
-    let snapshot = blackholedIdentities
-    blackholeLock.unlock()
-    let map = Dictionary(
-      uniqueKeysWithValues:
-        snapshot.map { (k, v) in (k.hexString, v) }
-    )
-    let data = try JSONEncoder().encode(map)
-    try data.write(to: url, options: .atomic)
-  }
-
-  /// Load the blackhole table from a JSON file.
-  public func loadBlacklist(from url: URL) throws {
-    guard FileManager.default.fileExists(atPath: url.path) else { return }
-    let data = try Data(contentsOf: url)
-    let map = try JSONDecoder().decode([String: BlackholeEntry].self, from: data)
-    blackholeLock.lock()
-    defer { blackholeLock.unlock() }
-    for (hexHash, entry) in map {
-      if let hash = Data(hex: hexHash) {
-        blackholedIdentities[hash] = entry
-      }
-    }
-  }
-
-  // MARK: - Directory-based persistence (mirrors Python persist_blackhole / reload_blackhole)
+  // MARK: - Persistence
 
   /// Save only own-sourced entries to `<directory>/local`.
   ///
@@ -268,5 +276,6 @@ extension Transport {
       }
       blackholeLock.unlock()
     }
+    removeBlackholedPaths()
   }
 }
