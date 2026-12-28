@@ -17,12 +17,12 @@ import XCTest
 final class MockRNodeTransport: RNodeTransport {
   var onTransportError: (@Sendable (Error) -> Void)?
   var byteHandler: (@Sendable (Data) -> Void)?
-  var writtenData: [Data] = []
-  var isOpen = false
+  @Locked var writtenData: [Data] = []
+  @Locked var isOpen = false
 
   func open() throws { isOpen = true }
   func close() { isOpen = false }
-  func write(_ data: Data) throws { writtenData.append(data) }
+  func write(_ data: Data) throws { $writtenData.withLock { $0.append(data) } }
 
   /// Feed bytes as if they arrived from the hardware.
   func inject(_ bytes: [UInt8]) {

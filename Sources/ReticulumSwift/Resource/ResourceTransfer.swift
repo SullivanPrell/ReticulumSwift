@@ -950,6 +950,7 @@ public final class ResourceTransfer: @unchecked Sendable {
     let isReqSnapshot = isRequest || segmentIsRequest
     let isRespSnapshot = isResponse || segmentIsResponse
     let appFlagSnapshot = segmentAppFlag
+    let firstTimeout = segmentIndex == 1 ? firstSegmentTimeout : nil
     stateLock.unlock()
 
     let adv = ResourceAdvertisement(
@@ -972,7 +973,6 @@ public final class ResourceTransfer: @unchecked Sendable {
       appFlag: appFlagSnapshot
     )
 
-    let firstTimeout = segIdxSnapshot == 1 ? firstSegmentTimeout : nil
     let isFree = link.claimOutgoingSlot(for: self) { [self] in
       do {
         try advertise(adv, timeout: firstTimeout)
