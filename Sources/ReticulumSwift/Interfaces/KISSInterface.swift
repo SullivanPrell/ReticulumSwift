@@ -196,36 +196,6 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     self.transport = transport
   }
 
-  /// Convenience init that parses parity from an INI config string ("N", "E", "O").
-  ///
-  /// Use `SerialParity(string:)` at the call site when parsing config files.
-  public convenience init(
-    name: String,
-    port: String,
-    speed: Int = 9600,
-    dataBits: Int = 8,
-    parityString: String,
-    stopBits: Int = 1,
-    preamble: Int = 350,
-    txtail: Int = 20,
-    persistence: Int = 64,
-    slottime: Int = 20,
-    flowControl: Bool = false,
-    beaconInterval: TimeInterval? = nil,
-    beaconData: String = "",
-    transport: SerialPortTransport
-  ) {
-    self.init(
-      name: name, port: port,
-      speed: speed, dataBits: dataBits,
-      parity: SerialParity(string: parityString), stopBits: stopBits,
-      preamble: preamble, txtail: txtail,
-      persistence: persistence, slottime: slottime,
-      flowControl: flowControl,
-      beaconInterval: beaconInterval, beaconData: beaconData,
-      transport: transport)
-  }
-
   // MARK: - Interface lifecycle
 
   /// Seconds between redial attempts after device loss.

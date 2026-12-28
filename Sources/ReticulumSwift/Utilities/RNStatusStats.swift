@@ -119,8 +119,6 @@ public struct RNStatusStats {
   public var rxs: Double { index["rxs"]?.asDouble ?? 0 }
   /// Transmit rate in bits per second.
   public var txs: Double { index["txs"]?.asDouble ?? 0 }
-  /// Received signal strength, or `nil` when the interface reports none.
-  public var rss: Int? { index["rss"]?.asInt }
 
   /// Python: `"transport_id" in stats and stats["transport_id"] != None` (rnstatus.py:663).
   ///
@@ -308,8 +306,9 @@ public struct RNStatusStats {
 }
 
 extension Transport.InterfaceStats {
-  /// The statistics as a shared instance reported them. It sends no packet counts per interface,
-  /// so those are 0.
+  /// The statistics as a shared instance reported them.
+  ///
+  /// It sends no packet counts per interface, so those are 0.
   init(_ stats: RNStatusInterfaceStats) {
     self.init(
       name: stats.string("short_name") ?? stats.name, isOnline: stats.isUp,

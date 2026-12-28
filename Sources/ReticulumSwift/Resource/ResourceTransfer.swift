@@ -247,15 +247,6 @@ public final class ResourceTransfer: @unchecked Sendable {
     return min(1.0, Double(receivedCount) / Double(totalParts))
   }
 
-  /// Number of parts this sender has transmitted at least once.
-  ///
-  /// Mirrors Python `Resource.sent_parts`.
-  public var sentPartCount: Int {
-    stateLock.lock()
-    defer { stateLock.unlock() }
-    return sentMapHashes.count
-  }
-
   /// Progress within the current segment only.
   ///
   /// Mirrors Python's `Resource.get_segment_progress()` (RNS/Resource.py:1196-1205).
@@ -319,8 +310,6 @@ public final class ResourceTransfer: @unchecked Sendable {
   ///
   /// Python-compatible getter methods (mirrors Python `Resource.get_progress()` and so on)
   public func getProgress() -> Double { progress }
-  /// Returns the fraction of the current segment transferred.
-  public func getSegmentProgress() -> Double { segmentProgress }
   /// Returns the bytes sent over the wire.
   public func getTransferSize() -> Int { transferSize }
   /// Returns the uncompressed payload size in bytes.

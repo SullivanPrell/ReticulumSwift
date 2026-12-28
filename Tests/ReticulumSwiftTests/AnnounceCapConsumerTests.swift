@@ -119,7 +119,7 @@ final class AnnounceCapConsumerTests: XCTestCase {
     try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tempDir) }
 
-    let stack = Reticulum(configuration: .init(storagePath: tempDir, shareInstance: false))
+    let stack = Reticulum(configuration: .init(storagePath: tempDir))
     try stack.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """

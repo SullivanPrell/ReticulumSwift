@@ -191,8 +191,6 @@ public final class Reticulum: @unchecked Sendable {
     /// If nil and a file exists at the standard location
     /// (`storagePath/../config`), it's loaded automatically by `start()`.
     public var configPath: URL?
-    /// Whether this instance serves or joins a shared instance.
-    public var shareInstance: Bool
     /// Minimum severity a message must have to be logged.
     ///
     /// Overrides the config file's `loglevel`. When nil, the config file sets it
@@ -234,13 +232,9 @@ public final class Reticulum: @unchecked Sendable {
 
     /// Creates a configuration with the built-in ``DiscoveryStamper`` as both discovery
     /// stamp hooks, as RNS 1.6.0 stamps with `RNS.Stamps` (`Discovery.py:52`).
-    public init(
-      storagePath: URL, configPath: URL? = nil, shareInstance: Bool = true,
-      logLevel: LogLevel? = nil
-    ) {
+    public init(storagePath: URL, configPath: URL? = nil, logLevel: LogLevel? = nil) {
       self.storagePath = storagePath
       self.configPath = configPath
-      self.shareInstance = shareInstance
       self.logLevel = logLevel
       self.discoveryStampValidator = DiscoveryStamper()
       self.discoveryStampGenerator = DiscoveryStamper()
@@ -297,20 +291,20 @@ public final class Reticulum: @unchecked Sendable {
   /// Python: `Reticulum.MAX_QUEUED_ANNOUNCES = 16384`.
   public static let maxQueuedAnnounces: Int = 16384
 
-  /// Interval at which data is persisted when the system is idle (quick save).
+  /// Seconds between the saves of a running daemon.
   ///
   /// Python: `Reticulum.GRACIOUS_PERSIST_INTERVAL = 60*5`.
   public static let graciousPersistInterval: TimeInterval = 60 * 5  // 300 s
 
-  /// Full persistence interval (paths, known destinations, hashlist).
+  /// Seconds between cleanings of the packet cache.
+  ///
+  /// Python: `Reticulum.CLEAN_INTERVAL = 15*60`.
+  public static let cleanInterval: TimeInterval = 900
+
+  /// Seconds between the periodic saves of the paths, known destinations and packet hashes.
   ///
   /// Python: `Reticulum.PERSIST_INTERVAL = 60*60*12`.
   public static let persistInterval: TimeInterval = 60 * 60 * 12  // 43200 s
-
-  /// Periodic cleanup interval for caches and stale entries.
-  ///
-  /// Python: `Reticulum.CLEAN_INTERVAL = 900`.
-  public static let cleanInterval: TimeInterval = 900
 
   /// Job loop interval (same as persist check interval).
   ///
@@ -326,11 +320,6 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Python: `Reticulum.QUEUED_ANNOUNCE_LIFE = 60*60*24`.
   public static let queuedAnnounceLife: TimeInterval = 86400
-
-  /// How long resource cache entries are kept (seconds).
-  ///
-  /// Python: `Reticulum.RESOURCE_CACHE = 60*60*24`.
-  public static let resourceCacheLifetime: TimeInterval = 86400
 
   /// Hash length in bits for truncated hashes (destination hashes, identity hashes).
   ///
@@ -1050,26 +1039,6 @@ public final class Reticulum: @unchecked Sendable {
   public init(configuration: Configuration) {
     self.configuration = configuration
     self.transport = Transport()
-  }
-
-  /// A stack whose storage and configuration file are the ones in `configDir`.
-  ///
-  /// The stack starts with no interfaces and never joins a shared instance.
-  /// `RNS.Reticulum(configdir=...)` does both; for the stack it builds, use
-  /// ``InstanceConnection/attach(configDirectory:requireSharedInstance:logLevel:synthesizeInterfaces:localSocketPath:)``.
-  @available(
-    *, deprecated,
-    message:
-      "Starts with no interfaces and no shared instance; use InstanceConnection.attach(configDirectory:) instead"
-  )
-  public static func fromConfigDir(_ configDir: URL) -> Reticulum {
-    let storagePath = StorageInventory.url(.storage, in: configDir)
-    let configPath = StorageInventory.url(.config, in: configDir)
-    return Reticulum(
-      configuration: Configuration(
-        storagePath: storagePath,
-        configPath: configPath
-      ))
   }
 
   /// The key utilities must present to reach this daemon's control socket.
@@ -2633,26 +2602,6 @@ public final class Reticulum: @unchecked Sendable {
   }
 
   // MARK: - Interface management
-
-  /// Does nothing.
-  ///
-  /// Mirrored Python's `Reticulum.halt_interface(interface)`, a no-op that RNS 1.5.5 removed
-  /// when it added interface management.
-  @available(
-    *, deprecated,
-    message: "RNS 1.5.5 removed halt_interface. Use detachInterface(named:) instead."
-  )
-  public func haltInterface(_ interface: any Interface) {}
-
-  /// Does nothing.
-  ///
-  /// Mirrored Python's `Reticulum.resume_interface(interface)`, a no-op that RNS 1.5.5 removed
-  /// when it added interface management.
-  @available(
-    *, deprecated,
-    message: "RNS 1.5.5 removed resume_interface. Use attachInterface(named:) instead."
-  )
-  public func resumeInterface(_ interface: any Interface) {}
 
   /// The shared instance's answer to an interface call, or `false` when it can't be reached.
   private func manage(_ call: () throws -> Bool?) -> Bool? {

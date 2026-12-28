@@ -390,8 +390,6 @@ public struct ReticulumConfig: Sendable {
         self.parameters = parameters
       }
 
-      /// Returns the raw value of parameter `key`.
-      public subscript(_ key: String) -> String? { parameters[key] }
       /// Returns parameter `key` parsed as an integer.
       public func int(_ key: String) -> Int? { parameters[key].flatMap(Int.init) }
       /// Returns parameter `key` parsed as a boolean.

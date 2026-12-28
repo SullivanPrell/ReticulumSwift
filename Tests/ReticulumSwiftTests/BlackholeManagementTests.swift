@@ -20,20 +20,6 @@ import XCTest
 /// Blackholed identities have their path table entries removed and announces dropped.
 final class BlackholeManagementTests: XCTestCase {
 
-  private var tmpDir: URL!
-
-  override func setUp() {
-    super.setUp()
-    tmpDir = FileManager.default.temporaryDirectory
-      .appendingPathComponent("rns-bh-\(UUID().uuidString)")
-    try! FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
-  }
-
-  override func tearDown() {
-    try? FileManager.default.removeItem(at: tmpDir)
-    super.tearDown()
-  }
-
   // MARK: - blackholeIdentity
 
   func testBlackholeIdentityAddsToTable() {

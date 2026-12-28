@@ -74,8 +74,6 @@ public enum KISS {
   public static let cmdP: UInt8 = 0x02  // == cmdBandwidth in RNode context
   public static let cmdSlotTime: UInt8 = 0x03  // == cmdTxpower in RNode context
   public static let cmdTxTail: UInt8 = 0x04  // == cmdSf in RNode context
-  public static let cmdFullDuplex: UInt8 = 0x05  // == cmdCr in RNode context
-  public static let cmdSetHardware: UInt8 = 0x06  // == cmdRadioState in RNode context
   public static let cmdReturn: UInt8 = 0xFF
 
   // ── Multi-interface specific ──────────────────────────────────────────────

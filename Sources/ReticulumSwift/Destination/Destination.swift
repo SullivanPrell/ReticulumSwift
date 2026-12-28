@@ -33,11 +33,6 @@ public final class Destination: @unchecked Sendable {
 
   // MARK: - Class-level constants (mirrors Python Destination class attributes)
 
-  /// Time window in seconds for path-request tag deduplication.
-  ///
-  /// Python: `Destination.PR_TAG_WINDOW = 30`.
-  public static let prTagWindow: TimeInterval = 30
-
   /// Default number of ratchet keys a destination retains.
   ///
   /// Mirrors Python `Destination.RATCHET_COUNT = 512`.

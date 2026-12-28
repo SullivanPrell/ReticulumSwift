@@ -1708,20 +1708,6 @@ public final class Link: @unchecked Sendable {
 
   // MARK: - Inactivity helpers
 
-  /// Seconds since the last inbound packet (including keepalives).
-  ///
-  /// Mirrors Python's `Link.no_inbound_for()`.
-  /// Time in seconds since the link was established. Returns `nil` if the
-  /// link hasn't yet become active. Mirrors Python `Link.get_age()`.
-  /// Returns the link ID (used as HKDF salt during handshake).
-  /// Mirrors Python's `Link.get_salt()` which returns `self.link_id`.
-  public func getSalt() -> Data? { linkID }
-
-  /// Returns the link context (always nil in current implementation).
-  ///
-  /// Mirrors Python's `Link.get_context()`.
-  public func getContext() -> Data? { nil }
-
   /// Returns the expected in-flight data rate (bits/second) of an established link.
   ///
   /// Nil if the link isn't active or no transfer has concluded.
@@ -2568,29 +2554,6 @@ public final class Link: @unchecked Sendable {
     if role == .responder, plaintext == Data([0xFF]), noOutboundFor() >= effectiveKeepalive {
       _ = try? send(Data([0xFE]), context: .keepalive)
     }
-  }
-
-  /// Encrypted send with a non-default packet type (for example, `.proof` for
-  /// RESOURCE_PRF).
-  ///
-  /// Used by the Resource transfer layer.
-  public func send(_ plaintext: Data, packetType: Packet.PacketType, context: Packet.Context) throws
-  {
-    guard status == .active else { throw LinkError.notActive }
-    guard let linkID, let transport else { throw LinkError.invalidState }
-    // Python packs a keepalive without encryption (Packet.py:209-212).
-    let ciphertext = context == .keepalive ? plaintext : try encrypt(plaintext)
-    let packet = Packet(
-      destinationType: .link,
-      packetType: packetType,
-      destinationHash: linkID,
-      context: context,
-      data: ciphertext
-    )
-    try transport.send(packet, generateReceipt: false)
-    recordOutbound(
-      bytes: ciphertext.count, countPacket: true, isData: context != .keepalive,
-      rawCount: packet.rawByteCount)
   }
 
   // MARK: - Identify

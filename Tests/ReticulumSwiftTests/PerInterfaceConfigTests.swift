@@ -33,8 +33,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """
@@ -212,8 +211,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """
@@ -262,8 +260,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     // Both the new-interface and mature thresholds are set to the same value on each
     // interface, so the age branch can't decide the outcome. The synthesised interfaces'
     // `createdAt` is real wall-clock time while the announce timeline below is a synthetic
@@ -319,8 +316,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """

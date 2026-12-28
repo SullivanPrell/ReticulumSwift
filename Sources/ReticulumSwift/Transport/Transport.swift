@@ -35,36 +35,15 @@ public final class Transport: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.QUEUED_ANNOUNCE_LIFE = 86400`.
   public static let queuedAnnounceLife: TimeInterval = 86400
 
-  /// Grace period before persist at shutdown (seconds).
-  ///
-  /// Mirrors Python's `Reticulum.GRACIOUS_PERSIST_INTERVAL = 300`.
-  public static let graciousPersistInterval: TimeInterval = 300
-
   /// Minimum bitrate (bits/second) required for Reticulum to function.
   ///
   /// Mirrors Python's `Reticulum.MINIMUM_BITRATE = 5`.
   public static let minimumBitrate: Int = 5
 
-  /// Resource cache lifetime in seconds.
-  ///
-  /// Mirrors Python's `Reticulum.RESOURCE_CACHE = 24*60*60`.
-  public static let resourceCacheTimeout: TimeInterval = 86400
-
-  /// Background maintenance job interval in seconds.
-  ///
-  /// Python's global `Reticulum.JOB_INTERVAL = 5*60 = 300`, but Swift's
-  /// jobs loop runs every 5 seconds for more responsive sweeps.
-  public static let cleanInterval: TimeInterval = 900  // Python: 15*60
-
   /// Interval between cleanings of the announce cache in seconds.
   ///
   /// Mirrors Python's `Transport.cache_clean_interval = 5*60`.
   public static let announceCacheCleanInterval: TimeInterval = 300
-
-  /// Interval between persistent data saves in seconds.
-  ///
-  /// Mirrors Python's `Reticulum.PERSIST_INTERVAL = 60*60*12`.
-  public static let persistInterval: TimeInterval = 43200
 
   /// Default path expiry: 7 days.
   ///
@@ -153,15 +132,6 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Python: `Transport.PATH_REQUEST_TIMEOUT = 15`.
   public static let pathRequestTimeout: TimeInterval = 15
-  /// Grace time before a path announcement is made, allows directly reachable
-  /// peers to respond first.
-  ///
-  /// Python: `Transport.PATH_REQUEST_GRACE = 0.4`.
-  public static let pathRequestGrace: TimeInterval = 0.4
-  /// Extra grace time for roaming-mode interfaces.
-  ///
-  /// Python: `Transport.PATH_REQUEST_RG = 1.5`.
-  public static let pathRequestRG: TimeInterval = 1.5
   /// Gate control timeout for path requests.
   ///
   /// Python: `Transport.PATH_REQUEST_GATE_TIMEOUT = 45`:
@@ -626,7 +596,7 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Defaults to 30 days,
   /// matching `Identity.RATCHET_EXPIRY`.
-  @Locked public var ratchetExpiry: TimeInterval = 60 * 60 * 24 * 30
+  @Locked public var ratchetExpiry: TimeInterval = Identity.defaultRatchetExpiry
 
   /// Stamping switches and costs, Python's `Transport` class attributes (RNS 1.6.0).
   @Locked public var stamps = StampSettings()
@@ -1048,10 +1018,6 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Mirrors Python's `Transport.MAX_RATE_TIMESTAMPS = 16`.
   public static let maxRateTimestamps: Int = 16
-  /// Grace wait before announcing connectivity readiness (seconds).
-  ///
-  /// Python: `Transport.READY_WAIT = 60`.
-  public static let readyWait: TimeInterval = 60
   /// Reverse path table entry lifetime (seconds).
   ///
   /// Python: `Transport.REVERSE_TIMEOUT = 3*60`.
@@ -1466,28 +1432,6 @@ public final class Transport: @unchecked Sendable {
 
   // MARK: - Interface management
 
-  /// Bring an interface offline.
-  ///
-  /// The interface stays registered but no longer forwards packets. Python has no counterpart:
-  /// its `halt_interface` was a no-op until RNS 1.5.5 removed it.
-  /// `Reticulum.detachInterface(named:)` stops and removes an interface as Python does.
-  public func halt(interfaceName: String) {
-    lock.lock()
-    let iface = interfaces.first { $0.name == interfaceName }
-    lock.unlock()
-    iface?.stop()
-  }
-
-  /// Bring a previously halted interface back online.
-  ///
-  /// Python has no counterpart: its `resume_interface` was a no-op until RNS 1.5.5 removed it.
-  public func resume(interfaceName: String) {
-    lock.lock()
-    let iface = interfaces.first { $0.name == interfaceName }
-    lock.unlock()
-    try? iface?.start()
-  }
-
   /// Drops every path that routes through `transportHash`, or the direct path to it when it's a
   /// destination, and returns how many there were.
   ///
@@ -1507,6 +1451,7 @@ public final class Transport: @unchecked Sendable {
 
   /// Sort registered interfaces by bitrate (descending) so that higher-bandwidth
   /// interfaces are preferred for outbound traffic.
+  ///
   /// Mirrors Python's `Transport.prioritize_interfaces()`.
   public func prioritizeInterfaces() {
     lock.lock()
@@ -1877,21 +1822,6 @@ public final class Transport: @unchecked Sendable {
       return localHopsDelta
     }
     return inboundHops(of: packet, on: sourceInterface)
-  }
-
-  /// Clear transient in-memory queues (held announces, receipts, reverse table).
-  ///
-  /// Mirrors Python `Transport.void_queues()`.
-  public func voidQueues() {
-    ingressLock.lock()
-    for key in ingressStates.keys { ingressStates[key]?.heldAnnounces.removeAll() }
-    ingressLock.unlock()
-    receiptsLock.lock()
-    receipts.removeAll()
-    receiptsLock.unlock()
-    reverseTableLock.lock()
-    reverseTable.removeAll()
-    reverseTableLock.unlock()
   }
 
   /// Tears down every link and forgets what the shared instance routed, once its connection
@@ -3163,21 +3093,6 @@ public final class Transport: @unchecked Sendable {
     lock.unlock()
   }
 
-  /// Reset responsiveness state to unknown.
-  ///
-  /// Mirrors Python's `Transport.mark_path_unknown_state`.
-  @discardableResult
-  public func markPathUnknownState(for destinationHash: Data) -> Bool {
-    lock.lock()
-    let exists = paths[destinationHash] != nil
-    lock.unlock()
-    guard exists else { return false }
-    pathStatesLock.lock()
-    pathStates[destinationHash] = Transport.stateUnknown
-    pathStatesLock.unlock()
-    return true
-  }
-
   /// Returns true if the path is explicitly marked as unresponsive.
   ///
   /// Mirrors Python's `Transport.path_is_unresponsive`.
@@ -3242,14 +3157,6 @@ public final class Transport: @unchecked Sendable {
     return 1.0 / Double(bitrate)
   }
 
-  /// Returns the per-byte transmission latency (seconds/byte) for the next-hop interface.
-  ///
-  /// Mirrors Python's `Transport.next_hop_per_byte_latency(destination_hash)`.
-  public func nextHopPerByteLatency(for destinationHash: Data) -> Double? {
-    guard let perBit = nextHopPerBitLatency(for: destinationHash) else { return nil }
-    return perBit * 8
-  }
-
   /// Returns the hardware MTU for the next-hop interface if the interface
   /// supports MTU auto-configuration or has a fixed MTU, otherwise nil.
   ///
@@ -3296,9 +3203,12 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Mirrors Python's `Identity.recall` (`Identity.py:156-170`).
   ///
-  /// - Parameter markingUsed: Whether the lookup counts as a use, which keeps the destination
-  ///   known after its path expires. Pass `false` for a lookup made on a peer's behalf, as Python
-  ///   passes `_no_use=True`.
+  /// - Parameters:
+  ///   - destinationHash: 16-byte hash of the destination.
+  ///   - markingUsed: Whether the lookup counts as a use, which keeps the destination known after
+  ///     its path expires. Pass `false` for a lookup made on a peer's behalf, as Python passes
+  ///     `_no_use=True`.
+  /// - Returns: The identity, or `nil` when the destination is unknown.
   public func recall(identity destinationHash: Data, markingUsed: Bool = true) -> Identity? {
     lock.lock()
     let known = knownIdentities[destinationHash]
@@ -4516,7 +4426,7 @@ public final class Transport: @unchecked Sendable {
     announceManagementDestinations()
     reportUsedDestinations()
     // `Reticulum.__jobs` culls the packet cache every `CLEAN_INTERVAL` (`Reticulum.py:388-392`).
-    if now.timeIntervalSince(lastPacketCacheClean) > Transport.cleanInterval {
+    if now.timeIntervalSince(lastPacketCacheClean) > Reticulum.cleanInterval {
       cleanPacketCache(now: now)
       lastPacketCacheClean = now
     }
@@ -5353,27 +5263,18 @@ public final class Transport: @unchecked Sendable {
     metricsLock.unlock()
   }
 
-  /// Broadcast on every online routing-endpoint interface *except* the one specified.
-  ///
-  /// Used when relaying an announce so it doesn't go back where it
-  /// came from.
-  public func send(_ packet: Packet, exceptInterface excluded: Interface) {
-    for interface in interfaces
-    where interface.isOnline && interface.isRoutingEndpoint && interface !== excluded {
-      try? transmit(packet, on: interface)
-      // Mirrors Python: `interface.sent_announce()` when relaying an announce.
-      if packet.packetType == .announce {
-        notifyOutgoingAnnounce(on: interface, size: packet.rawByteCount)
-      }
-    }
-  }
-
   /// Announce a destination on all interfaces, or a specific interface.
   ///
-  /// - Parameter onInterface: If specified, the announce is only sent on this interface.
-  ///   Mirrors Python's `Destination.announce(attached_interface=...)`.
-  /// - Parameter isPathResponse: If true, the announce is sent as a path response (not re-forwarded).
-  ///   Mirrors Python's `Destination.announce(path_response=True)`.
+  /// - Parameters:
+  ///   - destination: The destination to announce.
+  ///   - appData: Application data to carry in place of the destination's default.
+  ///   - ratchet: The ratchet key to announce, or nil for the destination's own.
+  ///   - isPathResponse: If true, the announce is sent as a path response (not re-forwarded).
+  ///     Mirrors Python's `Destination.announce(path_response=True)`.
+  ///   - onInterface: If specified, the announce is only sent on this interface.
+  ///     Mirrors Python's `Destination.announce(attached_interface=...)`.
+  /// - Returns: The receipt of the announce packet, or `nil` when the announce is held back.
+  /// - Throws: An error raised while building or sending the announce.
   @discardableResult
   public func announce(
     destination: Destination,
@@ -6927,9 +6828,8 @@ public final class Transport: @unchecked Sendable {
 
   /// Broadcast a path request for `destinationHash`.
   ///
-  /// Any node within
-  /// reach that already knows a path replies by re-broadcasting the
-  /// cached announce.
+  /// Any node within reach that already knows a path replies by re-broadcasting the cached
+  /// announce.
   ///
   /// For ``pathRequestGateTimeout`` after the request, the ingress hold lets an announce for
   /// `destinationHash` through, and a path it installs marks the destination used.

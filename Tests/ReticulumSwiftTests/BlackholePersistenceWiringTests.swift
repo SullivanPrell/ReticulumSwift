@@ -245,7 +245,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
   func testReticulumStartLoadsAndStopSavesBlacklist() throws {
     let storagePath = tmpDir.appendingPathComponent("storage")
-    let config = Reticulum.Configuration(storagePath: storagePath, shareInstance: false)
+    let config = Reticulum.Configuration(storagePath: storagePath)
     let r = Reticulum(configuration: config)
 
     // Prime the blackhole directory before start.
@@ -266,7 +266,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
     // A fresh Reticulum.start() should reload the saved list.
     let r2 = Reticulum(
-      configuration: Reticulum.Configuration(storagePath: storagePath, shareInstance: false))
+      configuration: Reticulum.Configuration(storagePath: storagePath))
     try r2.start()
     defer { r2.stop() }
 
@@ -296,7 +296,6 @@ final class BlackholePersistenceWiringTests: XCTestCase {
         }))
   }
 
-
   /// `Transport.reload_blackhole` ends in `remove_blackholed_paths` (`Transport.py:4808`).
   func testReloadDropsThePathsOfListedIdentities() throws {
     let transport = Transport()
@@ -310,7 +309,8 @@ final class BlackholePersistenceWiringTests: XCTestCase {
     transport.restore(identity: banned, forDestination: destination.hash)
     transport.restore(
       path: Transport.PathEntry(
-        destinationHash: destination.hash, nextHopInterface: ProofForwardingTests.LoopbackInterface(name: "eth0"), hops: 1,
+        destinationHash: destination.hash,
+        nextHopInterface: ProofForwardingTests.LoopbackInterface(name: "eth0"), hops: 1,
         lastHeard: Date(),
         identityHash: banned.hash),
       forDestination: destination.hash)

@@ -55,14 +55,6 @@ public enum RSGArmour {
     return wrapped
   }
 
-  /// Convenience for the value ``RSG/create(signer:message:embed:meta:output:)`` returns.
-  public static func wrap(_ encoded: RSG.Encoded) -> String {
-    switch encoded {
-    case .text(let text): return wrap(text)
-    case .binary(let data): return wrap(String(decoding: data, as: UTF8.self))
-    }
-  }
-
   /// Python: `unwrap_rsg(wrapped_rsg)` (rnid.py:553-564).
   ///
   /// Skips blank lines and any line starting with `#`, which discards the header and the footer,

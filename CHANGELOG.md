@@ -9,6 +9,87 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 - A code wiki, built from DocC: `make docs`. The guides that were in `docs/` are now articles in
   `Sources/ReticulumSwift/ReticulumSwift.docc`.
+- `Transport.blackholeDirectory`, where the blackhole lists are saved.
+- `Transport.recall(identity:markingUsed:)` and `recallAppData(forDestination:markingUsed:)`. A
+  recall now counts as a use of the destination, which keeps it known, as in Python; pass `false`
+  for a lookup made on a peer's behalf (`Identity.py:156-170`).
+- `RNGitProcessRunner(timeout:)`. A page request gives each git command 8 seconds
+  (`GIT_COMMAND_TIMEOUT`).
+
+### Fixed
+
+- A node with `blackhole_sources` never fetched a list. The updater looked for a path to the
+  source's identity hash instead of its `rnstransport.info.blackhole` destination
+  (`Discovery.py:932-1004`). Each change to the blackhole list is now saved at once, and a start
+  loads the saved lists.
+- A client of a shared instance answered questions about paths, links, timeouts and blackholes from
+  its own empty tables. It now asks the instance, as Python does over RPC.
+- A running stack saves its state every 12 hours (`Reticulum.py:435`) and cleans its announce
+  cache (`Transport.py:1420-1423`).
+- A receipt for a packet on a link times out from the link's round trip (`Packet.py:437-441`).
+- A link carries one outgoing resource at a time, and the next one starts when it concludes
+  (`Resource.py:541-545`). Closing a link cancels its transfers (`Link.py:798-801`).
+- KISS, AX.25 KISS and RNode interfaces with flow control send again after a missed `READY`, and
+  send their station ID on time. A failed configuration write closes the port and redials.
+- An `RNodeMultiInterface` waits for each radio to confirm its settings before the radio goes
+  online.
+- A relay forgets a proof it waited three minutes for (`Transport.py:1082-1089`).
+- A git command that writes more than 64 KiB to standard error no longer hangs `rngit`.
+- `RequestReceipt.onProgress` reports 1.0 before the response callback (`Link.py:1574-1580`).
+- Log and `rnpath` timestamps use the 24-hour clock and the Gregorian calendar whatever the host's
+  region settings.
+
+### Changed
+
+- **Breaking:** `Reticulum.checkpoint()` doesn't throw; it logs what it can't save, and replaces
+  `DaemonBootstrap.persistState(of:)`.
+- **Breaking:** `isConnectedToSharedInstance()` is true only for a client of a shared instance, not
+  for the instance itself, as in Python.
+- **Breaking:** `RPCClient.blackholeIdentity(_:until:reason:)` and `unblackholeIdentity(_:)` return
+  the instance's answer: `true`, `false`, or `nil` when nothing changed.
+- **Breaking:** the `set…` methods of `KISSInterface` and `AX25KISSInterface` throw when the write
+  fails, and `RNodeMultiInterface.initRadio(for:)` takes its argument without `inout`.
+
+### Removed
+
+Every item here is breaking. None had a caller in ReticulumSwift, its utilities, LXMFSwift,
+LXSTSwift, NomadNetSwift or RetiOS, except where a replacement is named.
+
+- Deprecated names: `Reticulum.fromConfigDir(_:)` (use `InstanceConnection.attach`),
+  `haltInterface(_:)`, `resumeInterface(_:)` (use `detachInterface(named:)` and
+  `attachInterface(named:)`), the `TCPInterface` alias (use `TCPClientInterface`), and
+  `InstanceError.couldNotConnect`.
+- `Reticulum.Configuration.shareInstance`, which did nothing. `share_instance` in the config file
+  decides, through `InstanceConnection`.
+- Errors nothing threw: `KISSInterfaceError`, `SerialInterfaceError`,
+  `AX25KISSInterfaceError.portOpenFailed`, `AuthError.missingChallengePrefix` and `.rejected`,
+  `NetworkProbe.SendError.noIdentity`, `.encryptionFailed` and `.notSent`,
+  `RNIDFileCrypto.CryptoError.missingPublicKey`, `RNXClient.ClientError.linkClosed`,
+  `RNXError.executionDenied`, and `ChannelError.alreadySent`.
+- Types: `DestinationAnnouncer`, `Resolver`, `RNSHSessionState`, `Resource.Status`, and the test
+  doubles `RNIDCapturingOutput`, `RNIDDataWriter` and `RNIDMemoryFileSystem`.
+- `Transport`: `halt(interfaceName:)`, `resume(interfaceName:)`, `voidQueues()`,
+  `markPathUnknownState(for:)`, `nextHopPerByteLatency(for:)`, `send(_:exceptInterface:)`,
+  `saveBlacklist(to:)`, `loadBlacklist(from:)`, `pathRequestGrace`, `pathRequestRG`, `readyWait`,
+  and the copies of constants that `Reticulum` has. `BlackholeEntry` isn't `Codable`.
+- `Link`: `cancelOutgoingResource(_:)`, `cancelIncomingResource(_:)` (use
+  `ResourceTransfer.cancel()`), `getSalt()`, `getContext()`, and `send(_:packetType:context:)`.
+- `Identity`: `ratchetSize`, `hashLength`, `aes128BlockSize`, `derivedKeyLength`,
+  `derivedKeyLengthLegacy`, and `validateAnnounce(_:onlyValidateSignature:)`.
+- `Hashes.sha512(_:)`, `Destination.prTagWindow`, `MessageState.new`, `Channel.windowMinLimitSlow`,
+  `StreamDataMessage.overhead`, `Packet.isOutboundPR`, `Resource.status`,
+  `ResourceTransfer.sentPartCount` and `getSegmentProgress()`,
+  `Reticulum.resourceCacheLifetime`, `InterfaceState.ecBurstMinSamples`,
+  `InterfaceAnnounceHandler.flagSigned`, `SubBlockConfig.subscript`,
+  `I2PDaemon.isTerminatedForProcess`, `KISS.cmdFullDuplex` and `cmdSetHardware`,
+  `KISSInterface.init(parityString:)`, `RNodeInterface.queue(_:)` and `callsignMaxLength`,
+  `RNodeMultiInterface.callsignMaxLen`, and `BlackholeUpdater.sourceTimeout` and `tick()`.
+- In the utilities: `FileLogSink.handler`, `PickleDecoder.string(for:)`, `convertMarkdownToMicron(_:)`
+  (use `MarkdownToMicron().formatBlock(_:)`), `RNPathFormatter.timestampString`,
+  `RNStatusStats.rss`, `StorageInventory.Authority.isPortOnly`, `RSG.data(from:)`,
+  `RSGArmour.wrap(_:)` for `RSG.Encoded`, `OutputFormat.isText`, `RNIDFileWriter.close()`,
+  `RNGitPageNodeSettings.init()`, and `RNGitPage.appName`, `aspect`,
+  `jobsInterval` and `linkCleanInterval`.
 
 ## [1.43.0] - BLE mesh with ble-reticulum nodes
 

@@ -350,9 +350,11 @@ public final class RequestReceipt: @unchecked Sendable {
     unsafeConcludedAt = Date()
     unsafeProgress = 1.0
     unsafeStatus = .ready(data)
+    let progressed = unsafeOnProgress
     let cb = unsafeOnResponse
     let conclude = unsafeOnConclude
     stateLock.unlock()
+    progressed?(1.0, self)
     cb?(data, self)
     conclude?()
   }

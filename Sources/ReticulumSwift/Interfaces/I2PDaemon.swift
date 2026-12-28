@@ -169,17 +169,6 @@ public final class I2PDaemon: I2PDaemonProtocol {
   /// `true` after `start()` returns and before `stop()` is called.
   public private(set) var isRunning: Bool = false
 
-  /// `true` once i2pd has been shut down in this process, after which no
-  /// daemon can be started again until relaunch.
-  ///
-  /// Lets callers explain the
-  /// restriction up front instead of surfacing a failed `start()`.
-  public static var isTerminatedForProcess: Bool {
-    globalLock.lock()
-    defer { globalLock.unlock() }
-    return unsafe globalPhase == .terminated
-  }
-
   // MARK: - Init
 
   /// - Parameter samPort: SAM bridge port for i2pd to listen on.

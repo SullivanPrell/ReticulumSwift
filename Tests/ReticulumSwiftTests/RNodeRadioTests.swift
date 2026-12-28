@@ -306,7 +306,7 @@ final class RNodeRadioTests: XCTestCase {
     let storage = FileManager.default.temporaryDirectory
       .appendingPathComponent("rnode-radio-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: storage) }
-    let stack = Reticulum(configuration: .init(storagePath: storage, shareInstance: false))
+    let stack = Reticulum(configuration: .init(storagePath: storage))
     try stack.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """

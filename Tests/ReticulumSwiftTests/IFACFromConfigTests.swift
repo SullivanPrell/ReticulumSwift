@@ -75,8 +75,7 @@ final class IFACFromConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     try reticulum.synthesizeInterfaces(from: ReticulumConfig.parse(config))
     return reticulum.transport.interfaces
   }
@@ -272,8 +271,7 @@ final class IFACFromConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     reticulum.transport.transportIdentity = Identity()
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(
@@ -300,8 +298,7 @@ final class IFACFromConfigTests: XCTestCase {
     tmpDirs.append(tmp)
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: tmp.appendingPathComponent("storage"),
-        shareInstance: false))
+        storagePath: tmp.appendingPathComponent("storage")))
     reticulum.transport.transportIdentity = Identity()
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(udpBlock("    listen_port = 4967")))

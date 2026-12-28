@@ -25,10 +25,6 @@ public final class StreamDataMessage: MessageBase {
   public static let streamIDMax: UInt16 = 0x3FFF
   /// Bytes of stream header ahead of the chunk (`Buffer.py`, `HEADER_LEN`).
   public static let headerLength: Int = 2
-  /// Bytes of channel and stream header carried by every envelope.
-  ///
-  /// Channel overhead per envelope: 6-byte channel header + 2-byte stream header
-  public static let overhead: Int = 6 + 2
 
   /// Pluggable compressor for stream data.
   ///

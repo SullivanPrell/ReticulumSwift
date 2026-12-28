@@ -29,9 +29,6 @@ public struct RNGitPageNodeSettings: Equatable, Sendable {
   /// The value the pages destination's announces are stamped to, or `nil` for the default.
   public var stampValue: Double?
 
-  /// Creates the settings with every default in place.
-  public init() {}
-
   /// Creates the settings the `[pages]` section of `configuration` spells out.
   ///
   /// - Throws: ``RNGitSettingsError/notABoolean(key:)`` where `unicode_icons` or

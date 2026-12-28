@@ -33,7 +33,7 @@ final class RNS137EphemeralTransportIdentityTests: XCTestCase {
     let cfgPath = tmp.appendingPathComponent("config-\(UUID().uuidString)")
     try configText.write(to: cfgPath, atomically: true, encoding: .utf8)
     let cfg = Reticulum.Configuration(
-      storagePath: storage, configPath: cfgPath, shareInstance: false)
+      storagePath: storage, configPath: cfgPath)
     return Reticulum(configuration: cfg)
   }
 

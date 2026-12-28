@@ -98,7 +98,7 @@ extension Transport {
     }
   }
 
-  /// Adds the entries of a list `source` published, and saves the list under `source`'s hash.
+  /// Adds the entries of a list that `source` published, then saves the list.
   ///
   /// `BlackholeUpdater.update_link_established` (`Discovery.py:932-962`). An identity that's
   /// blackholed already keeps its entry.

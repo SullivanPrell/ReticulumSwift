@@ -313,12 +313,6 @@ public final class NetworkProbe {
     /// Python: `IOError`/`OSError` out of `Packet.pack()` (Packet.py:236). The size is
     /// the real packed length, which Python reads back off `probe.raw`.
     case mtuExceeded(size: Int)
-    /// Python: uncaught `ValueError` from `Destination.__init__` (Destination.py:179).
-    case noIdentity
-    /// Swift-only: the payload couldn't be encrypted for the destination.
-    case encryptionFailed
-    /// Swift-only and near-unreachable: `Transport.send` produced no receipt.
-    case notSent
   }
 
   // MARK: - Outcome

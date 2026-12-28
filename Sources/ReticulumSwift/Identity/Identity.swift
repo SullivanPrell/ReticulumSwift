@@ -103,7 +103,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   ///
   /// Historical
   /// ratchet privates older than this are dropped on rotation/sweep.
-  public var ratchetExpiry: TimeInterval = 60 * 60 * 24 * 30
+  public var ratchetExpiry: TimeInterval = Identity.defaultRatchetExpiry
 
   /// Mirrors Python's `RNS.Destination.RATCHET_INTERVAL` (30 minutes).
   /// `rotateRatchetIfNeeded()` only rotates if at least this much time
@@ -346,26 +346,10 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   ///
   /// Mirrors Python `Identity.SIGLENGTH = KEYSIZE`.
   public static let sigLength: Int = Constants.signatureLength * 8  // 512 bits
-  /// Ratchet key size in bits (256).
-  ///
-  /// Mirrors Python `Identity.RATCHETSIZE = 256`.
-  public static let ratchetSize: Int = 256  // bits (32 bytes)
-  /// Full SHA-256 hash length in bits (256).
-  ///
-  /// Mirrors Python `Identity.HASHLENGTH = 256`.
-  public static let hashLength: Int = 256  // bits (32 bytes)
   /// Token overhead in bytes (48).
   ///
   /// Mirrors Python `Identity.TOKEN_OVERHEAD = Token.TOKEN_OVERHEAD`.
   public static let tokenOverhead: Int = Constants.tokenOverhead  // 48 bytes
-  /// AES-128 block size in bytes (16).
-  ///
-  /// Mirrors Python `Identity.AES128_BLOCKSIZE = 16`.
-  public static let aes128BlockSize: Int = Constants.aes128BlockSize  // 16 bytes
-  /// HKDF derived key length in bytes (64).
-  ///
-  /// Mirrors Python `Identity.DERIVED_KEY_LENGTH = 512//8`.
-  public static let derivedKeyLength: Int = Constants.derivedKeyLength  // 64 bytes
   /// Truncated hash length in bits (128).
   ///
   /// Mirrors Python `Identity.TRUNCATED_HASHLENGTH = 128`.
@@ -398,10 +382,6 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   ///
   /// Mirrors Python `Identity.AES256_BLOCKSIZE = 16`.
   public static let aes256BlockSize: Int = 16
-  /// Legacy HKDF derived key length in bytes (32, AES-128).
-  ///
-  /// Python: `Identity.DERIVED_KEY_LENGTH_LEGACY = 256//8`.
-  public static let derivedKeyLengthLegacy: Int = 32
   /// Default ratchet expiry in seconds (30 days).
   ///
   /// Python: `Identity.RATCHET_EXPIRY = 60*60*24*30`.
@@ -497,20 +477,6 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
     } catch {
       return .invalid
     }
-  }
-
-  /// Validate an announce packet.
-  ///
-  /// Returns true if the announce's signature is valid (and optionally the destination hash matches).
-  /// Mirrors Python's `RNS.Identity.validate_announce(packet, only_validate_signature=False)`,
-  /// which reports a blackholed announcer as a plain failure unless asked to
-  /// signal it (`Identity.py:556`). Callers that need to tell the two apart
-  /// want `validateAnnounce(_:onlyValidateSignature:isBlackholed:)` instead.
-  public static func validateAnnounce(_ packet: Packet, onlyValidateSignature: Bool = false) -> Bool
-  {
-    validateAnnounce(
-      packet, onlyValidateSignature: onlyValidateSignature, isBlackholed: { _ in false }
-    ) == .valid
   }
 
   // MARK: - Static ratchet ID utilities

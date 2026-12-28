@@ -40,8 +40,7 @@ final class PanicOnInterfaceErrorTests: XCTestCase {
     let reticulum = Reticulum(
       configuration: .init(
         storagePath: FileManager.default.temporaryDirectory
-          .appendingPathComponent("panic-\(UUID().uuidString)/storage"),
-        shareInstance: false))
+          .appendingPathComponent("panic-\(UUID().uuidString)/storage")))
     reticulum.applyConfig(ReticulumConfig.parse("[reticulum]\n  panic_on_interface_error = Yes\n"))
     XCTAssertTrue(Reticulum.panicOnInterfaceError)
     reticulum.applyConfig(ReticulumConfig.parse("[reticulum]\n"))

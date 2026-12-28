@@ -142,14 +142,6 @@ public struct Packet: Equatable {
   /// Mirrors Python's `Packet.receiving_interface`.
   public var receivingInterface: (any Interface)?
 
-  /// Marks this packet as an *outbound* path request: used by Transport's
-  /// egress-control logic to throttle recursive PR rebroadcasts.
-  ///
-  /// Set when
-  /// Transport relays a PR onto an interface, cleared on receive.
-  /// Mirrors Python's `Packet.is_outbound_pr` slot (RNS commit 60c440a3).
-  public var isOutboundPR: Bool = false
-
   /// Creates a packet from header fields and a payload.
   public init(
     headerType: HeaderType = .type1,

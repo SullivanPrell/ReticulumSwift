@@ -10,59 +10,6 @@
 
 import Foundation
 
-/// Periodically broadcasts an Announce for an owned destination so peers
-/// can discover and route to it.
-///
-/// Call `start()` to begin emitting announces on the given transport and `stop()` to cancel.
-///
-/// Not Python's `Discovery.InterfaceAnnouncer`, which announces interfaces as discoverable
-/// endpoints; that's ``InterfaceAnnouncer``.
-public final class DestinationAnnouncer {
-  /// Destination announced on each emit.
-  public let destination: Destination
-  /// Seconds between announces.
-  public var interval: TimeInterval
-  private weak var transport: Transport?
-  private var timer: DispatchSourceTimer?
-  private let queue = DispatchQueue(label: "DestinationAnnouncer")
-
-  /// Creates an announcer for a destination.
-  public init(destination: Destination, interval: TimeInterval = 1800, transport: Transport? = nil)
-  {
-    self.destination = destination
-    self.interval = interval
-    self.transport = transport
-  }
-
-  /// Start emitting periodic announces.
-  ///
-  /// The first announce fires immediately.
-  public func start(on transport: Transport? = nil) {
-    if let t = transport { self.transport = t }
-    guard self.transport != nil else { return }
-    stop()
-    let t = DispatchSource.makeTimerSource(queue: queue)
-    t.schedule(deadline: .now(), repeating: interval)
-    t.setEventHandler { [weak self] in self?.emit() }
-    t.resume()
-    timer = t
-  }
-
-  /// Stops announcing.
-  public func stop() {
-    timer?.cancel()
-    timer = nil
-  }
-
-  /// Sends one announce now.
-  public func emit() {
-    guard let transport else { return }
-    _ = try? transport.announce(destination: destination)
-  }
-}
-
-// MARK: - BlackholeUpdater
-
 /// Background service that periodically connects to trusted blackhole-list
 /// sources and merges their lists into the local blackhole table.
 ///

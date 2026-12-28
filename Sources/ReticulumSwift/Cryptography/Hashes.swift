@@ -23,11 +23,6 @@ public enum Hashes {
     Data(SHA256.hash(data: data).prefix(Constants.truncatedHashLength))
   }
 
-  /// Returns the 64-byte SHA-512 of `data`.
-  public static func sha512(_ data: Data) -> Data {
-    Data(SHA512.hash(data: data))
-  }
-
   /// Returns a truncated hash over fresh random bytes.
   public static func randomHash() -> Data {
     let bytes = SecureRandom.bytes(Constants.truncatedHashLength)

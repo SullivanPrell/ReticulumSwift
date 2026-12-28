@@ -105,10 +105,6 @@ public enum MultiprocessingAuth {
     case malformedMessage
     /// The digest name is one CPython allows but CryptoKit can't compute (SHA-3).
     case unsupportedDigest(String)
-    /// The peer didn't prefix its challenge with `#CHALLENGE#`.
-    case missingChallengePrefix
-    /// The peer rejected the digest, or sent something other than `#WELCOME#`.
-    case rejected
   }
 
   // MARK: - Message parsing

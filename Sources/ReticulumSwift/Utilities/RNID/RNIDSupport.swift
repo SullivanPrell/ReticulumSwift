@@ -29,11 +29,6 @@ extension RNIDApp {
     case base32
     case base256
     case base64
-
-    /// Whether this format produces armoured text printed to stdout rather than a file.
-    ///
-    /// Python: `elif output in ["base32", "base64", "base256", "hex"]` (rnid.py:780, :835).
-    public var isText: Bool { self != .bin }
   }
 
   /// The encoding flag ladder shared by `sign`, `sign_message`, `-p`, `-x` and `-X`.

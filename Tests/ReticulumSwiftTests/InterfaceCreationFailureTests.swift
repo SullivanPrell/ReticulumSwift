@@ -51,7 +51,7 @@ final class InterfaceCreationFailureTests: XCTestCase {
       [interfaces]
       \(block)
       """)
-    let stack = Reticulum(configuration: .init(storagePath: tempDir, shareInstance: false))
+    let stack = Reticulum(configuration: .init(storagePath: tempDir))
     self.stack = stack
     try stack.synthesizeInterfaces(from: cfg)
   }

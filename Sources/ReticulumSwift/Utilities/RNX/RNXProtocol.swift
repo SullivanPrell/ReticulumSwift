@@ -144,8 +144,6 @@ public enum RNXError: Error, Equatable {
   /// The 8-element result array was the wrong length or carried the wrong types.
   /// Python: the `except` around the destructuring at rnx.py:452.
   case malformedResponse
-  /// Declared for source compatibility; nothing in the package throws it.
-  case executionDenied
   /// The 5-element request array was the wrong length or carried the wrong types.
   /// Python: `data[0].decode("utf-8")` raising inside the response generator (rnx.py:156).
   case malformedRequest

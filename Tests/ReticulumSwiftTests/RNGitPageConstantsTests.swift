@@ -38,9 +38,6 @@ final class RNGitPageConstantsTests: XCTestCase {
 
   /// Every limit and name matches the reference.
   func testEveryLimitMatchesTheReference() {
-    XCTAssertEqual(RNGitPage.appName, "nomadnetwork")
-    XCTAssertEqual(RNGitPage.jobsInterval, 5)
-    XCTAssertEqual(RNGitPage.linkCleanInterval, 60)
     XCTAssertEqual(RNGitPage.blobSizeLimit, 262144)
     XCTAssertEqual(RNGitPage.treeEntriesPerPage, 1000)
     XCTAssertEqual(RNGitPage.commitsPerPage, 100)

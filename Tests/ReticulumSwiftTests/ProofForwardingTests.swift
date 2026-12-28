@@ -144,7 +144,8 @@ final class ProofForwardingTests: XCTestCase {
       packetType: .data, transportID: relay.transportInstanceID, destinationHash: destination,
       data: Data(repeating: 1, count: 64))
     near.inboundHandler?(packet, near)
-    let sent = expectation(for: NSPredicate { _, _ in !far.sentPackets.isEmpty }, evaluatedWith: nil)
+    let sent = expectation(
+      for: NSPredicate { _, _ in !far.sentPackets.isEmpty }, evaluatedWith: nil)
     wait(for: [sent], timeout: 5)
     let proof = Packet(
       destinationType: .single, packetType: .proof,
@@ -155,12 +156,15 @@ final class ProofForwardingTests: XCTestCase {
 
   /// `REVERSE_TIMEOUT` (`Transport.py:1087`): a proof is relayed for three minutes, then dropped.
   func testARelayForgetsAProofThatNeverCame() throws {
-    for (age, relayed) in [(Transport.reverseTimeout - 5, true), (Transport.reverseTimeout + 5, false)] {
+    for (age, relayed) in [
+      (Transport.reverseTimeout - 5, true), (Transport.reverseTimeout + 5, false),
+    ] {
       let (relay, near, far, proof) = try relayHoldingAReverseEntry()
       relay.sweepReverseTable(now: Date().addingTimeInterval(age))
       far.inboundHandler?(proof, far)
       RunLoop.current.run(until: Date().addingTimeInterval(0.3))
-      XCTAssertEqual(near.sentPackets.contains { $0.packetType == .proof }, relayed, "after \(age) s")
+      XCTAssertEqual(
+        near.sentPackets.contains { $0.packetType == .proof }, relayed, "after \(age) s")
     }
   }
 

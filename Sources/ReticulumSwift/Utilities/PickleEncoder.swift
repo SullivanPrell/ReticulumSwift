@@ -224,12 +224,6 @@ public struct PickleDecoder {
     return data[off] == 0x4e
   }
 
-  /// Returns the string stored under `key`, or nil if absent or not a unicode opcode.
-  public func string(for key: String) -> String? {
-    guard let off = valueOffset(after: key) else { return nil }
-    return readString(at: off)
-  }
-
   // MARK: - Private helpers
 
   /// Returns the byte offset of the value opcode immediately after the encoded key `key`.

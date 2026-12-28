@@ -410,8 +410,6 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
 
   // MARK: - Constants
 
-  /// Announce payload flag: stamp has been signed with a Reticulum identity.
-  public static let flagSigned: UInt8 = 0b00000001
   /// Announce payload flag: payload is encrypted with the network identity.
   public static let flagEncrypted: UInt8 = 0b00000010
   /// PoW workblock expansion rounds for interface discovery stamps.

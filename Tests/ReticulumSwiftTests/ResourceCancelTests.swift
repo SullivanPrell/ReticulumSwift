@@ -99,7 +99,7 @@ final class ResourceCancelTests: XCTestCase {
     transfers[1].cancel()  // leaves the queue without being advertised
     transfers[0].cancel()
     let deadline = Date().addingTimeInterval(5)
-    while transfers[2].status == .idle, Date() < deadline { usleep(5_000) }
+    while interface.sentAdvertisements < 2, Date() < deadline { usleep(5_000) }
 
     XCTAssertEqual(transfers[2].status, .advertised)
     XCTAssertEqual(interface.sentAdvertisements, 2)

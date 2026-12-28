@@ -64,6 +64,18 @@ final class RequestReceiptStatusTests: XCTestCase {
     XCTAssertTrue(failed.wrappedValue)
   }
 
+  /// `response_received` calls the progress callback at 1.0, then the response callback
+  /// (`Link.py:1574-1580`).
+  func testAResponseReportsFullProgressFirst() {
+    let receipt = RequestReceipt(
+      requestID: Data(repeating: 4, count: 16), path: "/x", requestSize: 10, maxResponseSize: 16)
+    let calls = Locked<[String]>(wrappedValue: [])
+    receipt.onProgress = { progress, _ in calls.withLock { $0.append("progress \(progress)") } }
+    receipt.onResponse = { _, _ in calls.withLock { $0.append("response") } }
+    receipt.deliverReady(Data([1]))
+    XCTAssertEqual(calls.wrappedValue, ["progress 1.0", "response"])
+  }
+
   func testRejectingAReceivingReceiptLeavesIt() {
     let r = RequestReceipt(
       requestID: Data(repeating: 3, count: 16), path: "/x", requestSize: 10,
