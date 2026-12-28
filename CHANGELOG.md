@@ -3,6 +3,23 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- An interface queues at most 4096 announces, as in Python (`Reticulum.py:112`). The limit was
+  16384. `Reticulum.maxQueuedAnnounces` and `Transport.maxQueuedAnnounces` hold the new value.
+
+### Fixed
+
+- A queued announce expires after three hours, as in Python (`Reticulum.py:113`,
+  `Interface.py:464-472`). The port never dropped one, so a slow interface could send an announce
+  hours after Python discards it. `Reticulum.queuedAnnounceLife` and `Transport.queuedAnnounceLife`
+  were 24 hours.
+- The announce cap adds no random delay, as in Python (`Transport.py:1827-1830`,
+  `Interface.py:480-484`). The port waited up to twice as long between announces, so it could use as
+  little as half of the bandwidth that the cap allows.
+
 ## [2.0.0] - unused API wired up or removed
 
 Source-breaking: apps that use a removed or changed API need edits.

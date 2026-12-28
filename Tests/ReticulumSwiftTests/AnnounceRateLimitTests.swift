@@ -113,7 +113,7 @@ final class AnnounceRateLimitTests: XCTestCase {
     )
     for i in 1..<(AnnounceQueue.maxQueued + 5) {
       // Encode i across two bytes so distinct destinations remain distinct
-      // for large maxQueued values (16384) without overflowing UInt8.
+      // for large maxQueued values (4096) without overflowing UInt8.
       let d = Data([UInt8(i & 0xFF), UInt8((i >> 8) & 0xFF)] + Array(repeating: 0, count: 14))
       _ = q.shouldTransmit(
         packet: Packet(

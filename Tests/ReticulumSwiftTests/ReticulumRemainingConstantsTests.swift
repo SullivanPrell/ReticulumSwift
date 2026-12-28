@@ -44,8 +44,9 @@ final class ReticulumRemainingConstantsTests: XCTestCase {
 
   func testQueuedAnnounceLife() {
     XCTAssertEqual(
-      Reticulum.queuedAnnounceLife, 86400,
-      "QUEUED_ANNOUNCE_LIFE must be 86400 seconds (24 hours)")
+      Reticulum.queuedAnnounceLife, 10800,
+      "QUEUED_ANNOUNCE_LIFE must be 10800 seconds (3 hours)")
+    XCTAssertEqual(Transport.queuedAnnounceLife, Reticulum.queuedAnnounceLife)
   }
 
   func testTruncatedHashLength() {

@@ -286,10 +286,10 @@ public final class Reticulum: @unchecked Sendable {
   /// Python: `Reticulum.ANNOUNCE_CAP = 2`.
   public static let announceCap: Int = 2
 
-  /// Maximum number of queued announces per interface before older ones are dropped.
+  /// Maximum number of queued announces per interface.
   ///
-  /// Python: `Reticulum.MAX_QUEUED_ANNOUNCES = 16384`.
-  public static let maxQueuedAnnounces: Int = 16384
+  /// Python: `Reticulum.MAX_QUEUED_ANNOUNCES = 4096` (`Reticulum.py:112`).
+  public static let maxQueuedAnnounces: Int = 4096
 
   /// Seconds between the saves of a running daemon.
   ///
@@ -318,8 +318,8 @@ public final class Reticulum: @unchecked Sendable {
 
   /// How long a queued announce is kept before being dropped (seconds).
   ///
-  /// Python: `Reticulum.QUEUED_ANNOUNCE_LIFE = 60*60*24`.
-  public static let queuedAnnounceLife: TimeInterval = 86400
+  /// Python: `Reticulum.QUEUED_ANNOUNCE_LIFE = 60*60*3` (`Reticulum.py:113`).
+  public static let queuedAnnounceLife: TimeInterval = 60 * 60 * 3
 
   /// Hash length in bits for truncated hashes (destination hashes, identity hashes).
   ///
