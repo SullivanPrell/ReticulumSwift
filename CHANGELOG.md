@@ -77,7 +77,9 @@ LXSTSwift, NomadNetSwift or RetiOS, except where a replacement is named.
 - `Transport`: `halt(interfaceName:)`, `resume(interfaceName:)`, `voidQueues()`,
   `markPathUnknownState(for:)`, `nextHopPerByteLatency(for:)`, `send(_:exceptInterface:)`,
   `saveBlacklist(to:)`, `loadBlacklist(from:)`, `pathRequestGrace`, `pathRequestRG`, `readyWait`,
-  `ownerIdentity`, which nothing read (drop the assignment), and the copies of constants that `Reticulum` has. `BlackholeEntry` isn't `Codable`.
+  `ownerIdentity`, which nothing read (drop the assignment), and the copies of constants that
+  `Reticulum` has. `BlackholeEntry` isn't `Codable`. The test helpers `forceHeldRelease(for:to:)`
+  and `announceRateTimestampCount(for:)` are internal.
 - `Link`: `cancelOutgoingResource(_:)`, `cancelIncomingResource(_:)` (use
   `ResourceTransfer.cancel()`), `getSalt()`, `getContext()`, and `send(_:packetType:context:)`.
 - `Identity`: `ratchetSize`, `hashLength`, `aes128BlockSize`, `derivedKeyLength`,

@@ -2103,7 +2103,7 @@ public final class Transport: @unchecked Sendable {
   }
 
   /// Test helper: number of timestamps stored for `destinationHash` in the rate table.
-  public func announceRateTimestampCount(for destinationHash: Data) -> Int {
+  func announceRateTimestampCount(for destinationHash: Data) -> Int {
     metricsLock.lock()
     defer { metricsLock.unlock() }
     return announceRateTable[destinationHash]?.timestamps.count ?? 0
@@ -2472,7 +2472,7 @@ public final class Transport: @unchecked Sendable {
   /// Force-set the `heldRelease` timestamp for `interface`.
   ///
   /// Test helper.
-  public func forceHeldRelease(for interface: any Interface, to timestamp: TimeInterval) {
+  func forceHeldRelease(for interface: any Interface, to timestamp: TimeInterval) {
     let key = ObjectIdentifier(interface)
     ingressLock.lock()
     defer { ingressLock.unlock() }
