@@ -95,13 +95,9 @@ public final class RNIDFileWriter: RNIDByteWriter {
 
   /// Creates `url` if needed and truncates it for writing.
   public init(url: URL) throws {
-    if !FileManager.default.fileExists(atPath: url.path) {
-      guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
-        throw CocoaError(.fileWriteUnknown)
-      }
-    }
-    handle = try FileHandle(forWritingTo: url)
-    try handle.truncate(atOffset: 0)
+    let descriptor = unsafe open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o666)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
   }
 
   /// Writes `data` and returns the number of bytes written.
@@ -151,7 +147,7 @@ public final class RNIDRealFileSystem: RNIDFileSystem {
 
   /// Reads the file at `path` as bytes.
   public func readData(atPath path: String) throws -> Data {
-    try Data(contentsOf: URL(fileURLWithPath: path))
+    try named(path) { try Data(contentsOf: URL(fileURLWithPath: path)) }
   }
 
   /// Reads the file at `path` as UTF-8 text.
@@ -165,29 +161,43 @@ public final class RNIDRealFileSystem: RNIDFileSystem {
 
   /// Writes `data` to `path`, replacing any existing file.
   public func writeData(_ data: Data, atPath path: String) throws {
-    try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+    try named(path) { try data.write(to: URL(fileURLWithPath: path), options: .atomic) }
   }
 
   /// Opens `path` for streaming reads.
   public func makeReader(atPath path: String) throws -> RNIDByteReader {
-    try RNIDFileReader(url: URL(fileURLWithPath: path))
+    try named(path) { try RNIDFileReader(url: URL(fileURLWithPath: path)) }
   }
 
   /// Opens `path` for streaming writes.
   public func makeWriter(atPath path: String) throws -> RNIDByteWriter {
-    try RNIDFileWriter(url: URL(fileURLWithPath: path))
+    try named(path) { try RNIDFileWriter(url: URL(fileURLWithPath: path)) }
+  }
+
+  /// Runs `body`, and reports a system error in it as one about `path`.
+  private func named<T>(_ path: String, _ body: () throws -> T) throws -> T {
+    do {
+      return try body()
+    } catch {
+      let cause = (error as? CocoaError)?.underlying ?? error
+      guard let cause = cause as? POSIXError else { throw error }
+      throw RNIDFileSystemError.system(path, cause.code)
+    }
   }
 }
 
 /// File system failures, worded as the Python tool reports them.
 public enum RNIDFileSystemError: Error, CustomStringConvertible, Equatable {
-  case notFound(String)
+  /// The system refused the operation on this path.
+  case system(String, POSIXErrorCode)
   case notUTF8(String)
 
   /// Message matching the one Python prints for this failure.
   public var description: String {
     switch self {
-    case .notFound(let path): return "[Errno 2] No such file or directory: '\(path)'"
+    case .system(let path, let code):
+      return
+        unsafe "[Errno \(code.rawValue)] \(String(cString: strerror(code.rawValue))): '\(path)'"
     case .notUTF8(let path): return "'utf-8' codec can't decode file '\(path)'"
     }
   }

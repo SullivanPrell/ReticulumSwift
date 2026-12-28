@@ -21,9 +21,6 @@ public enum RNCopyError: Swift.Error, Equatable {
   case invalidSavePath(String)
   /// Any exception in the save block → "An error occurred while saving received resource: <e>".
   case writeFailed(String)
-  /// `-O` was requested but the unlink threw → "Could not overwrite existing file <path>, renaming instead".
-  /// Informational: Python falls through to the rename counter, and so does this listener.
-  case overwriteFailed(String)
 
   /// The trailing text Python interpolates into
   /// "An error occurred while saving received resource: <e>".
@@ -32,7 +29,6 @@ public enum RNCopyError: Swift.Error, Equatable {
     case .missingMetadata: return "'name'"
     case .invalidSavePath(let p): return p
     case .writeFailed(let m): return m
-    case .overwriteFailed(let p): return p
     }
   }
 }
@@ -400,7 +396,7 @@ public final class RNCopyListener: @unchecked Sendable {
         Reticulum.log("Invalid data received, ignoring resource", level: .warning)
       case .invalidSavePath(let path):
         Reticulum.log("Invalid save path \(path), ignoring", level: .error)
-      case .writeFailed, .overwriteFailed:
+      case .writeFailed:
         Reticulum.log(
           "An error occurred while saving received resource: \(error.exceptionText)",
           level: .error)

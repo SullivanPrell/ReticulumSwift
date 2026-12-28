@@ -57,7 +57,7 @@ final class RNIDMemoryFileSystem: RNIDFileSystem {
 
   /// Reads the file at `path` as bytes.
   func readData(atPath path: String) throws -> Data {
-    guard let data = files[path] else { throw RNIDFileSystemError.notFound(path) }
+    guard let data = files[path] else { throw RNIDFileSystemError.system(path, .ENOENT) }
     return data
   }
 

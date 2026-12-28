@@ -2142,20 +2142,6 @@ public final class Transport: @unchecked Sendable {
     }
   }
 
-  /// Test helper: directly insert a rate table entry for testing getRateTable().
-  func testInjectReceipt(_ receipt: PacketReceipt) {
-    receiptsLock.lock()
-    defer { receiptsLock.unlock() }
-    receipts.append(receipt)
-  }
-
-  /// Test helper: number of packet receipts currently tracked.
-  func testReceiptCount() -> Int {
-    receiptsLock.lock()
-    defer { receiptsLock.unlock() }
-    return receipts.count
-  }
-
   /// Test helper: seeds the rate table with a single announce at `last`.
   func testInjectRateEntry(for destinationHash: Data, last: TimeInterval) {
     metricsLock.lock()

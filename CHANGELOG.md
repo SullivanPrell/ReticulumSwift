@@ -38,6 +38,9 @@ All notable changes to ReticulumSwift are documented here. This project follows
   `Link.rssi`, `rnprobe` and a client of a shared instance see them. No interface supplied them.
 - A git command that writes more than 64 KiB to standard error no longer hangs `rngit`.
 - `RequestReceipt.onProgress` reports 1.0 before the response callback (`Link.py:1574-1580`).
+- `rnid` reports a file it can't read or write as Python does, such as
+  `[Errno 13] Permission denied: 'message'`. It printed the whole Cocoa error.
+  `RNIDFileSystemError.notFound` is now `.system(_:_:)`, which is breaking.
 - Log and `rnpath` timestamps use the 24-hour clock and the Gregorian calendar whatever the host's
   region settings.
 
@@ -67,7 +70,8 @@ LXSTSwift, NomadNetSwift or RetiOS, except where a replacement is named.
   `AX25KISSInterfaceError.portOpenFailed`, `AuthError.missingChallengePrefix` and `.rejected`,
   `NetworkProbe.SendError.noIdentity`, `.encryptionFailed` and `.notSent`,
   `RNIDFileCrypto.CryptoError.missingPublicKey`, `RNXClient.ClientError.linkClosed`,
-  `RNXError.executionDenied`, and `ChannelError.alreadySent`.
+  `RNXError.executionDenied`, `ChannelError.alreadySent`, `RPCError.invalidPort` and
+  `.invalidProtocol`, and `RNCopyError.overwriteFailed`.
 - Types: `DestinationAnnouncer`, `Resolver`, `RNSHSessionState`, `Resource.Status`, and the test
   doubles `RNIDCapturingOutput`, `RNIDDataWriter` and `RNIDMemoryFileSystem`.
 - `Transport`: `halt(interfaceName:)`, `resume(interfaceName:)`, `voidQueues()`,

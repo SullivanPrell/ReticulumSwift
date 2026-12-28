@@ -705,7 +705,7 @@ public final class RNCopyFetcher: @unchecked Sendable {
         onNotice?("Invalid data received, ignoring resource")
       case .invalidSavePath(let path):
         onNotice?("Invalid save path \(path), ignoring")
-      case .writeFailed, .overwriteFailed:
+      case .writeFailed:
         onNotice?("An error occurred while saving received resource: \(error.exceptionText)")
       }
     }
