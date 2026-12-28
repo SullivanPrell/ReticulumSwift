@@ -19,7 +19,7 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Bump it on every release. `rnsd --version` and app "About" screens show it, and it never goes
   /// on the wire. It moves independently of ``rnsProtocolVersion``.
-  public static let version = "1.43.0"
+  public static let version = "2.0.0"
 
   /// The Python RNS release whose wire protocol and behavior this package matches.
   ///
