@@ -176,4 +176,57 @@ final class ProofForwardingTests: XCTestCase {
     RunLoop.current.run(until: Date().addingTimeInterval(0.3))
     XCTAssertFalse(near.sentPackets.contains { $0.packetType == .proof })
   }
+
+  /// A multi-radio parent is the registered interface, and its sub-interfaces count as registered
+  /// with it (`Transport.py:1088-1089`, `:1099-1100`).
+  func testRelayStateOnASubInterfaceOfARegisteredMultiInterfaceStays() throws {
+    let relay = Transport()
+    relay.transportEnabled = true
+    let sub = RNodeSubInterface(
+      name: "sub0", index: 0, interfaceType: "SX127X",
+      frequency: 867_200_000, bandwidth: 125_000, txPower: 0, sf: 8, cr: 5)
+    let radio = MockRNodeTransport()
+    let multi = try RNodeMultiInterface(name: "multi0", transport: radio, subInterfaces: [sub])
+    sub.bringOnline()
+    let far = LoopbackInterface(name: "far")
+    relay.register(interface: multi)
+    relay.register(interface: far)
+    let destination = Data(repeating: 0x11, count: 16)
+    relay.restore(
+      path: Transport.PathEntry(
+        destinationHash: destination, nextHopInterface: far, hops: 1, lastHeard: Date(),
+        identityHash: Data(count: 16)),
+      forDestination: destination)
+    var route = Transport.LinkRoute(
+      linkID: Data(repeating: 0x22, count: 16),
+      initiatorSideInterface: sub, responderSideInterface: far,
+      initiatorSideInterfaceName: sub.name, responderSideInterfaceName: far.name,
+      destinationHash: destination, lastHeard: Date(), remainingHops: 1)
+    route.validated = true
+    relay.restore(linkRoute: route)
+    let packet = Packet(
+      headerType: .type2, transportType: .transport, destinationType: .single,
+      packetType: .data, transportID: relay.transportInstanceID, destinationHash: destination,
+      data: Data(repeating: 1, count: 64))
+    multi.rawInboundHandler?(try packet.pack(), sub)
+    let sent = expectation(
+      for: NSPredicate { _, _ in !far.sentPackets.isEmpty }, evaluatedWith: nil)
+    wait(for: [sent], timeout: 5)
+
+    relay.runJobs()
+
+    XCTAssertNotNil(relay.linkRoute(for: route.linkID))
+    let proof = Packet(
+      destinationType: .single, packetType: .proof,
+      destinationHash: try Hashes.truncatedHash(packet.hashablePart()),
+      data: Data(repeating: 2, count: PacketReceipt.implicitProofLength))
+    far.inboundHandler?(proof, far)
+    let relayed = expectation(
+      for: NSPredicate { _, _ in !radio.writtenData.isEmpty }, evaluatedWith: nil)
+    wait(for: [relayed], timeout: 5)
+
+    relay.deregister(interface: multi)
+    relay.runJobs()
+    XCTAssertNil(relay.linkRoute(for: route.linkID), "the sub-interface leaves with its parent")
+  }
 }

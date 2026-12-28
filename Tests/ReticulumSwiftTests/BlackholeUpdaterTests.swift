@@ -83,13 +83,12 @@ final class BlackholeUpdaterTests: XCTestCase {
 
   /// `BlackholeUpdater.job` and `update_link_established` (`Discovery.py:932-993`): the list comes
   /// from the source's `rnstransport.info.blackhole` destination, its entries are kept as sent,
-  /// and the source's list is saved under the source's hash.
+  /// and the source's list is saved under the source's hash, in a folder made for it.
   func testTickFetchesTheListOfASource() throws {
     let publishing = Reticulum.storedPublishBlackholeEnabled
     let sources = Reticulum.storedBlackholeSources
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
       "blackhole-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     let source = Transport.unstamped()
     let node = Transport.unstamped()
     defer {

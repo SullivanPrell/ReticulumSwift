@@ -4552,13 +4552,15 @@ public final class Transport: @unchecked Sendable {
   ///
   /// `Transport.py:1082-1089`. Tests pass `now` to step the clock.
   func sweepReverseTable(now: Date = Date()) {
-    let registered = interfaces
+    lock.lock()
+    let attached = attachedInterfaceIDs()
+    lock.unlock()
     reverseTableLock.lock()
     defer { reverseTableLock.unlock() }
     reverseTable = reverseTable.filter { _, entry in
       now.timeIntervalSince(entry.timestamp) <= Transport.reverseTimeout
-        && registered.contains { $0 === entry.outboundIface }
-        && registered.contains { $0 === entry.receiveIface }
+        && attached.contains(ObjectIdentifier(entry.outboundIface))
+        && attached.contains(ObjectIdentifier(entry.receiveIface))
     }
   }
 
@@ -4621,10 +4623,9 @@ public final class Transport: @unchecked Sendable {
   ) {
     let linkTimeout = Link.staleTime * 1.25
     lock.lock()
-    let registered = interfaces
-    let isRegistered = { (iface: (any Interface)?) -> Bool in
-      guard let iface else { return false }
-      return registered.contains { $0 === iface }
+    let attached = attachedInterfaceIDs()
+    let isAttached = { (iface: (any Interface)?) -> Bool in
+      iface.map { attached.contains(ObjectIdentifier($0)) } ?? false
     }
     var unproven: [LinkRoute] = []
     for (linkID, route) in linkRoutes {
@@ -4632,8 +4633,8 @@ public final class Transport: @unchecked Sendable {
       if route.validated {
         stale =
           now.timeIntervalSince(route.lastHeard) > linkTimeout
-          || !isRegistered(route.responderSideInterface)
-          || !isRegistered(route.initiatorSideInterface)
+          || !isAttached(route.responderSideInterface)
+          || !isAttached(route.initiatorSideInterface)
       } else {
         stale = now > route.proofTimeout
         if stale { unproven.append(route) }

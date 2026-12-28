@@ -34,6 +34,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - An `RNodeMultiInterface` waits for each radio to confirm its settings before the radio goes
   online.
 - A relay forgets a proof it waited three minutes for (`Transport.py:1082-1089`).
+- A relay keeps a link that crosses a radio of an `RNodeMultiInterface`. It dropped the link within
+  seconds, because only the parent interface is registered (`Transport.py:1097-1100`).
 - Packets carry the signal readings of the radio they arrived on (`Transport.py:2296-2314`), so
   `Link.rssi`, `rnprobe` and a client of a shared instance see them. No interface supplied them.
 - A git command that writes more than 64 KiB to standard error no longer hangs `rngit`.

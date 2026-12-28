@@ -116,6 +116,8 @@ extension Transport {
     blackholeLock.unlock()
     guard added > 0, let blackholeDirectory else { return }
     do {
+      try FileManager.default.createDirectory(
+        at: blackholeDirectory, withIntermediateDirectories: true)
       try list.write(
         to: blackholeDirectory.appendingPathComponent(source.hexString), options: .atomic)
     } catch {
