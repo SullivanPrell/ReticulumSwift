@@ -2024,6 +2024,22 @@ public final class Reticulum: @unchecked Sendable {
     }
   }
 
+  /// Reads an RNode's station ID, which takes both `id_callsign` and `id_interval`
+  /// (`RNodeInterface.py:337-347`, `RNodeMultiInterface.py:284-294`).
+  private static func stationID(
+    from block: ReticulumConfig.InterfaceConfig
+  ) throws -> (callsign: Data, interval: TimeInterval)? {
+    guard let callsign = block["id_callsign"], let interval = block.int("id_interval") else {
+      return nil
+    }
+    let encoded = Data(callsign.utf8)
+    guard encoded.count <= RNodeInterface.callsignMaxLen else {
+      throw InterfaceConstructionError.invalidValue(
+        interface: block.name, key: "id_callsign", value: callsign)
+    }
+    return (encoded, TimeInterval(interval))
+  }
+
   /// Create, configure, register and start the interface one config block describes.
   ///
   /// Mirrors `Reticulum._synthesize_interface` (`Reticulum.py:843`). The caller decides
@@ -2212,16 +2228,10 @@ public final class Reticulum: @unchecked Sendable {
         }
         rnode.ltAlock = lt
       }
-      // Both halves or neither, as the reference treats the pair
-      // (`RNodeInterface.py:333-343`), with the same length gate.
-      if let callsign = ifCfg["id_callsign"], let interval = ifCfg.int("id_interval") {
-        let encoded = Data(callsign.utf8)
-        guard encoded.count <= RNodeInterface.callsignMaxLength else {
-          throw InterfaceConstructionError.invalidValue(
-            interface: ifCfg.name, key: "id_callsign", value: callsign)
-        }
-        rnode.idCallsign = encoded
-        rnode.idInterval = TimeInterval(interval)
+      rnode.flowControl = ifCfg.bool("flow_control") ?? false
+      if let station = try Self.stationID(from: ifCfg) {
+        rnode.idCallsign = station.callsign
+        rnode.idInterval = station.interval
       }
       iface = rnode
 
@@ -2368,13 +2378,14 @@ public final class Reticulum: @unchecked Sendable {
         let txPower = sub.int("txpower") ?? 0
         let sf = sub.int("spreadingfactor") ?? 0
         let cr = sub.int("codingrate") ?? 0
-        // The same `validcfg` gates the single-radio case applies
-        // (`RNodeMultiInterface.py` mirrors `RNodeInterface.py:305-327`).
+        // The `validcfg` gates that don't depend on the radio's chip
+        // (`RNodeMultiInterface.py:1022-1055`). The device names the chip at detect, so
+        // `RNodeMultiInterface` checks the frequency against it then.
         guard (137_000_000...3_000_000_000).contains(frequency) else {
           throw InterfaceConstructionError.invalidValue(
             interface: subName, key: "frequency", value: String(frequency))
         }
-        guard (0...37).contains(txPower) else {
+        guard (-9...37).contains(txPower) else {
           throw InterfaceConstructionError.invalidValue(
             interface: subName, key: "txpower", value: String(txPower))
         }
@@ -2390,28 +2401,33 @@ public final class Reticulum: @unchecked Sendable {
           throw InterfaceConstructionError.invalidValue(
             interface: subName, key: "codingrate", value: String(cr))
         }
-        subs.append(
-          RNodeSubInterface(
-            name: sub.name,
-            index: sub.int("vport") ?? position,
-            // The device reports the concrete chip type at detect
-            // (CMD_INTERFACES); Python fills it from that response, never from
-            // config, so construction has nothing to put here.
-            interfaceType: "",
-            frequency: UInt32(frequency),
-            bandwidth: UInt32(bandwidth),
-            txPower: txPower,
-            sf: sf,
-            cr: cr,
-            flowControl: sub.bool("flow_control") ?? false,
-            stAlock: sub.double("airtime_limit_short"),
-            ltAlock: sub.double("airtime_limit_long")
-          ))
+        let radio = RNodeSubInterface(
+          name: sub.name,
+          index: sub.int("vport") ?? position,
+          // The device reports the concrete chip type at detect
+          // (CMD_INTERFACES); Python fills it from that response, never from
+          // config, so construction has nothing to put here.
+          interfaceType: "",
+          frequency: UInt32(frequency),
+          bandwidth: UInt32(bandwidth),
+          txPower: txPower,
+          sf: sf,
+          cr: cr,
+          flowControl: sub.bool("flow_control") ?? false,
+          stAlock: sub.double("airtime_limit_short"),
+          ltAlock: sub.double("airtime_limit_long")
+        )
+        radio.outgoing = sub.bool("outgoing") ?? true
+        subs.append(radio)
       }
       let radioTransport = try rnodeFactory(device)
       let multi = try RNodeMultiInterface(
         name: ifCfg.name, transport: radioTransport, subInterfaces: subs)
       multi.ownedTransport = radioTransport
+      if let station = try Self.stationID(from: ifCfg) {
+        multi.idCallsign = station.callsign
+        multi.idInterval = station.interval
+      }
       iface = multi
 
     case "WeaveInterface":
@@ -2481,7 +2497,7 @@ public final class Reticulum: @unchecked Sendable {
       if let radio = iface as? RNodeInterface {
         radio.waitUntilOnline(timeout: radio.detectTimeout + radio.validateTimeout + 1)
       } else if let multi = iface as? RNodeMultiInterface {
-        multi.waitUntilOnline(timeout: multi.detectTimeout + 1)
+        multi.waitUntilOnline(timeout: multi.detectTimeout + multi.validateTimeout + 1)
       }
     }
     return iface

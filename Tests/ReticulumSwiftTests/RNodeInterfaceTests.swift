@@ -821,13 +821,16 @@ final class RNodeProcessIncomingReadyTests: XCTestCase {
     XCTAssertEqual(iface.packetQueue.count, 0)
   }
 
-  /// `queue(_:)` and the dispatcher's `processQueue()` share the queue without losing a frame.
+  /// A sender and the dispatcher's `processQueue()` share the queue without losing a frame.
   ///
   /// Run under `--sanitize=thread`. Every queued frame is either written or still queued.
   func testQueueWhileTheDispatcherDrains() throws {
     let mock = MockRNodeTransport()
     let iface = RNodeInterface(name: "test", transport: mock)
-    let producer = Thread { for i in 0..<500 { iface.queue(Data([UInt8(i & 0xFF)])) } }
+    iface.isOnline = true
+    let producer = Thread {
+      for i in 0..<500 { try? iface.processOutgoing(Data([UInt8(i & 0xFF)])) }
+    }
     producer.start()
     for _ in 0..<500 { try iface.processQueue() }
     while !producer.isFinished { Thread.sleep(forTimeInterval: 0.005) }
@@ -1261,12 +1264,12 @@ final class RNodeKissEscapeDecodingTests: XCTestCase {
 // MARK: - TX queue / flow control
 
 final class RNodeTxQueueTests: XCTestCase {
-  func testQueueStoresPacketWhenNotReady() {
+  func testQueueStoresPacketWhenNotReady() throws {
     let mock = MockRNodeTransport()
     let iface = RNodeInterface(name: "test", transport: mock)
     iface.interfaceReady = false
     iface.isOnline = true
-    iface.queue(Data([0x01, 0x02]))
+    try iface.processOutgoing(Data([0x01, 0x02]))
     XCTAssertEqual(iface.packetQueue.count, 1)
   }
 

@@ -18,11 +18,9 @@ import XCTest
 /// `interface_ready = True` / `online = True` (`:457-462`): a parameter mismatch aborts startup
 /// and closes the port (`:463-467`).
 ///
-/// The port's `start()` was `open(); isOnline = true`
-/// with `detect`/`initRadio`/`validateRadioState` production-dead (zero call sites): a
-/// host-mode RNode never received CMD_FREQUENCY/…/CMD_RADIO_STATE ON, so its radio stayed off
-/// while `rnstatus` reported the interface Up. These tests drive `start()` end to end against
-/// mock transports, so a helper that nothing calls can't pass.
+/// These tests drive `start()` end to end against mock transports. An interface that reported
+/// online without sending CMD_FREQUENCY through CMD_RADIO_STATE would show as Up in `rnstatus`
+/// with its radio off.
 final class RNodeOnlineGateTests: XCTestCase {
 
   /// Answers a detect write with a detect response plus echoes of every radio parameter, as
@@ -242,7 +240,11 @@ final class RNodeOnlineGateTests: XCTestCase {
       writes.append(data)
       let bytes = [UInt8](data)
       guard isAnswering, bytes.count > 1, bytes[1] == KISS.cmdDetect else { return }
-      byteHandler?(Data([KISS.fend, KISS.cmdDetect, KISS.detectResp, KISS.fend]))
+      byteHandler?(
+        Data([
+          KISS.fend, KISS.cmdDetect, KISS.detectResp, KISS.fend,
+          KISS.fend, KISS.cmdInterfaces, 0x00, KISS.sx1276, KISS.fend,
+        ]))
     }
   }
 
@@ -260,8 +262,7 @@ final class RNodeOnlineGateTests: XCTestCase {
     let allWrites = transport.writes.reduce(Data(), +)
     XCTAssertTrue(
       allWrites.contains(KISS.cmdSelInt),
-      "start() never configured any sub-interface — initAllRadios() is not in "
-        + "the start path (Python detect → CMD_INTERFACES → init radios)")
+      "start() must select and configure each radio before reporting online")
   }
 
   func testASilentMultiDeviceStaysOffline() throws {
@@ -279,9 +280,7 @@ final class RNodeOnlineGateTests: XCTestCase {
       multi.waitUntilOnline(timeout: 2.0),
       "a multi device that never answers must settle as not-online")
     XCTAssertFalse(
-      multi.isOnline,
-      "the multi interface has the identical gate defect: open(); online = true "
-        + "with detect/initAllRadios production-dead")
+      multi.isOnline)
   }
 
   /// The multi-radio bring-up redials on the same terms as the single-radio one.

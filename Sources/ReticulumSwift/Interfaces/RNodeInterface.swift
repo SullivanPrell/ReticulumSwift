@@ -334,6 +334,16 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     set { onlineFlag.value = newValue }
   }
 
+  private let counters = InterfaceCounters()
+  /// Bytes received since the interface came up.
+  public var rxBytes: Int { counters.rxBytes }
+  /// Bytes sent since the interface came up.
+  public var txBytes: Int { counters.txBytes }
+  /// Packets received since the interface came up.
+  public var rxPackets: Int { counters.rxPackets }
+  /// Packets sent since the interface came up.
+  public var txPackets: Int { counters.txPackets }
+
   /// Called with each packet decoded from the radio.
   @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
   /// Called with each KISS payload before packet decoding.
@@ -484,9 +494,9 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Python starts this `False` (`RNodeInterface.py:297`) and raises it only after a
   /// validated bring-up (`:459`); defaulting it true was half of the missing online gate.
   @Locked public var interfaceReady: Bool = false
-  /// Whether the device has asked the host to pause transmission.
+  /// Whether to wait for the device to ask for each packet (`flow_control`).
   @Locked public var flowControl: Bool = false
-  /// Frames held while flow control is asserted.
+  /// Packets waiting for the device to be ready.
   @Locked public var packetQueue: [Data] = []
 
   // MARK: - Station identification (`id_callsign` / `id_interval`)
@@ -505,10 +515,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   ///
   /// Python: `self.first_tx` (`process_outgoing`, `:1018-1023`).
   @Locked private(set) var firstTx: TimeInterval? = nil
-  @Locked private var idTimer: Timer? = nil
-
-  /// Python's callsign length gate (`RNodeInterface.py:334`, `CALLSIGN_MAX_LEN`).
-  public static let callsignMaxLength = 32
+  @Locked private var idTimer: (any DispatchSourceTimer)?
 
   // MARK: - Init
 
@@ -633,17 +640,8 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     isOnline = true
     Reticulum.log("\(displayName) is configured and powered up", level: .info)
 
-    // Python checks the ID deadline on its ~80 ms read loop (`:1142-1146`). Reads here are
-    // event-driven, so a one-second timer does it; the intervals are minutes long.
     if idCallsign != nil, idInterval != nil, idTimer == nil {
-      DispatchQueue.main.async { [weak self] in
-        guard let self, self.idTimer == nil else { return }
-        let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
-          self?.transmitIDIfDue()
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        self.idTimer = timer
-      }
+      idTimer = makeDeadlineTimer { [weak self] in self?.transmitIDIfDue() }
     }
   }
 
@@ -656,7 +654,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     stopped = true
     reconnector.cancel()
     transport?.onTransportError = nil
-    idTimer?.invalidate()
+    idTimer?.cancel()
     idTimer = nil
     do {
       if hasDisplay {
@@ -685,6 +683,19 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     isOnline = false
     interfaceReady = false
     beginRedial()
+  }
+
+  /// Closes the port and redials after the device reports that it failed.
+  ///
+  /// Python raises out of its read loop, which ends in `reconnect_port`
+  /// (`RNodeInterface.py:1077-1105`, `:1158-1187`). The report arrives on the transport's delivery
+  /// thread, which must not close its own transport, so this runs on `bringUpQueue`.
+  private func deviceFailed(_ reason: String) {
+    bringUpQueue.async { [weak self] in
+      guard let self, !self.stopped else { return }
+      self.transport?.close()
+      self.handleTransportLoss(RNodeDeviceError(description: reason))
+    }
   }
 
   /// Ends a bring-up that cannot complete, and redials.
@@ -723,29 +734,49 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  /// Transmits `packet` over the radio, queueing it when flow control is on.
+  /// Transmits `packet` over the radio, or queues it until the device is ready for it.
   public func send(_ packet: Packet) throws {
+    guard isOnline else { return }
+    try processOutgoing(wrapIfac(try packet.pack()))
+  }
+
+  /// Writes `data` to the radio, or queues it until the device is ready for it.
+  ///
+  /// With ``flowControl`` on, each write waits for the device to ask for the next packet
+  /// (`RNodeInterface.py:711-735`).
+  func processOutgoing(_ data: Data) throws {
     guard let transport, isOnline else { return }
-    let raw = try packet.pack()
-    // Python tracks the first transmission since the last station ID in `process_outgoing`
-    // (`:1018-1023`): sending the callsign clears the marker, anything else arms it.
-    if firstTx == nil { firstTx = Date().timeIntervalSince1970 }
-    try transport.write(KISS.frameData(wrapIfac(raw)))
+    let sends = $packetQueue.withLock { queue in
+      guard interfaceReady else {
+        queue.append(data)
+        return false
+      }
+      if flowControl { interfaceReady = false }
+      return true
+    }
+    guard sends else { return }
+    if data == idCallsign {
+      firstTx = nil
+    } else if firstTx == nil {
+      firstTx = Date().timeIntervalSince1970
+    }
+    try transport.write(KISS.frameData(data))
+    counters.addTx(bytes: data.count)
   }
 
   /// `RNodeInterface.py:1142-1146`: once anything has been transmitted, the callsign goes out
   /// `idInterval` after that first transmission, then the marker resets.
-  private func transmitIDIfDue() {
-    guard let callsign = idCallsign, let interval = idInterval,
-      let first = firstTx, isOnline, let transport
+  func transmitIDIfDue(now: TimeInterval = Date().timeIntervalSince1970) {
+    guard let callsign = idCallsign, let interval = idInterval, let first = firstTx, isOnline,
+      now > first + interval
     else { return }
-    guard Date().timeIntervalSince1970 > first + interval else { return }
     Reticulum.log(
       "Interface \(name) is transmitting beacon data: "
         + (String(data: callsign, encoding: .utf8) ?? callsign.hexString),
       level: .debug)
+    // Cleared here as well as on transmission, so a callsign waiting in the queue is queued once.
     firstTx = nil
-    try? transport.write(KISS.frameData(callsign))
+    try? processOutgoing(callsign)
   }
 
   // MARK: - Incoming byte handler
@@ -762,6 +793,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   }
 
   private func dispatchInboundData(_ payload: Data) {
+    counters.addRx(bytes: payload.count)
     if let h = rawInboundHandler {
       h(payload, self)
     } else if let packet = try? Packet.unpack(payload) {
@@ -888,8 +920,14 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     case KISS.cmdError:
       if let b = payload.first { handleError(b) }
 
+    case KISS.cmdReset:
+      // An ESP32 announces its own restart, which wipes the radio configuration
+      // (`RNodeInterface.py:1097-1102`).
+      if payload.first == 0xF8, platform == KISS.platformESP32, isOnline {
+        deviceFailed("the device restarted while online")
+      }
+
     case KISS.cmdReady:
-      interfaceReady = true
       try? processQueue()
 
     default:
@@ -963,13 +1001,26 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   // MARK: - Error handling
 
-  /// Record a hardware error code.
-  ///
-  /// All known codes and unknown ones are
-  /// recorded identically. Bounded to the most recent `maxHwErrors` so a
-  /// misbehaving/hostile RNode can't grow the list without limit.
+  /// Bound on ``hwErrors``, so a misbehaving device can't grow it without limit.
   private static let maxHwErrors = 256
+
+  /// Records a hardware error the device can carry on after, and restarts the interface for any
+  /// other (`RNodeInterface.py:1077-1096`).
   private func handleError(_ code: UInt8) {
+    let reason =
+      switch code {
+      case KISS.errorInitRadio: "radio initialization failure"
+      case KISS.errorTxFailed: "hardware transmit failure"
+      case KISS.errorMemoryLow: "memory exhausted"
+      case KISS.errorModemTimeout: "modem communication timed out"
+      default: "unknown hardware failure"
+      }
+    let hexCode = Data([code]).hexString
+    Reticulum.log("\(displayName) hardware error (code \(hexCode)): \(reason)", level: .error)
+    guard code == KISS.errorMemoryLow || code == KISS.errorModemTimeout else {
+      deviceFailed(reason)
+      return
+    }
     $hwErrors.withLock {
       $0.append(code)
       if $0.count > RNodeInterface.maxHwErrors {
@@ -982,16 +1033,16 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Recomputes `bitrate` from the current radio parameters.
   public func updateBitrate() {
-    guard let sf = rSf, let bw = rBandwidth, let cr = rCr,
-      sf > 0, bw > 0, cr > 0
-    else {
-      bitrate = 0
-      return
-    }
-    let bwKhz = Double(bw) / 1000.0
+    bitrate = Self.onAirBitrate(sf: rSf, bandwidth: rBandwidth, cr: rCr)
+  }
+
+  /// Returns the LoRa bitrate in bits per second, or 0 until every parameter is known.
+  static func onAirBitrate(sf: Int?, bandwidth: UInt32?, cr: Int?) -> Int {
+    guard let sf, let bandwidth, let cr, sf > 0, bandwidth > 0, cr > 0 else { return 0 }
+    let bwKhz = Double(bandwidth) / 1000.0
     let sf2 = pow(2.0, Double(sf))
     let crRat = 4.0 / Double(cr)
-    bitrate = Int(Double(sf) * (crRat / (sf2 / bwKhz)) * 1000.0)
+    return Int(Double(sf) * (crRat / (sf2 / bwKhz)) * 1000.0)
   }
 
   // MARK: - Radio configuration commands
@@ -1155,21 +1206,15 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     detected = false
   }
 
-  // MARK: - TX queue (Python: queue / process_queue)
+  // MARK: - TX queue (Python: process_queue)
 
-  /// Holds `data` until flow control clears.
-  public func queue(_ data: Data) {
-    $packetQueue.withLock { $0.append(data) }
-  }
-
-  /// Sends as much of the queued traffic as flow control allows.
+  /// Marks the device ready and transmits the next queued packet.
   public func processQueue() throws {
-    let next = $packetQueue.withLock { $0.isEmpty ? nil : $0.removeFirst() }
-    interfaceReady = true
-    if let data = next {
-      // Wrap as KISS data frame and write
-      try transport?.write(KISS.frameData(data))
+    let next = $packetQueue.withLock { queue in
+      interfaceReady = true
+      return queue.isEmpty ? nil : queue.removeFirst()
     }
+    if let next { try processOutgoing(next) }
   }
 
   // MARK: - Battery accessors (Python: get_battery_state / get_battery_percent)
@@ -1217,6 +1262,11 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     return (UInt32(data[i]) << 24) | (UInt32(data[i + 1]) << 16) | (UInt32(data[i + 2]) << 8)
       | UInt32(data[i + 3])
   }
+}
+
+/// A failure an RNode reported about itself.
+struct RNodeDeviceError: Error, CustomStringConvertible {
+  let description: String
 }
 
 // MARK: - RNodeTransport protocol
