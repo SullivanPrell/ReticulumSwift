@@ -34,7 +34,7 @@ final class RNGitPageNodeTests: XCTestCase {
   /// A node brought up in a directory of its own out of `configuration`.
   private func makeOwner(
     configuration: String = "", identityKey: Data? = nil,
-    clock: @escaping @Sendable () -> Date = { Date() }
+    runner: RNGitCommandRunner = Runner(), clock: @escaping @Sendable () -> Date = { Date() }
   ) throws -> RNGitNode {
     let directory = NSTemporaryDirectory() + "/rngit-page-node-" + UUID().uuidString
     try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
@@ -47,7 +47,7 @@ final class RNGitPageNodeTests: XCTestCase {
         URL(fileURLWithPath: directory + "/" + RNGitNodeEnvironment.identityFileName))
       XCTAssertTrue(written)
     }
-    return try RNGitNode(configDirectory: directory, runner: Runner(), clock: clock)
+    return try RNGitNode(configDirectory: directory, runner: runner, clock: clock)
   }
 
   /// A link that has been opened but has come no further.
@@ -191,6 +191,14 @@ final class RNGitPageNodeTests: XCTestCase {
     XCTAssertEqual(handler.templates.nodeName, "A Node")
     XCTAssertEqual(handler.templates.version, "1.5.4")
     XCTAssertTrue(handler.thanks === pages.thanks)
+  }
+
+  /// `GIT_COMMAND_TIMEOUT` (`pages.py:80`) limits the calls a page makes, and no others.
+  func testAPageGivesEachGitCallEightSeconds() throws {
+    let owner = try makeOwner(runner: RNGitProcessRunner())
+    let handler = try RNGitPageNode(owner: owner, version: "1.5.4").makeHandler()
+    XCTAssertEqual((handler.runner as? RNGitProcessRunner)?.timeout, 8)
+    XCTAssertNil((owner.runner as? RNGitProcessRunner)?.timeout)
   }
 
   /// A page is sent as the bytes the handler rendered, and what the handler counted is written

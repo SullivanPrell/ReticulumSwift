@@ -23,8 +23,6 @@ import XCTest
 ///   Transport.AP_PATH_TIME            = 60*60*24    (1 day)
 ///   Transport.ROAMING_PATH_TIME       = 60*60*6     (6 hours)
 ///   Transport.PATH_REQUEST_TIMEOUT    = 15
-///   Transport.PATH_REQUEST_GRACE      = 0.4
-///   Transport.PATH_REQUEST_RG         = 1.5
 ///   Transport.PATH_REQUEST_GATE_TIMEOUT = 120
 ///   Transport.PATH_REQUEST_MI         = 20
 ///   Transport.LOCAL_REBROADCASTS_MAX  = 2
@@ -52,18 +50,6 @@ final class TransportPathfinderConstantsTests: XCTestCase {
     XCTAssertEqual(
       Transport.pathfinderRW, 0.5, accuracy: 0.001,
       "PATHFINDER_RW must be 0.5 (random rebroadcast window)")
-  }
-
-  func testPathRequestGrace() {
-    XCTAssertEqual(
-      Transport.pathRequestGrace, 0.4, accuracy: 0.001,
-      "PATH_REQUEST_GRACE must be 0.4 seconds")
-  }
-
-  func testPathRequestRG() {
-    XCTAssertEqual(
-      Transport.pathRequestRG, 1.5, accuracy: 0.001,
-      "PATH_REQUEST_RG must be 1.5 seconds (roaming extra grace)")
   }
 
   func testPathRequestTimeout() {

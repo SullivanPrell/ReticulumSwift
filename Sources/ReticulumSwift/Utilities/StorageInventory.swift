@@ -46,12 +46,6 @@ public enum StorageInventory {
       case .portOnly(let reason): return "port-only: \(reason)"
       }
     }
-
-    /// Returns whether the path has no reference counterpart.
-    public var isPortOnly: Bool {
-      if case .portOnly = self { return true }
-      return false
-    }
   }
 
   /// One file or directory the stack persists.

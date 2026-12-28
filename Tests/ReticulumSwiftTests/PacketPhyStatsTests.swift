@@ -70,7 +70,6 @@ final class PacketPhyStatsTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["phy"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aIface = RadioInterface()
@@ -125,7 +124,6 @@ final class PacketPhyStatsTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["nophy"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aIface = RadioInterface()

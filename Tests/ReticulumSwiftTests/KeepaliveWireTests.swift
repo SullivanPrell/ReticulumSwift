@@ -57,7 +57,6 @@ final class KeepaliveWireTests: XCTestCase {
     let bIdentity = Identity()
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "x", aspects: ["keepalive"])
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDest)
     let aI = RecordingLoopback(name: "A")
     let bI = RecordingLoopback(name: "B")

@@ -61,22 +61,6 @@ public final class RNIDDataReader: RNIDByteReader {
   }
 }
 
-/// An in-memory ``RNIDByteWriter``.
-public final class RNIDDataWriter: RNIDByteWriter {
-  /// Bytes written so far.
-  public private(set) var data: Data = Data()
-
-  /// Creates an empty writer.
-  public init() {}
-
-  /// Appends `data` and returns the number of bytes written.
-  @discardableResult
-  public func write(_ data: Data) throws -> Int {
-    self.data.append(data)
-    return data.count
-  }
-}
-
 /// A ``RNIDByteReader`` backed by a real file.
 public final class RNIDFileReader: RNIDByteReader {
   private let handle: FileHandle
@@ -111,13 +95,9 @@ public final class RNIDFileWriter: RNIDByteWriter {
 
   /// Creates `url` if needed and truncates it for writing.
   public init(url: URL) throws {
-    if !FileManager.default.fileExists(atPath: url.path) {
-      guard FileManager.default.createFile(atPath: url.path, contents: nil) else {
-        throw CocoaError(.fileWriteUnknown)
-      }
-    }
-    handle = try FileHandle(forWritingTo: url)
-    try handle.truncate(atOffset: 0)
+    let descriptor = unsafe open(url.path, O_WRONLY | O_CREAT | O_TRUNC, 0o666)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
   }
 
   /// Writes `data` and returns the number of bytes written.
@@ -127,8 +107,6 @@ public final class RNIDFileWriter: RNIDByteWriter {
     return data.count
   }
 
-  /// Closes the underlying file handle.
-  public func close() { try? handle.close() }
   deinit { try? handle.close() }
 }
 
@@ -169,7 +147,7 @@ public final class RNIDRealFileSystem: RNIDFileSystem {
 
   /// Reads the file at `path` as bytes.
   public func readData(atPath path: String) throws -> Data {
-    try Data(contentsOf: URL(fileURLWithPath: path))
+    try named(path) { try Data(contentsOf: URL(fileURLWithPath: path)) }
   }
 
   /// Reads the file at `path` as UTF-8 text.
@@ -183,107 +161,43 @@ public final class RNIDRealFileSystem: RNIDFileSystem {
 
   /// Writes `data` to `path`, replacing any existing file.
   public func writeData(_ data: Data, atPath path: String) throws {
-    try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+    try named(path) { try data.write(to: URL(fileURLWithPath: path), options: .atomic) }
   }
 
   /// Opens `path` for streaming reads.
   public func makeReader(atPath path: String) throws -> RNIDByteReader {
-    try RNIDFileReader(url: URL(fileURLWithPath: path))
+    try named(path) { try RNIDFileReader(url: URL(fileURLWithPath: path)) }
   }
 
   /// Opens `path` for streaming writes.
   public func makeWriter(atPath path: String) throws -> RNIDByteWriter {
-    try RNIDFileWriter(url: URL(fileURLWithPath: path))
-  }
-}
-
-/// An in-memory file system for tests.
-///
-/// `expandTilde` rewrites a leading `~` to `/home/test` so path-expansion asymmetries
-/// (`-g` and `-e`'s `-w` are *not* expanded; `-d`'s `-w` is) are directly assertable.
-public final class RNIDMemoryFileSystem: RNIDFileSystem {
-  /// Files this file system holds, keyed by path.
-  public private(set) var files: [String: Data]
-  /// Substituted for a leading `~`.
-  ///
-  /// Python: the user's home directory.
-  public var homeDirectory: String
-
-  /// Creates a file system preloaded with `files`.
-  public init(files: [String: Data] = [:], homeDirectory: String = "/home/test") {
-    self.files = files
-    self.homeDirectory = homeDirectory
+    try named(path) { try RNIDFileWriter(url: URL(fileURLWithPath: path)) }
   }
 
-  /// Rewrites a leading tilde to `homeDirectory`.
-  public func expandTilde(_ path: String) -> String {
-    guard path == "~" || path.hasPrefix("~/") else { return path }
-    return homeDirectory + path.dropFirst(1)
-  }
-
-  /// Reports whether a file exists at `path`.
-  public func fileExists(atPath path: String) -> Bool { files[path] != nil }
-
-  /// Reads the file at `path` as bytes.
-  public func readData(atPath path: String) throws -> Data {
-    guard let data = files[path] else { throw RNIDFileSystemError.notFound(path) }
-    return data
-  }
-
-  /// Reads the file at `path` as UTF-8 text.
-  public func readText(atPath path: String) throws -> String {
-    let data = try readData(atPath: path)
-    guard let text = String(data: data, encoding: .utf8) else {
-      throw RNIDFileSystemError.notUTF8(path)
-    }
-    return text
-  }
-
-  /// Writes `data` to `path`, replacing any existing file.
-  public func writeData(_ data: Data, atPath path: String) throws { files[path] = data }
-
-  /// Opens `path` for streaming reads.
-  public func makeReader(atPath path: String) throws -> RNIDByteReader {
-    RNIDDataReader(try readData(atPath: path))
-  }
-
-  /// Opens `path` for streaming writes.
-  public func makeWriter(atPath path: String) throws -> RNIDByteWriter {
-    let writer = MemoryWriter(path: path, fileSystem: self)
-    files[path] = Data()
-    return writer
-  }
-
-  fileprivate func append(_ data: Data, to path: String) {
-    files[path, default: Data()].append(data)
-  }
-
-  private final class MemoryWriter: RNIDByteWriter {
-    private let path: String
-    private weak var fileSystem: RNIDMemoryFileSystem?
-
-    init(path: String, fileSystem: RNIDMemoryFileSystem) {
-      self.path = path
-      self.fileSystem = fileSystem
-    }
-
-    @discardableResult
-    func write(_ data: Data) throws -> Int {
-      fileSystem?.append(data, to: path)
-      return data.count
+  /// Runs `body`, and reports a system error in it as one about `path`.
+  private func named<T>(_ path: String, _ body: () throws -> T) throws -> T {
+    do {
+      return try body()
+    } catch {
+      let cause = (error as? CocoaError)?.underlying ?? error
+      guard let cause = cause as? POSIXError else { throw error }
+      throw RNIDFileSystemError.system(path, cause.code)
     }
   }
 }
 
 /// File system failures, worded as the Python tool reports them.
 public enum RNIDFileSystemError: Error, CustomStringConvertible, Equatable {
-  case notFound(String)
+  /// The system refused the operation on this path.
+  case system(String, POSIXErrorCode)
   case notUTF8(String)
 
   /// Message matching the one Python prints for this failure.
   public var description: String {
     switch self {
-    case .notFound(let path): return "[Errno 2] No such file or directory: '\(path)'"
+    case .system(let path, let code):
+      return
+        unsafe "[Errno \(code.rawValue)] \(String(cString: strerror(code.rawValue))): '\(path)'"
     case .notUTF8(let path): return "'utf-8' codec can't decode file '\(path)'"
     }
   }
@@ -299,31 +213,6 @@ public protocol RNIDOutput: AnyObject {
   func line(_ text: String)
   /// Python: `print(text, end="")`: the `\r`-prefixed progress line.
   func partial(_ text: String)
-}
-
-/// Captures output for assertions.
-public final class RNIDCapturingOutput: RNIDOutput {
-  /// Whole lines captured so far.
-  public private(set) var lines: [String] = []
-  /// Partial writes captured so far.
-  public private(set) var partials: [String] = []
-
-  /// Creates an empty capture.
-  public init() {}
-
-  /// Captures a whole line.
-  public func line(_ text: String) { lines.append(text) }
-  /// Captures a partial write.
-  public func partial(_ text: String) { partials.append(text) }
-
-  /// All ``line(_:)`` output joined with newlines, as it would appear on a terminal.
-  public var text: String { lines.joined(separator: "\n") }
-
-  /// Discards everything captured so far.
-  public func reset() {
-    lines.removeAll()
-    partials.removeAll()
-  }
 }
 
 // MARK: - Injected side effects

@@ -32,7 +32,9 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   /// Zero-based vport index the device addresses this radio by.
   public let index: Int  // vport index (0-based)
   /// Radio chipset this sub-interface drives.
-  public let interfaceType: String  // "SX127X", "SX126X", or "SX128X"
+  ///
+  /// `"SX127X"`, `"SX126X"` or `"SX128X"`. The device names it at detect.
+  @Locked public internal(set) var interfaceType: String
 
   /// The `RNodeMultiInterface` this sub-channel belongs to.
   ///
@@ -68,8 +70,10 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   public let sf: Int
   /// Requested coding rate.
   public let cr: Int
-  /// Whether the device has asked the host to pause transmission on this radio.
+  /// Whether to wait for the device to ask for each packet (`flow_control`).
   @Locked public var flowControl: Bool = false
+  /// Whether broadcast traffic goes out on this radio (`outgoing`).
+  @Locked public var outgoing: Bool = true
   /// Requested short-term airtime limit, as a fraction.
   @Locked public var stAlock: Double? = nil
   /// Requested long-term airtime limit, as a fraction.
@@ -100,6 +104,10 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
 
   /// Requested radio state.
   @Locked public var state: UInt8 = KISS.radioStateOff
+  /// Whether the device is ready for the next packet on this radio.
+  @Locked private(set) var interfaceReady = false
+  /// Packets waiting for the device to be ready.
+  @Locked private(set) var packetQueue: [Data] = []
 
   // MARK: - Telemetry
 
@@ -109,6 +117,12 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   @Locked public var rStatSnr: Float? = nil
   /// Link quality for the last packet received on this radio, as a percentage.
   @Locked public var rStatQ: Double? = nil
+  /// ``rStatRssi`` as ``Transport`` and ``Link`` read it.
+  public var rssi: Float? { rStatRssi.map { Float($0) } }
+  /// ``rStatSnr`` as ``Transport`` and ``Link`` read it.
+  public var snr: Float? { rStatSnr }
+  /// ``rStatQ`` as ``Transport`` and ``Link`` read it.
+  public var quality: Float? { rStatQ.map { Float($0) } }
   /// Random byte the device last supplied for this radio.
   @Locked public var rRandom: UInt8? = nil
 
@@ -142,9 +156,8 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
 
   // MARK: - Interface protocol requirements
 
-  /// Always online once added to a multi-interface (online management is the parent's job).
-  private let onlineFlag = LockedFlag(true)
-  /// Whether this sub-interface is up and carrying traffic.
+  private let onlineFlag = LockedFlag(false)
+  /// Whether this radio echoed its configuration and is carrying traffic.
   public var isOnline: Bool {
     get { onlineFlag.value }
     set { onlineFlag.value = newValue }
@@ -180,7 +193,74 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
     guard let parent = parentInterface else {
       throw RNodeMultiInterface.MultiInterfaceError.noParentInterface
     }
-    try parent.processOutgoing(parent.wrapIfac(try packet.pack()), subInterface: self)
+    try processOutgoing(parent.wrapIfac(try packet.pack()))
+  }
+
+  /// Transmits `data` on this radio, or queues it until the device is ready for it
+  /// (`RNodeMultiInterface.py:1135-1153`).
+  func processOutgoing(_ data: Data) throws {
+    guard let parent = parentInterface, isOnline else { return }
+    let sends = $packetQueue.withLock { queue in
+      guard interfaceReady else {
+        queue.append(data)
+        return false
+      }
+      if flowControl { interfaceReady = false }
+      return true
+    }
+    guard sends else { return }
+    parent.noteTransmission(of: data)
+    try parent.processOutgoing(data, subInterface: self)
+  }
+
+  /// Marks the device ready and transmits the next queued packet.
+  func processQueue() throws {
+    let next = $packetQueue.withLock { queue in
+      interfaceReady = true
+      return queue.isEmpty ? nil : queue.removeFirst()
+    }
+    if let next { try processOutgoing(next) }
+  }
+
+  // MARK: - Radio state
+
+  /// Brings the radio online once the device has echoed its configuration.
+  func bringOnline() {
+    interfaceReady = true
+    isOnline = true
+  }
+
+  /// Takes the radio offline and forgets what the device reported about it.
+  func takeOffline() {
+    isOnline = false
+    interfaceReady = false
+    rFrequency = nil
+    rBandwidth = nil
+    rTxPower = nil
+    rSf = nil
+    rCr = nil
+    rState = nil
+    rLock = nil
+  }
+
+  /// Reports whether the device echoed every requested parameter
+  /// (`RNodeMultiInterface.py:1096-1121`).
+  public func validateRadioState() -> Bool {
+    if let rFrequency, abs(Int(frequency) - Int(rFrequency)) > 100 { return false }
+    return rBandwidth == bandwidth && rTxPower == txPower && rSf == sf && rState == state
+  }
+
+  /// Whether this radio's chip can tune to the requested frequency
+  /// (`RNodeMultiInterface.py:1022-1033`).
+  var isFrequencySupported: Bool {
+    interfaceType == "SX128X"
+      ? (2_200_000_000...2_600_000_000).contains(frequency)
+      : (137_000_000...1_000_000_000).contains(frequency)
+  }
+
+  /// Recomputes `bitrate` from the parameters the device reports.
+  func updateBitrate() {
+    bitrate = RNodeInterface.onAirBitrate(sf: rSf, bandwidth: rBandwidth, cr: rCr)
   }
   /// No-op: the parent multi-interface owns the device connection.
   public func start() throws {}
@@ -236,7 +316,7 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
 ///   Alternatively a `CMD_SEL_INT` frame updates `selectedIndex` and the next data frame is for
 ///   that channel.
 /// - **Incoming telemetry**: `CMD_SEL_INT` updates `selectedIndex`; subsequent telemetry frames
-///   (frequency, bandwidth, RSSI, SNR, and so on) are attributed to `subInterfaces[selectedIndex]`.
+///   (frequency, bandwidth, RSSI, SNR, and so on) belong to the sub-interface on that vport.
 ///
 /// `@unchecked Sendable`: `@Locked` guards the settings and device state, and only the
 /// transport's byte handler feeds the KISS decoder.
@@ -256,8 +336,6 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   public static let requiredFwVerMin: UInt8 = 74
   /// Seconds to wait before reattempting a dropped device connection.
   public static let reconnectWait: Int = 5
-  /// Maximum station identification callsign length in bytes.
-  public static let callsignMaxLen: Int = 32
   /// Offset added to the raw RSSI byte to recover dBm.
   public static let rssiOffset: Int = 157
   /// Lowest SNR in dB used when scaling link quality.
@@ -305,8 +383,27 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// All configured sub-interfaces, in order of their vport index.
   public let subInterfaces: [RNodeSubInterface]
 
-  /// Selected sub-interface index (updated by CMD_SEL_INT frames from hardware).
+  /// Vport the device last selected with a CMD_SEL_INT frame.
   @Locked public private(set) var selectedIndex: Int = 0
+
+  /// The sub-interface on the selected vport, or nil when none is configured there.
+  private var selectedSubInterface: RNodeSubInterface? { subInterface(onVport: selectedIndex) }
+
+  private func subInterface(onVport vport: Int) -> RNodeSubInterface? {
+    subInterfaces.first { $0.index == vport }
+  }
+
+  // MARK: - Station identification (`id_callsign` / `id_interval`)
+
+  /// Encoded callsign transmitted for station identification, or nil when not configured.
+  @Locked public var idCallsign: Data? = nil
+  /// Seconds after the first transmission at which the callsign goes out.
+  ///
+  /// Set together with ``idCallsign`` or not at all.
+  @Locked public var idInterval: TimeInterval? = nil
+  /// When the first transmission since the last station ID went out on any radio.
+  @Locked private(set) var firstTx: TimeInterval? = nil
+  @Locked private var idTimer: (any DispatchSourceTimer)?
 
   // MARK: - Transport & decoder
 
@@ -337,8 +434,12 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// Microcontroller byte the device reports.
   @Locked public var mcu: UInt8? = nil
 
-  /// Interface types reported by CMD_INTERFACES (from device detect response).
-  @Locked public private(set) var subInterfaceTypes: [String] = []
+  /// Radio chip on each vport, from the device's CMD_INTERFACES frames.
+  @Locked private var chipTypes: [UInt8: String] = [:]
+  /// Radio chips the device reports, in vport order.
+  public var subInterfaceTypes: [String] {
+    chipTypes.sorted { $0.key < $1.key }.map(\.value)
+  }
 
   // MARK: - Errors
 
@@ -378,6 +479,10 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// `RNodeInterface.detectTimeout`.
   @Locked public var detectTimeout: TimeInterval = 5.0
 
+  /// Bound on the wait for the echoed radio parameters: same gate as
+  /// `RNodeInterface.validateTimeout`.
+  @Locked public var validateTimeout: TimeInterval = 1.5
+
   /// Seconds between redial attempts after device loss; the class `reconnectWait` constant
   /// records the reference value, this carries the live one.
   @Locked public var reconnectWaitOverride: TimeInterval = TimeInterval(
@@ -396,11 +501,12 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   /// Opens the device, detects it and brings every sub-interface radio up.
   public func start() throws {
-    // The same gate as `RNodeInterface.start()`: Python's multi bring-up goes detect →
-    // CMD_INTERFACES → per-sub radio init before anything reports online; `open();
-    // online = true` with `detect`/`initAllRadios` production-dead left every configured
-    // radio silent behind an Up interface.
+    // The same gate as `RNodeInterface.start()`: detect, learn which radio is on which vport,
+    // configure each radio, and only then report online (`RNodeMultiInterface.py:334-387`).
     stopped = false
+    detected = false
+    chipTypes = [:]
+    takeSubInterfacesOffline()
     transport?.onTransportError = { [weak self] error in self?.handleTransportLoss(error) }
     try transport?.open()
     try detect()
@@ -424,20 +530,65 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     defer { bringUpSettled.signal() }
 
     let detectDeadline = Date().addingTimeInterval(detectTimeout)
-    while !detected && Date() < detectDeadline {
+    while !(detected && missingVport == nil) && Date() < detectDeadline {
       Thread.sleep(forTimeInterval: 0.01)
     }
     guard detected else {
       abortBringUp("Could not detect device for \(displayName)")
       return
     }
+    if let missing = missingVport {
+      abortBringUp(
+        "Virtual port \(missing.index) for subinterface \(missing.name) does not exist on \(name)")
+      return
+    }
+    for sub in subInterfaces {
+      sub.interfaceType = chipTypes[UInt8(clamping: sub.index)] ?? ""
+      // What a sub-interface takes from its parent when Python spawns it
+      // (`RNodeMultiInterface.py:376-377`).
+      sub.mode = mode
+      sub.announceRateTarget = announceRateTarget
+      guard sub.isFrequencySupported else {
+        abortBringUp("Invalid frequency configured for \(sub.displayName)")
+        return
+      }
+    }
 
     do { try initAllRadios() } catch {
       abortBringUp("Could not configure radios for \(displayName): \(error)")
       return
     }
+    let validateDeadline = Date().addingTimeInterval(validateTimeout)
+    while !subInterfaces.allSatisfy({ $0.validateRadioState() }) && Date() < validateDeadline {
+      Thread.sleep(forTimeInterval: 0.01)
+    }
+    for sub in subInterfaces {
+      // A radio that didn't take its configuration stays offline and the others carry on.
+      if sub.validateRadioState() {
+        sub.bringOnline()
+        Reticulum.log("\(sub.displayName) is configured and powered up", level: .info)
+      } else {
+        Reticulum.log(
+          "After configuring \(sub.displayName), the reported radio parameters did not match your "
+            + "configuration. Make sure that your hardware supports them", level: .error)
+      }
+    }
     isOnline = true
     Reticulum.log("\(displayName) is configured and powered up", level: .info)
+
+    if idCallsign != nil, idInterval != nil, idTimer == nil {
+      idTimer = makeDeadlineTimer { [weak self] in self?.transmitIDIfDue() }
+    }
+  }
+
+  /// The first configured sub-interface whose vport the device hasn't reported.
+  private var missingVport: RNodeSubInterface? {
+    let reported = chipTypes
+    return subInterfaces.first { reported[UInt8(clamping: $0.index)] == nil }
+  }
+
+  private func takeSubInterfacesOffline() {
+    for sub in subInterfaces { sub.takeOffline() }
   }
 
   /// Turns each radio off and closes the device.
@@ -449,6 +600,8 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   public func stop() {
     stopped = true
     reconnector.cancel()
+    idTimer?.cancel()
+    idTimer = nil
     transport?.onTransportError = nil
     do {
       if detected, platform == KISS.platformESP32 || platform == KISS.platformNRF52 {
@@ -461,6 +614,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     }
     transport?.close()
     isOnline = false
+    takeSubInterfacesOffline()
   }
 
   /// Device loss → offline → redial.
@@ -469,6 +623,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     Reticulum.interfaceFailed(
       "The interface \(displayName) experienced an unrecoverable error and is now offline.")
     isOnline = false
+    takeSubInterfacesOffline()
     beginRedial()
   }
 
@@ -480,6 +635,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   private func abortBringUp(_ reason: String) {
     Reticulum.log(reason, level: .error)
     isOnline = false
+    takeSubInterfacesOffline()
     transport?.close()
     beginRedial()
   }
@@ -493,17 +649,40 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
       // See `RNodeInterface.beginRedial`: `start()` is asynchronous, so the outcome has to
       // be waited for rather than read off the next line.
       do { try self.start() } catch { return false }
-      return self.waitUntilOnline(timeout: self.detectTimeout + 1)
+      return self.waitUntilOnline(timeout: self.detectTimeout + self.validateTimeout + 1)
     }
   }
 
-  /// Transmits `packet` on the sub-interface the packet is bound to.
+  /// Transmits `packet` on every radio that carries outgoing traffic.
+  ///
+  /// Python registers each sub-interface with Transport, which sends broadcast traffic on all of
+  /// them (`RNodeMultiInterface.py:374-381`). This port registers the parent, so the parent does.
+  /// Traffic for a known path goes through the sub-interface it was learned on.
   public func send(_ packet: Packet) throws {
-    // Transport sends through whatever it has registered, and the config path registers this
-    // parent. Python registers each spawned sub-interface instead, and its parent only
-    // demultiplexes. So the parent transmits on its first enabled sub-interface.
-    guard let sub = subInterfaces.first else { return }
-    try processOutgoing(wrapIfac(try packet.pack()), subInterface: sub)
+    let data = wrapIfac(try packet.pack())
+    for sub in subInterfaces where sub.outgoing { try sub.processOutgoing(data) }
+  }
+
+  /// Starts the station ID interval, or ends it when `data` is the callsign.
+  fileprivate func noteTransmission(of data: Data) {
+    if data == idCallsign {
+      firstTx = nil
+    } else if firstTx == nil {
+      firstTx = Date().timeIntervalSince1970
+    }
+  }
+
+  /// Sends the callsign on every online radio, `idInterval` after the first transmission since the
+  /// last one (`RNodeMultiInterface.py:855-868`).
+  func transmitIDIfDue(now: TimeInterval = Date().timeIntervalSince1970) {
+    guard let idCallsign, let idInterval, let firstTx, now > firstTx + idInterval else { return }
+    let online = subInterfaces.filter(\.isOnline)
+    guard !online.isEmpty else { return }
+    Reticulum.log(
+      "Interface \(displayName) is transmitting beacon data on all subinterfaces: "
+        + String(decoding: idCallsign, as: UTF8.self), level: .debug)
+    self.firstTx = nil
+    for sub in online { try? sub.processOutgoing(idCallsign) }
   }
 
   // MARK: - Radio configuration commands (Python: setFrequency/setBandwidth/and so on)
@@ -531,8 +710,8 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   ///
   /// Python: setTXPower(txpower, interface)
   public func setTxPower(for sub: RNodeSubInterface) throws {
-    try sendConfigCommand(
-      KISS.cmdTxpower, data: Data([UInt8(clamping: sub.txPower)]), subInterface: sub)
+    let power = UInt8(bitPattern: Int8(clamping: sub.txPower))
+    try sendConfigCommand(KISS.cmdTxpower, data: Data([power]), subInterface: sub)
   }
 
   /// Sends the spreading factor configured for `sub` to the device.
@@ -581,7 +760,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   /// Configure one sub-interface: sends all parameters in order then turns radio ON.
   ///
   /// Mutates `sub.state` to `radioStateOn`.
-  public func initRadio(for sub: inout RNodeSubInterface) throws {
+  public func initRadio(for sub: RNodeSubInterface) throws {
     try setFrequency(for: sub)
     try setBandwidth(for: sub)
     try setTxPower(for: sub)
@@ -595,10 +774,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
   /// Configure all sub-interfaces.
   public func initAllRadios() throws {
-    for sub in subInterfaces {
-      var sub = sub
-      try initRadio(for: &sub)
-    }
+    for sub in subInterfaces { try initRadio(for: sub) }
   }
 
   // MARK: - Outgoing data (Python: process_outgoing(data, interface))
@@ -621,7 +797,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     frame.append(KISS.fend)
     try transport?.write(frame)
     // Track TX bytes (unescaped original length)
-    subInterfaces[sub.index].noteTx(bytes: data.count)
+    sub.noteTx(bytes: data.count)
   }
 
   // MARK: - detect() (Python: detect())
@@ -676,10 +852,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
   private func processFrame(cmd: UInt8, payload: Data) {
     // ── CMD_SEL_INT: update selected sub-interface ──────────────────────────
     if cmd == KISS.cmdSelInt {
-      if let b = payload.first {
-        let idx = Int(b)
-        if idx < subInterfaces.count { selectedIndex = idx }
-      }
+      if let b = payload.first { selectedIndex = Int(b) }
       return
     }
 
@@ -688,8 +861,7 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     //              self.subinterfaces[self.selected_index].process_incoming(data_buffer)`
     // The CMD_SEL_INT frame preceding this one determined selectedIndex.
     if cmd == KISS.cmdData {
-      guard selectedIndex < subInterfaces.count else { return }
-      dispatchInboundData(payload, channelIndex: selectedIndex)
+      dispatchInboundData(payload, vport: selectedIndex)
       return
     }
 
@@ -698,8 +870,11 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     //                         0xC0, 0xD0, 0xE0, 0xF0]
     // The position of cmd in that array IS the sub-interface index.
     // 0x10 → index 1, 0x20 → index 2, and so on
+    //
+    // CMD_ERROR shares 0x90 with vport 5. Python tests for the data commands first too, so a
+    // multi-radio device's error reports are never seen (`RNodeMultiInterface.py:597-608`).
     if let idx = KISS.intDataCommands.firstIndex(of: cmd), idx > 0 {
-      dispatchInboundData(payload, channelIndex: idx)
+      dispatchInboundData(payload, vport: idx)
       return
     }
 
@@ -707,9 +882,8 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
     processCommandFrame(cmd: cmd, payload: payload)
   }
 
-  private func dispatchInboundData(_ payload: Data, channelIndex: Int) {
-    guard channelIndex < subInterfaces.count else { return }
-    let sub = subInterfaces[channelIndex]
+  private func dispatchInboundData(_ payload: Data, vport: Int) {
+    guard let sub = subInterface(onVport: vport) else { return }
     sub.noteRx(bytes: payload.count)
     // Pass the RNodeSubInterface instance directly. It conforms to Interface, so
     // callers can downcast `any Interface → RNodeSubInterface` for channel ID.
@@ -727,55 +901,91 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
 
     case KISS.cmdFrequency:
       if payload.count >= 4 {
-        subInterfaces[selectedIndex].rFrequency = uint32BigEndian(payload)
+        selectedSubInterface?.rFrequency = uint32BigEndian(payload)
+        selectedSubInterface?.updateBitrate()
       }
 
     case KISS.cmdBandwidth:
       if payload.count >= 4 {
-        subInterfaces[selectedIndex].rBandwidth = uint32BigEndian(payload)
+        selectedSubInterface?.rBandwidth = uint32BigEndian(payload)
+        selectedSubInterface?.updateBitrate()
       }
 
     case KISS.cmdTxpower:
-      if let b = payload.first { subInterfaces[selectedIndex].rTxPower = Int(b) }
+      if let b = payload.first { selectedSubInterface?.rTxPower = Int(Int8(bitPattern: b)) }
 
     case KISS.cmdSf:
-      if let b = payload.first { subInterfaces[selectedIndex].rSf = Int(b) }
+      if let b = payload.first {
+        selectedSubInterface?.rSf = Int(b)
+        selectedSubInterface?.updateBitrate()
+      }
 
     case KISS.cmdCr:
-      if let b = payload.first { subInterfaces[selectedIndex].rCr = Int(b) }
+      if let b = payload.first {
+        selectedSubInterface?.rCr = Int(b)
+        selectedSubInterface?.updateBitrate()
+      }
 
     case KISS.cmdRadioState:
-      if let b = payload.first { subInterfaces[selectedIndex].rState = b }
+      if let b = payload.first { selectedSubInterface?.rState = b }
 
     case KISS.cmdRadioLock:
-      if let b = payload.first { subInterfaces[selectedIndex].rLock = b }
+      if let b = payload.first { selectedSubInterface?.rLock = b }
 
     case KISS.cmdStatRssi:
       if let b = payload.first {
-        subInterfaces[selectedIndex].rStatRssi = Int(b) - Self.rssiOffset
+        selectedSubInterface?.rStatRssi = Int(b) - Self.rssiOffset
       }
 
     case KISS.cmdStatSnr:
       if let b = payload.first {
         let signed = Int8(bitPattern: b)
         let snr = Float(signed) * 0.25
-        subInterfaces[selectedIndex].rStatSnr = snr
-        computeSnrQuality(snr: snr, index: selectedIndex)
+        selectedSubInterface?.rStatSnr = snr
+        if let selectedSubInterface { computeSnrQuality(snr: snr, for: selectedSubInterface) }
       }
 
     case KISS.cmdStAlock:
       if payload.count >= 2 {
         let at = (Int(payload[payload.startIndex]) << 8) | Int(payload[payload.startIndex + 1])
-        subInterfaces[selectedIndex].rStAlock = Double(at) / 100.0
+        selectedSubInterface?.rStAlock = Double(at) / 100.0
       }
 
     case KISS.cmdLtAlock:
       if payload.count >= 2 {
         let at = (Int(payload[payload.startIndex]) << 8) | Int(payload[payload.startIndex + 1])
-        subInterfaces[selectedIndex].rLtAlock = Double(at) / 100.0
+        selectedSubInterface?.rLtAlock = Double(at) / 100.0
+      }
+
+    case KISS.cmdStatPhyprm:
+      if payload.count >= 10, let sub = selectedSubInterface {
+        let values = stride(from: payload.startIndex, to: payload.startIndex + 10, by: 2).map {
+          Int(payload[$0]) << 8 | Int(payload[$0 + 1])
+        }
+        sub.rSymbolTimeMs = Double(values[0]) / 1000.0
+        sub.rSymbolRate = values[1]
+        sub.rPreambleSymbols = values[2]
+        sub.rPreambleTimeMs = values[3]
+        sub.rCsmaSlotTimeMs = values[4]
       }
 
     // ── Multi-interface global state ──────────────────────────────────────
+    case KISS.cmdReady:
+      for sub in subInterfaces { try? sub.processQueue() }
+
+    case KISS.cmdReset:
+      // An ESP32 announces its own restart, which wipes the radio configuration
+      // (`RNodeMultiInterface.py:827-832`). The report arrives on the transport's delivery thread,
+      // which must not close its own transport.
+      if payload.first == 0xF8, platform == KISS.platformESP32, isOnline {
+        bringUpQueue.async { [weak self] in
+          guard let self, !self.stopped else { return }
+          self.transport?.close()
+          self.handleTransportLoss(
+            RNodeDeviceError(description: "the device restarted while online"))
+        }
+      }
+
     case KISS.cmdDetect:
       if let b = payload.first { detected = (b == KISS.detectResp) }
 
@@ -793,52 +1003,36 @@ public final class RNodeMultiInterface: Interface, @unchecked Sendable {
       }
 
     case KISS.cmdInterfaces:
-      // Python: 2 bytes per interface [vport, type]; accumulate by pairs
-      // Bytes arrive two at a time between FENDs.
-      // Each complete 2-byte buffer means one interface type entry.
-      // payload contains all bytes after the command byte.
-      processInterfacesPayload(payload)
+      // One [vport, type] pair per radio. The firmware sends each in its own frame.
+      var i = payload.startIndex
+      while i + 1 < payload.endIndex {
+        chipTypes[payload[i]] = KISS.interfaceTypeToString(payload[i + 1])
+        i += 2
+      }
 
     case KISS.cmdRandom:
-      if let b = payload.first { subInterfaces[selectedIndex].rRandom = b }
+      if let b = payload.first { selectedSubInterface?.rRandom = b }
 
     default:
       break
     }
   }
 
-  /// Records the vport-to-chipset mapping the device reports.
-  ///
-  /// Python's CMD_INTERFACES: each pair of bytes is [vport, interface_type]
-  private func processInterfacesPayload(_ payload: Data) {
-    // Rebuild from scratch each CMD_INTERFACES frame: otherwise repeated
-    // detect()/reconnect cycles accumulate stale entries without bound.
-    var types: [String] = []
-    var i = payload.startIndex
-    while i + 1 < payload.endIndex {
-      // Python: command_buffer[0] is vport (ignored), command_buffer[1] is type
-      let typeCode = payload[i + 1]
-      types.append(KISS.interfaceTypeToString(typeCode))
-      i = i.advanced(by: 2)
-    }
-    subInterfaceTypes = types
-  }
-
   // MARK: - SNR quality (per sub-interface)
 
-  private func computeSnrQuality(snr: Float, index: Int) {
-    guard let sf = subInterfaces[index].rSf else { return }
+  private func computeSnrQuality(snr: Float, for sub: RNodeSubInterface) {
+    guard let sf = sub.rSf else { return }
     let sfs = sf - 7
     let qSnrMin = Self.qSnrMinBase - sfs * Self.qSnrStep
     let qSnrMax = Self.qSnrMax
     let span = qSnrMax - qSnrMin
     guard span > 0 else {
-      subInterfaces[index].rStatQ = 0.0
+      sub.rStatQ = 0.0
       return
     }
     var quality = (Double(snr) - Double(qSnrMin)) / Double(span) * 100.0
     quality = max(0.0, min(100.0, quality))
-    subInterfaces[index].rStatQ = round(quality * 10.0) / 10.0
+    sub.rStatQ = round(quality * 10.0) / 10.0
   }
 
   // MARK: - Private helpers
@@ -879,9 +1073,6 @@ extension RNodeMultiInterface: DemultiplexingInterface {
   /// The sub-interfaces, which `dispatchInboundData` names as each frame's receiving interface.
   public var demultiplexedInterfaces: [any Interface] { subInterfaces }
 }
-
-// RNodeSubInterfaceProxy was removed: RNodeSubInterface now conforms to Interface directly,
-// so it can be passed as `any Interface` and downcast back by callers.
 
 extension RNodeSubInterface {
   /// `RNodeMultiInterface.py:1008`.

@@ -32,7 +32,10 @@ import Foundation
 ///
 /// `beginTerminalLocked(_:)` makes a terminal transition (`.complete`, `.failed` or `.rejected`)
 /// happen once, and its callback fires once, outside the lock.
-public final class ResourceTransfer {
+///
+/// `@unchecked Sendable`: `stateLock` guards the state, and the app sets the callbacks and limits
+/// before it starts the transfer.
+public final class ResourceTransfer: @unchecked Sendable {
 
   /// Lifecycle state of a resource transfer.
   public enum Status: Equatable {
@@ -244,15 +247,6 @@ public final class ResourceTransfer {
     return min(1.0, Double(receivedCount) / Double(totalParts))
   }
 
-  /// Number of parts this sender has transmitted at least once.
-  ///
-  /// Mirrors Python `Resource.sent_parts`.
-  public var sentPartCount: Int {
-    stateLock.lock()
-    defer { stateLock.unlock() }
-    return sentMapHashes.count
-  }
-
   /// Progress within the current segment only.
   ///
   /// Mirrors Python's `Resource.get_segment_progress()` (RNS/Resource.py:1196-1205).
@@ -316,8 +310,6 @@ public final class ResourceTransfer {
   ///
   /// Python-compatible getter methods (mirrors Python `Resource.get_progress()` and so on)
   public func getProgress() -> Double { progress }
-  /// Returns the fraction of the current segment transferred.
-  public func getSegmentProgress() -> Double { segmentProgress }
   /// Returns the bytes sent over the wire.
   public func getTransferSize() -> Int { transferSize }
   /// Returns the uncompressed payload size in bytes.
@@ -958,6 +950,7 @@ public final class ResourceTransfer {
     let isReqSnapshot = isRequest || segmentIsRequest
     let isRespSnapshot = isResponse || segmentIsResponse
     let appFlagSnapshot = segmentAppFlag
+    let firstTimeout = segmentIndex == 1 ? firstSegmentTimeout : nil
     stateLock.unlock()
 
     let adv = ResourceAdvertisement(
@@ -980,22 +973,44 @@ public final class ResourceTransfer {
       appFlag: appFlagSnapshot
     )
 
+    let isFree = link.claimOutgoingSlot(for: self) { [self] in
+      do {
+        try advertise(adv, timeout: firstTimeout)
+      } catch {
+        fail("could not advertise resource: \(error)")
+      }
+    }
+    guard isFree else { return }
+    do {
+      try advertise(adv, timeout: firstTimeout)
+    } catch {
+      link.unregisterOutgoingResource(self)
+      throw error
+    }
+  }
+
+  /// Sends `adv` and starts the wait for the receiver, once this transfer has the link's slot.
+  private func advertise(_ adv: ResourceAdvertisement, timeout firstTimeout: TimeInterval?) throws {
     // Each segment is a new Resource in Python, so its timing starts over (`Resource.py:386-387`,
     // `:548-554`).
     let linkRtt = link.rtt ?? 0
     stateLock.lock()
+    // Canceled while it waited.
+    guard !unsafeStatus.isTerminal else {
+      stateLock.unlock()
+      link.unregisterOutgoingResource(self)
+      return
+    }
     unsafeAdvertisement = adv
     unsafeStatus = .advertised
     retriesLeft = maxAdvRetries
-    timeout =
-      (segIdxSnapshot == 1 ? firstSegmentTimeout : nil) ?? linkRtt * Link.trafficTimeoutFactor
+    timeout = firstTimeout ?? linkRtt * Link.trafficTimeoutFactor
     timeoutFactor = Link.trafficTimeoutFactor
     rtt = nil
     lastActivity = clock()
     advSent = lastActivity
     stateLock.unlock()
 
-    link.registerOutgoingResource(self)
     guard ensureLinkActive() else { return }
     try link.send(adv.pack(mdu: link.mdu), context: .resourceAdvertisement)
     startWatchdog()
@@ -1189,7 +1204,6 @@ public final class ResourceTransfer {
 
     // ACT OUTSIDE LOCK.
     stopWatchdog()
-    link.unregisterOutgoingResource(self)
 
     // Update link expected rate (mirrors Python Link.resource_concluded).
     if let started {
@@ -1223,6 +1237,8 @@ public final class ResourceTransfer {
       return
     }
 
+    // A transfer keeps the link until its last segment is proven.
+    link.unregisterOutgoingResource(self)
     closeSegmentSource()
     stateLock.lock()
     unsafeStatus = .complete

@@ -26,10 +26,9 @@ media       Interface: TCP, UDP, Auto, RNode, I2P, and others
 | `ReticulumConfig.swift` | ``ReticulumConfig``: the config file parser |
 | `Constants.swift` | Wire-format numbers |
 | `Announce.swift` | ``Announce``: packing and checking announces |
-| `Discovery.swift` | ``DestinationAnnouncer``: announcing a destination on a timer |
+| `Discovery.swift` | ``BlackholeUpdater``: fetching the blackhole lists of configured sources |
 | `InterfaceAnnouncer.swift` | Publishing this node's own interfaces |
 | `InterfaceDiscovery.swift` | Finding and connecting to published interfaces |
-| `Resolver.swift` | ``Resolver``: names for destination hashes |
 | `Stamps.swift` | Proof-of-work stamps on announces and link requests |
 | `Utilities.swift` | Formatting for sizes, speeds, times, and hashes |
 | `Cryptography/` | Tokens, ciphers, hashes, MessagePack, and the libsodium calls |

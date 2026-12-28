@@ -36,7 +36,6 @@ final class LinkPhyStatsGetterTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["phy"])
-    t.ownerIdentity = identity
     t.register(destination: dest)
     let iface = FakeInterface()
     t.register(interface: iface)

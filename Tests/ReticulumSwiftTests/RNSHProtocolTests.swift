@@ -304,13 +304,4 @@ final class RNSHProtocolTests: XCTestCase {
     }
     XCTAssertEqual(arr.count, 10)
   }
-
-  // MARK: - RNSHSessionState
-
-  func testSessionStateWaitIdent() { XCTAssertEqual(RNSHSessionState.waitIdent.rawValue, 1) }
-  func testSessionStateWaitVersion() { XCTAssertEqual(RNSHSessionState.waitVersion.rawValue, 2) }
-  func testSessionStateWaitCommand() { XCTAssertEqual(RNSHSessionState.waitCommand.rawValue, 3) }
-  func testSessionStateRunning() { XCTAssertEqual(RNSHSessionState.running.rawValue, 4) }
-  func testSessionStateError() { XCTAssertEqual(RNSHSessionState.error.rawValue, 5) }
-  func testSessionStateTeardown() { XCTAssertEqual(RNSHSessionState.teardown.rawValue, 6) }
 }

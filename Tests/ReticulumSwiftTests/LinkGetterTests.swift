@@ -194,7 +194,6 @@ final class LinkGetterTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["getter"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aI = LoopbackInterface(name: "A")

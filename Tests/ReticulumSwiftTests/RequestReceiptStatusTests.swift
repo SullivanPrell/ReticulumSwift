@@ -34,7 +34,6 @@ final class RequestReceiptStatusTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "rrstatus", aspects: ["req"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "RRInitiator-\(Int.random(in: 0...10000))")
     let bI = LoopbackInterface(name: "RRResponder-\(Int.random(in: 0...10000))")
@@ -62,6 +61,18 @@ final class RequestReceiptStatusTests: XCTestCase {
       return XCTFail("1.5.5 fails a SENT receipt on rejection, got \(r.status)")
     }
     XCTAssertTrue(failed.wrappedValue)
+  }
+
+  /// `response_received` calls the progress callback at 1.0, then the response callback
+  /// (`Link.py:1574-1580`).
+  func testAResponseReportsFullProgressFirst() {
+    let receipt = RequestReceipt(
+      requestID: Data(repeating: 4, count: 16), path: "/x", requestSize: 10, maxResponseSize: 16)
+    let calls = Locked<[String]>(wrappedValue: [])
+    receipt.onProgress = { progress, _ in calls.withLock { $0.append("progress \(progress)") } }
+    receipt.onResponse = { _, _ in calls.withLock { $0.append("response") } }
+    receipt.deliverReady(Data([1]))
+    XCTAssertEqual(calls.wrappedValue, ["progress 1.0", "response"])
   }
 
   func testRejectingAReceivingReceiptLeavesIt() {

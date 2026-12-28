@@ -71,7 +71,7 @@ final class DefaultConfigNoticeTests: XCTestCase {
     let reticulum = Reticulum(
       configuration: Reticulum.Configuration(
         storagePath: directory.appendingPathComponent("storage"),
-        configPath: blocker.appendingPathComponent("config"), shareInstance: false))
+        configPath: blocker.appendingPathComponent("config")))
     XCTAssertThrowsError(try reticulum.start())
     XCTAssertEqual(logged.wrappedValue.map(\.0), [creating])
   }

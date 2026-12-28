@@ -34,7 +34,6 @@ final class LinkPhyStatsMethodTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["phymethod"])
-    t.ownerIdentity = id
     t.register(destination: dest)
     t.register(interface: FakeInterface())
     return try Link.initiate(destination: dest, transport: t)

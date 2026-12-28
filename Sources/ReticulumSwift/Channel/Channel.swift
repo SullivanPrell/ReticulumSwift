@@ -22,7 +22,7 @@ public enum SystemMessageTypes {
 
 /// Lifecycle state of one outbound message.
 public enum MessageState: Equatable {
-  case new, sent, delivered, failed
+  case sent, delivered, failed
 }
 
 // MARK: - Channel errors
@@ -33,7 +33,6 @@ public enum ChannelError: Error, Equatable {
   case invalidMsgType
   case notRegistered(UInt16)
   case linkNotReady
-  case alreadySent
   case tooBig
 }
 
@@ -229,10 +228,6 @@ public final class Channel: @unchecked Sendable {
   ///
   /// Python: `Channel.WINDOW_MIN`.
   public static let defaultWindowMin: Int = 2
-  /// Window floor once the link is classed slow.
-  ///
-  /// Python: `Channel.WINDOW_MIN_LIMIT_SLOW`.
-  public static let windowMinLimitSlow: Int = 2
   /// Window floor once the link is classed medium.
   ///
   /// Python: `Channel.WINDOW_MIN_LIMIT_MEDIUM`.

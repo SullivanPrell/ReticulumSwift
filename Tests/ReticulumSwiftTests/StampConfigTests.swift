@@ -75,7 +75,7 @@ final class StampConfigTests: XCTestCase {
   /// `destination_cost` and `pr_cost` on an interface clamp to `STAMP_COST_CAP`
   /// (`Reticulum.py:963-971`, `1157-1158`).
   func testInterfaceCostsAreClamped() throws {
-    let stack = Reticulum(configuration: .init(storagePath: dir, shareInstance: false))
+    let stack = Reticulum(configuration: .init(storagePath: dir))
     try stack.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """
@@ -96,7 +96,7 @@ final class StampConfigTests: XCTestCase {
 
   /// `Reticulum(enable_stamping=True, enforce_stamps=True)` (`Reticulum.py:353-362`).
   func testConfigurationFlagsEnableStampingAndEnforcement() throws {
-    var configuration = Reticulum.Configuration(storagePath: dir, shareInstance: false)
+    var configuration = Reticulum.Configuration(storagePath: dir)
     configuration.configPath = dir.appendingPathComponent("config")
     try "[reticulum]\nenable_transport = no\n".write(
       to: configuration.configPath!, atomically: true, encoding: .utf8)

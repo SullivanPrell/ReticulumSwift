@@ -297,9 +297,10 @@ extension RNGitPageHandler {
   /// What `git show` prints for `filePath` at `ref`, or nil where it could not be run.
   ///
   /// Mirrors `get_blob_stream` (`pages.py:2275-2286`), which strips separators from both ends of
-  /// the path.
+  /// the path and sets no time limit.
   private func shown(_ filePath: String, at ref: String, in repository: String) -> Data? {
-    runner.run(
+    let unlimited: RNGitCommandRunner = runner is RNGitProcessRunner ? RNGitProcessRunner() : runner
+    return unlimited.run(
       bytes: "git", arguments: ["show", ref + ":" + filePath.pythonStripping("/")],
       in: repository)?.standardOutput
   }

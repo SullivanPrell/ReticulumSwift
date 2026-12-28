@@ -275,37 +275,4 @@ public enum DaemonBootstrap {
       logLevel: level,
       createdDefaultConfig: createdDefault)
   }
-
-  // MARK: - Periodic persistence
-
-  /// Write the state Python's jobs thread checkpoints, without tearing the stack down.
-  ///
-  /// Python: `Reticulum.__jobs` (`Reticulum.py:369-386`) runs every `JOB_INTERVAL` (300 s)
-  /// and calls `__persist_data()` on the `PERSIST_INTERVAL` / `GRACIOUS_PERSIST_INTERVAL`
-  /// clocks. ReticulumSwift persists only from ``Reticulum/stop()``, so without this a
-  /// daemon that's killed loses every path, known destination and hashlist entry learned
-  /// since process start.
-  ///
-  /// Ratchets aren't included: `Reticulum` holds the tracked identity privately and
-  /// exposes no checkpoint hook for it, so they're still written only by `stop()`.
-  ///
-  /// A local client writes nothing: Python runs `__jobs` only in a shared or standalone
-  /// instance (`Reticulum.py:420`, `:459`), and each save below checks the role.
-  public static func persistState(of reticulum: Reticulum) {
-    let storage = reticulum.configuration.storagePath
-    try? reticulum.transport
-      .savePathTable(to: StorageInventory.url(.destinationTable, storage: storage))
-    // Python persists all three tables together: `Transport.persist_data`
-    // (`Transport.py:3962-3967`).
-    try? reticulum.transport
-      .saveTunnelTable(to: StorageInventory.url(.tunnels, storage: storage))
-    try? reticulum.transport
-      .saveKnownDestinations(to: StorageInventory.url(.knownDestinations, storage: storage))
-    try? reticulum.transport
-      .savePacketHashlist(to: StorageInventory.url(.packetHashlist, storage: storage))
-    try? reticulum.transport
-      .saveAnnounceRateTable(to: StorageInventory.url(.announceRateTable, storage: storage))
-    try? reticulum.transport
-      .persistBlacklist(toDirectory: StorageInventory.url(.blackhole, storage: storage))
-  }
 }

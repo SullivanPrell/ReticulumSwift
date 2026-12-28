@@ -245,7 +245,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
   func testReticulumStartLoadsAndStopSavesBlacklist() throws {
     let storagePath = tmpDir.appendingPathComponent("storage")
-    let config = Reticulum.Configuration(storagePath: storagePath, shareInstance: false)
+    let config = Reticulum.Configuration(storagePath: storagePath)
     let r = Reticulum(configuration: config)
 
     // Prime the blackhole directory before start.
@@ -266,7 +266,7 @@ final class BlackholePersistenceWiringTests: XCTestCase {
 
     // A fresh Reticulum.start() should reload the saved list.
     let r2 = Reticulum(
-      configuration: Reticulum.Configuration(storagePath: storagePath, shareInstance: false))
+      configuration: Reticulum.Configuration(storagePath: storagePath))
     try r2.start()
     defer { r2.stop() }
 
@@ -296,4 +296,67 @@ final class BlackholePersistenceWiringTests: XCTestCase {
         }))
   }
 
+  /// `Transport.reload_blackhole` ends in `remove_blackholed_paths` (`Transport.py:4808`).
+  func testReloadDropsThePathsOfListedIdentities() throws {
+    let transport = Transport()
+    transport.transportIdentity = Identity()
+    let banned = Identity()
+    let destination = try Destination(
+      identity: banned, direction: .in, kind: .single, appName: "banned")
+    transport.blackholeIdentity(banned.hash)
+    try transport.persistBlacklist(toDirectory: tmpDir)
+    transport.unblackholeIdentity(banned.hash)
+    transport.restore(identity: banned, forDestination: destination.hash)
+    transport.restore(
+      path: Transport.PathEntry(
+        destinationHash: destination.hash,
+        nextHopInterface: ProofForwardingTests.LoopbackInterface(name: "eth0"), hops: 1,
+        lastHeard: Date(),
+        identityHash: banned.hash),
+      forDestination: destination.hash)
+
+    try transport.reloadBlacklist(fromDirectory: tmpDir, allowedSources: [])
+    XCTAssertFalse(transport.hasPath(to: destination.hash))
+  }
+
+  /// `Transport.blackhole_identity` and `unblackhole_identity` save the list at once
+  /// (`Transport.py:4735, 4758`), so a crash doesn't lose the change.
+  func testEachChangeIsSaved() throws {
+    let transport = Transport()
+    transport.transportIdentity = Identity()
+    transport.blackholeDirectory = tmpDir
+    let banned = Data(repeating: 0xB1, count: 16)
+    let saved = { () -> Bool in
+      let reader = Transport()
+      reader.transportIdentity = transport.transportIdentity
+      try? reader.reloadBlacklist(fromDirectory: self.tmpDir, allowedSources: [])
+      return reader.isBlackholed(banned)
+    }
+    transport.blackholeIdentity(banned)
+    XCTAssertTrue(saved())
+    transport.unblackholeIdentity(banned)
+    XCTAssertFalse(saved())
+  }
+
+  /// The configured sources are known before the saved lists load (`Transport.py:493`).
+  func testStartLoadsTheSavedListOfAConfiguredSource() throws {
+    let sources = Reticulum.storedBlackholeSources
+    defer { Reticulum.storedBlackholeSources = sources }
+    Reticulum.storedBlackholeSources = []
+    let source = Data(repeating: 0xA5, count: 16)
+    let banned = Data(repeating: 0xB1, count: 16)
+    let storage = tmpDir.appendingPathComponent("storage")
+    let lists = StorageInventory.url(.blackhole, storage: storage)
+    try FileManager.default.createDirectory(at: lists, withIntermediateDirectories: true)
+    try MsgPack.encode(.map([(.bytes(banned), .map([]))])).write(
+      to: lists.appendingPathComponent(source.hexString))
+    try "[reticulum]\nblackhole_sources = \(source.hexString)\n[interfaces]\n".write(
+      to: tmpDir.appendingPathComponent("config"), atomically: true, encoding: .utf8)
+
+    let stack = Reticulum(configuration: .init(storagePath: storage))
+    try stack.start()
+    defer { stack.stop() }
+    XCTAssertEqual(stack.transport.blackholedIdentities[banned]?.source, source)
+    XCTAssertEqual(stack.transport.blackholeDirectory?.path, lists.path)
+  }
 }

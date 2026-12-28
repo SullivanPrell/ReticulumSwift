@@ -191,8 +191,6 @@ public final class Reticulum: @unchecked Sendable {
     /// If nil and a file exists at the standard location
     /// (`storagePath/../config`), it's loaded automatically by `start()`.
     public var configPath: URL?
-    /// Whether this instance serves or joins a shared instance.
-    public var shareInstance: Bool
     /// Minimum severity a message must have to be logged.
     ///
     /// Overrides the config file's `loglevel`. When nil, the config file sets it
@@ -234,13 +232,9 @@ public final class Reticulum: @unchecked Sendable {
 
     /// Creates a configuration with the built-in ``DiscoveryStamper`` as both discovery
     /// stamp hooks, as RNS 1.6.0 stamps with `RNS.Stamps` (`Discovery.py:52`).
-    public init(
-      storagePath: URL, configPath: URL? = nil, shareInstance: Bool = true,
-      logLevel: LogLevel? = nil
-    ) {
+    public init(storagePath: URL, configPath: URL? = nil, logLevel: LogLevel? = nil) {
       self.storagePath = storagePath
       self.configPath = configPath
-      self.shareInstance = shareInstance
       self.logLevel = logLevel
       self.discoveryStampValidator = DiscoveryStamper()
       self.discoveryStampGenerator = DiscoveryStamper()
@@ -297,20 +291,20 @@ public final class Reticulum: @unchecked Sendable {
   /// Python: `Reticulum.MAX_QUEUED_ANNOUNCES = 16384`.
   public static let maxQueuedAnnounces: Int = 16384
 
-  /// Interval at which data is persisted when the system is idle (quick save).
+  /// Seconds between the saves of a running daemon.
   ///
   /// Python: `Reticulum.GRACIOUS_PERSIST_INTERVAL = 60*5`.
   public static let graciousPersistInterval: TimeInterval = 60 * 5  // 300 s
 
-  /// Full persistence interval (paths, known destinations, hashlist).
+  /// Seconds between cleanings of the packet cache.
+  ///
+  /// Python: `Reticulum.CLEAN_INTERVAL = 15*60`.
+  public static let cleanInterval: TimeInterval = 900
+
+  /// Seconds between the periodic saves of the paths, known destinations and packet hashes.
   ///
   /// Python: `Reticulum.PERSIST_INTERVAL = 60*60*12`.
   public static let persistInterval: TimeInterval = 60 * 60 * 12  // 43200 s
-
-  /// Periodic cleanup interval for caches and stale entries.
-  ///
-  /// Python: `Reticulum.CLEAN_INTERVAL = 900`.
-  public static let cleanInterval: TimeInterval = 900
 
   /// Job loop interval (same as persist check interval).
   ///
@@ -326,11 +320,6 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Python: `Reticulum.QUEUED_ANNOUNCE_LIFE = 60*60*24`.
   public static let queuedAnnounceLife: TimeInterval = 86400
-
-  /// How long resource cache entries are kept (seconds).
-  ///
-  /// Python: `Reticulum.RESOURCE_CACHE = 60*60*24`.
-  public static let resourceCacheLifetime: TimeInterval = 86400
 
   /// Hash length in bits for truncated hashes (destination hashes, identity hashes).
   ///
@@ -393,11 +382,12 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python's `RNS.Reticulum.get_transport_instance()`.
   public static func getTransportInstance() -> Transport? { shared?.transport }
 
-  /// Returns whether this process is connected to a shared Reticulum instance
-  /// (that is, whether `Reticulum.shared` has been initialized).
+  /// Returns whether the running stack is a client of a shared instance in another process.
   ///
-  /// Mirrors Python's `Reticulum.is_connected_to_shared_instance()`.
-  public static func isConnectedToSharedInstance() -> Bool { shared != nil }
+  /// Mirrors Python's `Reticulum.is_connected_to_shared_instance`.
+  public static func isConnectedToSharedInstance() -> Bool {
+    shared?.transport.isConnectedToSharedInstance ?? false
+  }
 
   /// Whether proofs sent are implicit (signature only, 64 bytes) or explicit
   /// (full hash + Ed25519 signature, 96 bytes).
@@ -564,7 +554,7 @@ public final class Reticulum: @unchecked Sendable {
   /// Returns the list of transport identity hashes from which blackhole lists are sourced.
   ///
   /// Mirrors Python's `Reticulum.blackhole_sources()`.
-  public private(set) static var storedBlackholeSources: [Data] {
+  public internal(set) static var storedBlackholeSources: [Data] {
     get { storedBlackholeSourcesStorage.wrappedValue }
     set { storedBlackholeSourcesStorage.wrappedValue = newValue }
   }
@@ -582,7 +572,8 @@ public final class Reticulum: @unchecked Sendable {
     get { storedBlackholeUpdateIntervalStorage.wrappedValue }
     set { storedBlackholeUpdateIntervalStorage.wrappedValue = newValue }
   }
-  private static let storedBlackholeUpdateIntervalStorage = Locked<TimeInterval>(wrappedValue: 3600)
+  private static let storedBlackholeUpdateIntervalStorage = Locked<TimeInterval>(
+    wrappedValue: BlackholeUpdater.updateInterval)
   /// Returns the interval in seconds between blackhole list re-fetches.
   public static func blackholeUpdateInterval() -> TimeInterval { storedBlackholeUpdateInterval }
 
@@ -1040,31 +1031,14 @@ public final class Reticulum: @unchecked Sendable {
   /// stack can re-save its ratchets at checkpoint/stop time without
   /// keeping it alive past the host's own lifetime.
   private weak var trackedIdentity: Identity?
+  /// Keeps the timer's save and the one in ``stop()`` from writing the same files at once.
+  private let checkpointLock = NSLock()
+  @Locked private var persistTimer: (any DispatchSourceTimer)?
 
   /// Creates a stack with the given configuration and a fresh `Transport`.
   public init(configuration: Configuration) {
     self.configuration = configuration
     self.transport = Transport()
-  }
-
-  /// A stack whose storage and configuration file are the ones in `configDir`.
-  ///
-  /// The stack starts with no interfaces and never joins a shared instance.
-  /// `RNS.Reticulum(configdir=...)` does both; for the stack it builds, use
-  /// ``InstanceConnection/attach(configDirectory:requireSharedInstance:logLevel:synthesizeInterfaces:localSocketPath:)``.
-  @available(
-    *, deprecated,
-    message:
-      "Starts with no interfaces and no shared instance; use InstanceConnection.attach(configDirectory:) instead"
-  )
-  public static func fromConfigDir(_ configDir: URL) -> Reticulum {
-    let storagePath = StorageInventory.url(.storage, in: configDir)
-    let configPath = StorageInventory.url(.config, in: configDir)
-    return Reticulum(
-      configuration: Configuration(
-        storagePath: storagePath,
-        configPath: configPath
-      ))
   }
 
   /// The key utilities must present to reach this daemon's control socket.
@@ -1154,13 +1128,7 @@ public final class Reticulum: @unchecked Sendable {
           "Could not load known destinations from shared instance database: \(error)",
           level: .debug)
         // `get_known_destinations()` logs a failed call and answers `{}` (`Reticulum.py:2077-2085`).
-        let rows =
-          rpcAuthenticationKey().flatMap { authkey in
-            try? RPCClient(
-              port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
-              authkey: authkey, socketPath: configuration.controlSocketPath
-            ).knownDestinations()
-          } ?? [:]
+        let rows = (try? transport.sharedInstance?.knownDestinations()) ?? [:]
         transport.restore(knownDestinations: rows)
         Self.log("Loaded \(rows.count) known destinations from shared instance", level: .verbose)
       }
@@ -1292,6 +1260,12 @@ public final class Reticulum: @unchecked Sendable {
     transport.transportIdentity = transportIdentity
     transport.transportInstanceID = transportIdentity.hash
 
+    if transport.isConnectedToSharedInstance, let authkey = rpcAuthenticationKey() {
+      transport.sharedInstance = RPCClient(
+        port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
+        authkey: authkey, socketPath: configuration.controlSocketPath)
+    }
+
     // When local hop-count obfuscation is enabled, pick a random per-session
     // delta in 2...7. Mirrors Python: `if RNS.Reticulum.local_hops_delta():
     // Transport.local_hops_delta = (ord(os.urandom(1))%6)+2`.
@@ -1311,17 +1285,16 @@ public final class Reticulum: @unchecked Sendable {
     loadKnownDestinations()
     transport.sweepKnownRatchets()
 
+    // Before the paths, which leave out the blackholed identities (`Transport.py:493, 583`).
+    let blackholeDirectory = StorageInventory.url(.blackhole, storage: configuration.storagePath)
+    transport.blackholeDirectory = blackholeDirectory
+    try? transport.reloadBlacklist(
+      fromDirectory: blackholeDirectory, allowedSources: Reticulum.blackholeSources())
+
     // `Transport.py:340` and `:404-408`: only a transport instance that isn't a local client
     // restores these. After known destinations, because a restored path resolves its identity
     // through `Identity.recall` (`Reticulum.py:351` before `:353`).
     if transport.restoresTransportTables { restoreTransportTables() }
-
-    // Load blackhole list from directory (mirrors Python's Transport.reload_blackhole()).
-    // Allows external sources listed in Reticulum.blackhole_sources().
-    let blackholePath = StorageInventory.url(.blackhole, storage: configuration.storagePath)
-    try? transport.reloadBlacklist(
-      fromDirectory: blackholePath,
-      allowedSources: Reticulum.blackholeSources())
 
     try transport.start()
 
@@ -1376,12 +1349,11 @@ public final class Reticulum: @unchecked Sendable {
         }
       }
 
+      startPersistTimer()
+
       // Start blackhole-list updater when sources are configured.
       // Mirrors Python: if Reticulum.__blackhole_sources: RNS.Transport.enable_blackhole_updater()
-      if let parsedCfg = config, !parsedCfg.reticulum.blackholeSources.isEmpty {
-        Reticulum.storedBlackholeSources = parsedCfg.reticulum.blackholeSources
-        transport.enableBlackholeUpdater()
-      }
+      if !Reticulum.blackholeSources().isEmpty { transport.enableBlackholeUpdater() }
     }
 
     Reticulum.shared = self
@@ -1451,6 +1423,9 @@ public final class Reticulum: @unchecked Sendable {
     // while the control socket is still reachable.
     unwantsAllDestinationTypes()
 
+    persistTimer?.cancel()
+    persistTimer = nil
+
     // Close the control socket before anything else, so a `manage` call can't attach an
     // interface to a transport that is stopping, and the port is free when `stop()` returns.
     //
@@ -1473,23 +1448,7 @@ public final class Reticulum: @unchecked Sendable {
     // goes nowhere.
     transport.detachInterfaces()
     transport.stop()
-    try? transport.savePathTable(
-      to: StorageInventory.url(.destinationTable, storage: configuration.storagePath))
-    try? transport.saveTunnelTable(
-      to: StorageInventory.url(.tunnels, storage: configuration.storagePath))
-    try? trackedIdentity?.writeRatchets(toFile: ratchetsURL)
-    // Persist known destinations (mirrors Python's Identity.save_known_destinations).
-    try? transport.saveKnownDestinations(to: knownDestinationsURL)
-    // Persist packet hashlist for replay prevention across restarts.
-    let hashlistURL = StorageInventory.url(
-      .packetHashlist,
-      storage: configuration.storagePath)
-    try? transport.savePacketHashlist(to: hashlistURL)
-    try? transport.saveAnnounceRateTable(
-      to: StorageInventory.url(.announceRateTable, storage: configuration.storagePath))
-    // Persist blackhole list (own entries only, mirrors Python's Transport.persist_blackhole()).
-    let blackholePath = StorageInventory.url(.blackhole, storage: configuration.storagePath)
-    try? transport.persistBlacklist(toDirectory: blackholePath)
+    checkpoint()
   }
 
   // MARK: - Management API (mirrors Python Reticulum instance methods)
@@ -1508,6 +1467,9 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.drop_announce_queues()` → `Transport.drop_announce_queues()`.
   @discardableResult
   public func dropAnnounceQueues() -> Bool {
+    if let instance = transport.sharedInstance {
+      return (try? instance.dropAnnounceQueues()) != nil
+    }
     transport.dropAnnounceQueues()
     return true
   }
@@ -1515,21 +1477,42 @@ public final class Reticulum: @unchecked Sendable {
   /// Returns the current number of active links.
   ///
   /// Mirrors Python's `Reticulum.get_link_count()`.
-  public func getLinkCount() -> Int { transport.getLinkCount() }
+  public func getLinkCount() -> Int {
+    if let instance = transport.sharedInstance {
+      return (try? instance.linkCount()) ?? 0
+    }
+    return transport.getLinkCount()
+  }
 
   /// Mirrors Python's `Reticulum.get_active_link_count()`.
-  public func getActiveLinkCount() -> Int { transport.getActiveLinkCount() }
+  public func getActiveLinkCount() -> Int {
+    if let instance = transport.sharedInstance {
+      return (try? instance.activeLinkCount()) ?? 0
+    }
+    return transport.getActiveLinkCount()
+  }
 
   /// Returns statistics for all registered interfaces.
   ///
+  /// The shared instance doesn't report packet counts per interface, so they're 0 on a client.
   /// Mirrors Python's `Reticulum.get_interface_stats()`.
-  public func getInterfaceStats() -> [Transport.InterfaceStats] { transport.getInterfaceStats() }
+  public func getInterfaceStats() -> [Transport.InterfaceStats] {
+    if let instance = transport.sharedInstance {
+      let stats = (try? instance.interfaceStats()).flatMap(RNStatusStats.init)
+      return stats?.interfaces.map(Transport.InterfaceStats.init) ?? []
+    }
+    return transport.getInterfaceStats()
+  }
 
   /// Returns a snapshot of the path table, optionally filtered by max hops.
   ///
   /// Mirrors Python's `Reticulum.get_path_table(max_hops=None)`.
   public func getPathTable(maxHops: UInt8? = nil) -> [Transport.PathTableEntry] {
-    transport.getPathTable(maxHops: maxHops)
+    if let instance = transport.sharedInstance {
+      let table = (try? instance.pathTable(maxHops: maxHops)).flatMap(RNPathTableEntry.decodeTable)
+      return table?.map(Transport.PathTableEntry.init) ?? []
+    }
+    return transport.getPathTable(maxHops: maxHops)
   }
 
   /// Drop all path table entries that route via a specific transport instance.
@@ -1538,7 +1521,10 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.drop_all_via(transport_hash)`.
   @discardableResult
   public func dropAllVia(transportHash: Data) -> Int {
-    transport.dropAllPaths(via: transportHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.dropAllVia(transportHash: transportHash)) ?? 0
+    }
+    return transport.dropAllPaths(via: transportHash)
   }
 
   // MARK: - Destination-type filter (RNS 1.6.0)
@@ -1592,15 +1578,13 @@ public final class Reticulum: @unchecked Sendable {
   private func sharedInstanceFilterCall(_ key: String, _ value: MsgPack.Value, _ requester: Data)
     -> Bool
   {
-    guard let authkey = rpcAuthenticationKey() else { return false }
-    let client = RPCClient(
-      port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
-      authkey: authkey, socketPath: configuration.controlSocketPath)
     let request = MsgPack.Value.map([
       (.string(key), value), (.string("requester"), .bytes(requester)),
       (.string("signature"), .nil),
     ])
-    guard case .bool(let answer)? = try? client.call(request) else { return false }
+    guard case .bool(let answer)? = try? transport.sharedInstance?.call(request) else {
+      return false
+    }
     return answer
   }
 
@@ -1613,6 +1597,14 @@ public final class Reticulum: @unchecked Sendable {
     -> Bool?
   {
     guard identityHash.count == Constants.truncatedHashLength else { return false }
+    if let instance = transport.sharedInstance {
+      do {
+        return try instance.blackholeIdentity(
+          identityHash, until: until?.timeIntervalSince1970, reason: reason)
+      } catch {
+        return false
+      }
+    }
     return transport.blackholeIdentity(
       identityHash, until: until?.timeIntervalSince1970, reason: reason)
   }
@@ -1624,6 +1616,9 @@ public final class Reticulum: @unchecked Sendable {
   @discardableResult
   public func unblackholeIdentity(_ identityHash: Data) -> Bool? {
     guard identityHash.count == Constants.truncatedHashLength else { return false }
+    if let instance = transport.sharedInstance {
+      do { return try instance.unblackholeIdentity(identityHash) } catch { return false }
+    }
     return transport.unblackholeIdentity(identityHash)
   }
 
@@ -1631,6 +1626,9 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python's `Reticulum.get_blackholed_identities()`.
   public func getBlackholedIdentities() -> [Data: Transport.BlackholeEntry] {
+    if let instance = transport.sharedInstance {
+      return (try? instance.blackholedIdentities()) ?? [:]
+    }
     transport.blackholeLock.lock()
     defer { transport.blackholeLock.unlock() }
     return transport.blackholedIdentities
@@ -1640,38 +1638,103 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python's `Reticulum.get_rate_table()`.
   public func getRateTable() -> [Transport.RateTableEntry] {
-    transport.getRateTable()
+    if let instance = transport.sharedInstance {
+      let table = (try? instance.rateTable()).flatMap(RNPathRateEntry.decodeTable)
+      return table?.map(Transport.RateTableEntry.init) ?? []
+    }
+    return transport.getRateTable()
   }
 
   /// Returns the cached RSSI for a received packet, or nil if not cached.
   ///
   /// Mirrors Python's `Reticulum.get_packet_rssi(packet_hash)`.
   public func getPacketRssi(packetHash: Data) -> Float? {
-    transport.getPacketRssi(packetHash: packetHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.packetRSSI(packetHash: packetHash)).map(Float.init)
+    }
+    return transport.getPacketRssi(packetHash: packetHash)
   }
 
   /// Returns the cached SNR for a received packet, or nil if not cached.
   ///
   /// Mirrors Python's `Reticulum.get_packet_snr(packet_hash)`.
   public func getPacketSnr(packetHash: Data) -> Float? {
-    transport.getPacketSnr(packetHash: packetHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.packetSNR(packetHash: packetHash)).map(Float.init)
+    }
+    return transport.getPacketSnr(packetHash: packetHash)
   }
 
   /// Returns the cached signal quality for a received packet, or nil if not cached.
   ///
   /// Mirrors Python's `Reticulum.get_packet_q(packet_hash)`.
   public func getPacketQ(packetHash: Data) -> Float? {
-    transport.getPacketQ(packetHash: packetHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.packetQ(packetHash: packetHash)).map(Float.init)
+    }
+    return transport.getPacketQ(packetHash: packetHash)
   }
 
-  /// Force-checkpoint the path table without stopping the stack, useful from
-  /// `applicationWillResignActive` on iOS.
-  public func checkpoint() throws {
-    try transport.savePathTable(
-      to: StorageInventory.url(.destinationTable, storage: configuration.storagePath))
-    try transport.saveTunnelTable(
-      to: StorageInventory.url(.tunnels, storage: configuration.storagePath))
-    try trackedIdentity?.writeRatchets(toFile: ratchetsURL)
+  /// Saves everything ``stop()`` saves, without stopping the stack.
+  ///
+  /// The stack does this every ``persistInterval`` and when it stops (`Reticulum.py:435-436`,
+  /// `:1537-1542`). Call it when an iOS app moves to the background, because the system can end a
+  /// suspended app without notice. A failed save is logged, and the remaining ones still run. A
+  /// local client writes only its identity's ratchets, because the rest belongs to the shared
+  /// instance.
+  public func checkpoint() {
+    checkpointLock.lock()
+    defer { checkpointLock.unlock() }
+    let storage = configuration.storagePath
+    let saves: [(name: String, save: () throws -> Void)] = [
+      (
+        "path table",
+        {
+          try self.transport.savePathTable(
+            to: StorageInventory.url(.destinationTable, storage: storage))
+        }
+      ),
+      (
+        "tunnel table",
+        { try self.transport.saveTunnelTable(to: StorageInventory.url(.tunnels, storage: storage)) }
+      ),
+      ("ratchets", { try self.trackedIdentity?.writeRatchets(toFile: self.ratchetsURL) }),
+      (
+        "known destinations",
+        { try self.transport.saveKnownDestinations(to: self.knownDestinationsURL) }
+      ),
+      (
+        "packet hashlist",
+        {
+          try self.transport.savePacketHashlist(
+            to: StorageInventory.url(.packetHashlist, storage: storage))
+        }
+      ),
+      (
+        "announce rate table",
+        {
+          try self.transport.saveAnnounceRateTable(
+            to: StorageInventory.url(.announceRateTable, storage: storage))
+        }
+      ),
+    ]
+    for (name, save) in saves {
+      do {
+        try save()
+      } catch {
+        Reticulum.log("Could not save the \(name) to storage: \(error)", level: .error)
+      }
+    }
+  }
+
+  /// Starts saving the stack's state every `interval` seconds.
+  func startPersistTimer(interval: TimeInterval = Reticulum.persistInterval) {
+    persistTimer?.cancel()
+    let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+    timer.schedule(deadline: .now() + interval, repeating: interval)
+    timer.setEventHandler { [weak self] in self?.checkpoint() }
+    timer.resume()
+    persistTimer = timer
   }
 
   /// Load a persistent identity from disk, creating it if it doesn't
@@ -1973,6 +2036,22 @@ public final class Reticulum: @unchecked Sendable {
     }
   }
 
+  /// Reads an RNode's station ID, which takes both `id_callsign` and `id_interval`
+  /// (`RNodeInterface.py:337-347`, `RNodeMultiInterface.py:284-294`).
+  private static func stationID(
+    from block: ReticulumConfig.InterfaceConfig
+  ) throws -> (callsign: Data, interval: TimeInterval)? {
+    guard let callsign = block["id_callsign"], let interval = block.int("id_interval") else {
+      return nil
+    }
+    let encoded = Data(callsign.utf8)
+    guard encoded.count <= RNodeInterface.callsignMaxLen else {
+      throw InterfaceConstructionError.invalidValue(
+        interface: block.name, key: "id_callsign", value: callsign)
+    }
+    return (encoded, TimeInterval(interval))
+  }
+
   /// Create, configure, register and start the interface one config block describes.
   ///
   /// Mirrors `Reticulum._synthesize_interface` (`Reticulum.py:843`). The caller decides
@@ -2161,16 +2240,10 @@ public final class Reticulum: @unchecked Sendable {
         }
         rnode.ltAlock = lt
       }
-      // Both halves or neither, as the reference treats the pair
-      // (`RNodeInterface.py:333-343`), with the same length gate.
-      if let callsign = ifCfg["id_callsign"], let interval = ifCfg.int("id_interval") {
-        let encoded = Data(callsign.utf8)
-        guard encoded.count <= RNodeInterface.callsignMaxLength else {
-          throw InterfaceConstructionError.invalidValue(
-            interface: ifCfg.name, key: "id_callsign", value: callsign)
-        }
-        rnode.idCallsign = encoded
-        rnode.idInterval = TimeInterval(interval)
+      rnode.flowControl = ifCfg.bool("flow_control") ?? false
+      if let station = try Self.stationID(from: ifCfg) {
+        rnode.idCallsign = station.callsign
+        rnode.idInterval = station.interval
       }
       iface = rnode
 
@@ -2317,13 +2390,14 @@ public final class Reticulum: @unchecked Sendable {
         let txPower = sub.int("txpower") ?? 0
         let sf = sub.int("spreadingfactor") ?? 0
         let cr = sub.int("codingrate") ?? 0
-        // The same `validcfg` gates the single-radio case applies
-        // (`RNodeMultiInterface.py` mirrors `RNodeInterface.py:305-327`).
+        // The `validcfg` gates that don't depend on the radio's chip
+        // (`RNodeMultiInterface.py:1022-1055`). The device names the chip at detect, so
+        // `RNodeMultiInterface` checks the frequency against it then.
         guard (137_000_000...3_000_000_000).contains(frequency) else {
           throw InterfaceConstructionError.invalidValue(
             interface: subName, key: "frequency", value: String(frequency))
         }
-        guard (0...37).contains(txPower) else {
+        guard (-9...37).contains(txPower) else {
           throw InterfaceConstructionError.invalidValue(
             interface: subName, key: "txpower", value: String(txPower))
         }
@@ -2339,28 +2413,33 @@ public final class Reticulum: @unchecked Sendable {
           throw InterfaceConstructionError.invalidValue(
             interface: subName, key: "codingrate", value: String(cr))
         }
-        subs.append(
-          RNodeSubInterface(
-            name: sub.name,
-            index: sub.int("vport") ?? position,
-            // The device reports the concrete chip type at detect
-            // (CMD_INTERFACES); Python fills it from that response, never from
-            // config, so construction has nothing to put here.
-            interfaceType: "",
-            frequency: UInt32(frequency),
-            bandwidth: UInt32(bandwidth),
-            txPower: txPower,
-            sf: sf,
-            cr: cr,
-            flowControl: sub.bool("flow_control") ?? false,
-            stAlock: sub.double("airtime_limit_short"),
-            ltAlock: sub.double("airtime_limit_long")
-          ))
+        let radio = RNodeSubInterface(
+          name: sub.name,
+          index: sub.int("vport") ?? position,
+          // The device reports the concrete chip type at detect
+          // (CMD_INTERFACES); Python fills it from that response, never from
+          // config, so construction has nothing to put here.
+          interfaceType: "",
+          frequency: UInt32(frequency),
+          bandwidth: UInt32(bandwidth),
+          txPower: txPower,
+          sf: sf,
+          cr: cr,
+          flowControl: sub.bool("flow_control") ?? false,
+          stAlock: sub.double("airtime_limit_short"),
+          ltAlock: sub.double("airtime_limit_long")
+        )
+        radio.outgoing = sub.bool("outgoing") ?? true
+        subs.append(radio)
       }
       let radioTransport = try rnodeFactory(device)
       let multi = try RNodeMultiInterface(
         name: ifCfg.name, transport: radioTransport, subInterfaces: subs)
       multi.ownedTransport = radioTransport
+      if let station = try Self.stationID(from: ifCfg) {
+        multi.idCallsign = station.callsign
+        multi.idInterval = station.interval
+      }
       iface = multi
 
     case "WeaveInterface":
@@ -2430,7 +2509,7 @@ public final class Reticulum: @unchecked Sendable {
       if let radio = iface as? RNodeInterface {
         radio.waitUntilOnline(timeout: radio.detectTimeout + radio.validateTimeout + 1)
       } else if let multi = iface as? RNodeMultiInterface {
-        multi.waitUntilOnline(timeout: multi.detectTimeout + 1)
+        multi.waitUntilOnline(timeout: multi.detectTimeout + multi.validateTimeout + 1)
       }
     }
     return iface
@@ -2442,14 +2521,22 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python `Reticulum.get_next_hop(destination)`.
   public func getNextHop(for destinationHash: Data) -> Data? {
-    transport.nextHop(to: destinationHash)
+    if let instance = transport.sharedInstance {
+      return try? instance.nextHop(destinationHash: destinationHash)
+    }
+    return transport.nextHop(to: destinationHash)
   }
 
   /// Returns the name of the interface toward the next hop.
   ///
   /// Mirrors Python `Reticulum.get_next_hop_if_name(destination)`.
   public func getNextHopIfName(for destinationHash: Data) -> String? {
-    transport.nextHopInterfaceName(for: destinationHash)
+    if let instance = transport.sharedInstance {
+      // Python answers `str(None)` for a destination without a path (`Reticulum.py:2145`).
+      let name = try? instance.nextHopInterfaceName(destinationHash: destinationHash)
+      return name == "None" ? nil : name
+    }
+    return transport.nextHopInterfaceName(for: destinationHash)
   }
 
   /// Returns the per-hop timeout for a destination.
@@ -2463,15 +2550,16 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python `Reticulum.get_lowest_interface_bitrate()`.
   public func getLowestInterfaceBitrate() -> Int? {
-    transport.lowestInterfaceBitrate
+    if let instance = transport.sharedInstance {
+      return try? instance.lowestInterfaceBitrate()
+    }
+    return transport.lowestInterfaceBitrate
   }
 
   /// A reasonable minimum path-request timeout for this node's slowest link, or `0` when no bitrate
   /// is known.
   ///
-  /// Mirrors Python `Reticulum.get_medium_path_timeout()`, but answers only from the in-process
-  /// transport. A utility attached as a local client must ask the daemon through
-  /// ``InstanceConnection/mediumPathTimeout()``.
+  /// Mirrors Python `Reticulum.get_medium_path_timeout()`.
   public func getMediumPathTimeout() -> TimeInterval {
     transport.mediumPathTimeout()
   }
@@ -2483,8 +2571,10 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python `Reticulum._used_destination_data(destination_hash)`.
   @discardableResult
   public func usedDestinationData(_ destinationHash: Data) -> Bool {
-    transport.markDestinationUsed(destinationHash)
-    return transport.recall(identity: destinationHash) != nil
+    if let instance = transport.sharedInstance {
+      return (try? instance.destinationData("used", destinationHash: destinationHash)) ?? false
+    }
+    return transport.markDestinationUsed(destinationHash)
   }
 
   /// Pin a destination so `cleanKnownDestinations` never removes it.
@@ -2513,27 +2603,19 @@ public final class Reticulum: @unchecked Sendable {
 
   // MARK: - Interface management
 
-  /// Does nothing.
-  ///
-  /// Mirrored Python's `Reticulum.halt_interface(interface)`, a no-op that RNS 1.5.5 removed
-  /// when it added interface management.
-  @available(
-    *, deprecated,
-    message: "RNS 1.5.5 removed halt_interface. Use detachInterface(named:) instead."
-  )
-  public func haltInterface(_ interface: any Interface) {}
-
-  /// Does nothing.
-  ///
-  /// Mirrored Python's `Reticulum.resume_interface(interface)`, a no-op that RNS 1.5.5 removed
-  /// when it added interface management.
-  @available(
-    *, deprecated,
-    message: "RNS 1.5.5 removed resume_interface. Use attachInterface(named:) instead."
-  )
-  public func resumeInterface(_ interface: any Interface) {}
+  /// The shared instance's answer to an interface call, or `false` when it can't be reached.
+  private func manage(_ call: () throws -> Bool?) -> Bool? {
+    do {
+      return try call()
+    } catch {
+      Reticulum.log("Shared instance RPC failed while managing interfaces: \(error)", level: .error)
+      return false
+    }
+  }
 
   /// Build the named interface from the config file and attach it.
+  ///
+  /// These three calls go to the shared instance when this stack is a client of one.
   ///
   /// Mirrors `Reticulum._attach_interface` (RNS 1.5.5, `Reticulum.py:771-797`). The file is
   /// read again, so the entry as it stands now is what gets built, and a disabled entry is
@@ -2553,6 +2635,9 @@ public final class Reticulum: @unchecked Sendable {
   ///   `nil` when the file can't be read or has no entry by that name.
   @discardableResult
   public func attachInterface(named name: String, internalForced: Bool = false) -> Bool? {
+    if let instance = transport.sharedInstance {
+      return manage { try instance.attachInterface(named: name) }
+    }
     guard internalForced || Reticulum.storedInterfaceManagementEnabled else { return false }
     if transport.interfaces.contains(where: { $0.name == name }) {
       Reticulum.log("Attempt to attach existing interface \"\(name)\"", level: .warning)
@@ -2593,6 +2678,9 @@ public final class Reticulum: @unchecked Sendable {
   ///   that name.
   @discardableResult
   public func detachInterface(named name: String, internalForced: Bool = false) -> Bool? {
+    if let instance = transport.sharedInstance {
+      return manage { try instance.detachInterface(named: name) }
+    }
     guard internalForced || Reticulum.storedInterfaceManagementEnabled else { return false }
     // Python looks the name up in a dict built from the interface list, so of several
     // interfaces sharing a name, the last one is the one it finds.
@@ -2622,6 +2710,9 @@ public final class Reticulum: @unchecked Sendable {
   ///   when no interface has that name.
   @discardableResult
   public func reloadInterface(named name: String, internalForced: Bool = false) -> Bool? {
+    if let instance = transport.sharedInstance {
+      return manage { try instance.reloadInterface(named: name) }
+    }
     guard internalForced || Reticulum.storedInterfaceManagementEnabled else { return false }
     guard transport.interfaces.contains(where: { $0.name == name }) else {
       Reticulum.log("Attempt to reload non-existing interface \"\(name)\"", level: .warning)
@@ -2665,6 +2756,7 @@ public final class Reticulum: @unchecked Sendable {
       Reticulum.storedRequiredDiscoveryValue = rdv
     }
     Reticulum.storedPublishBlackholeEnabled = cfg.reticulum.publishBlackholeEnabled
+    Reticulum.storedBlackholeSources = cfg.reticulum.blackholeSources
     if let bui = cfg.reticulum.blackholeUpdateInterval {
       Reticulum.storedBlackholeUpdateInterval = bui
     }

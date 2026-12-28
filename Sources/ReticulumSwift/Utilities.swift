@@ -340,17 +340,22 @@ public enum RNSUtilities {
   ///
   /// Mirrors Python `RNS.timestamp_str(time_s)` using `logtimefmt = "%Y-%m-%d %H:%M:%S"`.
   public static func timestampStr(_ timeS: TimeInterval) -> String {
-    let formatter = DateFormatter()
-    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    return formatter.string(from: Date(timeIntervalSince1970: timeS))
+    format(Date(timeIntervalSince1970: timeS), as: "yyyy-MM-dd HH:mm:ss")
   }
 
-  /// Format *now* as `"HH:mm:ss.SSS"` (millisecond precision).
+  /// `date` in the local time zone, on the Gregorian calendar and 24-hour clock whatever the
+  /// host's settings, as Python's `strftime` writes it.
+  private static func format(_ date: Date, as pattern: String) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = pattern
+    return formatter.string(from: date)
+  }
+
+  /// Format `date` as `"HH:mm:ss.SSS"` (millisecond precision).
   ///
   /// Mirrors Python `RNS.precise_timestamp_str()` using `logtimefmt_p = "%H:%M:%S.%f"` (trimmed to 3 ms digits).
-  public static func preciseTimestampStr() -> String {
-    let formatter = DateFormatter()
-    formatter.dateFormat = "HH:mm:ss.SSS"
-    return formatter.string(from: Date())
+  public static func preciseTimestampStr(_ date: Date = Date()) -> String {
+    format(date, as: "HH:mm:ss.SSS")
   }
 }

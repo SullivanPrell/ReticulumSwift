@@ -28,7 +28,6 @@ final class TransportActiveLinksTests: XCTestCase {
     let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "al")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let a = ActiveLinksLoopback(name: "a")
@@ -67,7 +66,6 @@ final class TransportActiveLinksTests: XCTestCase {
     let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "al2")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let a = ActiveLinksLoopback(name: "a")

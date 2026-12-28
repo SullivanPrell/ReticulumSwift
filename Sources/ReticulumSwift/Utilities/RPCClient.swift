@@ -319,20 +319,61 @@ public final class RPCClient: Sendable {
   }
 
   /// Python: `blackhole_identity(identity_hash, until=None, reason=None)`.
+  ///
+  /// - Returns: `true` blackholed, `nil` already blackholed, `false` refused.
+  @discardableResult
   public func blackholeIdentity(
     _ identityHash: Data, until: TimeInterval? = nil, reason: String? = nil
-  ) throws {
+  ) throws -> Bool? {
     var pairs: [(MsgPack.Value, MsgPack.Value)] = [
       (.string("blackhole_identity"), .bytes(identityHash))
     ]
     pairs.append((.string("until"), until.map { .double($0) } ?? .nil))
     pairs.append((.string("reason"), reason.map { .string($0) } ?? .nil))
-    _ = try call(.map(pairs))
+    return Self.triState(try call(.map(pairs)))
   }
 
   /// Python: `unblackhole_identity(identity_hash)`.
-  public func unblackholeIdentity(_ identityHash: Data) throws {
-    _ = try call(.map([(.string("unblackhole_identity"), .bytes(identityHash))]))
+  ///
+  /// - Returns: `true` removed, `nil` not blackholed, `false` refused.
+  @discardableResult
+  public func unblackholeIdentity(_ identityHash: Data) throws -> Bool? {
+    Self.triState(try call(.map([(.string("unblackhole_identity"), .bytes(identityHash))])))
+  }
+
+  /// `.bool(true)` → true, `.nil` → nil (Python's `None`), anything else → false.
+  static func triState(_ value: MsgPack.Value) -> Bool? {
+    if case .bool(let flag) = value { return flag }
+    if case .nil = value { return nil }
+    return false
+  }
+
+  /// Python: `_used_destination_data`, `_retain_destination_data` and
+  /// `_unretain_destination_data`, named by `operation` as `used`, `retain` or `unretain`
+  /// (`Reticulum.py:1676-1720`).
+  ///
+  /// - Returns: Whether the instance knows the destination.
+  @discardableResult
+  public func destinationData(_ operation: String, destinationHash: Data) throws -> Bool {
+    try call(
+      .map([
+        (.string("destination_data"), .string(operation)),
+        (.string("destination_hash"), .bytes(destinationHash)),
+      ])
+    ).asBool ?? false
+  }
+
+  /// Python: `_retain_identity(identity_hash)`.
+  ///
+  /// - Returns: Whether the instance knows a destination of that identity.
+  @discardableResult
+  public func retainIdentity(_ identityHash: Data) throws -> Bool {
+    try call(
+      .map([
+        (.string("identity_data"), .string("retain")),
+        (.string("identity_hash"), .bytes(identityHash)),
+      ])
+    ).asBool ?? false
   }
 
   /// Python: `attach_interface(name)` (RNS 1.5.5).

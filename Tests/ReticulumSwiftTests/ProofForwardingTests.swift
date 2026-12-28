@@ -55,7 +55,6 @@ final class ProofForwardingTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["relay"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     bDest.proofStrategy = .proveAll
 
@@ -121,5 +120,113 @@ final class ProofForwardingTests: XCTestCase {
     wait(for: [delivered], timeout: 2.0)
     XCTAssertEqual(receipt?.status, .delivered)
     XCTAssertTrue(receipt?.proved ?? false)
+  }
+
+  /// A relay that has just forwarded one packet from `near` to `far`, and that packet's proof.
+  private func relayHoldingAReverseEntry() throws -> (
+    relay: Transport, near: LoopbackInterface, far: LoopbackInterface, proof: Packet
+  ) {
+    let relay = Transport()
+    relay.transportEnabled = true
+    let near = LoopbackInterface(name: "near")
+    let far = LoopbackInterface(name: "far")
+    relay.register(interface: near)
+    relay.register(interface: far)
+    let destination = Data(repeating: 0x11, count: 16)
+    relay.restore(
+      path: Transport.PathEntry(
+        destinationHash: destination, nextHopInterface: far, hops: 1, lastHeard: Date(),
+        identityHash: Data(count: 16)),
+      forDestination: destination)
+    let packet = Packet(
+      headerType: .type2, transportType: .transport, destinationType: .single,
+      packetType: .data, transportID: relay.transportInstanceID, destinationHash: destination,
+      data: Data(repeating: 1, count: 64))
+    near.inboundHandler?(packet, near)
+    let sent = expectation(
+      for: NSPredicate { _, _ in !far.sentPackets.isEmpty }, evaluatedWith: nil)
+    wait(for: [sent], timeout: 5)
+    let proof = Packet(
+      destinationType: .single, packetType: .proof,
+      destinationHash: try Hashes.truncatedHash(packet.hashablePart()),
+      data: Data(repeating: 2, count: PacketReceipt.implicitProofLength))
+    return (relay, near, far, proof)
+  }
+
+  /// `REVERSE_TIMEOUT` (`Transport.py:1087`): a proof is relayed for three minutes, then dropped.
+  func testARelayForgetsAProofThatNeverCame() throws {
+    for (age, relayed) in [
+      (Transport.reverseTimeout - 5, true), (Transport.reverseTimeout + 5, false),
+    ] {
+      let (relay, near, far, proof) = try relayHoldingAReverseEntry()
+      relay.sweepReverseTable(now: Date().addingTimeInterval(age))
+      far.inboundHandler?(proof, far)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+      XCTAssertEqual(
+        near.sentPackets.contains { $0.packetType == .proof }, relayed, "after \(age) s")
+    }
+  }
+
+  /// `Transport.py:1088-1089`: an entry leaves with either of its interfaces.
+  func testARelayForgetsProofsForAnInterfaceThatLeft() throws {
+    let (relay, near, far, proof) = try relayHoldingAReverseEntry()
+    relay.deregister(interface: near)
+    relay.sweepReverseTable()
+    far.inboundHandler?(proof, far)
+    RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    XCTAssertFalse(near.sentPackets.contains { $0.packetType == .proof })
+  }
+
+  /// A multi-radio parent is the registered interface, and its sub-interfaces count as registered
+  /// with it (`Transport.py:1088-1089`, `:1099-1100`).
+  func testRelayStateOnASubInterfaceOfARegisteredMultiInterfaceStays() throws {
+    let relay = Transport()
+    relay.transportEnabled = true
+    let sub = RNodeSubInterface(
+      name: "sub0", index: 0, interfaceType: "SX127X",
+      frequency: 867_200_000, bandwidth: 125_000, txPower: 0, sf: 8, cr: 5)
+    let radio = MockRNodeTransport()
+    let multi = try RNodeMultiInterface(name: "multi0", transport: radio, subInterfaces: [sub])
+    sub.bringOnline()
+    let far = LoopbackInterface(name: "far")
+    relay.register(interface: multi)
+    relay.register(interface: far)
+    let destination = Data(repeating: 0x11, count: 16)
+    relay.restore(
+      path: Transport.PathEntry(
+        destinationHash: destination, nextHopInterface: far, hops: 1, lastHeard: Date(),
+        identityHash: Data(count: 16)),
+      forDestination: destination)
+    var route = Transport.LinkRoute(
+      linkID: Data(repeating: 0x22, count: 16),
+      initiatorSideInterface: sub, responderSideInterface: far,
+      initiatorSideInterfaceName: sub.name, responderSideInterfaceName: far.name,
+      destinationHash: destination, lastHeard: Date(), remainingHops: 1)
+    route.validated = true
+    relay.restore(linkRoute: route)
+    let packet = Packet(
+      headerType: .type2, transportType: .transport, destinationType: .single,
+      packetType: .data, transportID: relay.transportInstanceID, destinationHash: destination,
+      data: Data(repeating: 1, count: 64))
+    multi.rawInboundHandler?(try packet.pack(), sub)
+    let sent = expectation(
+      for: NSPredicate { _, _ in !far.sentPackets.isEmpty }, evaluatedWith: nil)
+    wait(for: [sent], timeout: 5)
+
+    relay.runJobs()
+
+    XCTAssertNotNil(relay.linkRoute(for: route.linkID))
+    let proof = Packet(
+      destinationType: .single, packetType: .proof,
+      destinationHash: try Hashes.truncatedHash(packet.hashablePart()),
+      data: Data(repeating: 2, count: PacketReceipt.implicitProofLength))
+    far.inboundHandler?(proof, far)
+    let relayed = expectation(
+      for: NSPredicate { _, _ in !radio.writtenData.isEmpty }, evaluatedWith: nil)
+    wait(for: [relayed], timeout: 5)
+
+    relay.deregister(interface: multi)
+    relay.runJobs()
+    XCTAssertNil(relay.linkRoute(for: route.linkID), "the sub-interface leaves with its parent")
   }
 }

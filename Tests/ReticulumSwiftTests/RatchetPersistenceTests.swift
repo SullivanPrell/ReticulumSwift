@@ -60,7 +60,7 @@ final class RatchetPersistenceTests: XCTestCase {
     try stack1.start()
     let identity1 = try stack1.loadOrCreateIdentity()
     let pub = identity1.rotateRatchet()
-    try stack1.checkpoint()
+    stack1.checkpoint()
     stack1.stop()
 
     let stack2 = Reticulum(configuration: .init(storagePath: dir))

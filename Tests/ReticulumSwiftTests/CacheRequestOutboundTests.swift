@@ -64,7 +64,6 @@ final class CacheRequestOutboundTests: XCTestCase {
       identity: identity, direction: .in, kind: .single,
       appName: "creq", aspects: ["out", "hit"])
     t.register(destination: dest)
-    t.ownerIdentity = identity
 
     let ann = try Announce.make(for: dest)
     let announceHash = Hashes.fullHash(try ann.hashablePart())

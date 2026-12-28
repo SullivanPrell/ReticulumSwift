@@ -207,7 +207,7 @@ final class DestinationTypeFilterTests: XCTestCase {
     let dir = FileManager.default.temporaryDirectory
       .appendingPathComponent("rns-filter-\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: dir) }
-    let stack = Reticulum(configuration: .init(storagePath: dir, shareInstance: false))
+    let stack = Reticulum(configuration: .init(storagePath: dir))
     stack.transport.requiredDestinationsOnly = true
     XCTAssertTrue(stack.wantsDestinationType("filter.app"))
     XCTAssertFalse(stack.requiredAnnouncesOnly(true), "only a shared-instance client may")

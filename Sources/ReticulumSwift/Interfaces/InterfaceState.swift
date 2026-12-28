@@ -66,7 +66,6 @@ import Foundation
     /// RNS 1.5.1
     /// renamed it from `IC_BURST_MIN_SAMPLES`, the single read site having always been the
     /// egress limiter.
-    var ecBurstMinSamples: Int = IngressControlState.ecBurstMinSamples
     /// Python `interface.ic_max_held_announces` (`Interface.py:126`, config key at
     /// `Reticulum.py:791-792`), a per-interface value and not a class constant.
     var icMaxHeldAnnounces: Int = Reticulum.defaultIcMaxHeldAnnounces()
@@ -265,11 +264,6 @@ import Foundation
   public var icHeldReleaseInterval: TimeInterval {
     get { read(\.icHeldReleaseInterval) }
     set { write(\.icHeldReleaseInterval, newValue) }
-  }
-  /// Python: `Interface.EC_BURST_MIN_SAMPLES`.
-  public var ecBurstMinSamples: Int {
-    get { read(\.ecBurstMinSamples) }
-    set { write(\.ecBurstMinSamples, newValue) }
   }
 
   /// Python: `interface.ic_max_held_announces`: how many announces this interface

@@ -38,8 +38,6 @@ public enum RNIDFileCrypto {
     /// Maps to ``RNIDApp/Result/decryptFailed`` (exit 12).
     case decryptFailed
     case missingPrivateKey
-    /// Unreachable in Swift: every `Identity` holds a public key.
-    case missingPublicKey
   }
 
   /// The encrypted size of an `n`-byte plaintext chunk.

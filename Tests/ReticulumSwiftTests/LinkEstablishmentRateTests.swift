@@ -38,7 +38,6 @@ final class LinkEstablishmentRateTests: XCTestCase {
     let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "test")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let a = Loopback(name: "a")
@@ -131,7 +130,6 @@ final class LinkEstablishmentRateTests: XCTestCase {
     let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "dereg2")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let a = Loopback(name: "a2")

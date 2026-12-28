@@ -73,7 +73,6 @@ final class ImplicitProofTests: XCTestCase {
       appName: "test", aspects: ["imp"])
     let (tA, tB, _, _) = makePaired()
     tB.register(destination: dest)
-    tB.ownerIdentity = id
     tA.restore(identity: id, forDestination: dest.hash)
 
     dest.proofStrategy = .proveAll
@@ -107,7 +106,6 @@ final class ImplicitProofTests: XCTestCase {
       appName: "test", aspects: ["exp"])
     let (tA, tB, _, _) = makePaired()
     tB.register(destination: dest)
-    tB.ownerIdentity = id
     tA.restore(identity: id, forDestination: dest.hash)
 
     dest.proofStrategy = .proveAll

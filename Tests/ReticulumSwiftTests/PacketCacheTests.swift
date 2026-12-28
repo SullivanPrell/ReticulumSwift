@@ -151,6 +151,28 @@ final class PacketCacheTests: XCTestCase {
       "announce with no active path reference must be removed by clean")
   }
 
+  /// `Transport.py:1420-1423`: the jobs loop cleans the announce cache, and only outside a client
+  /// (`:3528`).
+  func testTheJobsLoopCleansTheAnnounceCacheOutsideAClient() throws {
+    for client in [true, false] {
+      let t = Transport.unenforced()
+      t.cacheDirectory = tmpDir
+      t.isConnectedToSharedInstance = client
+      let dest = try Destination(
+        identity: Identity(), direction: .in, kind: .single, appName: "cache", aspects: ["jobs"])
+      let announce = try Announce.make(for: dest)
+      let hash = Hashes.fullHash(try announce.hashablePart())
+      try t.cacheAnnounce(announce)
+
+      t.lastAnnounceCacheClean = .distantPast
+      t.runJobs()
+
+      let deadline = Date().addingTimeInterval(client ? 0.3 : 5)
+      while try t.getCachedAnnounce(hash: hash) != nil, Date() < deadline { usleep(10_000) }
+      XCTAssertEqual(try t.getCachedAnnounce(hash: hash) != nil, client, "client: \(client)")
+    }
+  }
+
   // MARK: - Wired into announce handling
 
   func testAnnounceHandlingCachesPacketWhenCacheDirectorySet() throws {

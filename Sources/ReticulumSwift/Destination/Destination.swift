@@ -33,11 +33,6 @@ public final class Destination: @unchecked Sendable {
 
   // MARK: - Class-level constants (mirrors Python Destination class attributes)
 
-  /// Time window in seconds for path-request tag deduplication.
-  ///
-  /// Python: `Destination.PR_TAG_WINDOW = 30`.
-  public static let prTagWindow: TimeInterval = 30
-
   /// Default number of ratchet keys a destination retains.
   ///
   /// Mirrors Python `Destination.RATCHET_COUNT = 512`.
@@ -753,11 +748,11 @@ public final class Destination: @unchecked Sendable {
   /// For more control (for example, specifying a specific transport), use `Transport.announce(destination:appData:)` directly.
   ///
   /// Mirrors Python's `Destination.announce(app_data=None)`.
-  @discardableResult
   /// Block until a path to this destination is known or `timeout` elapses.
   /// Mirrors Python's `Transport.await_path(destination_hash, timeout)`.
   ///
   /// - Returns: `true` if a path is available, `false` if timeout elapsed first.
+  @discardableResult
   public func awaitPath(
     using transport: Transport,
     timeout: TimeInterval = Transport.pathRequestTimeout

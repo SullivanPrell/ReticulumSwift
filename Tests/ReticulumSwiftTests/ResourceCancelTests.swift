@@ -23,11 +23,17 @@ final class ResourceCancelTests: XCTestCase {
     var bitrate: Int = 0
     var isOnline: Bool = true
     weak var paired: LoopbackInterface?
+    @Locked var sentAdvertisements = 0
+    @Locked var dropsAdvertisements = false
     var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
     init(name: String) { self.name = name }
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
     func send(_ packet: Packet) throws {
+      if packet.context == .resourceAdvertisement {
+        $sentAdvertisements.withLock { $0 += 1 }
+        if dropsAdvertisements { return }
+      }
       let raw = try packet.pack()
       let copy = try Packet.unpack(raw)
       paired?.inboundHandler?(copy, paired!)
@@ -41,7 +47,6 @@ final class ResourceCancelTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["cancel"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")
@@ -76,6 +81,43 @@ final class ResourceCancelTests: XCTestCase {
     wait(for: [failed], timeout: 1.0)
 
     XCTAssertTrue(sender.status.isTerminal, "sender should be in terminal state after cancel")
+  }
+
+  /// `Resource.py:541-545`: a link carries one outgoing transfer at a time, and the next one is
+  /// advertised when it concludes.
+  func testATransferWaitsForTheOneBeforeItOnTheLink() throws {
+    let (aLink, _) = try establishLink()
+    let interface = try XCTUnwrap(aT.interfaces.first as? LoopbackInterface)
+    interface.dropsAdvertisements = true  // so a transfer stays advertised
+    let transfers = (0..<3).map { _ in ResourceTransfer(link: aLink) }
+    for transfer in transfers { try transfer.send(payload: Data(repeating: 0xCC, count: 100)) }
+
+    XCTAssertEqual(interface.sentAdvertisements, 1)
+    XCTAssertEqual(transfers.map(\.status), [.advertised, .idle, .idle])
+
+    transfers[1].cancel()  // leaves the queue without being advertised
+    transfers[0].cancel()
+    let deadline = Date().addingTimeInterval(5)
+    while interface.sentAdvertisements < 2, Date() < deadline { usleep(5_000) }
+
+    XCTAssertEqual(transfers[2].status, .advertised)
+    XCTAssertEqual(interface.sentAdvertisements, 2)
+  }
+
+  /// `Link.py:799-800`: a link that closes fails its transfers, the waiting ones included.
+  func testClosingTheLinkFailsItsTransfers() throws {
+    let (aLink, _) = try establishLink()
+    let interface = try XCTUnwrap(aT.interfaces.first as? LoopbackInterface)
+    interface.dropsAdvertisements = true
+    let first = ResourceTransfer(link: aLink)
+    let waiting = ResourceTransfer(link: aLink)
+    try first.send(payload: Data(repeating: 0xDD, count: 100))
+    try waiting.send(payload: Data(repeating: 0xDD, count: 100))
+
+    try aLink.teardown()
+
+    XCTAssertTrue(first.status.isTerminal)
+    XCTAssertTrue(waiting.status.isTerminal)
   }
 
   func testCancelSetsFailedStatus() throws {

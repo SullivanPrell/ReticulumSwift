@@ -285,7 +285,6 @@ final class BufferTests: XCTestCase {
       identity: bIdentity, direction: .in, kind: .single,
       appName: "buffer", aspects: ["test"]
     )
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDest)
 
     let aIface = BufferTestLoopback(name: "A")

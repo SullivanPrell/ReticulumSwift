@@ -72,7 +72,6 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "ms")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let q = DispatchQueue(label: "ms.asyncloopback")
     let a = AsyncLoopbackInterface(name: "a", queue: q)
@@ -96,7 +95,6 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "ms")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let a = LoopbackInterface(name: "a")
     let b = LoopbackInterface(name: "b")
@@ -475,8 +473,9 @@ final class ResourceMultiSegmentTests: XCTestCase {
     XCTAssertEqual(parked.advertisement?.segmentIndex, 1)
     let parkedHash = parked.resourceHash
 
-    // A different resource is advertised on the same link while it's parked.
-    let foreign = ResourceTransfer(link: aLink)
+    // A different resource is advertised on the same link while it's parked. The far end sends it,
+    // because the parked transfer still holds the near end's one outgoing slot.
+    let foreign = ResourceTransfer(link: bLink)
     gate.dropAll = true  // don't let the foreign transfer run
     try? foreign.send(payload: Data(repeating: 0x5E, count: 64), autoCompress: false)
     let foreignAdv = try XCTUnwrap(foreign.advertisement)
@@ -505,7 +504,6 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "msgate")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let a = GatedLoopbackInterface(name: "a", gate: gate, gatesOutbound: false)
     let b = GatedLoopbackInterface(name: "b", gate: gate, gatesOutbound: true)

@@ -66,7 +66,7 @@ final class RemainingConstructionTests: XCTestCase {
   }
 
   private func makeStack() -> Reticulum {
-    Reticulum(configuration: .init(storagePath: tempDir, shareInstance: false))
+    Reticulum(configuration: .init(storagePath: tempDir))
   }
 
   private func parse(_ blocks: String) -> ReticulumConfig {

@@ -47,7 +47,6 @@ final class LinkPhyStatsTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["phy"])
-    bTransport.ownerIdentity = bId
     bTransport.register(destination: bDest)
 
     let aIface = RadioInterface()
@@ -102,7 +101,6 @@ final class LinkPhyStatsTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["phy"])
-    bTransport.ownerIdentity = bId
     bTransport.register(destination: bDest)
     aTransport.register(interface: aIface)
     bTransport.register(interface: bIface)

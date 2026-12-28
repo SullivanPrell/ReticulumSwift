@@ -51,7 +51,6 @@ final class PacketSendConvenienceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["send"])
-    t.ownerIdentity = id
     t.restore(identity: id, forDestination: dest.hash)
 
     let iface = CapturingInterface(name: "cap")
@@ -79,7 +78,6 @@ final class PacketSendConvenienceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["shared"])
-    r.transport.ownerIdentity = id
     r.transport.restore(identity: id, forDestination: dest.hash)
 
     let iface = CapturingInterface(name: "cap")
@@ -102,7 +100,6 @@ final class PacketSendConvenienceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["resend"])
-    t.ownerIdentity = id
     t.restore(identity: id, forDestination: dest.hash)
 
     let iface = CapturingInterface(name: "cap")

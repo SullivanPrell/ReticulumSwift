@@ -39,7 +39,6 @@ final class LinkTeardownTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"
     )
-    bT.ownerIdentity = bIdentity
     bT.register(destination: bDest)
 
     let aIface = LoopbackInterface(name: "A")

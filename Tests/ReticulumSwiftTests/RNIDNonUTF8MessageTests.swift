@@ -94,3 +94,34 @@ final class RNIDNonUTF8MessageTests: XCTestCase {
     XCTAssertEqual(lines.last, text)
   }
 }
+
+/// Errors from the real file system read as Python prints an `OSError`.
+final class RNIDFileErrorTests: XCTestCase {
+  func testAFailureNamesTheErrnoAndThePath() throws {
+    let files = RNIDRealFileSystem()
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("rnid-errors-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let locked = folder.appendingPathComponent("locked").path
+    try Data("x".utf8).write(to: URL(fileURLWithPath: locked))
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let missing = folder.appendingPathComponent("missing").path
+    let nowhere = folder.appendingPathComponent("none/new").path
+
+    func text(_ body: () throws -> Any) -> String {
+      do { return "no error: \(try body())" } catch { return "\(error)" }
+    }
+    let denied = "[Errno 13] Permission denied: '\(locked)'"
+    XCTAssertEqual(text { try files.readData(atPath: locked) }, denied)
+    XCTAssertEqual(text { try files.readText(atPath: locked) }, denied)
+    XCTAssertEqual(text { try files.makeReader(atPath: locked) }, denied)
+    XCTAssertEqual(text { try files.makeWriter(atPath: locked) }, denied)
+    XCTAssertEqual(
+      text { try files.readData(atPath: missing) },
+      "[Errno 2] No such file or directory: '\(missing)'")
+    let noFolder = "[Errno 2] No such file or directory: '\(nowhere)'"
+    XCTAssertEqual(text { try files.makeWriter(atPath: nowhere) }, noFolder)
+    XCTAssertEqual(text { try files.writeData(Data(), atPath: nowhere) }, noFolder)
+  }
+}

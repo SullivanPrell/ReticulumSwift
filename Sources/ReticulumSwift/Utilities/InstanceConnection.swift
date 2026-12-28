@@ -291,7 +291,6 @@ public final class InstanceConnection: Sendable {
     var configuration = Reticulum.Configuration(
       storagePath: storagePath,
       configPath: configPath,
-      shareInstance: config.reticulum.shareInstance,
       logLevel: logLevel
     )
     configuration.localSocketPath = localSocketPath
@@ -374,13 +373,10 @@ public final class InstanceConnection: Sendable {
 
     if let localInterface {
       reticulum.transport.register(interface: localInterface)
-      let rpc = reticulum.rpcAuthenticationKey().map {
-        RPCClient(port: controlPort, authkey: $0, socketPath: configuration.controlSocketPath)
-      }
       return InstanceConnection(
         reticulum: reticulum, config: config,
         configDirectory: configDirectory, role: .localClient,
-        rpc: rpc, sharedInstanceServer: nil,
+        rpc: reticulum.transport.sharedInstance, sharedInstanceServer: nil,
         localInterface: localInterface)
     }
 
@@ -440,16 +436,8 @@ public final class InstanceConnection: Sendable {
     /// No instance was already running, and the caller required one.
     /// Python prints "No shared RNS instance available to get status from" and exits 1.
     case noSharedInstance
-    /// Nothing throws this: an instance that can't be reached yields a standalone stack.
-    @available(*, deprecated, message: "attach falls back to standalone (Reticulum.py:445-450)")
-    case couldNotConnect(Error)
 
     /// The message printed for this failure.
-    public var description: String {
-      guard case .noSharedInstance = self else {
-        return "Local shared instance appears to be running, but it could not be connected"
-      }
-      return "No shared RNS instance available"
-    }
+    public var description: String { "No shared RNS instance available" }
   }
 }

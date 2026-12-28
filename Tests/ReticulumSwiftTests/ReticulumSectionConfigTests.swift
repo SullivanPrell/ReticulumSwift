@@ -115,7 +115,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     let reticulum = Reticulum(
       configuration: .init(
         storagePath: dir.appendingPathComponent("storage"),
-        configPath: configURL, shareInstance: false))
+        configPath: configURL))
     try reticulum.start()
     return reticulum
   }
@@ -145,8 +145,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     let reticulum = Reticulum(
       configuration: .init(
         storagePath: dir.appendingPathComponent("storage"),
-        configPath: configURL,
-        shareInstance: false))
+        configPath: configURL))
     try reticulum.start()
     defer { reticulum.stop() }
 
@@ -418,7 +417,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     let first = Reticulum(
       configuration: .init(
         storagePath: dir.appendingPathComponent("storage-1"),
-        configPath: configURL, shareInstance: false))
+        configPath: configURL))
     try first.start()
     let generated = try XCTUnwrap(
       first.transport.networkIdentity,
@@ -433,7 +432,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     let second = Reticulum(
       configuration: .init(
         storagePath: dir.appendingPathComponent("storage-2"),
-        configPath: configURL, shareInstance: false))
+        configPath: configURL))
     try second.start()
     defer { second.stop() }
     XCTAssertEqual(second.transport.networkIdentity?.hash, generated.hash)
@@ -454,7 +453,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     let reticulum = Reticulum(
       configuration: .init(
         storagePath: dir.appendingPathComponent("storage"),
-        configPath: configURL, shareInstance: false))
+        configPath: configURL))
     try reticulum.start()
     defer { reticulum.stop() }
 
@@ -474,7 +473,7 @@ final class ReticulumSectionConfigTests: XCTestCase {
     let dir = scratchDirectory()
     let reticulum = Reticulum(
       configuration: .init(
-        storagePath: dir.appendingPathComponent("storage"), shareInstance: false))
+        storagePath: dir.appendingPathComponent("storage")))
     try reticulum.start()
     defer { reticulum.stop() }
 

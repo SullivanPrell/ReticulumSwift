@@ -20,7 +20,6 @@ import XCTest
 ///   Reticulum.JOB_INTERVAL          = 300
 ///   Reticulum.MINIMUM_BITRATE       = 5
 ///   Reticulum.QUEUED_ANNOUNCE_LIFE  = 60*60*24 = 86400
-///   Reticulum.RESOURCE_CACHE        = 60*60*24 = 86400
 ///   Reticulum.TRUNCATED_HASHLENGTH  = 128
 ///   Reticulum.IFAC_SALT             = bytes.fromhex("adf54d882c9a…")
 final class ReticulumRemainingConstantsTests: XCTestCase {
@@ -47,12 +46,6 @@ final class ReticulumRemainingConstantsTests: XCTestCase {
     XCTAssertEqual(
       Reticulum.queuedAnnounceLife, 86400,
       "QUEUED_ANNOUNCE_LIFE must be 86400 seconds (24 hours)")
-  }
-
-  func testResourceCacheLifetime() {
-    XCTAssertEqual(
-      Reticulum.resourceCacheLifetime, 86400,
-      "RESOURCE_CACHE must be 86400 seconds (24 hours)")
   }
 
   func testTruncatedHashLength() {

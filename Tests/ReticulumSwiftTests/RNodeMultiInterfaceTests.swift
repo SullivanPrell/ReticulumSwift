@@ -30,7 +30,11 @@ private final class MockMultiTransport: RNodeTransport {
   func write(_ data: Data) throws {
     writtenData.append(data)
     if answerDetect, data.count > 1, [UInt8](data)[1] == KISS.cmdDetect {
-      byteHandler?(Data([KISS.fend, KISS.cmdDetect, KISS.detectResp, KISS.fend]))
+      byteHandler?(
+        Data([
+          KISS.fend, KISS.cmdDetect, KISS.detectResp, KISS.fend,
+          KISS.fend, KISS.cmdInterfaces, 0x00, KISS.sx1276, KISS.fend,
+        ]))
     }
   }
 
@@ -423,7 +427,7 @@ final class RNodeMultiInterfaceInitRadioTests: XCTestCase {
       name: "ch0", index: 0, interfaceType: "SX127X",
       frequency: 868_000_000, bandwidth: 125_000, txPower: 14, sf: 7, cr: 5)
     let multi = try RNodeMultiInterface(name: "test", transport: transport, subInterfaces: [sub0])
-    try multi.initRadio(for: &sub0)
+    try multi.initRadio(for: sub0)
     // Should have at least 6 writes: freq, bw, txpower, sf, cr, radiostate
     XCTAssertGreaterThanOrEqual(transport.writtenData.count, 6)
 
@@ -449,7 +453,7 @@ final class RNodeMultiInterfaceInitRadioTests: XCTestCase {
       frequency: 915_000_000, bandwidth: 125_000, txPower: 14, sf: 8, cr: 5)
     let multi = try RNodeMultiInterface(
       name: "test", transport: transport, subInterfaces: [sub0, sub1])
-    try multi.initRadio(for: &sub1)
+    try multi.initRadio(for: sub1)
     for frame in transport.writtenData {
       let bytes = [UInt8](frame)
       XCTAssertEqual(bytes[2], 1, "Sub-interface 1 has index 1")
@@ -462,7 +466,7 @@ final class RNodeMultiInterfaceInitRadioTests: XCTestCase {
       name: "ch0", index: 0, interfaceType: "SX127X",
       frequency: 868_000_000, bandwidth: 125_000, txPower: 14, sf: 7, cr: 5)
     let multi = try RNodeMultiInterface(name: "test", transport: transport, subInterfaces: [sub0])
-    try multi.initRadio(for: &sub0)
+    try multi.initRadio(for: sub0)
     let firstBytes = [UInt8](transport.writtenData[0])
     XCTAssertEqual(firstBytes[5], KISS.cmdFrequency)
   }
@@ -473,7 +477,7 @@ final class RNodeMultiInterfaceInitRadioTests: XCTestCase {
       name: "ch0", index: 0, interfaceType: "SX127X",
       frequency: 868_000_000, bandwidth: 125_000, txPower: 14, sf: 7, cr: 5)
     let multi = try RNodeMultiInterface(name: "test", transport: transport, subInterfaces: [sub0])
-    try multi.initRadio(for: &sub0)
+    try multi.initRadio(for: sub0)
     let lastBytes = [UInt8](transport.writtenData.last!)
     XCTAssertEqual(lastBytes[5], KISS.cmdRadioState)
     XCTAssertEqual(lastBytes[6], KISS.radioStateOn)
@@ -485,7 +489,7 @@ final class RNodeMultiInterfaceInitRadioTests: XCTestCase {
       name: "ch0", index: 0, interfaceType: "SX127X",
       frequency: 868_000_000, bandwidth: 125_000, txPower: 14, sf: 7, cr: 5)
     let multi = try RNodeMultiInterface(name: "test", transport: transport, subInterfaces: [sub0])
-    try multi.initRadio(for: &sub0)
+    try multi.initRadio(for: sub0)
     XCTAssertEqual(sub0.state, KISS.radioStateOn)
   }
 

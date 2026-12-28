@@ -33,7 +33,6 @@ public final class RNXClient {
     /// executable maps onto the same exit as "Could not establish link" (243).
     case unknownListenerIdentity
     case linkNotActive
-    case linkClosed
   }
 
   /// 16-byte listener destination hash.

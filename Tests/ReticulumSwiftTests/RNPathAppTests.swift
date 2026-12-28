@@ -1074,10 +1074,10 @@ final class RNPathManagementSourceSelectionTests: XCTestCase {
   func testRPCTriStateDecoding() {
     // Python's rpc_loop returns True / None / False verbatim, and -B/-U print three
     // distinct messages from it.
-    XCTAssertEqual(RPCManagementSource.triState(.bool(true)), true)
-    XCTAssertNil(RPCManagementSource.triState(.nil))
-    XCTAssertEqual(RPCManagementSource.triState(.bool(false)), false)
-    XCTAssertEqual(RPCManagementSource.triState(.int(0)), false)
+    XCTAssertEqual(RPCClient.triState(.bool(true)), true)
+    XCTAssertNil(RPCClient.triState(.nil))
+    XCTAssertEqual(RPCClient.triState(.bool(false)), false)
+    XCTAssertEqual(RPCClient.triState(.int(0)), false)
   }
 }
 

@@ -132,19 +132,6 @@ final class TransportUtilityTests: XCTestCase {
     XCTAssertFalse(transport.interfaceToSharedInstance(iface))
   }
 
-  // MARK: - voidQueues
-
-  func testVoidQueuesClearsReceipts() {
-    let transport = Transport()
-    // inject a receipt via test helper to verify clearing
-    let hash = Data(repeating: 0xAB, count: 32)
-    let receipt = PacketReceipt(testHash: hash)
-    transport.testInjectReceipt(receipt)
-    XCTAssertEqual(transport.testReceiptCount(), 1)
-    transport.voidQueues()
-    XCTAssertEqual(transport.testReceiptCount(), 0)
-  }
-
   // MARK: - detachInterfaces
 
   func testDetachInterfacesStopsAllInterfaces() {

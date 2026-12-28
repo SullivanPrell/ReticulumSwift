@@ -621,8 +621,6 @@ public final class RPCServer: @unchecked Sendable {
 
   /// A failure raised while starting or serving the control socket.
   public enum RPCError: Error, CustomStringConvertible {
-    case invalidPort
-    case invalidProtocol
     /// Binding or listening on the control socket failed. Carries the `POSIXError`.
     case listenerFailed(Error?)
 
@@ -630,8 +628,6 @@ public final class RPCServer: @unchecked Sendable {
     /// use`.
     public var description: String {
       switch self {
-      case .invalidPort: return "invalid port"
-      case .invalidProtocol: return "invalid protocol"
       case .listenerFailed(.some(let error as POSIXError)):
         return
           unsafe "[Errno \(error.code.rawValue)] \(String(cString: strerror(error.code.rawValue)))"

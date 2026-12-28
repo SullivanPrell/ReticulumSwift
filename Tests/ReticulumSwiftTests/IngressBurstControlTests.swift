@@ -251,7 +251,6 @@ final class IngressBurstControlTests: XCTestCase {
     let dest1 = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["a"])
-    t.ownerIdentity = identity
     t.register(destination: dest1)
 
     let iface = makeInterface(name: "releaser", createdAt: Date())

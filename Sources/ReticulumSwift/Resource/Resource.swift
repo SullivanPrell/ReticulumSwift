@@ -24,8 +24,6 @@ public enum ResourceError: Error {
 
 /// A payload transferred over a link as hash-verified parts.
 public final class Resource {
-  /// Lifecycle state of a resource transfer.
-  public enum Status: Sendable { case queued, transferring, complete, failed, rejected, corrupt }
 
   /// Size of the random hash prepended to wire data (matches Python RANDOM_HASH_SIZE = 4).
   public static let randomHashSize: Int = 4
@@ -91,9 +89,6 @@ public final class Resource {
   public let encryptedSegments: [Data]
   /// 4-byte map hash per encrypted segment.
   public let mapHashes: [Data]
-
-  /// Current lifecycle state of the transfer.
-  public private(set) var status: Status = .queued
 
   /// Returns the part size for a resource travelling over `link`.
   ///

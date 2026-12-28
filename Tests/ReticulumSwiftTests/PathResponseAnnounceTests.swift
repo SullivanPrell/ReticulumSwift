@@ -56,7 +56,6 @@ final class PathResponseAnnounceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["transport"])
-    t.ownerIdentity = id
     t.register(destination: dest)
 
     final class CapturingInterface: Interface, @unchecked Sendable {

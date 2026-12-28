@@ -42,7 +42,6 @@ final class LinkRequestTests: XCTestCase {
       identity: bIdentity, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"]
     )
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDestination)
 
     let aIface = LoopbackInterface(name: "A")

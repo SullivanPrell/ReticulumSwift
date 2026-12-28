@@ -216,7 +216,7 @@ final class LocalClientStateTests: XCTestCase {
 
   // MARK: - Save side
 
-  /// A local client writes no state file through any of the three save paths.
+  /// A local client writes no state file, through `checkpoint()` or `stop()`.
   ///
   /// `Transport.py:3980`, `:3789`, `:3880`, `:3746`; `Identity.py:179`, `:616`. A client also
   /// runs no persist job: Python starts `__jobs` only for the other two roles
@@ -233,12 +233,36 @@ final class LocalClientStateTests: XCTestCase {
       identity: Identity(), forDestination: Hashes.truncatedHash(Data("learned".utf8)))
     client.reticulum.transport.testInsertPacketHash(Hashes.fullHash(Data("seen".utf8)))
 
-    try client.reticulum.checkpoint()
+    client.reticulum.checkpoint()
     assertUntouched(sentinels, after: "checkpoint()")
-    DaemonBootstrap.persistState(of: client.reticulum)
-    assertUntouched(sentinels, after: "DaemonBootstrap.persistState")
     client.stop()
     assertUntouched(sentinels, after: "stop()")
+  }
+
+  /// `Reticulum.py:435-436`: the shared instance saves its state on a timer, every file `stop()`
+  /// writes, so a process that is killed keeps what it learned.
+  func testTheSharedInstanceSavesItsStateOnATimer() throws {
+    let (directory, _) = try makeConfigDirectory(enableTransport: true)
+    let storage = InstanceConnection.storagePath(for: directory)
+    var sentinels = try writeSentinels(in: storage)
+    // The destinations database replaces this file.
+    sentinels[StorageInventory.url(.knownDestinations, storage: storage)] = nil
+    let instance = try attach(directory)
+    let transport = instance.reticulum.transport
+    transport.restore(
+      identity: Identity(), forDestination: Hashes.truncatedHash(Data("learned".utf8)))
+    transport.testInsertPacketHash(Hashes.fullHash(Data("seen".utf8)))
+    try transport.blackholeIdentity(Identity().hash)
+
+    instance.reticulum.startPersistTimer(interval: 0.05)
+
+    let deadline = Date().addingTimeInterval(5)
+    while Date() < deadline, sentinels.contains(where: { (try? Data(contentsOf: $0)) == $1 }) {
+      usleep(10_000)
+    }
+    for (url, bytes) in sentinels {
+      XCTAssertNotEqual(try? Data(contentsOf: url), bytes, "\(url.lastPathComponent) wasn't saved")
+    }
   }
 
   /// Python raises before `Transport.start` when a program requires a shared instance and none

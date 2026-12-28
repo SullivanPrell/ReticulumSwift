@@ -46,7 +46,6 @@ final class LinkAttachedInterfaceTests: XCTestCase {
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "attached", aspects: ["iface"])
     let responder = Transport.unenforced()
-    responder.ownerIdentity = identity
     responder.register(destination: destination)
     let initiatorTransport = Transport.unenforced()
 

@@ -51,7 +51,6 @@ final class LinkTimingTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["timing"])
-    bTransport.ownerIdentity = bId
     bTransport.register(destination: bDest)
 
     let aIface = LoopbackInterface(name: "A")

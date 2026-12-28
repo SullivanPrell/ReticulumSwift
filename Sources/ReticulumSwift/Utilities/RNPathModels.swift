@@ -200,6 +200,20 @@ public struct RNPathTableEntry: Equatable {
   }
 }
 
+extension Transport.PathTableEntry {
+  /// The entry as a shared instance reported it.
+  init(_ entry: RNPathTableEntry) {
+    self.init(
+      destinationHash: entry.destinationHash, via: entry.resolvedVia, hops: entry.hops,
+      interfaceName: entry.interfaceName,
+      lastHeard: Date(timeIntervalSince1970: entry.timestamp),
+      expires: Date(timeIntervalSince1970: entry.expires),
+      value: entry.value,
+      used: entry.used.flatMap { $0 == 0 ? nil : Date(timeIntervalSince1970: $0) },
+      lrCost: entry.lrCost, interfaceHash: entry.interfaceHash, state: entry.state)
+  }
+}
+
 // MARK: - Rate table entry
 
 /// One row of `rnpath -r`, in the shape Python's `Reticulum.get_rate_table()` produces.
@@ -290,6 +304,16 @@ public struct RNPathRateEntry: Equatable {
       if lhs.element.last != rhs.element.last { return lhs.element.last < rhs.element.last }
       return lhs.offset < rhs.offset
     }.map(\.element)
+  }
+}
+
+extension Transport.RateTableEntry {
+  /// The entry as a shared instance reported it.
+  init(_ entry: RNPathRateEntry) {
+    self.init(
+      destinationHash: entry.destinationHash, last: entry.last,
+      rateViolations: entry.rateViolations, blockedUntil: entry.blockedUntil,
+      timestamps: entry.timestamps)
   }
 }
 

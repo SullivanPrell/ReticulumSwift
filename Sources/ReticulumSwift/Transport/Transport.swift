@@ -35,31 +35,15 @@ public final class Transport: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.QUEUED_ANNOUNCE_LIFE = 86400`.
   public static let queuedAnnounceLife: TimeInterval = 86400
 
-  /// Grace period before persist at shutdown (seconds).
-  ///
-  /// Mirrors Python's `Reticulum.GRACIOUS_PERSIST_INTERVAL = 300`.
-  public static let graciousPersistInterval: TimeInterval = 300
-
   /// Minimum bitrate (bits/second) required for Reticulum to function.
   ///
   /// Mirrors Python's `Reticulum.MINIMUM_BITRATE = 5`.
   public static let minimumBitrate: Int = 5
 
-  /// Resource cache lifetime in seconds.
+  /// Interval between cleanings of the announce cache in seconds.
   ///
-  /// Mirrors Python's `Reticulum.RESOURCE_CACHE = 24*60*60`.
-  public static let resourceCacheTimeout: TimeInterval = 86400
-
-  /// Background maintenance job interval in seconds.
-  ///
-  /// Python's global `Reticulum.JOB_INTERVAL = 5*60 = 300`, but Swift's
-  /// jobs loop runs every 5 seconds for more responsive sweeps.
-  public static let cleanInterval: TimeInterval = 900  // Python: 15*60
-
-  /// Interval between persistent data saves in seconds.
-  ///
-  /// Mirrors Python's `Reticulum.PERSIST_INTERVAL = 60*60*12`.
-  public static let persistInterval: TimeInterval = 43200
+  /// Mirrors Python's `Transport.cache_clean_interval = 5*60`.
+  public static let announceCacheCleanInterval: TimeInterval = 300
 
   /// Default path expiry: 7 days.
   ///
@@ -148,15 +132,6 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Python: `Transport.PATH_REQUEST_TIMEOUT = 15`.
   public static let pathRequestTimeout: TimeInterval = 15
-  /// Grace time before a path announcement is made, allows directly reachable
-  /// peers to respond first.
-  ///
-  /// Python: `Transport.PATH_REQUEST_GRACE = 0.4`.
-  public static let pathRequestGrace: TimeInterval = 0.4
-  /// Extra grace time for roaming-mode interfaces.
-  ///
-  /// Python: `Transport.PATH_REQUEST_RG = 1.5`.
-  public static let pathRequestRG: TimeInterval = 1.5
   /// Gate control timeout for path requests.
   ///
   /// Python: `Transport.PATH_REQUEST_GATE_TIMEOUT = 45`:
@@ -621,7 +596,7 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Defaults to 30 days,
   /// matching `Identity.RATCHET_EXPIRY`.
-  @Locked public var ratchetExpiry: TimeInterval = 60 * 60 * 24 * 30
+  @Locked public var ratchetExpiry: TimeInterval = Identity.defaultRatchetExpiry
 
   /// Stamping switches and costs, Python's `Transport` class attributes (RNS 1.6.0).
   @Locked public var stamps = StampSettings()
@@ -692,12 +667,6 @@ public final class Transport: @unchecked Sendable {
   /// traffic sampler can be driven at fixed timestamps without running a jobs loop.
   @Locked public internal(set) var startTime: TimeInterval = 0
 
-  /// An identity the host can attach to its transport.
-  ///
-  /// Transport reads nothing from it: Python's blackhole source and tunnel signer are
-  /// `Transport.identity` (`Transport.py:2767`, `:3995`), ported as `transportIdentity`.
-  public var ownerIdentity: Identity?
-
   /// Optional network identity, used for remote management and interface discovery.
   ///
   /// Once set, nothing can change it (mirrors Python's Transport.network_identity,
@@ -738,6 +707,17 @@ public final class Transport: @unchecked Sendable {
   /// in the shared storage directory, which belong to the shared instance. Set it before
   /// `Reticulum.start()`, which reads it.
   @Locked public var isConnectedToSharedInstance: Bool = false
+
+  /// Control channel to the shared instance this node is a client of, or `nil` when this node
+  /// answers for itself.
+  ///
+  /// `Reticulum.start()` sets it. The calls Python's `Reticulum` sends to the instance go through
+  /// it (`Reticulum.py:2030-2400`): a client's only interface is a loopback one, which says nothing
+  /// about the network behind the instance.
+  @Locked var sharedInstance: RPCClient?
+
+  /// Destinations used since the last jobs pass, which reports them to the shared instance.
+  @Locked private var unreportedUses: Set<Data> = []
 
   /// Whether start-up restores the path, tunnel and packet-hashlist tables.
   ///
@@ -817,12 +797,12 @@ public final class Transport: @unchecked Sendable {
 
   /// Reverse lookup table for multi-hop proof forwarding.
   ///
-  /// Maps truncated packet hash (16 bytes) → (receiveInterface, outboundInterface).
+  /// Maps truncated packet hash (16 bytes) to the interfaces the packet crossed and when.
   /// When Transport forwards a DATA packet, it stores the entry so the resulting
   /// proof can travel back to the originating interface.
   /// Mirrors Python's `Transport.reverse_table`.
-  private var reverseTable: [Data: (receiveIface: any Interface, outboundIface: any Interface)] =
-    [:]
+  private var reverseTable:
+    [Data: (receiveIface: any Interface, outboundIface: any Interface, timestamp: Date)] = [:]
   private let reverseTableLock = NSLock()
 
   /// Dedup keys (destination hash + tag) of path requests already processed, in two
@@ -974,6 +954,10 @@ public final class Transport: @unchecked Sendable {
   /// Set by `Reticulum.start()`.
   public var cacheDirectory: URL?
 
+  /// Where the blackhole lists are saved, as Python's `Reticulum.blackholepath`, or `nil` to keep
+  /// them in memory only.
+  public var blackholeDirectory: URL?
+
   /// Blackholed identities: identity hash → BlackholeEntry.
   ///
   /// Mirrors Python's `Transport.blackholed_identities` dict.
@@ -1028,10 +1012,6 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Mirrors Python's `Transport.MAX_RATE_TIMESTAMPS = 16`.
   public static let maxRateTimestamps: Int = 16
-  /// Grace wait before announcing connectivity readiness (seconds).
-  ///
-  /// Python: `Transport.READY_WAIT = 60`.
-  public static let readyWait: TimeInterval = 60
   /// Reverse path table entry lifetime (seconds).
   ///
   /// Python: `Transport.REVERSE_TIMEOUT = 3*60`.
@@ -1306,6 +1286,11 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Python's `last_cache_clean` starts at 0.
   private var lastPacketCacheClean: Date = .distantPast
+  /// When the jobs loop last cleaned the announce cache.
+  ///
+  /// It starts at creation, so the first pass comes after restored paths have found their
+  /// interfaces (``pendingRestoreWindow``) and name their announces again.
+  var lastAnnounceCacheClean = Date()
 
   /// A packet waiting for the drain worker, with the class it queued under.
   struct InboundPacket {
@@ -1441,46 +1426,26 @@ public final class Transport: @unchecked Sendable {
 
   // MARK: - Interface management
 
-  /// Bring an interface offline.
+  /// Drops every path that routes through `transportHash`, or the direct path to it when it's a
+  /// destination, and returns how many there were.
   ///
-  /// The interface stays registered but no longer forwards packets. Python has no counterpart:
-  /// its `halt_interface` was a no-op until RNS 1.5.5 removed it.
-  /// `Reticulum.detachInterface(named:)` stops and removes an interface as Python does.
-  public func halt(interfaceName: String) {
-    lock.lock()
-    let iface = interfaces.first { $0.name == interfaceName }
-    lock.unlock()
-    iface?.stop()
-  }
-
-  /// Bring a previously halted interface back online.
-  ///
-  /// Python has no counterpart: its `resume_interface` was a no-op until RNS 1.5.5 removed it.
-  public func resume(interfaceName: String) {
-    lock.lock()
-    let iface = interfaces.first { $0.name == interfaceName }
-    lock.unlock()
-    try? iface?.start()
-  }
-
-  /// Drop all paths that route through `transportHash`.
-  ///
-  /// Returns count of dropped paths.
-  /// Mirrors Python `Reticulum.drop_all_via(transport_hash)`.
+  /// Mirrors Python `Reticulum.drop_all_via(transport_hash)` (`Reticulum.py:2118-2125`), whose
+  /// path table stores a direct path's own destination hash as its next hop.
   @discardableResult
   public func dropAllPaths(via transportHash: Data) -> Int {
     lock.lock()
-    let toRemove = Array(paths.filter { $0.value.nextHopTransportID == transportHash }.keys)
-    for k in toRemove { paths.removeValue(forKey: k) }
+    let toRemove = paths.filter { ($0.value.nextHopTransportID ?? $0.key) == transportHash }.keys
+    for k in toRemove {
+      paths.removeValue(forKey: k)
+      cachedAnnounces.removeValue(forKey: k)
+    }
     lock.unlock()
     return toRemove.count
   }
 
-  /// Drop all queued announce packets from all interface queues.
-  ///
-  /// Mirrors Python `Transport.drop_announce_queues()`.
   /// Sort registered interfaces by bitrate (descending) so that higher-bandwidth
   /// interfaces are preferred for outbound traffic.
+  ///
   /// Mirrors Python's `Transport.prioritize_interfaces()`.
   public func prioritizeInterfaces() {
     lock.lock()
@@ -1513,7 +1478,11 @@ public final class Transport: @unchecked Sendable {
   /// Returns `0`, not ``Constants/defaultPerHopTimeout``, while no bitrate is known. Every
   /// caller wraps this in `max(timeout, …)`, so zero contributes nothing rather than timing
   /// out immediately.
+  ///
+  /// A shared-instance client asks the instance, and answers `0` when it can't be reached
+  /// (`Reticulum.py:2196-2217`).
   public func mediumPathTimeout() -> TimeInterval {
+    if let sharedInstance { return (try? sharedInstance.mediumPathTimeout()) ?? 0 }
     guard let lowest = lowestInterfaceBitrate else { return 0 }
     let bitrate = Double(max(lowest, Transport.minimumBitrate))
     return 2 * (Double(Constants.mtu) * 8 / bitrate) + Constants.defaultPerHopTimeout
@@ -1849,21 +1818,6 @@ public final class Transport: @unchecked Sendable {
     return inboundHops(of: packet, on: sourceInterface)
   }
 
-  /// Clear transient in-memory queues (held announces, receipts, reverse table).
-  ///
-  /// Mirrors Python `Transport.void_queues()`.
-  public func voidQueues() {
-    ingressLock.lock()
-    for key in ingressStates.keys { ingressStates[key]?.heldAnnounces.removeAll() }
-    ingressLock.unlock()
-    receiptsLock.lock()
-    receipts.removeAll()
-    receiptsLock.unlock()
-    reverseTableLock.lock()
-    reverseTable.removeAll()
-    reverseTableLock.unlock()
-  }
-
   /// Tears down every link and forgets what the shared instance routed, once its connection
   /// closes.
   ///
@@ -2149,7 +2103,7 @@ public final class Transport: @unchecked Sendable {
   }
 
   /// Test helper: number of timestamps stored for `destinationHash` in the rate table.
-  public func announceRateTimestampCount(for destinationHash: Data) -> Int {
+  func announceRateTimestampCount(for destinationHash: Data) -> Int {
     metricsLock.lock()
     defer { metricsLock.unlock() }
     return announceRateTable[destinationHash]?.timestamps.count ?? 0
@@ -2186,20 +2140,6 @@ public final class Transport: @unchecked Sendable {
         timestamps: entry.timestamps
       )
     }
-  }
-
-  /// Test helper: directly insert a rate table entry for testing getRateTable().
-  func testInjectReceipt(_ receipt: PacketReceipt) {
-    receiptsLock.lock()
-    defer { receiptsLock.unlock() }
-    receipts.append(receipt)
-  }
-
-  /// Test helper: number of packet receipts currently tracked.
-  func testReceiptCount() -> Int {
-    receiptsLock.lock()
-    defer { receiptsLock.unlock() }
-    return receipts.count
   }
 
   /// Test helper: seeds the rate table with a single announce at `last`.
@@ -2532,7 +2472,7 @@ public final class Transport: @unchecked Sendable {
   /// Force-set the `heldRelease` timestamp for `interface`.
   ///
   /// Test helper.
-  public func forceHeldRelease(for interface: any Interface, to timestamp: TimeInterval) {
+  func forceHeldRelease(for interface: any Interface, to timestamp: TimeInterval) {
     let key = ObjectIdentifier(interface)
     ingressLock.lock()
     defer { ingressLock.unlock() }
@@ -3133,21 +3073,6 @@ public final class Transport: @unchecked Sendable {
     lock.unlock()
   }
 
-  /// Reset responsiveness state to unknown.
-  ///
-  /// Mirrors Python's `Transport.mark_path_unknown_state`.
-  @discardableResult
-  public func markPathUnknownState(for destinationHash: Data) -> Bool {
-    lock.lock()
-    let exists = paths[destinationHash] != nil
-    lock.unlock()
-    guard exists else { return false }
-    pathStatesLock.lock()
-    pathStates[destinationHash] = Transport.stateUnknown
-    pathStatesLock.unlock()
-    return true
-  }
-
   /// Returns true if the path is explicitly marked as unresponsive.
   ///
   /// Mirrors Python's `Transport.path_is_unresponsive`.
@@ -3212,14 +3137,6 @@ public final class Transport: @unchecked Sendable {
     return 1.0 / Double(bitrate)
   }
 
-  /// Returns the per-byte transmission latency (seconds/byte) for the next-hop interface.
-  ///
-  /// Mirrors Python's `Transport.next_hop_per_byte_latency(destination_hash)`.
-  public func nextHopPerByteLatency(for destinationHash: Data) -> Double? {
-    guard let perBit = nextHopPerBitLatency(for: destinationHash) else { return nil }
-    return perBit * 8
-  }
-
   /// Returns the hardware MTU for the next-hop interface if the interface
   /// supports MTU auto-configuration or has a fixed MTU, otherwise nil.
   ///
@@ -3234,7 +3151,14 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Falls back to `Constants.defaultPerHopTimeout` when no bitrate is available.
   /// Mirrors Python's `Transport.first_hop_timeout`.
+  ///
+  /// A shared-instance client asks the instance, and answers `Constants.defaultPerHopTimeout` when
+  /// it can't be reached (`Reticulum.py:2147-2173`).
   public func firstHopTimeout(for destinationHash: Data) -> TimeInterval {
+    if let sharedInstance {
+      return (try? sharedInstance.firstHopTimeout(destinationHash: destinationHash))
+        ?? Constants.defaultPerHopTimeout
+    }
     guard let bitrate = nextHopInterfaceBitrate(for: destinationHash), bitrate > 0 else {
       return Constants.defaultPerHopTimeout
     }
@@ -3254,24 +3178,39 @@ public final class Transport: @unchecked Sendable {
 
   // MARK: - Identity recall
 
-  /// Return the Identity associated with `destinationHash`, if a previous
-  /// announce carried it.
+  /// Returns the identity of `destinationHash`, from an announce or from a destination registered
+  /// on this node.
   ///
-  /// Mirrors Python's `Identity.recall`.
-  public func recall(identity destinationHash: Data) -> Identity? {
+  /// Mirrors Python's `Identity.recall` (`Identity.py:156-170`).
+  ///
+  /// - Parameters:
+  ///   - destinationHash: 16-byte hash of the destination.
+  ///   - markingUsed: Whether the lookup counts as a use, which keeps the destination known after
+  ///     its path expires. Pass `false` for a lookup made on a peer's behalf, as Python passes
+  ///     `_no_use=True`.
+  /// - Returns: The identity, or `nil` when the destination is unknown.
+  public func recall(identity destinationHash: Data, markingUsed: Bool = true) -> Identity? {
     lock.lock()
-    defer { lock.unlock() }
-    return knownIdentities[destinationHash]
+    let known = knownIdentities[destinationHash]
+    let identity = known ?? registeredDestinations[destinationHash]?.identity
+    lock.unlock()
+    if known != nil, markingUsed { reportDestinationUsed(destinationHash) }
+    return identity
   }
 
   /// Return the app data from the most recent announce for `destinationHash`,
   /// if any.
   ///
-  /// Mirrors Python's `Identity.recall_app_data`.
-  public func recallAppData(forDestination destinationHash: Data) -> Data? {
+  /// Counts as a use of the destination, as ``recall(identity:markingUsed:)`` does. Mirrors
+  /// Python's `Identity.recall_app_data` (`Identity.py:174-187`).
+  public func recallAppData(forDestination destinationHash: Data, markingUsed: Bool = true)
+    -> Data?
+  {
     lock.lock()
-    defer { lock.unlock() }
-    return knownIdentities[destinationHash]?.appData
+    let known = knownIdentities[destinationHash]
+    lock.unlock()
+    if known != nil, markingUsed { reportDestinationUsed(destinationHash) }
+    return known?.appData
   }
 
   /// The stamp value of the last announce heard for `destinationHash`, 0 when it carried no
@@ -4052,6 +3991,37 @@ public final class Transport: @unchecked Sendable {
     return true
   }
 
+  /// Marks a destination used in the table that decides how long it stays known.
+  ///
+  /// `Reticulum._used_destination_data` (`Reticulum.py:1676-1688`): for a shared-instance client
+  /// that's the instance's table, and its own stays untouched. The next jobs pass sends the RPC,
+  /// because this runs in the receive path and on every recall.
+  private func reportDestinationUsed(_ destinationHash: Data) {
+    if isConnectedToSharedInstance {
+      $unreportedUses.withLock { _ = $0.insert(destinationHash) }
+    } else {
+      markDestinationUsed(destinationHash)
+    }
+  }
+
+  /// Tells the shared instance which destinations this client used since the last pass.
+  private func reportUsedDestinations() {
+    guard let sharedInstance else { return }
+    let used = $unreportedUses.withLock { uses in
+      defer { uses = [] }
+      return uses
+    }
+    guard !used.isEmpty else { return }
+    DispatchQueue.global(qos: .utility).async {
+      for hash in used {
+        // A lost report costs nothing: the next use sends another.
+        guard (try? sharedInstance.destinationData("used", destinationHash: hash)) != nil else {
+          return
+        }
+      }
+    }
+  }
+
   /// Remove stale known-identity entries that no longer have an active path and
   /// haven't been heard from / used recently.
   ///
@@ -4114,26 +4084,36 @@ public final class Transport: @unchecked Sendable {
 
   /// Pin a destination so it's never removed by `cleanKnownDestinations`.
   ///
-  /// Mirrors Python `Identity._retain_destination_data(destination_hash)`.
+  /// A shared-instance client pins it in its own table and in the instance's, and returns the
+  /// instance's answer. Mirrors Python `Reticulum._retain_destination_data(destination_hash)`.
   @discardableResult
   public func retainDestinationData(_ destinationHash: Data) -> Bool {
     lock.lock()
-    defer { lock.unlock() }
-    guard knownIdentities[destinationHash] != nil else { return false }
-    retainedDestinations.insert(destinationHash)
-    return true
+    let known = knownIdentities[destinationHash] != nil
+    if known { retainedDestinations.insert(destinationHash) }
+    lock.unlock()
+    guard let sharedInstance else { return known }
+    return (try? sharedInstance.destinationData("retain", destinationHash: destinationHash))
+      ?? false
   }
 
-  /// Unpin a previously retained destination so it becomes eligible for cleanup.
+  /// Unpin a previously retained destination, which counts as used now and becomes eligible for
+  /// cleanup.
   ///
-  /// Mirrors Python `Identity._unretain_destination_data(destination_hash)`.
+  /// A shared-instance client does the same in the instance's table, and returns the instance's
+  /// answer. Mirrors Python `Reticulum._unretain_destination_data(destination_hash)`.
   @discardableResult
   public func unretainDestinationData(_ destinationHash: Data) -> Bool {
     lock.lock()
-    defer { lock.unlock() }
-    guard knownIdentities[destinationHash] != nil else { return false }
-    retainedDestinations.remove(destinationHash)
-    return true
+    let known = knownIdentities[destinationHash] != nil
+    if known {
+      retainedDestinations.remove(destinationHash)
+      knownDestinationLastUsed[destinationHash] = Date()
+    }
+    lock.unlock()
+    guard let sharedInstance else { return known }
+    return (try? sharedInstance.destinationData("unretain", destinationHash: destinationHash))
+      ?? false
   }
 
   /// Pin all destinations associated with the given identity hash.
@@ -4148,7 +4128,8 @@ public final class Transport: @unchecked Sendable {
     }
     for destHash in matching { retainedDestinations.insert(destHash) }
     lock.unlock()
-    return !matching.isEmpty
+    guard let sharedInstance else { return !matching.isEmpty }
+    return (try? sharedInstance.retainIdentity(identityHash)) ?? false
   }
 
   /// Stops tracking `link` and releases its routing state.
@@ -4423,10 +4404,18 @@ public final class Transport: @unchecked Sendable {
       flushKnownDestinations()
     }
     announceManagementDestinations()
+    reportUsedDestinations()
     // `Reticulum.__jobs` culls the packet cache every `CLEAN_INTERVAL` (`Reticulum.py:388-392`).
-    if now.timeIntervalSince(lastPacketCacheClean) > Transport.cleanInterval {
+    if now.timeIntervalSince(lastPacketCacheClean) > Reticulum.cleanInterval {
       cleanPacketCache(now: now)
       lastPacketCacheClean = now
+    }
+    // Off the jobs queue, as Python gives it a thread of its own (`Transport.py:1420-1423`).
+    if !isConnectedToSharedInstance,
+      now.timeIntervalSince(lastAnnounceCacheClean) > Transport.announceCacheCleanInterval
+    {
+      lastAnnounceCacheClean = now
+      DispatchQueue.global(qos: .utility).async { [weak self] in try? self?.cleanAnnounceCache() }
     }
   }
 
@@ -4558,23 +4547,21 @@ public final class Transport: @unchecked Sendable {
     }
   }
 
-  /// Remove stale reverse-table entries.
+  /// Drops reverse-table entries older than ``reverseTimeout``, and those that name an interface
+  /// that has left.
   ///
-  /// Proofs that never arrive within
-  /// a reasonable window are dropped to prevent unbounded memory growth.
-  private func sweepReverseTable(maxAge: TimeInterval = 600) {
-    // The reverse table stores entries for proof forwarding. If a proof
-    // hasn't arrived within maxAge seconds, the entry is stale.
-    // In Python, the reverse table entries are removed when proofs arrive;
-    // a sweep handles the case where proofs never arrive.
-    // Simple approach: limit size (entries are at most a few hundred bytes each)
+  /// `Transport.py:1082-1089`. Tests pass `now` to step the clock.
+  func sweepReverseTable(now: Date = Date()) {
+    lock.lock()
+    let attached = attachedInterfaceIDs()
+    lock.unlock()
     reverseTableLock.lock()
-    if reverseTable.count > 4096 {
-      // Drop oldest half when table grows too large
-      let keysToRemove = Array(reverseTable.keys.prefix(reverseTable.count / 2))
-      for key in keysToRemove { reverseTable.removeValue(forKey: key) }
+    defer { reverseTableLock.unlock() }
+    reverseTable = reverseTable.filter { _, entry in
+      now.timeIntervalSince(entry.timestamp) <= Transport.reverseTimeout
+        && attached.contains(ObjectIdentifier(entry.outboundIface))
+        && attached.contains(ObjectIdentifier(entry.receiveIface))
     }
-    reverseTableLock.unlock()
   }
 
   /// The jobs loop's link checks and link-table cull, and the path requests they queue.
@@ -4636,10 +4623,9 @@ public final class Transport: @unchecked Sendable {
   ) {
     let linkTimeout = Link.staleTime * 1.25
     lock.lock()
-    let registered = interfaces
-    let isRegistered = { (iface: (any Interface)?) -> Bool in
-      guard let iface else { return false }
-      return registered.contains { $0 === iface }
+    let attached = attachedInterfaceIDs()
+    let isAttached = { (iface: (any Interface)?) -> Bool in
+      iface.map { attached.contains(ObjectIdentifier($0)) } ?? false
     }
     var unproven: [LinkRoute] = []
     for (linkID, route) in linkRoutes {
@@ -4647,8 +4633,8 @@ public final class Transport: @unchecked Sendable {
       if route.validated {
         stale =
           now.timeIntervalSince(route.lastHeard) > linkTimeout
-          || !isRegistered(route.responderSideInterface)
-          || !isRegistered(route.initiatorSideInterface)
+          || !isAttached(route.responderSideInterface)
+          || !isAttached(route.initiatorSideInterface)
       } else {
         stale = now > route.proofTimeout
         if stale { unproven.append(route) }
@@ -5033,11 +5019,17 @@ public final class Transport: @unchecked Sendable {
     return existed
   }
 
-  /// Drop a known path (alias for `expirePath`, matches Python's
-  /// `Reticulum.drop_path` / `Transport.expire_path` usage in LXMF).
+  /// Drops a known path, from the shared instance too when this node is a client of one.
+  ///
+  /// Mirrors Python's `Reticulum.drop_path` (`Reticulum.py:2101-2109`), which leaves a client's
+  /// own path in place. This drops it as well, so that a caller waiting for a fresh path doesn't
+  /// find the one it just dropped. Returns whether there was a path to drop: the instance's answer
+  /// for a client.
   @discardableResult
   public func dropPath(for destinationHash: Data) -> Bool {
-    expirePath(for: destinationHash)
+    let dropped = expirePath(for: destinationHash)
+    guard let sharedInstance else { return dropped }
+    return (try? sharedInstance.dropPath(destinationHash: destinationHash)) ?? false
   }
 
   // MARK: - Receipt management
@@ -5142,7 +5134,11 @@ public final class Transport: @unchecked Sendable {
           knownIdentities[packet.destinationHash]
           ?? registeredDestinations[packet.destinationHash]?.identity
         lock.unlock()
-        let timeout = defaultTimeout(for: packet.destinationHash)
+        // `Packet.py:437-441`: a link's receipt waits on the link's own round-trip time.
+        let timeout =
+          link?.rtt.map {
+            max($0 * Link.trafficTimeoutFactor, Double(Link.trafficTimeoutMinMs) / 1000)
+          } ?? defaultTimeout(for: packet.destinationHash)
         let r = PacketReceipt(packetHash: hash, peerIdentity: peerIdentity, timeout: timeout)
         trackReceipt(r)
         receipt = r
@@ -5248,28 +5244,19 @@ public final class Transport: @unchecked Sendable {
     metricsLock.unlock()
   }
 
-  /// Broadcast on every online routing-endpoint interface *except* the one specified.
-  ///
-  /// Used when relaying an announce so it doesn't go back where it
-  /// came from.
-  public func send(_ packet: Packet, exceptInterface excluded: Interface) {
-    for interface in interfaces
-    where interface.isOnline && interface.isRoutingEndpoint && interface !== excluded {
-      try? transmit(packet, on: interface)
-      // Mirrors Python: `interface.sent_announce()` when relaying an announce.
-      if packet.packetType == .announce {
-        notifyOutgoingAnnounce(on: interface, size: packet.rawByteCount)
-      }
-    }
-  }
-
-  /// Convenience: announce an inbound destination on all interfaces.
-  @discardableResult
   /// Announce a destination on all interfaces, or a specific interface.
-  /// - Parameter onInterface: If specified, the announce is only sent on this interface.
-  ///   Mirrors Python's `Destination.announce(attached_interface=...)`.
-  /// - Parameter isPathResponse: If true, the announce is sent as a path response (not re-forwarded).
-  ///   Mirrors Python's `Destination.announce(path_response=True)`.
+  ///
+  /// - Parameters:
+  ///   - destination: The destination to announce.
+  ///   - appData: Application data to carry in place of the destination's default.
+  ///   - ratchet: The ratchet key to announce, or nil for the destination's own.
+  ///   - isPathResponse: If true, the announce is sent as a path response (not re-forwarded).
+  ///     Mirrors Python's `Destination.announce(path_response=True)`.
+  ///   - onInterface: If specified, the announce is only sent on this interface.
+  ///     Mirrors Python's `Destination.announce(attached_interface=...)`.
+  /// - Returns: The receipt of the announce packet, or `nil` when the announce is held back.
+  /// - Throws: An error raised while building or sending the announce.
+  @discardableResult
   public func announce(
     destination: Destination,
     appData: Data? = nil,
@@ -5496,10 +5483,11 @@ public final class Transport: @unchecked Sendable {
   func inbound(_ packet: Packet, from interface: Interface, trafficClass: TrafficClass = .data)
     -> Bool
   {
+    var packet = packet
     var batched = false
     guard
       let trafficClass = preprocessInbound(
-        packet, from: interface, trafficClass: trafficClass, batched: &batched)
+        &packet, from: interface, trafficClass: trafficClass, batched: &batched)
     else { return batched }
     let item = InboundPacket(packet: packet, interface: interface, trafficClass: trafficClass)
     guard let queues = currentInboundQueues() else {
@@ -5515,10 +5503,11 @@ public final class Transport: @unchecked Sendable {
 
   /// Runs the whole inbound path on the calling thread, bypassing the queues.
   func handleIncoming(packet: Packet, from interface: Interface) {
+    var packet = packet
     var batched = false
     guard
       let trafficClass = preprocessInbound(
-        packet, from: interface, trafficClass: .data, batched: &batched)
+        &packet, from: interface, trafficClass: .data, batched: &batched)
     else { return }
     processInbound(InboundPacket(packet: packet, interface: interface, trafficClass: trafficClass))
   }
@@ -5596,8 +5585,14 @@ public final class Transport: @unchecked Sendable {
   /// for a path request joined to one in flight, which Python counts as accepted
   /// (`Transport.py:2258`).
   private func preprocessInbound(
-    _ packet: Packet, from interface: Interface, trafficClass: TrafficClass, batched: inout Bool
+    _ packet: inout Packet, from interface: Interface, trafficClass: TrafficClass,
+    batched: inout Bool
   ) -> TrafficClass? {
+    // Taken now, because the interface's next packet overwrites them (`Transport.py:2296-2314`).
+    if let rssi = interface.rssi { packet.rssi = rssi }
+    if let snr = interface.snr { packet.snr = snr }
+    if let quality = interface.quality { packet.quality = quality }
+
     // Cache packet PHY stats under `metricsLock`: Python's local_client_rssi/snr/q caches
     // (LOCAL_CLIENT_CACHE_MAXSIZE = 512). Preprocessing runs concurrently across interfaces,
     // so the hash is computed outside the lock.
@@ -6178,7 +6173,7 @@ public final class Transport: @unchecked Sendable {
     reverseTableLock.lock()
     let reverseEntry = reverseTable.removeValue(forKey: proofKey)
     reverseTableLock.unlock()
-    if let (receiveIface, outboundIface) = reverseEntry {
+    if let (receiveIface, outboundIface, _) = reverseEntry {
       // Only forward if the proof arrived on the outbound interface (it
       // came from the direction of the destination, not the source).
       if (interface as AnyObject) === (outboundIface as AnyObject) {
@@ -6641,12 +6636,8 @@ public final class Transport: @unchecked Sendable {
       lock.unlock()
 
       // `if packet.destination_hash in Transport.path_requests: _used_destination_data(...)`
-      // (`Transport.py:2462-2463`), inside `if should_add:`. A shared-instance client's call
-      // goes to the instance over RPC (`Reticulum.py:1436-1441`) and leaves the client's own
-      // table alone. This port doesn't send that RPC.
-      if requestedPathWritten && !isConnectedToSharedInstance {
-        markDestinationUsed(decoded.destinationHash)
-      }
+      // (`Transport.py:2862-2863`), inside `if should_add:`.
+      if requestedPathWritten { reportDestinationUsed(decoded.destinationHash) }
 
       onAnnounceReceived?(decoded, interface)
       // Python calls the handlers inside `if should_add:` (`Transport.py:2758`).
@@ -6759,6 +6750,8 @@ public final class Transport: @unchecked Sendable {
       // This keeps path responses, unlike the mesh relay preceding it: the answer to a
       // recursive request usually arrives as one.
       if shouldUpdate, let waiting = takeDiscoveryPathRequest(decoded.destinationHash) {
+        // `RNS.Identity.recall(packet.destination_hash, _no_use=False)` (`Transport.py:2821`).
+        reportDestinationUsed(decoded.destinationHash)
         var replay = packet
         replay.context = .pathResponse
         replay.headerType = .type2
@@ -6824,9 +6817,8 @@ public final class Transport: @unchecked Sendable {
 
   /// Broadcast a path request for `destinationHash`.
   ///
-  /// Any node within
-  /// reach that already knows a path replies by re-broadcasting the
-  /// cached announce.
+  /// Any node within reach that already knows a path replies by re-broadcasting the cached
+  /// announce.
   ///
   /// For ``pathRequestGateTimeout`` after the request, the ingress hold lets an announce for
   /// `destinationHash` through, and a path it installs marks the destination used.
@@ -7766,7 +7758,7 @@ public final class Transport: @unchecked Sendable {
     // Mirrors Python: Transport.reverse_table[packet.getTruncatedHash()] = entry.
     if let key = try? Hashes.truncatedHash(packet.hashablePart()) {
       reverseTableLock.lock()
-      reverseTable[key] = (receiveIface: sourceInterface, outboundIface: outbound)
+      reverseTable[key] = (sourceInterface, outbound, Date())
       reverseTableLock.unlock()
     }
 

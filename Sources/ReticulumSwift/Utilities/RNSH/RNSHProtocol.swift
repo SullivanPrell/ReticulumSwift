@@ -62,25 +62,6 @@ public enum RNSHProtocol {
   }
 }
 
-// MARK: - Session state
-
-/// State machine for an rnsh session (both listener and initiator sides).
-/// Python: LSState (listener) and similar initiator states in protocol.py
-public enum RNSHSessionState: Int {
-  /// Waiting for the remote identity to be provided.
-  case waitIdent = 1
-  /// Waiting for VersionInfoMessage.
-  case waitVersion = 2
-  /// Waiting for ExecuteCommandMessage.
-  case waitCommand = 3
-  /// Command is running; data is being streamed.
-  case running = 4
-  /// A protocol error has occurred.
-  case error = 5
-  /// Session is tearing down.
-  case teardown = 6
-}
-
 // MARK: - RNSHNoopMessage (typeID 0xac00)
 
 /// No-operation message: used as a keepalive / heartbeat.

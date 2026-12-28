@@ -685,8 +685,3 @@ public final class MarkdownToMicron {
     return lines.isEmpty ? [""] : lines
   }
 }
-
-/// Returns `text` rendered as Micron with the converter's defaults.
-public func convertMarkdownToMicron(_ text: String) -> String {
-  MarkdownToMicron().formatBlock(text)
-}

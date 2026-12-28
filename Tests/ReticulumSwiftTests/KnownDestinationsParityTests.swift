@@ -257,8 +257,9 @@ final class KnownDestinationsParityTests: XCTestCase {
     let revived = Transport()
     try revived.loadKnownDestinations(from: fileURL)
 
-    XCTAssertEqual(revived.recall(identity: usedHash)?.publicKeyBytes, used.publicKeyBytes)
-    XCTAssertEqual(revived.recallAppData(forDestination: usedHash), Data("hello".utf8))
+    let recalled = revived.recall(identity: usedHash, markingUsed: false)
+    XCTAssertEqual(recalled?.publicKeyBytes, used.publicKeyBytes)
+    XCTAssertEqual(recalled?.appData, Data("hello".utf8))
     XCTAssertNil(revived.recallAppData(forDestination: retainedHash))
     XCTAssertEqual(
       revived.knownDestinationAnnouncedAt[usedHash]?.timeIntervalSince1970 ?? 0,

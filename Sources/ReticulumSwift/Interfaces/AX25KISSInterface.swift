@@ -60,11 +60,10 @@ public struct AX25 {
 
 // MARK: - Errors
 
-/// Failures raised while configuring or opening an AX.25 KISS port.
+/// Failures raised while configuring an AX.25 KISS port.
 public enum AX25KISSInterfaceError: Error {
   case invalidCallsign(String)
   case invalidSSID(Int)
-  case portOpenFailed(String)
 }
 
 // MARK: - AX25KISSInterface
@@ -95,6 +94,11 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
   ///
   /// Python: `self.HW_MTU = 564`
   public static let hwMtuConstant: Int = 564
+
+  /// Seconds the TNC has to ask for the next frame before one is sent anyway.
+  ///
+  /// Python: `self.flow_control_timeout = 5`
+  public static let flowControlTimeout: TimeInterval = 5
 
   // MARK: - Interface protocol properties
 
@@ -180,6 +184,8 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
   /// Whether the TNC has been configured and is ready to carry traffic.
   @Locked public private(set) var interfaceReady: Bool = false
   private var packetQueue: [Data] = []
+  /// When flow control last cleared `interfaceReady`.
+  private var flowControlLocked = Date()
   private let lock = NSLock()
 
   // MARK: - Private
@@ -264,6 +270,7 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
   /// `time.sleep(5)` (`AX25KISSInterface.py:386`).
   @Locked public var reconnectWait: TimeInterval = 5.0
   private let reconnector = TransportReconnector()
+  @Locked private var deadlineTimer: (any DispatchSourceTimer)?
 
   /// Opens the serial port and configures the TNC.
   ///
@@ -291,18 +298,25 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
     transport.setReadCallback { [weak self] data in
       self?.feedBytes(data)
     }
+    do {
+      try sendKISSConfig()
+    } catch {
+      transport.close()
+      throw error
+    }
     lock.lock()
     isOnline = true
-    lock.unlock()
-    sendKISSConfig()
-    lock.lock()
     interfaceReady = true
     lock.unlock()
+    deadlineTimer?.cancel()
+    deadlineTimer = makeDeadlineTimer { [weak self] in self?.checkDeadlines() }
   }
 
   /// Closes the serial port.
   public func stop() {
     reconnector.cancel()
+    deadlineTimer?.cancel()
+    deadlineTimer = nil
     transport.onTransportError = nil
     lock.lock()
     isOnline = false
@@ -337,37 +351,37 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
 
   // MARK: - KISS TNC configuration (same as KISSInterface)
 
-  private func sendKISSConfig() {
-    setPreamble(preamble)
-    setTxTail(txtail)
-    setPersistence(persistence)
-    setSlotTime(slottime)
-    setFlowControl(flowControl)
+  private func sendKISSConfig() throws {
+    try setPreamble(preamble)
+    try setTxTail(txtail)
+    try setPersistence(persistence)
+    try setSlotTime(slottime)
+    try setFlowControl(flowControl)
   }
 
   /// Sets the transmitter preamble to `p` milliseconds.
-  public func setPreamble(_ p: Int) {
+  public func setPreamble(_ p: Int) throws {
     let v = max(0, min(255, p / 10))
-    _ = try? transport.write(Data([KISS.fend, KISS.cmdTxDelay, UInt8(v), KISS.fend]))
+    try transport.write(Data([KISS.fend, KISS.cmdTxDelay, UInt8(v), KISS.fend]))
   }
   /// Sets the transmitter tail to `t` milliseconds.
-  public func setTxTail(_ t: Int) {
+  public func setTxTail(_ t: Int) throws {
     let v = max(0, min(255, t / 10))
-    _ = try? transport.write(Data([KISS.fend, KISS.cmdTxTail, UInt8(v), KISS.fend]))
+    try transport.write(Data([KISS.fend, KISS.cmdTxTail, UInt8(v), KISS.fend]))
   }
   /// Sets the CSMA persistence parameter to `p`.
-  public func setPersistence(_ p: Int) {
+  public func setPersistence(_ p: Int) throws {
     let v = UInt8(max(0, min(255, p)))
-    _ = try? transport.write(Data([KISS.fend, KISS.cmdP, v, KISS.fend]))
+    try transport.write(Data([KISS.fend, KISS.cmdP, v, KISS.fend]))
   }
   /// Sets the CSMA slot time to `s` milliseconds.
-  public func setSlotTime(_ s: Int) {
+  public func setSlotTime(_ s: Int) throws {
     let v = max(0, min(255, s / 10))
-    _ = try? transport.write(Data([KISS.fend, KISS.cmdSlotTime, UInt8(v), KISS.fend]))
+    try transport.write(Data([KISS.fend, KISS.cmdSlotTime, UInt8(v), KISS.fend]))
   }
   /// Turns TNC flow control on or off.
-  public func setFlowControl(_ enabled: Bool) {
-    _ = try? transport.write(Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend]))
+  public func setFlowControl(_ enabled: Bool) throws {
+    try transport.write(Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend]))
   }
 
   // MARK: - Outgoing
@@ -399,7 +413,10 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
       return
     }
     if interfaceReady {
-      if flowControl { interfaceReady = false }
+      if flowControl {
+        interfaceReady = false
+        flowControlLocked = Date()
+      }
       lock.unlock()
 
       // Build AX.25 address field
@@ -423,7 +440,11 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
       let framed = KISS.frame(ax25)
       // Counted only on success: a failed write isn't traffic (the failure
       // reaches `handleTransportLoss` through the transport's error callback).
-      guard (try? transport.write(framed)) != nil else { return }
+      guard (try? transport.write(framed)) != nil else {
+        // The TNC never saw the frame, so it won't ask for the next (`AX25KISSInterface.py:310-313`).
+        if flowControl { interfaceReady = true }
+        return
+      }
       counters.addTx(bytes: data.count)  // Python counts original payload
     } else {
       packetQueue.append(data)
@@ -443,6 +464,30 @@ public final class AX25KISSInterface: Interface, @unchecked Sendable {
     interfaceReady = true
     lock.unlock()
     processOutgoing(next)
+  }
+
+  /// Stops waiting for a ready signal that never came.
+  ///
+  /// A TNC that hasn't asked for the next frame within ``flowControlTimeout`` gets it anyway
+  /// (`AX25KISSInterface.py:374-380`).
+  func checkDeadlines(now: Date = Date()) {
+    lock.lock()
+    guard isOnline else {
+      lock.unlock()
+      return
+    }
+    let unlocks =
+      flowControl && !interfaceReady
+      && now.timeIntervalSince(flowControlLocked) > Self.flowControlTimeout
+    lock.unlock()
+
+    if unlocks {
+      Reticulum.log(
+        "\(displayName) is unlocking flow control due to time-out. This should not happen. Your "
+          + "hardware might have missed a flow-control READY command, or maybe it does not support "
+          + "flow-control.", level: .warning)
+      processQueue()
+    }
   }
 
   // MARK: - Incoming

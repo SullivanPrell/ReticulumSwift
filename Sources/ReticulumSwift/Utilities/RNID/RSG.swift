@@ -270,9 +270,6 @@ public enum RSG {
 
   // MARK: - get_rsg_data
 
-  /// Python: `get_rsg_data(rsg)` for `bytes` input: returned as-is.
-  public static func data(from rsg: Data) -> Data? { rsg }
-
   /// Python: `get_rsg_data(rsg)` for `str` input, corrected; see
   /// ``RNIDEncoding/decodeLadder(_:)`` for why this diverges.
   public static func data(fromText rsg: String) -> Data? { RNIDEncoding.decodeLadder(rsg) }

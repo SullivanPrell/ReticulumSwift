@@ -33,7 +33,6 @@ final class TransportTrafficCounterTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "test", aspects: ["traffic"])
-    t.ownerIdentity = identity
     t.register(destination: dest)
 
     final class TestInterface: Interface, @unchecked Sendable {

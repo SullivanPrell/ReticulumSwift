@@ -598,7 +598,6 @@ final class ChannelTests: XCTestCase {
       identity: bIdentity, direction: .in, kind: .single,
       appName: "channel", aspects: ["test"]
     )
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDestination)
 
     let aIface = ChannelTestLoopback(name: "A")

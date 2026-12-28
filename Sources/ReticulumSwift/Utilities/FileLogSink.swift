@@ -60,10 +60,9 @@ public final class FileLogSink: @unchecked Sendable {
   ) -> String {
     if precise {
       // Python: `"["+precise_timestamp_str(time.time())+"] "+loglevelname(level)+" "+msg`:
-      // unconditional timestamp, and `precise_timestamp_str` ignores its argument and
-      // formats `datetime.now()`, a quirk `RNSUtilities.preciseTimestampStr()`
-      // inherits.
-      return "[\(preciseTimestampStr(date))] \(Reticulum.loglevelname(level)) \(message)"
+      // the timestamp is unconditional.
+      return
+        "[\(RNSUtilities.preciseTimestampStr(date))] \(Reticulum.loglevelname(level)) \(message)"
     }
 
     let stamp = timestamps ? "[\(RNSUtilities.timestampStr(date.timeIntervalSince1970))] " : ""
@@ -72,14 +71,6 @@ public final class FileLogSink: @unchecked Sendable {
       return stamp + message
     }
     return stamp + Reticulum.loglevelname(level) + " " + message
-  }
-
-  /// `HH:mm:ss.SSS` for an injectable date. `RNSUtilities.preciseTimestampStr()` always uses
-  /// "now" (matching Python's bug); tests need a fixed instant.
-  private static func preciseTimestampStr(_ date: Date) -> String {
-    let formatter = DateFormatter()
-    formatter.dateFormat = "HH:mm:ss.SSS"
-    return formatter.string(from: date)
   }
 
   // MARK: - Stdout destination
@@ -144,13 +135,6 @@ public final class FileLogSink: @unchecked Sendable {
     self.maxSize = maxSize
     self.fileManager = fileManager
     self.consoleWriter = consoleWriter
-  }
-
-  /// The `(message, level)` closure to hand to ``Reticulum/logHandler``.
-  public var handler: @Sendable (String, Reticulum.LogLevel) -> Void {
-    { [weak self] message, level in
-      self?.emit(message, level: level)
-    }
   }
 
   /// Route every `Reticulum.log` call through this sink.

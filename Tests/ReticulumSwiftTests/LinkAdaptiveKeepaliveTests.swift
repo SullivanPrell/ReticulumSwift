@@ -40,7 +40,6 @@ final class LinkAdaptiveKeepaliveTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["adaptive"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")

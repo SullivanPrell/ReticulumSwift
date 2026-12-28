@@ -69,24 +69,6 @@ public enum RNPathFormatter {
     return String(view) + "\u{2026}"
   }
 
-  // MARK: - timestamps
-
-  /// `RNS.timestamp_str(t)`: local time, `"%Y-%m-%d %H:%M:%S"`.
-  ///
-  /// Locale and calendar are pinned to `en_US_POSIX` / Gregorian so a non-Gregorian system
-  /// calendar can't shift the year field. ``RNSUtilities/timestampStr(_:)`` sets neither.
-  public static func timestampString(
-    _ timestamp: TimeInterval,
-    timeZone: TimeZone? = nil
-  ) -> String {
-    let formatter = DateFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.calendar = Calendar(identifier: .gregorian)
-    formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
-    if let timeZone { formatter.timeZone = timeZone }
-    return formatter.string(from: Date(timeIntervalSince1970: timestamp))
-  }
-
   // MARK: - Path table (-t)
 
   /// Python 1.6.1: rnpath.py:303-318.

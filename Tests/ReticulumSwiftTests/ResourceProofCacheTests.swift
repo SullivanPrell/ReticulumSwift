@@ -103,7 +103,6 @@ final class ResourceProofCacheTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["proofcache"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")

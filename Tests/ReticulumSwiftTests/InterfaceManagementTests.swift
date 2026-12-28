@@ -48,8 +48,7 @@ final class InterfaceManagementTests: XCTestCase {
     reticulum = Reticulum(
       configuration: .init(
         storagePath: dir.appendingPathComponent("storage"),
-        configPath: dir.appendingPathComponent("config"),
-        shareInstance: false))
+        configPath: dir.appendingPathComponent("config")))
     Reticulum.storedInterfaceManagementEnabled = true
   }
 

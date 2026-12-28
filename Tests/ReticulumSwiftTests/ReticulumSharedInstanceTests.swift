@@ -35,8 +35,7 @@ final class ReticulumSharedInstanceTests: XCTestCase {
     try? FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
     let config = Reticulum.Configuration(storagePath: tmpDir)
     let instance = Reticulum(configuration: config)
-    // start() sets Reticulum.shared, which getTransportInstance() requires
-    // and isConnectedToSharedInstance().
+    // start() sets Reticulum.shared, which both methods read.
     try? instance.start()
     rns = instance
     return instance
@@ -44,27 +43,9 @@ final class ReticulumSharedInstanceTests: XCTestCase {
 
   // MARK: - isConnectedToSharedInstance
 
-  func testIsConnectedToSharedInstanceReturnsBool() {
-    // The value depends on whether a shared instance has been created
-    // by another test. The only check is that the return type compiles and runs.
-    let result = Reticulum.isConnectedToSharedInstance()
-    XCTAssertTrue(result == true || result == false)
-  }
-
-  func testIsConnectedToSharedInstanceTrueAfterCreation() {
+  func testAStackThatAnswersForItselfIsNotConnectedToOne() {
     _ = startInstance()
-    // After creating a Reticulum instance (which sets shared), the result must be true.
-    XCTAssertTrue(
-      Reticulum.isConnectedToSharedInstance(),
-      "isConnectedToSharedInstance() must be true after a Reticulum instance is created")
-  }
-
-  func testIsConnectedToSharedInstanceAgreesWithSharedNil() {
-    // isConnectedToSharedInstance() is exactly `shared != nil`
-    let expected = Reticulum.shared != nil
-    XCTAssertEqual(
-      Reticulum.isConnectedToSharedInstance(), expected,
-      "isConnectedToSharedInstance() must equal (Reticulum.shared != nil)")
+    XCTAssertFalse(Reticulum.isConnectedToSharedInstance())
   }
 
   // MARK: - getTransportInstance
@@ -93,24 +74,5 @@ final class ReticulumSharedInstanceTests: XCTestCase {
     XCTAssertNil(
       Reticulum.getTransportInstance(),
       "getTransportInstance() must be nil when Reticulum.shared is nil")
-  }
-
-  // MARK: - Consistency between the two methods
-
-  func testBothMethodsAgreeThatInstanceExists() {
-    _ = startInstance()
-    XCTAssertTrue(Reticulum.isConnectedToSharedInstance())
-    XCTAssertNotNil(Reticulum.getTransportInstance())
-  }
-
-  func testGetTransportInstanceIsNilExactlyWhenNotConnected() {
-    // The two methods must be logically consistent: transport is nil iff not connected.
-    let connected = Reticulum.isConnectedToSharedInstance()
-    let transport = Reticulum.getTransportInstance()
-    if connected {
-      XCTAssertNotNil(transport)
-    } else {
-      XCTAssertNil(transport)
-    }
   }
 }

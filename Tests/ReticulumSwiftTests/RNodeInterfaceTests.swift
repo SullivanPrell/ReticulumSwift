@@ -17,12 +17,12 @@ import XCTest
 final class MockRNodeTransport: RNodeTransport {
   var onTransportError: (@Sendable (Error) -> Void)?
   var byteHandler: (@Sendable (Data) -> Void)?
-  var writtenData: [Data] = []
-  var isOpen = false
+  @Locked var writtenData: [Data] = []
+  @Locked var isOpen = false
 
   func open() throws { isOpen = true }
   func close() { isOpen = false }
-  func write(_ data: Data) throws { writtenData.append(data) }
+  func write(_ data: Data) throws { $writtenData.withLock { $0.append(data) } }
 
   /// Feed bytes as if they arrived from the hardware.
   func inject(_ bytes: [UInt8]) {
@@ -660,6 +660,36 @@ final class RNodeProcessIncomingRssiTests: XCTestCase {
     mock.inject([0xC0, 0x23, 100, 0xC0])  // CMD_STAT_RSSI, raw=100
     XCTAssertEqual(iface.rStatRssi, 100 - 157)  // = -57
   }
+
+  /// A packet carries the readings its radio reported, and the instance keeps them for
+  /// `rnprobe` and its clients (`Transport.py:2296-2314`).
+  func testAReceivedPacketCarriesTheRadiosReadings() throws {
+    let mock = MockRNodeTransport()
+    let iface = RNodeInterface(name: "radio", transport: mock)
+    let transport = Transport.unenforced()
+    transport.register(interface: iface)
+    let destination = try Destination(
+      identity: Identity(), direction: .in, kind: .single, appName: "test", aspects: ["phy"])
+    transport.register(destination: destination)
+    let received = Locked<Packet?>(wrappedValue: nil)
+    destination.onPacketReceived = { _, packet in received.wrappedValue = packet }
+
+    let packet = Packet(
+      destinationType: .single, packetType: .data, destinationHash: destination.hash,
+      data: try destination.encrypt(Data("hello".utf8)))
+    mock.inject([0xC0, KISS.cmdSf, 8, 0xC0])
+    mock.inject([0xC0, KISS.cmdStatRssi, 100, 0xC0])
+    mock.inject([0xC0, KISS.cmdStatSnr, 26, 0xC0])
+    mock.inject([UInt8](KISS.frameData(try packet.pack())))
+
+    let deadline = Date().addingTimeInterval(2)
+    while received.wrappedValue == nil && Date() < deadline { usleep(10_000) }
+    let got = try XCTUnwrap(received.wrappedValue)
+    XCTAssertEqual(got.rssi, -57)
+    XCTAssertEqual(got.snr, 6.5)
+    XCTAssertEqual(got.quality, Float(try XCTUnwrap(iface.rStatQ)))
+    XCTAssertEqual(transport.getPacketRssi(packetHash: try got.packetHash()), -57)
+  }
 }
 
 // MARK: - processIncoming: SNR
@@ -821,13 +851,16 @@ final class RNodeProcessIncomingReadyTests: XCTestCase {
     XCTAssertEqual(iface.packetQueue.count, 0)
   }
 
-  /// `queue(_:)` and the dispatcher's `processQueue()` share the queue without losing a frame.
+  /// A sender and the dispatcher's `processQueue()` share the queue without losing a frame.
   ///
   /// Run under `--sanitize=thread`. Every queued frame is either written or still queued.
   func testQueueWhileTheDispatcherDrains() throws {
     let mock = MockRNodeTransport()
     let iface = RNodeInterface(name: "test", transport: mock)
-    let producer = Thread { for i in 0..<500 { iface.queue(Data([UInt8(i & 0xFF)])) } }
+    iface.isOnline = true
+    let producer = Thread {
+      for i in 0..<500 { try? iface.processOutgoing(Data([UInt8(i & 0xFF)])) }
+    }
     producer.start()
     for _ in 0..<500 { try iface.processQueue() }
     while !producer.isFinished { Thread.sleep(forTimeInterval: 0.005) }
@@ -1261,12 +1294,12 @@ final class RNodeKissEscapeDecodingTests: XCTestCase {
 // MARK: - TX queue / flow control
 
 final class RNodeTxQueueTests: XCTestCase {
-  func testQueueStoresPacketWhenNotReady() {
+  func testQueueStoresPacketWhenNotReady() throws {
     let mock = MockRNodeTransport()
     let iface = RNodeInterface(name: "test", transport: mock)
     iface.interfaceReady = false
     iface.isOnline = true
-    iface.queue(Data([0x01, 0x02]))
+    try iface.processOutgoing(Data([0x01, 0x02]))
     XCTAssertEqual(iface.packetQueue.count, 1)
   }
 

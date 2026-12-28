@@ -40,7 +40,6 @@ final class LinkEstablishedOnceTests: XCTestCase {
     let destination = try Destination(
       identity: responderIdentity, direction: .in, kind: .single, appName: "once")
     let responderTransport = Transport.unenforced()
-    responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: destination)
     let responderInterface = CaptureInterface(name: "R")
     responderTransport.register(interface: responderInterface)
@@ -71,7 +70,6 @@ final class LinkEstablishedOnceTests: XCTestCase {
     let destination = try Destination(
       identity: responderIdentity, direction: .in, kind: .single, appName: "once")
     let responderTransport = Transport.unenforced()
-    responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: destination)
     let responderInterface = CaptureInterface(name: "R")
     responderTransport.register(interface: responderInterface)

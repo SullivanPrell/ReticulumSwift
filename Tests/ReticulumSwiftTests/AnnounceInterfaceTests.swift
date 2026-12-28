@@ -35,7 +35,6 @@ final class AnnounceInterfaceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["all"])
-    t.ownerIdentity = id
 
     let if1 = CapturingInterface(name: "if1")
     let if2 = CapturingInterface(name: "if2")
@@ -58,7 +57,6 @@ final class AnnounceInterfaceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["specific"])
-    t.ownerIdentity = id
 
     let if1 = CapturingInterface(name: "if1")
     let if2 = CapturingInterface(name: "if2")
@@ -81,7 +79,6 @@ final class AnnounceInterfaceTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["valid"])
-    t.ownerIdentity = id
 
     let iface = CapturingInterface(name: "cap")
     t.register(interface: iface)

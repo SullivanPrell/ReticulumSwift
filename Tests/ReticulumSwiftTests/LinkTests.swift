@@ -48,7 +48,6 @@ final class LinkTests: XCTestCase {
     )
 
     let responderTransport = Transport.unenforced()
-    responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: responderDestination)
 
     // Initiator side: empty Transport that knows the responder via the
@@ -92,7 +91,8 @@ final class LinkTests: XCTestCase {
   /// (`Link.py:507`), and calls `remote_identified` only for an identify packet (`:1077-1078`).
   func testInitiatorKnowsRemoteIdentityAfterProof() throws {
     let pair = try makeEstablishedLinkPair()
-    let expected = try XCTUnwrap(pair.responderTransport.ownerIdentity)
+    let expected = try XCTUnwrap(
+      pair.responderTransport.links[pair.initiator.linkID!]?.destination.identity)
     XCTAssertEqual(pair.initiator.remoteIdentity?.hash, expected.hash)
     XCTAssertEqual(pair.initiator.getRemoteIdentity()?.hash, expected.hash)
 
@@ -167,7 +167,6 @@ final class LinkTests: XCTestCase {
       appName: "lxmf", aspects: ["delivery"]
     )
     let responderTransport = Transport.unenforced()
-    responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: responderDestination)
 
     let initiatorTransport = Transport.unenforced()

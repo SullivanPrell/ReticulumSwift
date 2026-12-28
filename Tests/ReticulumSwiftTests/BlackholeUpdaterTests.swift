@@ -31,10 +31,6 @@ final class BlackholeUpdaterTests: XCTestCase {
     XCTAssertEqual(BlackholeUpdater.initialWait, 20, accuracy: 0.01)
   }
 
-  func testSourceTimeoutConstant() {
-    XCTAssertEqual(BlackholeUpdater.sourceTimeout, 25, accuracy: 0.01)
-  }
-
   func testStartSetsIsRunning() {
     let updater = BlackholeUpdater()
     updater.start()
@@ -69,5 +65,75 @@ final class BlackholeUpdaterTests: XCTestCase {
     let updater = BlackholeUpdater(transport: nil)
     updater.tick()
     updater.tick()
+  }
+
+  private final class Wire: Interface, @unchecked Sendable {
+    let name: String
+    var bitrate = 1_000_000_000
+    var isOnline = true
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+    weak var peer: Wire?
+    init(name: String) { self.name = name }
+    func start() throws {}
+    func stop() {}
+    func send(_ packet: Packet) throws {
+      if let peer { peer.inboundHandler?(try Packet.unpack(packet.pack()), peer) }
+    }
+  }
+
+  /// `BlackholeUpdater.job` and `update_link_established` (`Discovery.py:932-993`): the list comes
+  /// from the source's `rnstransport.info.blackhole` destination, its entries are kept as sent,
+  /// and the source's list is saved under the source's hash, in a folder made for it.
+  func testTickFetchesTheListOfASource() throws {
+    let publishing = Reticulum.storedPublishBlackholeEnabled
+    let sources = Reticulum.storedBlackholeSources
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "blackhole-\(UUID().uuidString)")
+    let source = Transport.unstamped()
+    let node = Transport.unstamped()
+    defer {
+      Reticulum.storedPublishBlackholeEnabled = publishing
+      Reticulum.storedBlackholeSources = sources
+      source.stop()
+      node.stop()
+      try? FileManager.default.removeItem(at: directory)
+    }
+    let (near, far) = (Wire(name: "near"), Wire(name: "far"))
+    (near.peer, far.peer) = (far, near)
+    let sourceIdentity = Identity()
+    source.transportIdentity = sourceIdentity
+    node.transportIdentity = Identity()
+    node.blackholeDirectory = directory
+    source.register(interface: far)
+    node.register(interface: near)
+    Reticulum.storedPublishBlackholeEnabled = true
+    try source.start()
+    Reticulum.storedPublishBlackholeEnabled = false
+    try node.start()
+
+    let banned = Data(repeating: 0xB1, count: 16)
+    source.blackholeIdentity(banned, until: 4_000_000_000, reason: "spam")
+    let list = try XCTUnwrap(source.blackholeDestination)
+    try source.announce(destination: list)
+    let heard = expectation(
+      for: NSPredicate { _, _ in node.hasPath(to: list.hash) }, evaluatedWith: nil)
+    wait(for: [heard], timeout: 5)
+
+    Reticulum.storedBlackholeSources = [sourceIdentity.hash]
+    let updater = BlackholeUpdater(transport: node)
+    updater.tick()
+    let fetched = expectation(
+      for: NSPredicate { _, _ in node.isBlackholed(banned) }, evaluatedWith: nil)
+    wait(for: [fetched], timeout: 10)
+
+    let entry = node.blackholedIdentities[banned]
+    XCTAssertEqual(entry?.source, sourceIdentity.hash)
+    XCTAssertEqual(entry?.until, 4_000_000_000)
+    XCTAssertEqual(entry?.reason, "spam")
+
+    let restarted = Transport()
+    try restarted.reloadBlacklist(
+      fromDirectory: directory, allowedSources: [sourceIdentity.hash])
+    XCTAssertTrue(restarted.isBlackholed(banned))
   }
 }

@@ -40,9 +40,9 @@ final class RequestedLogLevelTests: XCTestCase {
     let configuration =
       if let level {
         Reticulum.Configuration(
-          storagePath: storage, configPath: config, shareInstance: false, logLevel: level)
+          storagePath: storage, configPath: config, logLevel: level)
       } else {
-        Reticulum.Configuration(storagePath: storage, configPath: config, shareInstance: false)
+        Reticulum.Configuration(storagePath: storage, configPath: config)
       }
     let reticulum = Reticulum(configuration: configuration)
     try reticulum.start()

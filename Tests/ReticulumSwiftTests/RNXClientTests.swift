@@ -91,7 +91,6 @@ final class RNXClientTests: XCTestCase {
   ) throws -> Harness {
     let listenerIdentity = Identity()
     let responderTransport = Transport.unstamped()
-    responderTransport.ownerIdentity = listenerIdentity
 
     let executor = MockRNXCommandExecutor()
     let listener = try RNXListener(

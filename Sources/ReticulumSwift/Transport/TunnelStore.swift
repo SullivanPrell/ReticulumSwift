@@ -120,7 +120,8 @@ public struct TunnelStore {
         }
         let interface = path.interfaceHash
           .flatMap { transport.findInterface(fromHash: $0) }
-        let identityHash = transport.recall(identity: path.destinationHash)?.hash ?? Data()
+        let identityHash =
+          transport.recall(identity: path.destinationHash, markingUsed: false)?.hash ?? Data()
         paths[path.destinationHash] = path.pathEntry(
           interface: interface,
           identityHash: identityHash,

@@ -44,7 +44,6 @@ final class InboundPacketProofTests: XCTestCase {
     destination.setPacketCallback { [received] plaintext, _ in
       received.withLock { $0.append(plaintext) }
     }
-    transport.ownerIdentity = identity
     transport.register(destination: destination)
   }
 

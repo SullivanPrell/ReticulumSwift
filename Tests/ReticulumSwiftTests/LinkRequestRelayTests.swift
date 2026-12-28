@@ -73,7 +73,6 @@ final class LinkRequestRelayTests: XCTestCase {
       identity: aIdentity, direction: .in, kind: .single,
       appName: "test", aspects: ["relay"]
     )
-    aT.ownerIdentity = aIdentity
     aT.register(destination: aDest)
 
     // Wire: B ↔ R

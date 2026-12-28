@@ -25,11 +25,7 @@ final class RNXShellWordsTests: XCTestCase {
     _ input: String, _ expected: [String],
     file: StaticString = #filePath, line: UInt = #line
   ) {
-    do {
-      XCTAssertEqual(try RNXShellWords.split(input), expected, file: file, line: line)
-    } catch {
-      XCTFail("unexpected throw for \(input.debugDescription): \(error)", file: file, line: line)
-    }
+    XCTAssertEqual(try RNXShellWords.split(input), expected, file: file, line: line)
   }
 
   // MARK: - The ordinary cases

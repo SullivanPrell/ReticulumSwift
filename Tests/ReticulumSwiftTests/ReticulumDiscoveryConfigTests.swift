@@ -132,8 +132,7 @@ final class ReticulumDiscoveryConfigTests: XCTestCase {
 
   func testConfigurationDiscoveryStampValidatorCanBeSet() {
     var config = Reticulum.Configuration(
-      storagePath: URL(fileURLWithPath: NSTemporaryDirectory()),
-      shareInstance: false
+      storagePath: URL(fileURLWithPath: NSTemporaryDirectory())
     )
     config.discoveryStampValidator = AlwaysPassValidator26()
     XCTAssertNotNil(config.discoveryStampValidator)

@@ -41,7 +41,6 @@ final class LinkChannelAPITests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["channel"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")
@@ -88,6 +87,25 @@ final class LinkChannelAPITests: XCTestCase {
 
     override func pack() throws -> Data { payload }
     override func unpack(_ data: Data) throws { payload = data }
+  }
+
+  /// `Link.py:801`: a link that closes shuts its channel down, so no late message is handled.
+  func testClosingTheLinkShutsItsChannelDown() throws {
+    let (aLink, bLink) = try establishLink()
+    let received = expectation(description: "handled after close")
+    received.isInverted = true
+    let channel = bLink.getChannel()
+    try channel.registerMessageType(TestMessage.self)
+    channel.addMessageHandler { _ in
+      received.fulfill()
+      return true
+    }
+
+    withExtendedLifetime(aLink) { bLink.close() }
+    // Type 0x1001, sequence 0, one byte of payload.
+    channel.receive(Data([0x10, 0x01, 0x00, 0x00, 0x00, 0x01, 0x42]))
+
+    wait(for: [received], timeout: 0.2)
   }
 
   func testChannelSendAndReceive() throws {

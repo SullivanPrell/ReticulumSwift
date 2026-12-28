@@ -645,8 +645,8 @@ public final class Link: @unchecked Sendable {
 
   /// Enable PHY stats tracking.
   ///
-  /// When true, RSSI/SNR/quality are pulled from
-  /// the receiving interface on each inbound packet.
+  /// When true, RSSI/SNR/quality are pulled from the receiving interface, or from the shared
+  /// instance on a client of one, on each inbound packet.
   @Locked public var trackPhyStats: Bool = false
   /// Last received signal strength indicator (dBm).
   ///
@@ -661,6 +661,8 @@ public final class Link: @unchecked Sendable {
   ///
   /// Mirrors Python `Link.q`.
   @Locked public private(set) var quality: Float?
+  /// Whether a signal query to the shared instance is running.
+  @Locked private var isQueryingPhyStats = false
 
   /// Enable or disable physical layer statistics tracking.
   ///
@@ -844,6 +846,9 @@ public final class Link: @unchecked Sendable {
 
   // Resource transfer state: managed by ResourceTransfer.
   var outgoingResources: [ResourceTransfer] = []
+  /// Transfers waiting for the outgoing slot, in the order they were sent.
+  private var waitingResources: [(transfer: ResourceTransfer, advertise: @Sendable () -> Void)] =
+    []
   var incomingResources: [ResourceTransfer] = []
 
   /// Called by ResourceTransfer when a transfer concludes.
@@ -861,15 +866,39 @@ public final class Link: @unchecked Sendable {
     expectedRate = rate
   }
 
-  func registerOutgoingResource(_ rt: ResourceTransfer) {
+  /// Gives `rt` the link's one outgoing slot, or queues it behind the transfers ahead of it.
+  ///
+  /// Python polls `ready_for_new_resource()` until the link is free (`Resource.py:543-545`). Here
+  /// `advertise` runs once the slot is `rt`'s, off the caller's thread.
+  ///
+  /// - Returns: Whether `rt` has the slot now, in which case `advertise` isn't called.
+  func claimOutgoingSlot(
+    for rt: ResourceTransfer, whenFree advertise: @escaping @Sendable () -> Void
+  ) -> Bool {
     stateLock.lock()
+    defer { stateLock.unlock() }
+    if outgoingResources.contains(where: { $0 === rt }) { return true }
+    guard outgoingResources.isEmpty else {
+      waitingResources.append((rt, advertise))
+      return false
+    }
     outgoingResources.append(rt)
-    stateLock.unlock()
+    return true
   }
+
+  /// Takes `rt` off the link, and hands its slot to the next waiting transfer.
   func unregisterOutgoingResource(_ rt: ResourceTransfer) {
     stateLock.lock()
     outgoingResources.removeAll { $0 === rt }
+    waitingResources.removeAll { $0.transfer === rt }
+    var next: (@Sendable () -> Void)?
+    if outgoingResources.isEmpty, !waitingResources.isEmpty {
+      let waiting = waitingResources.removeFirst()
+      outgoingResources.append(waiting.transfer)
+      next = waiting.advertise
+    }
     stateLock.unlock()
+    if let next { DispatchQueue.global(qos: .utility).async(execute: next) }
   }
   func registerIncomingResource(_ rt: ResourceTransfer) {
     stateLock.lock()
@@ -910,24 +939,6 @@ public final class Link: @unchecked Sendable {
     stateLock.lock()
     defer { stateLock.unlock() }
     return lastResourceEifr
-  }
-
-  /// Removes the resource from the outgoing queue.
-  ///
-  /// Mirrors Python `Link.cancel_outgoing_resource()`.
-  public func cancelOutgoingResource(_ rt: ResourceTransfer) {
-    stateLock.lock()
-    outgoingResources.removeAll { $0 === rt }
-    stateLock.unlock()
-  }
-
-  /// Removes the resource from the incoming queue.
-  ///
-  /// Mirrors Python `Link.cancel_incoming_resource()`.
-  public func cancelIncomingResource(_ rt: ResourceTransfer) {
-    stateLock.lock()
-    incomingResources.removeAll { $0 === rt }
-    stateLock.unlock()
   }
 
   /// Returns true if there are no outgoing resources pending.
@@ -1684,27 +1695,18 @@ public final class Link: @unchecked Sendable {
     token = nil
     unsafeDerivedKey = nil
     channelProofWaiters.removeAll()
+    let transfers = incomingResources + outgoingResources + waitingResources.map(\.transfer)
+    let channel = channel
     stateLock.unlock()
 
     stopWatchdog()
+    // `Link.link_closed` (`Link.py:798-801`): the link's transfers and channel end with it.
+    for transfer in transfers { transfer.cancel(reason: "link closed") }
+    channel?.shutdown()
     onClosed?(self)
   }
 
   // MARK: - Inactivity helpers
-
-  /// Seconds since the last inbound packet (including keepalives).
-  ///
-  /// Mirrors Python's `Link.no_inbound_for()`.
-  /// Time in seconds since the link was established. Returns `nil` if the
-  /// link hasn't yet become active. Mirrors Python `Link.get_age()`.
-  /// Returns the link ID (used as HKDF salt during handshake).
-  /// Mirrors Python's `Link.get_salt()` which returns `self.link_id`.
-  public func getSalt() -> Data? { linkID }
-
-  /// Returns the link context (always nil in current implementation).
-  ///
-  /// Mirrors Python's `Link.get_context()`.
-  public func getContext() -> Data? { nil }
 
   /// Returns the expected in-flight data rate (bits/second) of an established link.
   ///
@@ -2053,7 +2055,7 @@ public final class Link: @unchecked Sendable {
     let curStatus = unsafeStatus
     stateLock.unlock()
     guard curStatus == .active else { throw LinkError.notActive }
-    updatePhyStats(from: receivingInterface)
+    updatePhyStats(for: packet, from: receivingInterface)
 
     // Explicit link-data PROOF (context .none): proof_data is
     // `[full hash][signature]` and isn't link-encrypted (like RESOURCE_PRF). Sent
@@ -2480,11 +2482,40 @@ public final class Link: @unchecked Sendable {
     stateLock.unlock()
   }
 
-  private func updatePhyStats(from interface: (any Interface)?) {
-    guard trackPhyStats, let interface else { return }
-    let r = interface.rssi
-    let s = interface.snr
-    let q = interface.quality
+  /// `Link.__update_phy_stats` (`Link.py:896-906`).
+  ///
+  /// On a shared-instance client the readings are with the instance, keyed by packet hash. Python
+  /// waits for them. This asks from another queue, one packet at a time, so that a burst doesn't
+  /// hold up the receive path for three round trips a packet.
+  private func updatePhyStats(for packet: Packet, from interface: (any Interface)?) {
+    guard trackPhyStats else { return }
+    if let instance = transport?.sharedInstance {
+      guard let hash = try? packet.packetHash(),
+        $isQueryingPhyStats.withLock({ querying in
+          defer { querying = true }
+          return !querying
+        })
+      else { return }
+      DispatchQueue.global(qos: .utility).async { [weak self] in
+        defer { self?.isQueryingPhyStats = false }
+        do {
+          let rssi = try instance.packetRSSI(packetHash: hash)
+          let snr = try instance.packetSNR(packetHash: hash)
+          let quality = try instance.packetQ(packetHash: hash)
+          self?.setPhyStats(
+            rssi: rssi.map { Float($0) }, snr: snr.map { Float($0) },
+            quality: quality.map { Float($0) })
+        } catch {
+          // `RPCClient` logged it. An unreachable instance costs one timeout here and not three.
+        }
+      }
+      return
+    }
+    guard let interface else { return }
+    setPhyStats(rssi: interface.rssi, snr: interface.snr, quality: interface.quality)
+  }
+
+  private func setPhyStats(rssi r: Float?, snr s: Float?, quality q: Float?) {
     stateLock.lock()
     if let r { rssi = r }
     if let s { snr = s }
@@ -2523,29 +2554,6 @@ public final class Link: @unchecked Sendable {
     if role == .responder, plaintext == Data([0xFF]), noOutboundFor() >= effectiveKeepalive {
       _ = try? send(Data([0xFE]), context: .keepalive)
     }
-  }
-
-  /// Encrypted send with a non-default packet type (for example, `.proof` for
-  /// RESOURCE_PRF).
-  ///
-  /// Used by the Resource transfer layer.
-  public func send(_ plaintext: Data, packetType: Packet.PacketType, context: Packet.Context) throws
-  {
-    guard status == .active else { throw LinkError.notActive }
-    guard let linkID, let transport else { throw LinkError.invalidState }
-    // Python packs a keepalive without encryption (Packet.py:209-212).
-    let ciphertext = context == .keepalive ? plaintext : try encrypt(plaintext)
-    let packet = Packet(
-      destinationType: .link,
-      packetType: packetType,
-      destinationHash: linkID,
-      context: context,
-      data: ciphertext
-    )
-    try transport.send(packet, generateReceipt: false)
-    recordOutbound(
-      bytes: ciphertext.count, countPacket: true, isData: context != .keepalive,
-      rawCount: packet.rawByteCount)
   }
 
   // MARK: - Identify

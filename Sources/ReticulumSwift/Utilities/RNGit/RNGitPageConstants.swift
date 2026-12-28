@@ -13,18 +13,6 @@ import Foundation
 /// The paths, limits and colours a page node is built around.
 public enum RNGitPage {
 
-  /// The app name a page node serves on.
-  public static let appName = "nomadnetwork"
-
-  /// The aspect a page node serves on.
-  public static let aspect = "node"
-
-  /// How often the page node's periodic work runs, in seconds.
-  public static let jobsInterval: TimeInterval = 5
-
-  /// How often links that are no longer up are swept, in seconds.
-  public static let linkCleanInterval: TimeInterval = 60
-
   /// The pages a node serves, each at the path a link names it by.
   public enum Path {
 

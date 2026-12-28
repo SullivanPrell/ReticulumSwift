@@ -51,7 +51,6 @@ final class MultiHopLinkTests: XCTestCase {
       identity: bIdentity, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"]
     )
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDestination)
 
     // Wire A <-> R

@@ -119,8 +119,6 @@ public struct RNStatusStats {
   public var rxs: Double { index["rxs"]?.asDouble ?? 0 }
   /// Transmit rate in bits per second.
   public var txs: Double { index["txs"]?.asDouble ?? 0 }
-  /// Received signal strength, or `nil` when the interface reports none.
-  public var rss: Int? { index["rss"]?.asInt }
 
   /// Python: `"transport_id" in stats and stats["transport_id"] != None` (rnstatus.py:663).
   ///
@@ -304,5 +302,23 @@ public struct RNStatusStats {
       && ((stats.bool("burst_active") ?? false) || (stats.bool("pr_burst_active") ?? false))
     let nameMatches = filter.map { name.lowercased().contains($0.lowercased()) } ?? false
     return burstActive || nameMatches
+  }
+}
+
+extension Transport.InterfaceStats {
+  /// The statistics as a shared instance reported them.
+  ///
+  /// It sends no packet counts per interface, so those are 0.
+  init(_ stats: RNStatusInterfaceStats) {
+    self.init(
+      name: stats.string("short_name") ?? stats.name, isOnline: stats.isUp,
+      bitrate: stats.int("bitrate") ?? 0,
+      rxBytes: stats.int("rxb") ?? 0, txBytes: stats.int("txb") ?? 0,
+      rxPackets: 0, txPackets: 0, hwMtu: stats.int("mtu"),
+      incomingAnnounceFrequency: stats.double("incoming_announce_frequency") ?? 0,
+      outgoingAnnounceFrequency: stats.double("outgoing_announce_frequency") ?? 0,
+      incomingPrFrequency: stats.double("incoming_pr_frequency") ?? 0,
+      outgoingPrFrequency: stats.double("outgoing_pr_frequency") ?? 0,
+      currentRxSpeed: stats.double("rxs") ?? 0, currentTxSpeed: stats.double("txs") ?? 0)
   }
 }

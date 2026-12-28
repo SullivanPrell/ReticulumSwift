@@ -39,7 +39,6 @@ final class DestinationCallbackTests: XCTestCase {
     )
     let (tA, tB, _, _) = makePairedTransports()
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     let estab = XCTestExpectation(description: "destination callback fired")
     dst.onLinkEstablished = { _ in estab.fulfill() }

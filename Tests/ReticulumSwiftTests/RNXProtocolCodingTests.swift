@@ -165,10 +165,4 @@ final class RNXProtocolCodingTests: XCTestCase {
       XCTAssertEqual(error as? RNXError, .malformedResponse)
     }
   }
-
-  func testRNXErrorIsEquatableAndKeepsExecutionDenied() {
-    // executionDenied is unused but must survive for source compatibility.
-    XCTAssertEqual(RNXError.executionDenied, RNXError.executionDenied)
-    XCTAssertNotEqual(RNXError.malformedRequest, RNXError.malformedResponse)
-  }
 }

@@ -24,7 +24,6 @@ final class LoopbackDeliveryTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["loopback"])
-    t.ownerIdentity = id
     t.register(destination: dest)
     t.restore(identity: id, forDestination: dest.hash)
 
@@ -54,7 +53,6 @@ final class LoopbackDeliveryTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["selfproof"])
-    t.ownerIdentity = id
     t.register(destination: dest)
     t.restore(identity: id, forDestination: dest.hash)
 
