@@ -290,34 +290,30 @@ final class ResourceMultiSegmentTests: XCTestCase {
     XCTAssertEqual(gotMeta.wrappedValue, meta)
   }
 
-  // MARK: - Large multi-segment via the real Link accept path (regression)
+  // MARK: - Large multi-segment through the Link accept path
 
-  /// A multi-segment transfer received through the actual Link accept path
-  /// (`onResourceAdvertised` → `acceptIncomingResource` → `onResourceConcluded`),
-  /// rather than the `bindAsReceiver` shortcut the other tests use, with segments large
-  /// enough to span more than one hashmap window (MDU is 464 B, so >74 parts needs ~34 KB).
+  /// A multi-segment transfer received through the Link accept path (`onResourceAdvertised` →
+  /// `acceptIncomingResource` → `onResourceConcluded`), not the `bindAsReceiver` shortcut the other
+  /// tests use.
   ///
-  /// This is the shape that shipped broken and the small-payload / direct-bind tests could
-  /// not catch. It pins three fixes at once:
-  ///   1. The sender resets its per-segment part-serving window when it advances a segment.
-  ///      Segment 2 is shorter than segment 1, so a carried-over cursor pointed past its
-  ///      last part and the sender served nothing—the receiver stalled and failed.
-  ///   2. The Link reports the CONCLUDING advertisement (the last segment), not the first
-  ///      one captured when the transfer began; a listener matches a finished transfer—and
-  ///      recovers its metadata—by that hash.
-  ///   3. Metadata rides only in segment 1 yet survives, intact, to the final payload.
+  /// The segments span more than one hashmap window (the MDU is 464 B, so more than 74 parts needs
+  /// about 34 KB). It checks three things:
+  /// 1. The sender resets its part-serving window when it advances a segment. Segment 2 is shorter
+  ///    than segment 1, so an old cursor would point past its last part.
+  /// 2. The Link reports the advertisement of the last segment. A listener matches a finished
+  ///    transfer, and recovers its metadata, by that hash.
+  /// 3. Metadata travels only in segment 1, and reaches the final payload intact.
   func testLargeMultiSegmentRoundTripViaLinkAcceptPath() throws {
     let (aLink, bLink) = try makeAsyncLinkedPair()
 
-    // 240 KB split at 200 KB → segment 1 ≈ 440 parts, segment 2 ≈ 87 parts. Segment 1 must
-    // be big enough to force SEVERAL hashmap-update rounds: each round rewinds the sender's
+    // 240 KB split at 200 KB → segment 1 ≈ 440 parts, segment 2 ≈ 87 parts. Segment 1 must be
+    // big enough to force SEVERAL hashmap-update rounds: each round rewinds the sender's
     // search cursor by WINDOW_MAX_FAST (75), so a segment needing only one round leaves the
     // cursor at 0 and the carried-over state is harmless. Only after multiple rounds does the
-    // cursor climb past the shorter second segment's part count—the exact state the
-    // cursor-reset fix clears. (The interop failure was 2261- then 2051-part segments.)
-    // A pseudo-random LCG fills the payload so bzip2 can't shrink it below the part
-    // count that drives those rounds; `autoCompress: false` below makes that guarantee exact.
-    // A deterministic LCG is used because the sandbox forbids `Math.random`.
+    // cursor climb past the shorter second segment's part count, which is the state the
+    // cursor reset clears. A pseudo-random LCG fills the payload so bzip2 can't shrink it
+    // below the part count that drives those rounds; `autoCompress: false` below makes that
+    // guarantee exact. The LCG is deterministic, so every run is the same.
     var lcg: UInt64 = 0x9E37_79B9_7F4A_7C15
     var payload = Data()
     payload.reserveCapacity(240_000)
@@ -366,16 +362,15 @@ final class ResourceMultiSegmentTests: XCTestCase {
   /// Sender progress must climb once across the whole split transfer, not once
   /// per segment.
   ///
-  /// The per-segment counters (`sentMapHashes` / `mapHashes`) are
-  /// both reset when a segment starts, so reading them alone reports 0→1 for
-  /// every segment—reaching 1.0 while the transfer is still running and then
-  /// going backwards. Python folds the segment position in
-  /// (Resource.py:1151-1167) and keeps a separate `get_segment_progress` for the
-  /// per-segment figure.
+  /// The per-segment counters (`sentMapHashes` / `mapHashes`) are both reset
+  /// when a segment starts, so reading them alone reports 0→1 for every segment,
+  /// reaching 1.0 while the transfer is still running and then going backwards.
+  /// Python folds the segment position in (Resource.py:1151-1167) and keeps a
+  /// separate `get_segment_progress` for the per-segment figure.
   func testSenderProgressIsMonotonicAcrossSegments() throws {
     // Async delivery: with a synchronous loopback the whole transfer runs
     // inside the first send and every progress emit unwinds afterwards, when
-    // the status is already .complete—so intermediate values are invisible.
+    // the status is already .complete, so intermediate values are invisible.
     let (aLink, bLink) = try makeAsyncLinkedPair()
     bLink.resourceStrategy = .acceptAll
 
@@ -410,15 +405,12 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
   /// A response larger than one segment must arrive whole.
   ///
-  /// Segments 2..N carry the same `isResponse` flag and request ID as segment 1
-  /// (Python's `__prepare_next_segment` forwards both, and so does this port), so the
-  /// RESOURCE_ADV dispatch used to take the `isResponse` branch again for every
-  /// segment and build a fresh `ResourceTransfer` each time. Only the last
-  /// segment's bytes reached the caller—and as a *successful* response, since
-  /// a truncated payload merely fails to decode as the `[request_id, response]`
-  /// envelope and falls back to raw bytes. Silent corruption, not an error.
+  /// Segments 2 to N carry the same `isResponse` flag and request ID as segment 1 (Python's
+  /// `__prepare_next_segment`), so the RESOURCE_ADV dispatch must route them to the transfer
+  /// already in progress. A truncated payload would look like a successful response, because it
+  /// falls back to raw bytes when it doesn't decode.
   ///
-  /// This is the LXMF propagation-sync and NomadNet file-fetch path.
+  /// LXMF propagation sync and NomadNet file fetches use this path.
   func testSplitResponseResourceIsDeliveredWhole() throws {
     ResourceTransfer.testSegmentSizeOverrideGlobal = 4_000
     defer { ResourceTransfer.testSegmentSizeOverrideGlobal = nil }
@@ -457,18 +449,15 @@ final class ResourceMultiSegmentTests: XCTestCase {
     XCTAssertEqual(received.wrappedValue, responseBody)
   }
 
-  /// A receiver parked between segments stays registered on the link, and the
-  /// link hands every subsequent advertisement to every registered receiver.
+  /// A receiver waiting between segments must not adopt an unrelated resource.
   ///
-  /// An
-  /// unrelated resource advertised in that window used to end up adopted by the
-  /// parked transfer—downloaded into its segment buffer and spliced into the
-  /// middle of the delivered payload, while bypassing `resourceStrategy` and
-  /// never firing `onResourceStarted`.
+  /// It stays registered on the link, and the link hands every advertisement to every registered
+  /// receiver. Adopting one would splice foreign data into the payload, and bypass
+  /// `resourceStrategy` and `onResourceStarted`.
   ///
-  /// The receiver is held in the parked state by dropping the mid-transfer
-  /// proof on its way back to the sender: parts and requests still flow, so
-  /// segment 1 completes, but the sender never learns to advance to segment 2.
+  /// The test keeps the receiver waiting by dropping the mid-transfer proof on its way to the
+  /// sender. Parts and requests still flow, so segment 1 completes, but the sender never advances
+  /// to segment 2.
   func testForeignAdvertisementIsNotAdoptedByAParkedReceiver() throws {
     let (aLink, bLink, gate) = try makeProofGatedPair()
 
@@ -488,7 +477,7 @@ final class ResourceMultiSegmentTests: XCTestCase {
 
     // A different resource is advertised on the same link while it's parked.
     let foreign = ResourceTransfer(link: aLink)
-    gate.dropAll = true  // don't let the foreign transfer actually run
+    gate.dropAll = true  // don't let the foreign transfer run
     try? foreign.send(payload: Data(repeating: 0x5E, count: 64), autoCompress: false)
     let foreignAdv = try XCTUnwrap(foreign.advertisement)
     gate.dropAll = false

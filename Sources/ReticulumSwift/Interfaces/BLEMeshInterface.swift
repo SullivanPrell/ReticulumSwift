@@ -19,11 +19,7 @@ import Foundation
 /// and entitlements that `swift test` can't provide. Each connected peer is a
 /// `BLEMeshPeerInterface` registered with Transport, and Transport routes through the peers.
 public final class BLEMeshInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Tunable defaults
@@ -31,8 +27,8 @@ public final class BLEMeshInterface: Interface, @unchecked Sendable {
   /// Conservative throughput estimate for a BLE 5 GATT link.
   ///
   /// Mirrors the `bitrateGuess` convention
-  /// used by `I2PInterface`/`AX25KISSInterface`—a configurable estimate
-  /// for link-quality heuristics, not a measured value.
+  /// used by `I2PInterface`/`AX25KISSInterface`: a configurable estimate for
+  /// link-quality heuristics, not a measured value.
   public static let bitrateGuess: Int = 1_000_000
 
   /// Default IFAC size in bytes.
@@ -114,7 +110,7 @@ public final class BLEMeshInterface: Interface, @unchecked Sendable {
   /// - Parameters:
   ///   - name: Interface name, as configured by the user.
   ///   - transport: Platform-concrete BLE radio adapter (for example, a
-  ///     CoreBluetooth implementation supplied by the host app—see
+  ///     CoreBluetooth implementation supplied by the host app; see
   ///     `BLEMeshTransport` for why this is injected rather than owned).
   ///   - bitrate: Optional override of `bitrateGuess`.
   public init(

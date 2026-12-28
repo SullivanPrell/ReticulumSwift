@@ -16,7 +16,7 @@ import Foundation
 /// `rnstatus.py:187-193` (discovered interfaces).
 ///
 /// Foundation's `JSONSerialization` can't preserve dictionary key order, and `-j` output
-/// *is* ordered—Python emits the stats dict in insertion order (`interfaces`, `rxb`,
+/// *is* ordered. Python emits the stats dict in insertion order (`interfaces`, `rxb`,
 /// `txb`, `rxs`, `txs`, the optional transport block, then `rss` last). So this is a small
 /// hand-rolled encoder over ``MsgPack/Value``, which already carries its map pairs in wire
 /// order.
@@ -33,7 +33,7 @@ public enum RNStatusJSON {
   /// Converts every top-level `bytes` value (`transport_id`, `network_id`,
   /// `probe_responder`) and every `bytes` value one level inside an array-valued key
   /// (`interfaces` → `hash`, `ifac_signature`, `parent_interface_hash`) to undelimited
-  /// lowercase hex. Values nested deeper are left alone—Python would raise a
+  /// lowercase hex. Values nested deeper are left alone. Python would raise a
   /// `TypeError` out of `json.dumps` for those.
   public static func normaliseStats(_ value: MsgPack.Value) -> MsgPack.Value {
     guard case .map(let pairs) = value else { return value }
@@ -49,8 +49,8 @@ public enum RNStatusJSON {
     return .map(converted)
   }
 
-  /// Python: rnstatus.py:189-191—every `bytes` value in each discovery entry becomes
-  /// undelimited hex.
+  /// Python: rnstatus.py:189-191: every `bytes` value in each discovery entry
+  /// becomes undelimited hex.
   ///
   /// In practice only `stamp` and `discovery_hash` are bytes;
   /// `transport_id` / `network_id` are already hex strings on disk.
@@ -74,7 +74,7 @@ public enum RNStatusJSON {
 
   /// One discovery entry as a msgpack map, in the order Python's `rnstatus -d -j` prints it.
   ///
-  /// That's the persisted order (``DiscoveredInterfaceInfo/persistedPairs()``) followed by
+  /// That's the persisted order (`DiscoveredInterfaceInfo/persistedPairs()`) followed by
   /// the `status` and `status_code` that `list_discovered_interfaces` adds
   /// (`Discovery.py:565-569`).
   ///

@@ -21,12 +21,8 @@ import XCTest
 ///     # Abort recursive path request if receiving interface has PR burst active
 ///     if should_ingress_limit: ... return                    (`Transport.py:3427`, `:3546`)
 ///
-/// This port implemented `shouldIngressLimitPR` in full, tested it, and then never called it:
-/// the only ingress-limit call site was the announce one. So a peer could emit path requests
-/// for unknown destinations as fast as it liked and every one of them was amplified onto all
-/// other interfaces. The gate predates 1.5.x—1.5.1 only added `ingress_limited` as a second
-/// way to arm it—but it lands here because the burst state machine it consumes is what this
-/// pass rebuilt.
+/// Without the gate, a peer could send path requests for unknown destinations as fast as it
+/// liked, and the node would repeat each one on every other interface.
 final class PathRequestIngressLimitTests: XCTestCase {
 
   // MARK: - Fixtures
@@ -46,7 +42,7 @@ final class PathRequestIngressLimitTests: XCTestCase {
     func send(_ packet: Packet) throws { sent.append(packet) }
   }
 
-  /// `target || requestor transport id || tag`—the three-field body shape
+  /// `target || requestor transport id || tag`, the three-field body shape
   /// `path_request_handler` parses (`Transport.py:3391-3402`).
   private func request(for target: Data, on t: Transport, tag: Data) -> Packet {
     Packet(
@@ -60,8 +56,8 @@ final class PathRequestIngressLimitTests: XCTestCase {
   }
 
   /// Fill the incoming path-request deque with a full deque's worth of samples inside the
-  /// last half-second of *real* time, so that the limiter—which reads the wall clock—observes
-  /// a burst well above threshold.
+  /// last half-second of *real* time, so that the limiter, which reads the wall clock,
+  /// observes a burst well above threshold.
   private func floodPathRequests(_ t: Transport, on iface: any Interface) {
     let start = Date().timeIntervalSince1970 - 0.5
     for i in 0..<InterfaceFreqTracker.maxSamples {
@@ -117,8 +113,8 @@ final class PathRequestIngressLimitTests: XCTestCase {
   func testTheGateOnlySuppressesDiscoveryNotAKnownAnswer() throws {
     // Python evaluates `should_ingress_limit` at the top of `path_request` but consumes it
     // only inside the `should_search_for_unknown` branch. A node that can answer from its
-    // own path table still answers while limited—the limit is on amplification, not on
-    // being useful.
+    // own path table still answers while limited, because the limit is only on
+    // amplification.
     let (t, ingress, egress) = makePair()
     let identity = Identity()
     let dest = try Destination(
@@ -159,15 +155,11 @@ final class PathRequestIngressLimitTests: XCTestCase {
 
   // MARK: - Tag truncation (`Transport.py:1843`)
 
-  /// Both truncation tests answer from a destination local to this node, and count the
-  /// answers rather than the recursive fan-out.
+  /// Both truncation tests answer from a destination local to this node and count the answers.
   ///
-  /// The fan-out is no longer a clean read on tag identity: `inflight_path_requests`
-  /// (`Transport.py:1862-1886`) collapses a second request for a destination already being
-  /// searched for, whatever its tag. Counting fan-outs would therefore let the duplicate case
-  /// pass with the tag dedup deleted outright, and would fail the distinct case for a reason
-  /// that has nothing to do with tags. An answered request releases the in-flight marker on
-  /// the way out (`:3595-3599`), so this observable isolates the tag.
+  /// Counting the recursive fan-out wouldn't isolate the tag, because `inflight_path_requests`
+  /// (`Transport.py:1862-1886`) collapses a second request for a destination already being searched
+  /// for, whatever its tag. An answered request releases that marker on the way out (`:3595-3599`).
   private func answerableRequest(on t: Transport) throws -> Destination {
     let local = try Destination(
       identity: Identity(), direction: .in, kind: .single,

@@ -14,17 +14,13 @@ import Foundation
 /// with `RNS.Interfaces.UDPInterface`.
 ///
 /// One datagram carries exactly one
-/// raw `Packet`—no HDLC framing.
+/// raw `Packet`: no HDLC framing.
 ///
 /// Provide a `listenPort` to receive datagrams, and a
 /// `forwardHost`/`forwardPort` to address outbound traffic. Either
 /// direction is optional, but at least one must be configured.
 public final class UDPInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
   /// Interface name as it appears in configuration and status output.
   public let name: String
@@ -58,8 +54,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   /// IFAC authentication field size in bytes.
   @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -90,8 +86,8 @@ public final class UDPInterface: Interface, @unchecked Sendable {
   /// `bind_ip` is the configured `listen_ip` (`UDPInterface.py:63`, `:91`).
   ///
   /// Hardcoding
-  /// `0.0.0.0` here made a loopback-bound Swift interface report a different name—and
-  /// so a different `Interface.hash`—than the Python interface beside it.
+  /// `0.0.0.0` here would make a loopback-bound Swift interface report a different
+  /// name, and so a different `Interface.hash`, than the Python interface beside it.
   public var displayName: String {
     let ip = bindIP.contains(":") ? "[\(bindIP)]" : bindIP
     let port = listenPort ?? forwardPort ?? 0

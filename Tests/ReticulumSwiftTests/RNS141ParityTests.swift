@@ -12,11 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Parity tests for RNS 1.4.1 (Python 122f17fa..4631d78b, released 2026-07-24).
+/// Parity tests for RNS 1.4.1.
 ///
-/// Covers: interface gravity, `announces_to_internal`, boundary-mode path
-/// requests, link path re-balancing, request/response size caps, the ingress
-/// burst-control fix, and the config surface that drives them.
+/// Covers interface gravity, `announces_to_internal`, boundary-mode path requests, link path
+/// re-balancing, request and response size caps, ingress burst control, and the config keys that
+/// drive them.
 final class RNS141ParityTests: XCTestCase {
 
   // MARK: - Helpers
@@ -54,7 +54,7 @@ final class RNS141ParityTests: XCTestCase {
   }
 
   /// A `StubInterface` that also hands what it sends to a paired peer, so a
-  /// link can actually complete its handshake.
+  /// link can complete its handshake.
   private final class LoopInterface: Interface, @unchecked Sendable {
     let name: String
     var bitrate: Int = 1_000_000
@@ -71,7 +71,7 @@ final class RNS141ParityTests: XCTestCase {
     }
   }
 
-  /// Feed an announce into Transport the way the wire does—through the
+  /// Feed an announce into Transport the way the wire does, through the
   /// interface's `inboundHandler`, which `register(interface:)` installs.
   private static func deliver(_ announce: Packet, on iface: any Interface) throws {
     let raw = try announce.pack()
@@ -186,8 +186,8 @@ final class RNS141ParityTests: XCTestCase {
         outboundMode: .internal, nextHopMode: .boundary,
         nextHopAnnouncesToInternal: true))
 
-    // Only an explicit true counts—Python tests `== True`, so nil/false
-    // both keep the block.
+    // Only an explicit true counts: Python tests `== True`, so nil/false both
+    // keep the block.
     XCTAssertFalse(
       Transport.shouldForwardAnnounce(
         outboundMode: .internal, nextHopMode: .boundary,
@@ -248,8 +248,8 @@ final class RNS141ParityTests: XCTestCase {
       t.paths[dest.hash]?.nextHopInterfaceName, "low",
       "first announce establishes the path")
 
-    // Exactly the same announce (same random blob → same emission timebase)
-    // arriving on the higher-gravity interface.
+    // The same announce (same random blob → same emission timebase) arriving on
+    // the higher-gravity interface.
     try Self.deliver(announce, on: high)
     XCTAssertEqual(
       t.paths[dest.hash]?.nextHopInterfaceName, "high",
@@ -306,9 +306,8 @@ final class RNS141ParityTests: XCTestCase {
   ///
   /// This is asserted via `markPathUnresponsive` rather than
   /// `markPathResponsive`, because `pathIsUnresponsive` can't distinguish
-  /// `stateResponsive` from `stateUnknown`—starting from *responsive* the
-  /// assertion would hold whether or not the reset happened, and would pass
-  /// with the behaviour it exists to pin removed.
+  /// `stateResponsive` from `stateUnknown`. Starting from *responsive*, the
+  /// assertion would hold whether or not the reset happened.
   func testGravitySwapResetsPathState() throws {
     let t = Transport.unenforced()
     let low = StubInterface(name: "low", gravity: 0)
@@ -379,15 +378,11 @@ final class RNS141ParityTests: XCTestCase {
 
   // MARK: - Ingress burst control (commit 48388756)
 
-  /// The 1.4.1 fix (commit 48388756) was that the *ingress* burst flag must clear on
-  /// `IC_DEQUE_MIN_SAMPLE`, not on the egress constant: gating deactivation on a sample count
-  /// that a subsiding burst never refills deadlocked the flag on indefinitely.
+  /// The ingress burst flag clears on `IC_DEQUE_MIN_SAMPLE`, and egress limiting reads
+  /// `EC_BURST_MIN_SAMPLES`.
   ///
-  /// RNS 1.5.1 then renamed the egress constant to `EC_BURST_MIN_SAMPLES` and dropped it from
-  /// 6 to 2, so the two numbers now coincide. That doesn't restore the bug and this test is
-  /// not weakened by dropping the inequality: what 1.4.1 guarantees is which *quantity* each
-  /// site reads, so that's what's asserted below. They're equal today by coincidence, and
-  /// either may move again without the other.
+  /// Both are 2, but they're separate quantities and either may change. A burst that's subsiding
+  /// never refills the deque, so gating the ingress flag on a higher count would leave it set.
   func testEgressLimitRequiresBurstMinSamples() {
     XCTAssertEqual(
       IngressControlState.ecBurstMinSamples, 2,
@@ -397,13 +392,11 @@ final class RNS141ParityTests: XCTestCase {
       "Python Interface.IC_DEQUE_MIN_SAMPLE = 2")
   }
 
-  /// The structural half of commit 48388756, which the preceding numeric assertions can no longer
-  /// express now that both constants read 2: a subsiding announce burst must clear even
-  /// though its deque holds fewer samples than the egress floor would demand.
+  /// A subsiding announce burst clears even when its deque holds fewer samples than the egress
+  /// floor.
   ///
-  /// Driven with a
-  /// three-sample deque so that raising `ecBurstMinSamples` back to 6—or repointing the
-  /// deactivation gate at it—fails here.
+  /// The three-sample deque makes this fail if `ecBurstMinSamples` rises to 6, or if the
+  /// deactivation gate reads it.
   func testIngressBurstClearsOnADequeTooSmallForTheEgressFloor() {
     let t = Transport.unenforced()
     let iface = BurstTestInterface(
@@ -411,9 +404,8 @@ final class RNS141ParityTests: XCTestCase {
       createdAt: Date(timeIntervalSinceNow: -(IngressControlState.icNewTime + 1)))
     t.register(interface: iface)
 
-    // Three announces 10 ms apart: 100 Hz against a 10 Hz threshold, so the burst
-    // activates off a deque holding only three samples—fewer than the six the pre-1.5.1
-    // egress floor demanded, which is the whole point.
+    // Three announces 10 ms apart: 100 Hz against a 10 Hz threshold, so the burst activates with
+    // only three samples in the deque.
     let t0: TimeInterval = 1000
     for offset in [0.0, 0.01, 0.02] { t.notifyIncomingAnnounce(on: iface, at: t0 + offset) }
     XCTAssertTrue(
@@ -451,7 +443,7 @@ final class RNS141ParityTests: XCTestCase {
 
   /// A link opened with no path entry has `expectedHops == nil`, which maps onto
   /// Python's PATHFINDER_M sentinel and therefore always disagrees with the
-  /// proof—so an ordinary establishment over a direct interface exercises the
+  /// proof, so an ordinary establishment over a direct interface exercises the
   /// re-balance path.
   ///
   /// The corrected hop count must be in place *before* the link
@@ -469,13 +461,9 @@ final class RNS141ParityTests: XCTestCase {
       "the established callback observed the pre-re-balance hop count")
   }
 
-  /// With re-balancing disabled, Python's `packet.hops == link.expected_hops`
-  /// gate is never satisfied for a mismatched proof, so `validate_proof` isn't
-  /// reached and the link stays pending until it times out.
-  ///
-  /// Swift used to
-  /// validate the proof first and re-balance afterwards, which established the
-  /// link in a case Python leaves dead.
+  /// With re-balancing disabled, a mismatched proof never satisfies Python's `packet.hops ==
+  /// link.expected_hops` gate, so `validate_proof` isn't reached and the link stays pending until
+  /// it times out.
   func testMismatchedProofIsNotAcceptedWhenRebalanceDisabled() throws {
     let previous = Transport.allowLinkPathRebalance
     Transport.allowLinkPathRebalance = false
@@ -612,14 +600,14 @@ final class RNS141ParityTests: XCTestCase {
       return true
     }
 
-    // A far-future sequence must be DROPPED, not merely left undelivered.
+    // A far-future sequence must be DROPPED, not left undelivered.
     //
-    // Distinguishing the two takes care: an out-of-window frame that's
-    // buffered still delivers nothing on arrival (it isn't contiguous), so
-    // filling only 0..<windowMaxLimit can't tell "dropped" from "buffered"—both
-    // yield windowMaxLimit deliveries. Fill 0...windowMaxLimit instead, which
-    // advances nextRxSequence to windowMaxLimit+1: if the frame had been
-    // buffered it would now become contiguous and deliver too.
+    // An out-of-window frame that's buffered still delivers nothing on arrival
+    // (it isn't contiguous), so filling only 0..<windowMaxLimit can't tell
+    // "dropped" from "buffered". Both yield windowMaxLimit deliveries. Fill
+    // 0...windowMaxLimit instead, which advances nextRxSequence to
+    // windowMaxLimit+1: if the frame had been buffered it would now become
+    // contiguous and deliver too.
     ch.receive(Self.frame(seq: UInt16(Channel.windowMaxLimit + 1), value: 0x01))
     XCTAssertEqual(delivered.wrappedValue, 0, "an out-of-window frame delivers nothing on arrival")
 

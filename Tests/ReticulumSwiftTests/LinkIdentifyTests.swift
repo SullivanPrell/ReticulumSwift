@@ -40,7 +40,8 @@ final class LinkIdentifyTests: XCTestCase {
     let identified = expectation(description: "remote identified")
     let identifiedIdentity = Locked<Identity?>(wrappedValue: nil)
 
-    // Must set destination callback BEFORE initiating—loopback is synchronous.
+    // Must set destination callback BEFORE initiating, because loopback is
+    // synchronous.
     dst.onLinkEstablished = { responderLink in
       responderLink.onRemoteIdentified = { _, identity in
         identifiedIdentity.wrappedValue = identity

@@ -20,10 +20,6 @@ import XCTest
 /// does the recursive path-request search (`Transport.py:3574-3583`). A plain broadcast is
 /// also relayed between the local clients and every other interface
 /// (`Transport.py:1977-1991`).
-///
-/// This port kept the local clients out of its broadcast loops, so a shared instance's own
-/// announces and path requests never reached them, and plain broadcasts stopped at the
-/// shared instance.
 final class SharedInstanceBroadcastTests: XCTestCase {
 
   final class MeshIface: Interface, @unchecked Sendable {

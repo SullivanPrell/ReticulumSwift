@@ -65,7 +65,7 @@ final class KeepaliveTests: XCTestCase {
   ///
   /// Immediately after link
   /// establishment the responder has just sent its link proof, so it suppresses the
-  /// echo—the responder receives the initiator's probe but never answers it.
+  /// echo: the responder receives the initiator's probe but never answers it.
   func testKeepaliveProbeSuppressedWhenResponderRecentlyActive() throws {
     let (aLink, bLink) = try establishLink()
 
@@ -84,7 +84,7 @@ final class KeepaliveTests: XCTestCase {
     // ...and the responder received it (its inbound advanced)...
     XCTAssertNotEqual(bLink.lastInbound, beforeBIn)
     // ...but suppressed the 0xFE echo (recently active), so the initiator's
-    // inbound is unchanged. Before the RNS 1.4.0 fix this echoed unconditionally.
+    // inbound is unchanged.
     XCTAssertEqual(aLink.lastInbound, beforeAIn)
   }
 

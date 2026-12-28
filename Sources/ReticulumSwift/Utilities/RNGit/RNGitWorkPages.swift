@@ -24,7 +24,7 @@ extension RNGitPageHandler {
   // MARK: - Work page
 
   /// The work documents of one repository the reader may read, in the scope asked for, each
-  /// section newest first—or nil where the reference raises and answers nothing.
+  /// section newest first, or nil where the reference raises and answers nothing.
   ///
   /// Mirrors `serve_work_page` (`pages.py:1465-1597`). A document is ordered by the later of
   /// when it was created and when it was edited, and the reference raises where those cannot
@@ -200,8 +200,8 @@ extension RNGitPageHandler {
 
   // MARK: - Work document page
 
-  /// One work document with its signature checked and every update posted to it—or nil where
-  /// the reference raises and answers nothing.
+  /// One work document with its signature checked and every update posted to it, or nil
+  /// where the reference raises and answers nothing.
   ///
   /// Mirrors `serve_work_doc_page` (`pages.py:1599-1749`). A scope of `all` finds the document
   /// in the first scope holding it, and any scope not asked for by name is read as `active`.
@@ -404,7 +404,7 @@ extension RNGitPageHandler {
   }
 
   /// A title cut to its first `length` members, as `title[:length]` cuts it, and marked with an
-  /// ellipsis where that left any out—or nil where Python raises.
+  /// ellipsis where that left any out, or nil where Python raises.
   ///
   /// A title that is not text is written as `str` writes it. Where `appendingToText` is false,
   /// the ellipsis is added to the cut title before it is written, which raises for bytes and

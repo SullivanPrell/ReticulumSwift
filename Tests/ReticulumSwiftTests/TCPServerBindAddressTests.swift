@@ -42,7 +42,7 @@ final class TCPServerBindAddressTests: XCTestCase {
 
   /// A server bound to `127.0.0.1` starts while another socket holds `[::1]` on its port.
   ///
-  /// `NWListener` refuses a port any local address holds (`bugs/040`).
+  /// `NWListener` would refuse a port that any local address holds.
   func testAHeldIPv6LoopbackPortDoesNotStopAnIPv4LoopbackServer() throws {
     let port = try freeLoopbackPort()
     guard let squatter = holdIPv6Loopback(port) else {

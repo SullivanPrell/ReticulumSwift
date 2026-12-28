@@ -24,19 +24,14 @@ import Foundation
 ///
 /// ## Thread safety
 ///
-/// A single non-recursive `stateLock` guards all mutable transfer state
-/// (a strict LEAF in the Transport lock hierarchy). The watchdog fires on a
-/// dedicated serial queue while the Link receive thread and app/API threads
-/// also drive the transfer, so every field mutation happens under `stateLock`
-/// using **snapshot-under-lock / act-outside**: the lock is taken only to read
-/// or mutate fields, and is ALWAYS released before any `link.*` call, callback,
-/// `Resource` construction, or watchdog start/stop (all of which are callouts
-/// that could re-enter this object or acquire another lock). Terminal
-/// transitions (`.complete`/`.failed`/`.rejected`) are one-shot check-and-set
-/// under the lock via `beginTerminalLocked(_:)`, and the paired callback fires
-/// exactly once, outside the lock. This mirrors the discipline already used by
-/// `RequestReceipt` and never holds `stateLock` across a callout (the
-/// callout-under-lock pattern that previously deadlocked `Channel`).
+/// One non-recursive `stateLock` guards all mutable transfer state. The watchdog runs on its own
+/// serial queue, while the Link receive thread and app threads also drive the transfer. Take the
+/// lock only to read or change fields, and release it before any `link.*` call, callback,
+/// `Resource` construction or watchdog start or stop, because each of those can call back into this
+/// object or take another lock.
+///
+/// `beginTerminalLocked(_:)` makes a terminal transition (`.complete`, `.failed` or `.rejected`)
+/// happen once, and its callback fires once, outside the lock.
 public final class ResourceTransfer {
 
   /// Lifecycle state of a resource transfer.
@@ -109,8 +104,8 @@ public final class ResourceTransfer {
   /// Set to nil (default) in production code.
   var testSegmentSizeOverride: Int? = nil
 
-  /// Same override, for transfers the library constructs internally—the
-  /// request and response resources built inside `Link`—which a test has no
+  /// Same override, for transfers the library constructs internally (the
+  /// request and response resources built inside `Link`), which a test has no
   /// reference to.
   ///
   /// Nil in production; only ever set from tests, and only while
@@ -129,17 +124,17 @@ public final class ResourceTransfer {
   /// Serializes ALL mutable transfer state.
   ///
   /// A strict LEAF lock: it's NEVER
-  /// held across any `link.*` call, callback, `Resource` init, or watchdog
-  /// start/stop. Non-recursive—internal code holding it must use the `_`-backed
-  /// fields (`unsafeStatus`/`unsafeAdvertisement`/…) and must never call a self-locking
-  /// method (`sendRequest`/`assemble`/`fail`/`cancel`/`sendSegment`) while held.
+  /// held across any `link.*` call, callback, `Resource` init, or watchdog start/stop.
+  /// Non-recursive: internal code holding it must use the `_`-backed fields
+  /// (`unsafeStatus`/`unsafeAdvertisement`/…) and must never call a self-locking method
+  /// (`sendRequest`/`assemble`/`fail`/`cancel`/`sendSegment`) while held.
   private let stateLock = NSLock()
 
   private var unsafeStatus: Status = .idle
   /// Current transfer status. `stateLock` serializes reads and writes.
   ///
   /// Torn reads of this enum (its `.failed` case carries a `String`) could
-  /// crash—not merely garble—so external access goes through the lock.
+  /// crash, so external access goes through the lock.
   public private(set) var status: Status {
     get {
       stateLock.lock()
@@ -233,14 +228,13 @@ public final class ResourceTransfer {
     if !isReceiver {
       if mapHashes.isEmpty { return 0.0 }
       let withinSegment = Double(sentMapHashes.count) / Double(mapHashes.count)
-      // Both counters are per-segment and are reset when a segment starts,
-      // so this alone reports 0→1 once *per segment*—a 3-segment send
-      // would hit 1.0 three times and go backwards twice. Python spreads the
-      // same measurement across the whole split transfer
-      // (Resource.py:1151-1167: `previously_processed_parts =
-      // processed_segments * max_parts_per_segment`), so fold the segment
-      // position in. Python's per-segment figure is a separate method,
-      // `get_segment_progress`.
+      // Both counters are per-segment and are reset when a segment starts, so
+      // this alone reports 0→1 once *per segment*: a 3-segment send would hit
+      // 1.0 three times and go backwards twice. Python spreads the same
+      // measurement across the whole split transfer (Resource.py:1151-1167:
+      // `previously_processed_parts = processed_segments *
+      // max_parts_per_segment`), so fold the segment position in. Python's
+      // per-segment figure is a separate method, `get_segment_progress`.
       let total = max(1, totalSegments)
       guard total > 1 else { return min(1.0, withinSegment) }
       let completed = Double(max(0, segmentIndex - 1))
@@ -263,8 +257,8 @@ public final class ResourceTransfer {
   ///
   /// Mirrors Python's `Resource.get_segment_progress()` (RNS/Resource.py:1196-1205).
   ///
-  /// Swift's part accounting is already per-segment—`mapHashes`/`parts` are rebuilt for
-  /// each segment—so this equals ``progress``. It exists as a distinct name
+  /// Swift's part accounting is already per-segment (`mapHashes`/`parts` are rebuilt
+  /// for each segment), so this equals ``progress``. It exists as a distinct name
   /// because `rncp -P/--phy-rates` multiplies it by `transferSize` to derive the
   /// physical-layer rate (rncp.py:331), and because a future cross-segment `progress`
   /// must not change this one.
@@ -694,7 +688,7 @@ public final class ResourceTransfer {
     }
     stateLock.unlock()
 
-    // ACT OUTSIDE LOCK—every branch below calls into Link.
+    // ACT OUTSIDE LOCK: every branch below calls into Link.
     if let publishEifr { link.updateExpectedRate(publishEifr) }
     switch action {
     case .none:
@@ -732,7 +726,7 @@ public final class ResourceTransfer {
   /// The part count a receiver computes for itself: `ceil(size / sdu)`, matching
   /// `Resource.py:187`.
   ///
-  /// Deriving it's what makes a mismatch with the sender detectable.
+  /// Deriving it is what makes a mismatch with the sender detectable.
   static func derivedPartCount(size: Int, segmentSize: Int) -> Int {
     guard segmentSize > 0 else { return 0 }
     return (size + segmentSize - 1) / segmentSize
@@ -761,7 +755,7 @@ public final class ResourceTransfer {
     /// **Passing a value is almost always wrong.** The reference has no such override: the
     /// receiver derives its own part count from *its* view of the link (`Resource.py:187`),
     /// so a size that disagrees with what the peer derives produces a part-count mismatch and
-    /// the transfer never completes. To exercise small parts, lower the link's MTU—that
+    /// the transfer never completes. To exercise small parts, lower the link's MTU. That
     /// moves both sides together, as a real low-MTU link does.
     segmentSize: Int? = nil,
     requestID: Data? = nil,
@@ -931,8 +925,8 @@ public final class ResourceTransfer {
     let totalDataSize = segmentTotalDataSize
     stateLock.unlock()
 
-    // Resource construction is a callout (reads link state, performs crypto)—build
-    // it OUTSIDE the lock.
+    // Resource construction is a callout (reads link state, performs crypto), so
+    // build it outside the lock.
     let resource = try Resource(
       link: link, payload: payload, metadata: metadata,
       segmentSize: segmentSize, autoCompress: autoCompress,
@@ -945,13 +939,14 @@ public final class ResourceTransfer {
     unsafeResourceHash = resource.resourceHash
     expectedProof = resource.expectedProof
     // Each segment is a distinct Resource with its own hashmap, so the sender's
-    // per-segment part-serving cursors must restart. `receiverMinConsecutiveHeight`
-    // (the lower bound of the collision-guard search window) and `sentMapHashes`
-    // otherwise carry the PREVIOUS segment's progress into this one: for a two-segment
-    // transfer the window starts past the second, shorter segment's part count, so
-    // `handleRequest` matched nothing and served zero parts—every segment after the
-    // first stalled and the receiver failed the transfer. Python sidesteps this by
-    // building a brand-new Resource per segment, whose cursors are zero by construction.
+    // per-segment part-serving cursors must restart. `receiverMinConsecutiveHeight` (the
+    // lower bound of the collision-guard search window) and `sentMapHashes` otherwise
+    // carry the PREVIOUS segment's progress into this one: for a two-segment transfer
+    // the window starts past the second, shorter segment's part count, so
+    // `handleRequest` would match nothing and serve no parts: every segment after the
+    // first would stall and the receiver would fail the transfer. Python sidesteps this
+    // by building a brand-new Resource per segment, whose cursors are zero by
+    // construction.
     sentMapHashes.removeAll()
     receiverMinConsecutiveHeight = 0
     // For segment 1, set overallOriginalHash = first segment's resource hash.
@@ -1064,14 +1059,14 @@ public final class ResourceTransfer {
     }
 
     // If the receiver exhausted its known hashmap, compute the next HMU segment
-    // (or a cancellation) under the lock—but SEND it outside.
+    // (or a cancellation) under the lock, but SEND it outside.
     var hmuPayload: Data? = nil
     var cancelReason: String? = nil
     if wantsMoreHashmap, data.count >= 1 + ResourceTransfer.mapHashLength {
       let lastMapHash = Data(data[1..<1 + ResourceTransfer.mapHashLength])
 
       // Locate the part following lastMapHash within the collision-guard window.
-      // After the loop `partIndex` is (index of lastMapHash) + 1—the first part
+      // After the loop `partIndex` is (index of lastMapHash) + 1: the first part
       // of the next hashmap segment. Mirrors Python `Resource.request`.
       var partIndex = receiverMinConsecutiveHeight
       let pivotEnd =
@@ -1087,7 +1082,7 @@ public final class ResourceTransfer {
 
       let hml = ResourceAdvertisement.hashmapMaxLength
       if !hashmapIsEmpty && partIndex % hml != 0 {
-        // Next segment isn't aligned to a HASHMAP_MAX_LEN boundary—the
+        // Next segment isn't aligned to a HASHMAP_MAX_LEN boundary, so the
         // receiver's request is out of sequence. Abort, as Python does.
         cancelReason = "resource sequencing error"
       } else {
@@ -1095,7 +1090,7 @@ public final class ResourceTransfer {
         let hashmapStart = segment * hml
         let hashmapEnd = min((segment + 1) * hml, mapHashes.count)
         if hashmapStart >= hashmapEnd {
-          // Degenerate/empty HMU request—abort rather than silently skip.
+          // Degenerate/empty HMU request: abort rather than silently skip.
           // Mirrors Python `request()` (`if not hashmap: cancel()`).
           cancelReason = "resource HMU error"
         } else {
@@ -1114,7 +1109,7 @@ public final class ResourceTransfer {
     }
     stateLock.unlock()
 
-    // ACT OUTSIDE LOCK—preserve the original send order: parts, then HMU
+    // ACT OUTSIDE LOCK, in send order: parts, then HMU
     // (or, on a sequencing error, cancel and return before advancing state).
     for part in partsToSend {
       try? link.sendResourcePart(part)
@@ -1147,8 +1142,8 @@ public final class ResourceTransfer {
     }
     stateLock.unlock()
 
-    // Sender-side progress, fired once per batch of outgoing parts exactly as
-    // Python does at the tail of its send loop (Resource.py:1075-1081).
+    // Sender-side progress, fired once per batch of outgoing parts as Python
+    // does at the tail of its send loop (Resource.py:1075-1081).
     emitProgress()
   }
 
@@ -1188,8 +1183,8 @@ public final class ResourceTransfer {
     }
     stateLock.unlock()
 
-    // Reads the next segment—off disk for a file-backed transfer—so it stays outside
-    // the lock.
+    // Reads the next segment (off disk for a file-backed transfer), so it stays
+    // outside the lock.
     let nextSegment = hasMoreSegments ? ((try? readNextSegment()) ?? nil) : nil
 
     // ACT OUTSIDE LOCK.
@@ -1211,8 +1206,7 @@ public final class ResourceTransfer {
         try sendSegment(
           payload: next,
           metadata: nil,  // metadata only on first segment
-          // Derived from the link, like every other segment (`bugs/016`). This
-          // site was the second of the two that hardcoded the base constant.
+          // nil derives it from the link, like every other segment.
           segmentSize: nil,
           requestID: nextReqID,
           isRequest: nextIsRequest,
@@ -1320,31 +1314,26 @@ public final class ResourceTransfer {
     // The transfer size `t` is already capped at 3*maxEfficientSize by
     // ResourceAdvertisement.unpack, and every part carries at least one byte of
     // the transfer, so a legitimate `n` can never exceed `t`. (Python never
-    // trusts `n` at all—it derives total_parts = ceil(size/sdu); this bound
-    // is the wire-neutral equivalent that still accepts every valid transfer.)
+    // trusts `n` at all. It derives total_parts = ceil(size/sdu); this bound is
+    // the wire-neutral equivalent that still accepts every valid transfer.)
     guard adv.partCount <= adv.transferSize else {
       fail("advertised part count exceeds transfer size")
       return
     }
 
     // A receiver parked between segments stays registered on the link so the
-    // next segment's advertisement reaches it directly—but Link hands every
+    // next segment's advertisement reaches it directly, but Link hands every
     // subsequent advertisement to every registered receiver, so without this
     // check a *different* resource advertised mid-transfer is downloaded into
     // the storage file and spliced into the middle of the delivered payload.
     // (It would also bypass `resourceStrategy` and never fire
-    // `onResourceStarted`.) Only adopt what actually continues this transfer:
-    // same overall resource, and the awaited segment.
+    // `onResourceStarted`.) Only adopt what continues this transfer: same
+    // overall resource, and the awaited segment.
     guard acceptsAsContinuation(adv) else { return }
 
-    // Derive the part count rather than reading it off the wire.
-    //
-    // `bugs/016`. Python doesn't trust the advertisement—it computes
-    // `total_parts = ceil(size / sdu)` from its *own* `sdu` (`Resource.py:187`), which is
-    // what makes a disagreement between the two sides detectable at all. Trusting
-    // `adv.partCount` is why two consistently wrong implementations interoperate with each
-    // other and with nothing else: this port sized parts at a fixed 464 and believed whatever
-    // it was told, so Swift↔Swift always agreed and Swift↔Python silently timed out.
+    // Derive the part count instead of reading it off the wire, as Python does: `total_parts =
+    // ceil(size / sdu)` from its own `sdu` (`Resource.py:187`). That's what makes a disagreement
+    // between the two sides detectable.
     let partSize = Resource.segmentSize(for: link)
     let derived = ResourceTransfer.derivedPartCount(
       size: Int(adv.transferSize),
@@ -1524,10 +1513,7 @@ public final class ResourceTransfer {
 
     // Python fires the progress callback for every newly accepted part, right
     // after advancing the consecutive-completed pointer (Resource.py:889-893).
-    // Swift declared `onProgress` but never called it from anywhere, so every
-    // progress observer above this layer was inert—including
-    // `RequestReceipt.updateProgress`, and therefore LXMF's propagation-sync
-    // progress and transfer size, which only exist to be read mid-transfer.
+    // `RequestReceipt.updateProgress`, and LXMF's sync progress above it, depend on this call.
     if acceptedPart { emitProgress() }
 
     // ACT OUTSIDE LOCK (assemble/sendRequest do their own locking + callouts).
@@ -1553,9 +1539,9 @@ public final class ResourceTransfer {
       stateLock.unlock()
       return
     }
-    // Only process a hashmap update this side actually requested; unsolicited or
-    // duplicate HMUs are ignored. Mirrors Python `hashmap_update_packet`
-    // gating on `self.waiting_for_hmu` (commit 3a36c367).
+    // Only process a hashmap update this side requested; unsolicited or
+    // duplicate HMUs are ignored. Mirrors Python `hashmap_update_packet` gating
+    // on `self.waiting_for_hmu` (commit 3a36c367).
     guard waitingForHMU else {
       stateLock.unlock()
       return
@@ -1563,7 +1549,7 @@ public final class ResourceTransfer {
     lastActivity = clock()  // `Resource.py:494-495`
     retriesLeft = maxRetries
 
-    // An HMU carrying fewer than one full map-hash is invalid—abort the
+    // An HMU carrying fewer than one full map-hash is invalid: abort the
     // transfer. Mirrors Python `hashmap_update` (`if hashes < 1: cancel()`).
     guard hmap.count >= ResourceTransfer.mapHashLength || segIdx == 0 else {
       stateLock.unlock()
@@ -1573,13 +1559,9 @@ public final class ResourceTransfer {
 
     let segLen = ResourceAdvertisement.hashmapMaxLength
     var offset = 0
-    // `segIdx` is an attacker-controlled msgpack uint. The original
-    // `Int(segIdx) * segLen` traps twice: the UInt64→Int narrowing crashes for
-    // values > Int.max, and the multiply can overflow Int. Compute the start
-    // index with overflow-safe arithmetic; any value that doesn't fit or whose
-    // product overflows is out of range and clamped past the end, so the loop's
-    // existing `i < totalParts` guard makes it a no-op instead of crashing.
-    // Wire-neutral: for a valid (small) segment index the result is identical.
+    // `segIdx` is an attacker-controlled msgpack uint, so `Int(segIdx) * segLen` could trap on
+    // the narrowing or on the multiply. An index that overflows is clamped past the end, where
+    // the loop's `i < totalParts` guard ignores it.
     let start: Int
     if let s = Int(exactly: segIdx) {
       let (product, overflow) = s.multipliedReportingOverflow(by: segLen)
@@ -1660,7 +1642,7 @@ public final class ResourceTransfer {
     while !hashmapIsEmpty, i < searchEnd {
       if parts[i] == nil {
         guard let mh = hashmap[i] else {
-          // Hashmap entry unknown—request more hashmap.
+          // Hashmap entry unknown: request more hashmap.
           hashmapExhausted = true
           // Find the last known hash to send to sender.
           for j in stride(from: i - 1, through: 0, by: -1) {
@@ -1720,7 +1702,7 @@ public final class ResourceTransfer {
     }
 
     // Inline assembly with specific failure diagnostics. Decrypt, decompress and
-    // hash-verify are pure/callout work—done OUTSIDE the lock.
+    // hash-verify are pure/callout work, done outside the lock.
     let encryptedStream = allParts.reduce(into: Data()) { $0.append($1) }
     let decrypted: Data
     do {
@@ -1757,7 +1739,7 @@ public final class ResourceTransfer {
       )
       return
     }
-    // Hash matches—construct result.
+    // Hash matches: construct result.
     //
     // Metadata (the 3-byte big-endian size prefix + packed msgpack) rides only in
     // the FIRST segment's plaintext; segments 2..N are pure payload. Python still
@@ -1811,9 +1793,9 @@ public final class ResourceTransfer {
       stateLock.unlock()
       stopWatchdog()
       recordConclusionOnLink()
-      // Stay registered in incomingResources so the next ADV is dispatched
-      // to this object directly—don't unregister + re-register since that
-      // would miss synchronously cascaded ADVs from loopback interfaces.
+      // Stay registered in incomingResources so the next ADV is dispatched to
+      // this object directly. Don't unregister + re-register since that would
+      // miss synchronously cascaded ADVs from loopback interfaces.
 
       // Same proof basis logic as for the final segment.
       let midProofBasis: Data
@@ -1839,8 +1821,9 @@ public final class ResourceTransfer {
       return
     }
 
-    // All segments received—deliver. A multi-segment payload is mapped from its storage
-    // file rather than read, so it isn't held in memory unless a consumer touches it.
+    // All segments received: deliver. A multi-segment payload is mapped from its
+    // storage file rather than read, so it isn't held in memory unless a consumer
+    // touches it.
     let fullPayload: Data
     if segTotal > 1 {
       do {
@@ -1951,11 +1934,10 @@ public final class ResourceTransfer {
     if let path { try? FileManager.default.removeItem(at: path) }
   }
 
-  /// Aborts the transfer (via `fail`) when the link is no longer active, before
-  /// attempting a send.
+  /// Aborts the transfer (through `fail`) when the link is no longer active, before attempting a
+  /// send.
   ///
-  /// Mirrors Python `Resource.ensure_link()` (commit 3a36c367).
-  /// Returns `true` when the link is usable.
+  /// Mirrors Python `Resource.ensure_link()`. Returns `true` when the link is usable.
   @discardableResult
   private func ensureLinkActive() -> Bool {
     if link.status != .active {
@@ -1968,10 +1950,8 @@ public final class ResourceTransfer {
   private func fail(_ reason: String) {
     let s = Status.failed(reason: reason)
     stateLock.lock()
-    // Idempotent ONLY against re-failing: fail() overrides any other state
-    // (including a prior .complete/.rejected), exactly as the original did—the
-    // ResourceCancel/LinkDrop tests rely on cancel-after-reject → .failed.
-    // The lock adds atomicity; it doesn't change the state-machine semantics.
+    // Failing again does nothing. Failing overrides any other state, so canceling a rejected
+    // or completed transfer leaves it failed.
     if case .failed = unsafeStatus {
       stateLock.unlock()
       return
@@ -1982,12 +1962,9 @@ public final class ResourceTransfer {
     stateLock.unlock()
 
     stopWatchdog()
-    // Notify the peer that this transfer is being aborted so it concludes
-    // promptly instead of waiting for its own watchdog timeout. A receiver
-    // sends RESOURCE_RCL, a sender sends RESOURCE_ICL—mirrors Python
-    // Resource.cancel() (the RCL branch was added in commit bb289744; the
-    // ICL branch is long-standing). Only emitted while the link is active
-    // and the resource hash is known.
+    // Tell the peer that this transfer is being aborted, so it concludes without waiting for its
+    // own watchdog. A receiver sends RESOURCE_RCL and a sender sends RESOURCE_ICL, as Python's
+    // Resource.cancel() does, while the link is active and the resource hash is known.
     if link.status == .active, !rhash.isEmpty {
       let cancelContext: Packet.Context =
         receiver ? .resourceReceiverCancel : .resourceInitiatorCancel

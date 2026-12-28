@@ -266,7 +266,7 @@ final class ProtocolViolationSiteTests: XCTestCase {
   ///
   /// Relaying a proof
   /// through `handleLinkRequestProof` raises the flag before the forward, so on that path the
-  /// exemption is redundant—but a proof reaching the gate any other way, such as a duplicate
+  /// exemption is redundant, but a proof reaching the gate any other way, such as a duplicate
   /// or one for a link already torn down, would otherwise charge a peer for a frame upstream
   /// waves through.
   func testALinkRequestProofIsExemptFromTheValidationGate() throws {

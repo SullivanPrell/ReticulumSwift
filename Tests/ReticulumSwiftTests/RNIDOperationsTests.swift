@@ -60,7 +60,8 @@ final class RNIDOperationsTests: XCTestCase {
       0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 250, 251, 252, 253, 254, 255,
     ]
     XCTAssertEqual(RNIDApp.Result.allCases.map { $0.rawValue }, expected)
-    // R_NO_SIG_FILE (1) is defined at rnid.py:65 but NEVER returned—kept for parity.
+    // R_NO_SIG_FILE (1) is defined at rnid.py:65 but NEVER returned; kept for
+    // parity.
     XCTAssertEqual(RNIDApp.Result.noSigFile.rawValue, 1)
   }
 
@@ -270,7 +271,7 @@ final class RNIDOperationsTests: XCTestCase {
     XCTAssertEqual(rsg.count, 64)
     XCTAssertTrue(RSG.isLegacyFormat(rsg))
 
-    // Legacy validation needs an explicit Identity—a bare hash isn't enough.
+    // Legacy validation needs an explicit Identity; a bare hash isn't enough.
     let (validator, validatorOutput, _) = makeOperations(
       identity: identity, files: fileSystem.files)
     XCTAssertEqual(validator.validate(paths: ["doc.txt"]), .ok)
@@ -340,7 +341,7 @@ final class RNIDOperationsTests: XCTestCase {
   }
 
   /// QUIRK: the overwrite guard is gated on `output == "bin"`, so `-s file --raw -b` still
-  /// overwrites the .rsg without asking—`--raw` always writes binary regardless.
+  /// overwrites the .rsg without asking, because `--raw` always writes binary regardless.
   func testRawWithATextFormatSkipsTheOverwriteGuard() {
     let identity = Identity()
     var options = RNIDApp.Options()
@@ -462,8 +463,8 @@ final class RNIDOperationsTests: XCTestCase {
       ])
   }
 
-  /// Without `--meta`: a blank line, the "following message" line, a blank line, the body—with
-  /// no "RSM Metadata", "Validation" or "Message" headers.
+  /// Without `--meta`: a blank line, the "following message" line, a blank line, the body,
+  /// with no "RSM Metadata", "Validation" or "Message" headers.
   func testRSMDisplayWithoutMeta() throws {
     let identity = Identity()
     let rsm = try makeRSM(signer: identity, message: Data("body text".utf8), extraMeta: [])
@@ -839,10 +840,10 @@ final class RNIDOperationsTests: XCTestCase {
   }
 
   /// Python's `R_NO_PUBKEY` (3) and `R_NO_KEYS` (5) branches are structurally unreachable in
-  /// Swift, because `Identity.publicKeyBytes` is non-optional—every Identity holds a
+  /// Swift, because `Identity.publicKeyBytes` is non-optional, so every Identity holds a
   /// public key.
   ///
-  /// They're kept for source parity and deliberately have no test.
+  /// They're kept for source parity and have no test.
   func testEveryIdentityHoldsAPublicKey() throws {
     let publicOnly = try Identity(publicKeyBytes: Identity().getPublicKey())
     XCTAssertEqual(publicOnly.getPublicKey().count, 64)

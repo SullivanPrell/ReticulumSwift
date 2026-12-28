@@ -14,7 +14,7 @@ import XCTest
 
 /// Tests for the `-E`/`--embed-meta` metadata parser.
 ///
-/// Python reference: RNS/Utilities/rnid.py—`rsg_meta_from_file` (:566-575) and
+/// Python reference: RNS/Utilities/rnid.py: `rsg_meta_from_file` (:566-575) and
 /// `rsg_meta_from_str` (:577-586), which parse with RNS's vendored ConfigObj and optionally
 /// coerce through `Validator()`.
 final class RNIDMetaTests: XCTestCase {

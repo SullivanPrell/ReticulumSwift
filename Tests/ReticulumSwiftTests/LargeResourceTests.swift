@@ -131,12 +131,12 @@ final class LargeResourceTests: XCTestCase {
     XCTAssertEqual(ResourceAdvertisement.collisionGuardSize, 224)
   }
 
-  /// A resource advertisement must carry only the first `HASHMAP_MAX_LEN` part-hashes
-  /// on the wire (the rest are delivered via HMU).
+  /// A resource advertisement carries only the first `HASHMAP_MAX_LEN` part-hashes.
   ///
-  /// Before the fix, `pack()` emitted the
-  /// whole hashmap, which both overflows the link MDU and mis-indexes HMU segments
-  /// against a Python peer. Mirrors Python `ResourceAdvertisement.pack(segment=0)`.
+  /// HMU packets deliver the rest.
+  ///
+  /// Mirrors Python `ResourceAdvertisement.pack(segment=0)`. The whole hashmap would overflow the
+  /// link MDU and give HMU segments the wrong index.
   func testAdvertisementCarriesOnlyFirstHashmapSegment() throws {
     let parts = 200
     // 4 distinct, position-encoding bytes per part so ordering is verifiable.
@@ -168,18 +168,17 @@ final class LargeResourceTests: XCTestCase {
     XCTAssertEqual(seg1.hashmap, Data(fullHashmap[start..<end]))
   }
 
-  /// End-to-end transfer of a single-segment resource with far more parts than fit in
-  /// one advertisement (>2 hashmap segments).
+  /// End-to-end transfer of a single-segment resource with more parts than fit in one advertisement
+  /// (more than 2 hashmap segments).
   ///
-  /// This forces the receiver to pull later
-  /// hashmap segments via HMU packets and the sender to emit them indexed by
-  /// `partIndex / HASHMAP_MAX_LEN`. It only completes when both sides agree on the
-  /// segment length (74)—the regression this guards against.
+  /// The receiver must pull later hashmap segments through HMU packets, and the sender must index
+  /// them by `partIndex / HASHMAP_MAX_LEN`. It completes only when both sides agree on the segment
+  /// length (74).
   func testLargeSingleSegmentResourceUsesHashmapUpdates() throws {
     let (aLink, bLink) = try establishLink()
 
     // ~13 KB of incompressible (SHA-chained) data so it stays a single segment but
-    // splits into >148 parts at an 80-byte part size—spanning 3 hashmap segments.
+    // splits into >148 parts at an 80-byte part size, spanning 3 hashmap segments.
     var payload = Data()
     var seed = Data(repeating: 0x5A, count: 32)
     while payload.count < 13_000 {
@@ -197,10 +196,8 @@ final class LargeResourceTests: XCTestCase {
     receiver.bindAsReceiver()
     receiver.onPayloadReceived = { data, _ in received.wrappedValue = data }
 
-    // 80-byte parts => >162 parts, spanning hashmap segments 0, 1 and 2. Set on the link,
-    // not passed to the sender: the receiver derives its own part count from the link
-    // (`bugs/016`), so sizing one side only is the disagreement this change exists to make
-    // detectable rather than a way to configure a transfer.
+    // 80-byte parts make more than 162 parts, spanning hashmap segments 0, 1 and 2. Set it on the
+    // link, not on the sender, because the receiver derives its own part count from the link.
     aLink.establishedMtu = 80 + Constants.headerMaxSize + Constants.ifacMinSize
     bLink.establishedMtu = aLink.establishedMtu
     try sender.send(payload: payload, autoCompress: false)

@@ -11,43 +11,34 @@
 import Foundation
 import Network
 
-/// The **only** place in this package where socket options are constructed.
+/// The only place in this package that constructs socket options.
 ///
-/// `bugs/023`. Python sets its socket options on every TCP socket it opens, in both directions:
-/// the dialling branch at `TCPInterface.py:145-149` and the accepted-socket branch at `:241` and
-/// `:259-261`, which is reached from `:591` where `TCPServerInterface` builds a client interface
-/// out of the socket it just accepted. Direction doesn't decide whether the options apply.
+/// Python sets its options on every TCP socket it opens, in both directions: the dialing branch at
+/// `TCPInterface.py:145-149`, and the accepted-socket branch at `:241` and `:259-261`.
+/// Network.framework's defaults leave keepalive off, so a connection with them never notices a peer
+/// that vanished without a FIN.
 ///
-/// The 1.7.0 release fixed the two dial paths and left `TCPServerInterface.start()` passing
-/// `.tcp`—Network.framework's defaults, keepalive **off**—so a listening interface's accepted
-/// connections couldn't notice a peer that vanished without sending FIN. It kept reporting Up
-/// and discarding everything sent through it. The CHANGELOG claimed "every socket"; it was two of
-/// four.
-///
-/// So the options live here and nowhere else, and `SocketOptionsTests` fails if any other file in
-/// `Sources/` constructs an `NWProtocolTCP.Options`, an `NWParameters`, or opens a socket with a
-/// stock `.tcp` parameter set. That structural check is the enforceable half: Network.framework
-/// publishes no authoritative readback for TCP options—`NWParameters.defaultProtocolStack
-/// .transportProtocol` is a *different* instance than the one handed to `NWParameters(tls:tcp:)`
-/// and reports framework defaults on some OS versions—so "did this socket get keepalive?"
-/// can't be asked of a live connection. What the port controls is which object it hands over.
+/// `SocketOptionsTests` fails if any other file in `Sources/` constructs an `NWProtocolTCP.Options`
+/// or an `NWParameters`, or opens a socket with a stock `.tcp` parameter set. The check is on the
+/// source because Network.framework has no reliable readback for the options of a live connection.
 enum RNSSocketOptions {
 
   // MARK: - Python's constants (`TCPInterface.py:83-86`)
 
-  /// `TCP_KEEPIDLE`—idle seconds before the first probe.
+  /// `TCP_KEEPIDLE`: idle seconds before the first probe.
   ///
   /// Python `TCP_PROBE_AFTER`.
   static let probeAfter: Int = 5
-  /// `TCP_KEEPINTVL`—seconds between probes.
+  /// `TCP_KEEPINTVL`: seconds between probes.
   ///
   /// Python `TCP_PROBE_INTERVAL`.
   static let probeInterval: Int = 2
-  /// `TCP_KEEPCNT`—unanswered probes before the connection is dead.
+  /// `TCP_KEEPCNT`: unanswered probes before the connection is dead.
   ///
   /// Python `TCP_PROBES`.
   static let probes: Int = 12
-  /// `TCP_USER_TIMEOUT`—give up on unacknowledged data after this many seconds.
+  /// `TCP_USER_TIMEOUT`: give up on unacknowledged data after this many
+  /// seconds.
   ///
   /// Python
   /// `TCP_USER_TIMEOUT`; Network.framework spells it `connectionDropTime`.
@@ -69,8 +60,8 @@ enum RNSSocketOptions {
   /// Python's three timers, and the user timeout (`TCPInterface.py:145-149` dialling,
   /// `:241`/`:259-261` accepting).
   ///
-  /// A fresh instance per call—`NWProtocolTCP.Options` is a reference type and one already
-  /// handed to a live connection or listener can't be reused.
+  /// A fresh instance per call: `NWProtocolTCP.Options` is a reference type and one
+  /// already handed to a live connection or listener can't be reused.
   static func tcpOptions() -> NWProtocolTCP.Options {
     let options = NWProtocolTCP.Options()
     // Python: `SO_KEEPALIVE, 1` + TCP_KEEPIDLE / TCP_KEEPINTVL / TCP_KEEPCNT.
@@ -88,24 +79,24 @@ enum RNSSocketOptions {
     return options
   }
 
-  /// `TCP_NODELAY` only, with keepalive deliberately **off**—what Python's shared-instance
+  /// `TCP_NODELAY` only, with keepalive **off**, which is what Python's shared-instance
   /// interface sets, on its dial (`LocalInterface.py:147`) and on each socket its server
   /// accepts (`:100`). `LocalClientInterface` calls no `set_timeouts_*`; its only keepalive is
-  /// the application-level `phy_keepalive` flag Python raises on Android, which isn't a
-  /// socket option.
+  /// the application-level `phy_keepalive` flag Python raises on Android, which isn't a socket
+  /// option.
   ///
   /// Kept distinct from ``tcpOptions()`` rather than folded into it: enabling keepalive here
-  /// would exceed the reference on a loopback socket, and the point of this type is that the
-  /// option set is chosen deliberately at one place, not inherited by accident.
+  /// would exceed the reference on a loopback socket, and this type exists so that the
+  /// option set is chosen in one place.
   static func localOptions() -> NWProtocolTCP.Options {
     let options = NWProtocolTCP.Options()
     options.noDelay = true
     return options
   }
 
-  /// The option set for a socket carrying I2P-tunneled traffic—keepalive on, but with
-  /// Python's I2P timers rather than its direct-TCP ones (`TCPInterface.py:190-194`, `:204-207`,
-  /// reached because `I2PInterface` and `I2PInterfacePeer` both set `i2p_tunneled = True`,
+  /// The option set for a socket carrying I2P-tunneled traffic: keepalive on, but with Python's
+  /// I2P timers rather than its direct-TCP ones (`TCPInterface.py:190-194`, `:204-207`, reached
+  /// because `I2PInterface` and `I2PInterfacePeer` both set `i2p_tunneled = True`,
   /// `I2PInterface.py:742`, `:356`).
   static func i2pOptions() -> NWProtocolTCP.Options {
     let options = NWProtocolTCP.Options()
@@ -121,7 +112,7 @@ enum RNSSocketOptions {
   /// Parameters carrying ``tcpOptions()``, plus the options instance they were built from.
   ///
   /// Both are returned because the options object is the only one whose values can be read
-  /// back—see the type comment. A caller keeps `options` so a test can assert on the exact
+  /// back; see the type comment. A caller keeps `options` so a test can assert on the exact
   /// instance the framework was handed. A client passes `connectTimeout`, the socket timeout
   /// Python sets on every dial (`TCPInterface.py:241`, `BackboneInterface.py:976`).
   static func tcpParameters(connectTimeout: TimeInterval? = nil)
@@ -183,18 +174,10 @@ enum RNSSocketOptions {
 
   // MARK: - POSIX
 
-  /// Apply the shared-instance option set to a raw file descriptor.
+  /// Apply the option set of ``tcpOptions()`` to a raw descriptor.
   ///
-  /// `PosixTCPServer` binds and accepts with POSIX sockets rather than Network.framework, so it
-  /// can't take an `NWParameters`. It's still a socket-opening site, and Python sets
-  /// `TCP_NODELAY` on every socket its shared-instance server accepts
-  /// (`LocalInterface.py:98-100`)—which this port didn't, on either the listening socket or
-  /// the accepted ones. Found while building the factory; not in `bugs/023` as filed.
-  ///
-  /// Unlike the Network.framework paths this one *is* verifiable: `getsockopt` reads the value
-  /// straight back, so `SocketOptionsTests` asserts the accepted descriptor's real state.
-  /// Apply ``tcpOptions()``'s set to a raw descriptor: keepalive with Python's three timers,
-  /// the user and persist timeouts and `TCP_NODELAY` (`TCPInterface.py:241`, `:259-261`).
+  /// Keepalive with Python's three timers, the user and persist timeouts and `TCP_NODELAY`
+  /// (`TCPInterface.py:241`, `:259-261`).
   static func applyTCPOptions(toFileDescriptor fd: Int32) {
     func set(_ level: Int32, _ name: Int32, _ value: Int) {
       var value = Int32(value)
@@ -270,8 +253,8 @@ extension NWEndpoint.Port {
   ///
   /// `NWEndpoint.Port(rawValue:)` is failable, so each of the three dial sites
   /// (`TCPClientInterface`, `LocalInterface`, `BackboneInterface`) had to decide what a
-  /// rejected value means. They all mean the same thing—a port the interface was
-  /// configured with is not one Network.framework accepts—so the decision is made
+  /// rejected value means. They all mean the same thing: a port the interface was
+  /// configured with is not one Network.framework accepts, so the decision is made
   /// once, here.
   static func orAny(_ rawValue: UInt16) -> NWEndpoint.Port {
     NWEndpoint.Port(rawValue: rawValue) ?? .any

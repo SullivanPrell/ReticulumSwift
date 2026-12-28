@@ -11,7 +11,7 @@
 import Foundation
 import ReticulumSwift
 
-// rngcs—Git commit signer and validator for a Reticulum identity.
+// rngcs: Git commit signer and validator for a Reticulum identity.
 //
 // Python reference: RNS/Utilities/rngit/commitsigs.py.
 //

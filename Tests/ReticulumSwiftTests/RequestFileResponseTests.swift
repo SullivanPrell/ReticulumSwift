@@ -185,7 +185,7 @@ final class RequestFileResponseTests: XCTestCase {
     XCTAssertNil(outcome.metadata, "a value response must not synthesise metadata")
   }
 
-  /// A generator answering `nil` sends nothing, exactly as a byte handler's nil does.
+  /// A generator answering `nil` sends nothing, as a byte handler's nil does.
   func testNilResponseSendsNothing() throws {
     let (aLink, bLink) = try makeLinkedPair()
     aLink.destination.registerResponseGenerator(path: "/quiet", allow: .all) { _, _, _, _, _ in

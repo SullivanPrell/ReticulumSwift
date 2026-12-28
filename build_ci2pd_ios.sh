@@ -15,7 +15,7 @@ XCFW="$SCRIPT_DIR/Resources/CI2PD.xcframework"
 BUILD_ROOT="${BUILD_ROOT:-/tmp/ci2pd_build}"
 mkdir -p "${BUILD_ROOT}"
 
-# Pinned upstream versions (this is a deliberate, reviewed pin — NOT auto-tracked).
+# Pinned upstream versions. Change them by hand, in a reviewed commit.
 I2PD_VERSION="${I2PD_VERSION:-2.60.0}"
 OPENSSL_VERSION="3.3.2"
 BOOST_VERSION="1.90.0"
@@ -23,7 +23,7 @@ BOOST_UNDERSCORE="boost_1_90_0"
 IOS_MIN="16.0"
 MACOS_MIN="13.0"
 
-# i2pd source. Not bundled with this repo — by default we clone a pinned commit.
+# i2pd source. This repo doesn't bundle it. The default is to clone a pinned commit.
 # `capi_client.cpp` (C_StartClientServices / C_StopClientServices, required by the
 # Swift I2P interface) landed AFTER the 2.60.0 release tag, so we pin the exact
 # post-release commit instead of the bare tag.
@@ -39,7 +39,7 @@ if [ -z "${I2PD_SRC:-}" ]; then
 fi
 I2PD_SRC="$(realpath "${I2PD_SRC}")"
 # capi_client.cpp (C_StartClientServices / C_StopClientServices) is a custom
-# client-services wrapper maintained in THIS repo — NOT part of upstream i2pd.
+# client-services wrapper that this repo maintains. Upstream i2pd doesn't have it.
 # It is compiled from build-support/ against the i2pd headers.
 CAPI_CLIENT_SRC="${SCRIPT_DIR}/build-support/capi_client.cpp"
 
@@ -279,10 +279,8 @@ build_i2pd() {
 }
 
 # -----------------------------------------------------------------------------
-# 3b. Build i2pd for macOS arm64 (native). OpenSSL + Boost come from Homebrew —
-#     this mirrors how the original macОS slice was produced. i2pd itself is the
-#     pinned 2.60.0 source, same as the iOS slices. Run `brew install boost
-#     openssl@3` first (the CI workflow does this).
+# 3b. Build i2pd for macOS arm64 (native), from the same pinned source as the iOS slices.
+#     OpenSSL and Boost come from Homebrew: `brew install boost openssl@3`.
 # -----------------------------------------------------------------------------
 
 build_i2pd_macos() {
@@ -345,8 +343,8 @@ rebuild_xcframework() {
     local SIM_LIB="${BUILD_ROOT}/i2pd-sim/libCI2PD.a"
     local MACOS_LIB="${BUILD_ROOT}/i2pd-mac/libCI2PD.a"
 
-    # CI2PD.xcframework is deliberately headerless: headers are provided by the
-    # separate CI2PDCShims SPM target (capi.h + capi_client.h + module.modulemap).
+    # CI2PD.xcframework has no headers. The separate CI2PDCShims SPM target provides
+    # them (capi.h + capi_client.h + module.modulemap).
     # Bundling headers here causes a "Multiple commands produce module.modulemap"
     # collision with codec2.xcframework. See Package.swift for the full explanation.
     local ARGS=(

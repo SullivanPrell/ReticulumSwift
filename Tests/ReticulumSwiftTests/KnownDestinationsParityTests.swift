@@ -12,17 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `storage/known_destinations` must be the file the reference writes.
+/// `storage/known_destinations` must be the file Python writes.
 ///
-/// `bugs/029`—the port writes `storage/known_destinations.json`, a JSON object of hex strings.
-/// The reference writes `umsgpack.dump(Identity.known_destinations)` (`Identity.py:198`): a map
-/// keyed by the raw 16-byte destination hash, whose values are the list
-/// `[last_announce, packet_hash, public_key, app_data, last_use]` read back positionally at
-/// `:220-231`. RNS 1.6.0 appends `stamp, stamp_value, lr_cost` (`Identity.py:115` in 1.6.0).
+/// Python writes `umsgpack.dump(Identity.known_destinations)` (`Identity.py:198`): a map keyed by
+/// the raw 16-byte destination hash, whose values are the list `[last_announce, packet_hash,
+/// public_key, app_data, last_use]`, read back by position at `:220-231`. RNS 1.6.0 appends `stamp,
+/// stamp_value, lr_cost` (`Identity.py:115` in 1.6.0).
 ///
-/// This is the store the path table resolves identities through—the reference's
-/// `destination_table` entry carries no public key of its own—so a Python daemon that can't
-/// read this file can't name the identity behind any path it restores.
+/// The path table resolves identities through this file, because a `destination_table` entry
+/// carries no public key.
 final class KnownDestinationsParityTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -190,7 +188,7 @@ final class KnownDestinationsParityTests: XCTestCase {
   // MARK: - Reading
 
   /// `if len(loaded_known_destinations[known_destination]) < 5: … [e[0], e[1], e[2], e[3], 0]`
-  /// (`Identity.py:226-229`)—a file written by an older reference has 4-element entries and
+  /// (`Identity.py:226-229`), a file written by an older reference has 4-element entries and
   /// is backfilled with a zero `last_use`, not discarded.
   func testFourElementEntryIsBackfilled() throws {
     let identity = Identity()
@@ -215,8 +213,8 @@ final class KnownDestinationsParityTests: XCTestCase {
       "a 4-element entry is backfilled, not dropped (Identity.py:226-229)")
   }
 
-  /// `if len(known_destination) == RNS.Reticulum.TRUNCATED_HASHLENGTH//8` (`Identity.py:225`)—an
-  /// entry whose key isn't a destination hash is skipped, and doesn't abort the load.
+  /// `if len(known_destination) == RNS.Reticulum.TRUNCATED_HASHLENGTH//8` (`Identity.py:225`):
+  /// an entry whose key isn't a destination hash is skipped, and doesn't abort the load.
   func testEntryWithWrongKeyLengthIsSkipped() throws {
     let identity = Identity()
     let goodHash = Hashes.truncatedHash(Data("good".utf8))
@@ -241,8 +239,8 @@ final class KnownDestinationsParityTests: XCTestCase {
       "a bad key must not stop the rest of the file loading")
   }
 
-  /// Everything the reference reads back—key, app data and both `last_use` sentinels—survives
-  /// a write/read cycle through the port.
+  /// Everything the reference reads back (key, app data and both `last_use` sentinels)
+  /// survives a write/read cycle through the port.
   func testRoundTrip() throws {
     let transport = Transport()
     let (used, usedHash) = makeIdentity(appData: Data("hello".utf8))

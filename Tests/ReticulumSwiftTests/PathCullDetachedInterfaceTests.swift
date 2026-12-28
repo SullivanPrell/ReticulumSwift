@@ -129,8 +129,8 @@ final class PathCullDetachedInterfaceTests: XCTestCase {
       "the sub-interface leaves with its parent")
   }
 
-  /// A restored entry waits outside the path table until its interface registers
-  /// (`bugs/041`), so the cull can't reach it early.
+  /// A restored entry waits outside the path table until its interface registers, so the cull can't
+  /// reach it early.
   func testAParkedRestoreSurvivesTheCullAndInstallsLater() throws {
     let storage = FileManager.default.temporaryDirectory
       .appendingPathComponent("rns-pathcull-\(UUID().uuidString)")

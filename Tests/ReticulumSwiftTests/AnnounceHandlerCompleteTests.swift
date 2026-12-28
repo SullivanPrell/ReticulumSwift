@@ -205,13 +205,6 @@ final class AnnounceHandlerCompleteTests: XCTestCase {
 
   // MARK: - Helpers
 
-  struct Transports {
-    let a: Transport
-    let b: Transport
-    let aIface: LoopbackInterface
-    let bIface: LoopbackInterface
-  }
-
   private func makeTransports() -> (Transport, Transport, LoopbackInterface, LoopbackInterface) {
     let a = Transport.unstamped()
     let b = Transport.unstamped()

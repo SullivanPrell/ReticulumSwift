@@ -523,7 +523,7 @@ final class WeaveInterfaceTests: XCTestCase {
     XCTAssertEqual(dev.memFree, 0)  // untouched
   }
 
-  // MARK: - WeaveDevice incomingFrame—LOG dispatch
+  // MARK: - WeaveDevice incomingFrame: LOG dispatch
 
   func testIncomingFrameLogDispatch() throws {
     let mock = MockWeaveTransport()
@@ -553,7 +553,7 @@ final class WeaveInterfaceTests: XCTestCase {
     XCTAssertTrue(dev.wdclConnected)
   }
 
-  // MARK: - WeaveDevice incomingFrame—ENDPOINT_PKT dispatch
+  // MARK: - WeaveDevice incomingFrame: ENDPOINT_PKT dispatch
 
   func testIncomingFrameEndpointPkt() throws {
     let mock = MockWeaveTransport()
@@ -595,14 +595,14 @@ final class WeaveInterfaceTests: XCTestCase {
     XCTAssertEqual(receivedSrc.wrappedValue, srcEpID)
   }
 
-  // MARK: - WeaveDevice incomingFrame—short frame ignored
+  // MARK: - WeaveDevice incomingFrame: short frame ignored
 
   func testIncomingFrameTooShort() {
     let dev = WeaveDevice()
     let mock = MockWeaveTransport()
     let t = WDCLTransport(transport: mock)
     dev.connection = t
-    // Only 4 bytes—not enough (need > switchIDLen + 1 = 5)
+    // Only 4 bytes, not enough (need > switchIDLen + 1 = 5)
     dev.incomingFrame(Data([0x01, 0x02, 0x03, 0x04]))
     // Shouldn't crash or change state
     XCTAssertNil(dev.switchID)
@@ -691,7 +691,7 @@ final class WeaveInterfaceTests: XCTestCase {
 
     let epID = Data(repeating: 0x03, count: 8)
     iface.addPeer(endpointAddr: epID)
-    iface.addPeer(endpointAddr: epID)  // second call—shouldn't add again
+    iface.addPeer(endpointAddr: epID)  // second call: shouldn't add again
 
     XCTAssertEqual(iface.peerCount, 1)
     XCTAssertEqual(callCount.wrappedValue, 1)
@@ -764,7 +764,7 @@ final class WeaveInterfaceTests: XCTestCase {
     let epID = Data(repeating: 0x07, count: 8)
     iface.addPeer(endpointAddr: epID)
 
-    iface.peerJobs()  // peer is fresh—shouldn't be removed
+    iface.peerJobs()  // peer is fresh: shouldn't be removed
 
     XCTAssertEqual(iface.peerCount, 1)
     XCTAssertFalse(removed.wrappedValue)
@@ -859,9 +859,9 @@ final class WeaveInterfaceTests: XCTestCase {
     peer.rawInboundHandler = { _, _ in deliveries.wrappedValue += 1 }
 
     let pkt = Data([0x01, 0x02, 0x03])
-    peer.processIncoming(data: pkt, endpointAddr: epID)  // first—delivered
-    peer.processIncoming(data: pkt, endpointAddr: epID)  // duplicate—dropped
-    peer.processIncoming(data: pkt, endpointAddr: epID)  // duplicate—dropped
+    peer.processIncoming(data: pkt, endpointAddr: epID)  // first: delivered
+    peer.processIncoming(data: pkt, endpointAddr: epID)  // duplicate: dropped
+    peer.processIncoming(data: pkt, endpointAddr: epID)  // duplicate: dropped
 
     XCTAssertEqual(deliveries.wrappedValue, 1)
   }

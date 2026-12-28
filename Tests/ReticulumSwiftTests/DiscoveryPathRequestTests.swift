@@ -24,8 +24,8 @@ import XCTest
 /// announce that eventually resolves the search replays to each of them as a path response
 /// (`Transport.py:2433-2455`).
 ///
-/// The two halves belong together. Batching alone is strictly worse than no batching at all: it
-/// drops the duplicate requests and nothing ever answers them.
+/// The two halves belong together. Batching alone is worse than no batching: it drops the
+/// duplicate requests and nothing ever answers them.
 final class DiscoveryPathRequestTests: XCTestCase {
 
   // MARK: - Fixtures
@@ -48,7 +48,7 @@ final class DiscoveryPathRequestTests: XCTestCase {
     func send(_ packet: Packet) throws { sent.append(packet) }
   }
 
-  /// `target || requestor transport id || tag`—the three-field body shape
+  /// `target || requestor transport id || tag`, the three-field body shape
   /// `path_request_handler` parses (`Transport.py:3391-3402`).
   private func request(for target: Data, on t: Transport, tag: Data) -> Packet {
     Packet(
@@ -68,7 +68,7 @@ final class DiscoveryPathRequestTests: XCTestCase {
   }
 
   /// Fill the incoming path-request deque inside the last half-second of *real* time, so the
-  /// limiter—which reads the wall clock—observes a burst far past its threshold.
+  /// limiter, which reads the wall clock, observes a burst far past its threshold.
   private func floodPathRequests(_ t: Transport, on iface: any Interface) {
     let start = Date().timeIntervalSince1970 - 0.5
     for i in 0..<InterfaceFreqTracker.maxSamples {

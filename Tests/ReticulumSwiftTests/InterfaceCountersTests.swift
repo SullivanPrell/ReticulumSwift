@@ -12,31 +12,14 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Traffic counters (`rxBytes`/`txBytes`/`rxPackets`/`txPackets`) are written
-/// from whichever queue an interface's I/O happens to run on—CoreBluetooth's
-/// dispatch queue, a `NWConnection` queue, a serial-port read thread—while
-/// being read from an entirely different one (the UI polls them for the
-/// interface list, `rnstatus`-style output reads them for reporting).
+/// Traffic counters are written on an interface's I/O queue and read from another thread.
 ///
-/// `Int` isn't atomic. `counter += 1` is a load-modify-store, so two queues
-/// incrementing concurrently silently lose updates, and a concurrent reader can
-/// observe a torn value. Both are undefined behaviour under the Swift memory
-/// model, not merely inaccurate statistics.
-///
-/// A caveat on what these tests actually prove. The `InterfaceCounters` tests
-/// below are ordinary assertions and would fail loudly on an unguarded counter.
-/// The *interface-level* test is different: its assertions passed even against
-/// the unguarded implementation, because a few thousand iterations with real
-/// work between increments rarely interleave at exactly the wrong instruction.
-/// Lost updates are probabilistic; the race isn't.
-///
-/// So the interface test earns its keep under the Thread Sanitizer, which flags
-/// the unsynchronized access whether or not an update was actually lost:
+/// `counter += 1` is a load, a change and a store, so unguarded counters lose updates and race. The
+/// `InterfaceCounters` tests fail on an unguarded counter. The interface-level test can pass on
+/// one, because lost updates are rare, so run it under the Thread Sanitizer, which reports the
+/// unsynchronized access itself:
 ///
 ///     swift test --sanitize=thread --filter InterfaceCountersTests
-///
-/// Run that way it reported the race before the fix and is silent after. Don't
-/// mistake a green plain `swift test` here for proof of thread safety.
 final class InterfaceCountersTests: XCTestCase {
 
   // MARK: - The counter type itself
@@ -60,9 +43,9 @@ final class InterfaceCountersTests: XCTestCase {
     XCTAssertEqual(counters.rxBytes, total * 3)
   }
 
-  /// A reader must never observe a half-applied update—`snapshot()` takes
-  /// all four counters under one lock acquisition, so bytes and packets are
-  /// always consistent with each other.
+  /// A reader must never observe a half-applied update: `snapshot()` takes all
+  /// four counters under one lock acquisition, so bytes and packets are always
+  /// consistent with each other.
   func testSnapshotIsInternallyConsistent() {
     let counters = InterfaceCounters()
     let done = expectation(description: "writer finished")
@@ -148,7 +131,7 @@ final class InterfaceCountersTests: XCTestCase {
 // MARK: - Mock transport
 
 /// Minimal `BLEMeshTransport` whose `send` is safe to call from several queues
-/// at once—the interface, not the mock, is what's under test here.
+/// at once, because the interface is under test, not the mock.
 private final class ThreadSafeMockBLETransport: BLEMeshTransport, @unchecked Sendable {
   var peerConnected: (@Sendable (BLEMeshPeerID) -> Void)?
   var peerDisconnected: (@Sendable (BLEMeshPeerID) -> Void)?

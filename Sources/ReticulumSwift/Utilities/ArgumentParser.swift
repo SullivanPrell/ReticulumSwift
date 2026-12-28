@@ -11,25 +11,25 @@
 import Foundation
 
 /// A small command-line argument parser covering the subset of Python `argparse`
-/// behaviour the `rn*` utilities actually rely on.
+/// behaviour the `rn*` utilities rely on.
 ///
 /// The Python utilities are all built with `argparse`, and their flag spellings are part
-/// of their user-facing contract—`rnstatus -A`, `rnid -e`, `rncp --allowed`, and so on.
+/// of their user-facing contract: `rnstatus -A`, `rnid -e`, `rncp --allowed`, and so on.
 /// ReticulumSwift takes no external SPM dependencies, so `swift-argument-parser` isn't
 /// available; this is the minimum needed to reproduce those interfaces faithfully.
 ///
 /// Supported, matching `argparse`:
-/// - `action="store_true"` → ``flag(_:help:)``
-/// - `action="count"` → ``counted(_:help:)``, including bundled shorts (`-vv`) and repeats
-/// - `action="store"` → ``option(_:metavar:help:default:)``, as `--name value` or `--name=value`
+/// - `action="store_true"` → `flag(_:help:)`
+/// - `action="count"` → `counted(_:help:)`, including bundled shorts (`-vv`) and repeats
+/// - `action="store"` → `option(_:metavar:help:default:)`, as `--name value` or `--name=value`
 /// - positional arguments, collected in order
 /// - `--` terminating option parsing
 /// - `-h` / `--help` generating usage text
 ///
 /// - `allow_abbrev=True` → any unambiguous prefix of a long option, including `--help`
 ///
-/// Deliberately *not* supported (nothing in the utilities uses them): subparsers and
-/// mutually exclusive groups.
+/// *Not* supported (nothing in the utilities uses them): subparsers and mutually
+/// exclusive groups.
 public struct ArgumentParser: Sendable {
 
   // MARK: - Declaration
@@ -38,11 +38,13 @@ public struct ArgumentParser: Sendable {
     case flag
     case counted
     case value(metavar: String, defaultValue: String?)
-    /// `nargs="*"`—zero or more values, collected until the next option.
+    /// `nargs="*"`: zero or more values, collected until the next option.
     case variadic(metavar: String)
-    /// `nargs="?"`—an optional value; `const` is stored when the flag is given bare.
+    /// `nargs="?"`: an optional value; `const` is stored when the flag is given
+    /// bare.
     case optionalValue(metavar: String, const: String?)
-    /// Python: `action="append"`—the option may repeat and every value is kept.
+    /// Python: `action="append"`: the option may repeat and every value is
+    /// kept.
     case appended(metavar: String)
   }
 
@@ -50,7 +52,8 @@ public struct ArgumentParser: Sendable {
     let names: [String]
     let kind: Kind
     let help: String
-    /// `help=argparse.SUPPRESS`—parsed, but omitted from usage and the option list.
+    /// `help=argparse.SUPPRESS`: parsed, but omitted from usage and the option
+    /// list.
     var hidden: Bool = false
   }
 
@@ -63,7 +66,7 @@ public struct ArgumentParser: Sendable {
     ///
     /// Python: `action.option_strings`.
     public let names: [String]
-    /// Python: `_format_args(action, metavar)`—`nil` for `store_true`/`count`.
+    /// Python: `_format_args(action, metavar)`: `nil` for `store_true`/`count`.
     public let metavar: String?
     /// Python: `action.nargs`.
     public let nargs: Nargs
@@ -151,7 +154,7 @@ public struct ArgumentParser: Sendable {
   ///
   /// Python: `nargs="?", const=…`.
   ///
-  /// When the flag appears without a value, `const` is stored—matching argparse, where
+  /// When the flag appears without a value, `const` is stored, matching argparse, where
   /// `-a` alone yields `DEFAULT_ASPECTS`. A `nil` const stores nothing but still records
   /// the flag as provided (``ParsedArguments/wasProvided(_:)``).
   public mutating func optionalValue(
@@ -171,7 +174,7 @@ public struct ArgumentParser: Sendable {
   /// Python: `action="append"`.
   ///
   /// Needed by `rnx -a <hash>` and `rncp --allowed <hash>`, where every occurrence
-  /// contributes an entry rather than overwriting the previous one. Unlike ``variadic``
+  /// contributes an entry rather than overwriting the previous one. Unlike `variadic`
   /// (`nargs="*"`), each occurrence consumes exactly one value.
   public mutating func appending(
     _ names: [String], metavar: String = "VALUE",
@@ -298,12 +301,12 @@ public struct ArgumentParser: Sendable {
 
       // A cluster of single-character short options. argparse walks the token left to
       // right: flag/count options are consumed one character at a time (so "-vv" is two
-      // counts and "-qv" is quiet-then-verbose), and the FIRST value-taking option
-      // consumes the REST of the token as its value ("-s16" is "-s 16", "-vvs16" is
-      // "-v -v -s 16")—or, if it's the last character, the next argument ("-vs 16").
-      // A bare "-h" anywhere in the cluster is the implicit help option. The whole token
-      // is resolved before anything is applied, so an unrecognized character rejects the
-      // entire argument (argparse reports the original token) rather than half-applying it.
+      // counts and "-qv" is quiet-then-verbose), and the FIRST value-taking option consumes
+      // the REST of the token as its value ("-s16" is "-s 16", "-vvs16" is "-v -v -s 16"),
+      // or, if it's the last character, the next argument ("-vs 16"). A bare "-h" anywhere
+      // in the cluster is the implicit help option. The whole token is resolved before
+      // anything is applied, so an unrecognized character rejects the entire argument
+      // (argparse reports the original token) rather than half-applying it.
       if !argument.hasPrefix("--"), argument.count > 2, let steps = shortCluster(argument) {
         for step in steps {
           provided.insert(step.key)
@@ -435,8 +438,8 @@ public struct ArgumentParser: Sendable {
   /// prefix, or ambiguous.
   ///
   /// Lets a tool that pre-scans for `--help`/`--version` before full
-  /// parsing (for example, rnprobe) honour abbreviations—`--hel`, `--vers`—exactly as argparse
-  /// does, instead of only matching the spelled-out forms.
+  /// parsing (for example, rnprobe) honour abbreviations (`--hel`, `--vers`) as argparse does,
+  /// instead of only matching the spelled-out forms.
   public func expandedLongOption(_ argument: String) -> String {
     (try? expandingAbbreviation(argument)) ?? argument
   }
@@ -496,8 +499,8 @@ public struct ArgumentParser: Sendable {
   /// An exact match is never treated as an abbreviation, so a program declaring both
   /// `--log` and `--logfile` can still be given `--log`.
   ///
-  /// Any token that isn't a long option, or that matches nothing, is returned untouched—the
-  /// caller then fails it the way it would have anyway.
+  /// Any token that isn't a long option, or that matches nothing, is returned untouched.
+  /// The caller then fails it the way it would have anyway.
   private func expandingAbbreviation(_ argument: String) throws -> String {
     guard argument.hasPrefix("--"), argument.count > 2 else { return argument }
 
@@ -648,8 +651,8 @@ public struct ParsedArguments: Sendable {
 
   /// The values of an `nargs="*"` option.
   ///
-  /// `nil` means the option was never given; `[]` means it was given with no values—Python's
-  /// falsy empty list, which callers must treat as "skip this operation".
+  /// `nil` means the option was never given; `[]` means it was given with no values,
+  /// Python's falsy empty list, which callers must treat as "skip this operation".
   public func values(_ name: String) -> [String]? { lists[name] }
 
   /// Whether an option appeared on the command line at all, regardless of its value.
@@ -677,7 +680,7 @@ public enum ArgumentError: Error, CustomStringConvertible, Equatable {
   case missingPositional(String)
   /// Every token `argparse` couldn't consume, in argv order. Python's `parse_args`
   /// reports all leftovers in one message: "unrecognized arguments: --bogus extra".
-  /// Distinct from ``unrecognizedOption(_:)``, which names a single option and is what
+  /// Distinct from `unrecognizedOption(_:)`, which names a single option and is what
   /// ``ArgumentParser/parse(_:)`` throws as soon as it hits one.
   case unrecognisedArguments([String])
   /// An abbreviated long option matching more than one declaration.

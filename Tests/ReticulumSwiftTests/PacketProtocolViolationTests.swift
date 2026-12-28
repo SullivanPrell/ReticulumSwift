@@ -12,26 +12,24 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// RNS 1.5.0's "early protocol violation checks for invalid frames" (`Packet.py:266-274`)
-/// and the outbound hop gate it added to `Packet.send()` (`Packet.py:292`).
+/// The early protocol violation checks for invalid frames (`Packet.py:266-274`) and the outbound
+/// hop gate in `Packet.send()` (`Packet.py:292`).
 ///
-/// Both are wire-visible: a 1.5.x peer now *drops* frames this port previously accepted and
-/// forwarded, and refuses to originate a packet whose hop count already sits at the pathfinder
-/// limit. Without them the port keeps admitting frames the rest of the network has agreed are
-/// malformed, and keeps emitting packets every 1.5.x peer discards on receipt.
+/// Python peers drop these frames and refuse to send a packet whose hop count is at the pathfinder
+/// limit, so this node must do the same.
 final class PacketProtocolViolationTests: XCTestCase {
 
   // MARK: - Frame construction
   //
   // Built byte-by-byte rather than through `pack()`, because `pack()` can't produce these
-  // frames—that's the point. A HEADER_1 frame is
+  // frames. A HEADER_1 frame is
   //   [0] flags, [1] hops, [2..17] destination hash, [18] context, [19...] data
   // so a 19-byte frame is structurally complete with a zero-length data field.
 
   private static let dstLen = Constants.truncatedHashLength
 
-  /// Flags byte for a plain HEADER_1 / BROADCAST / SINGLE / DATA packet—the shape that
-  /// carries application payloads, so the shape an attacker would truncate.
+  /// Flags byte for a plain HEADER_1 / BROADCAST / SINGLE / DATA packet: the shape
+  /// that carries application payloads, so the shape an attacker would truncate.
   private static let header1DataFlags: UInt8 = 0x00
 
   private func frame(
@@ -70,7 +68,7 @@ final class PacketProtocolViolationTests: XCTestCase {
 
   func testAHeader2FrameWithAZeroLengthDataFieldIsRejected() {
     // HEADER_2 sets bit 6 of the flags byte and carries a transport ID before the
-    // destination hash—the relayed shape, which is exactly what a transport node forwards.
+    // destination hash, the shape a transport node forwards.
     let raw = frame(
       flags: 0x40,
       transportID: Data(repeating: 0xCD, count: Self.dstLen),
@@ -84,8 +82,7 @@ final class PacketProtocolViolationTests: XCTestCase {
   func testAFrameWithASingleDataByteIsStillAccepted() throws {
     // The boundary on the other side: one byte of payload is legal, and RESOURCE_ICL /
     // RESOURCE_RCL and the keepalive contexts do send very short payloads. A check written
-    // as `<= 0` rather than `== 0` would be indistinguishable here, which is why the case
-    // is pinned rather than assumed.
+    // as `<= 0` rather than `== 0` would be indistinguishable here, so the case is pinned.
     let packet = try Packet.unpack(frame(data: Data([0x7F])))
     XCTAssertEqual(
       packet.data, Data([0x7F]),

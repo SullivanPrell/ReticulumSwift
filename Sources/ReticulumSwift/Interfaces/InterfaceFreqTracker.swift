@@ -65,7 +65,7 @@ public final class InterfaceFreqTracker {
   /// The tracker is recorded on inbound/outbound
   /// interface threads and read on the jobs/management threads; the frequency
   /// queries also prune (mutate) the deque, so reads and writes must be
-  /// mutually exclusive. Self-contained—this lock never nests with any other.
+  /// mutually exclusive. Self-contained. This lock never nests with any other.
   private let lock = NSLock()
 
   // MARK: - Record events
@@ -267,7 +267,7 @@ public final class InterfaceFreqTracker {
     extraSamples: Int = 0
   ) -> Double {
     // `minCount` is checked against the recorded count, `extraSamples` only reaches the
-    // numerator—matching Python, where `n` is incremented on line 380 but the guard on
+    // numerator, matching Python, where `n` is incremented on line 380 but the guard on
     // line 381 re-reads `len(self.op_freq_deque)`.
     guard deque.count > minCount else { return 0 }
     let n = deque.count + extraSamples

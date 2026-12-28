@@ -12,22 +12,20 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// RNS 1.3.7 reworked the announce-propagation filter in `Transport.outbound()`:
-///   • A relayed announce is blocked when the next hop toward its source does
-///     not exist (unless the destination is instance-local).
-///   • `announces_from_internal == false` blocks relaying announces whose next
-///     hop is an `internal`-mode interface.
-///   • `internal`-mode outbound interfaces now only block on a `boundary`
-///     next hop (previously they also blocked `roaming`).
+/// The announce-propagation filter in RNS 1.3.7's `Transport.outbound()`.
 ///
-///   • Instance-local destinations bypass the roaming/boundary/internal blocks.
+/// - A relayed announce is blocked when there's no next hop toward its source, unless the
+///   destination is instance-local.
+/// - `announces_from_internal == false` blocks relaying announces whose next hop is an
+///   `internal`-mode interface.
+/// - `internal`-mode outbound interfaces block only on a `boundary` next hop.
+/// - Instance-local destinations bypass the roaming, boundary and internal blocks.
 final class RNS137AnnouncePropagationTests: XCTestCase {
 
   // MARK: - internal-mode behavior change (roaming now allowed)
 
   func testInternalOutboundNowForwardsToRoamingNextHop() {
-    // Behavior change vs 1.3.6: internal outbound no longer blocks a
-    // roaming next hop.
+    // Internal outbound doesn't block a roaming next hop.
     XCTAssertTrue(
       Transport.shouldForwardAnnounce(
         outboundMode: .internal, nextHopMode: .roaming))

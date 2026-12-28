@@ -39,33 +39,18 @@ let package = Package(
             providers: [.brew(["bzip2"]), .apt(["libbz2-dev"])]
         ),
         // CI2PD: embedded i2pd daemon static library (libi2pd + libi2pd_client + Boost + OpenSSL).
-        // Provides ONLY libCI2PD.a — deliberately headerless (no `HeadersPath` in its
-        // Info.plist, no `Headers/` dir in the slice). See `CI2PDCShims` below for why.
-        // Built from i2pd source (https://github.com/PurpleI2P/i2pd) using:
-        //   build_ci2pd_ios.sh   (see CONTRIBUTING.md → Rebuilding CI2PD)
-        // Currently ships: macOS arm64, iOS arm64, iOS-Simulator arm64.
+        // It has no headers; `CI2PDCShims` below supplies them.
+        // `build_ci2pd_ios.sh` builds it from https://github.com/PurpleI2P/i2pd for macOS arm64,
+        // iOS arm64 and iOS Simulator arm64. See CONTRIBUTING.md.
         .binaryTarget(
             name: "CI2PD",
             url: "https://github.com/SullivanPrell/ReticulumSwift/releases/download/ci2pd-2.60.0/CI2PD.xcframework.zip",
             checksum: "b597ce0735da422bc5bb135091bae4633c24c5ef8a2e36faa25ad2fc4ebb41c4"
         ),
-        // CI2PDCShims: the `CI2PD` Clang module (capi.h / capi_client.h + module.modulemap)
-        // as an ordinary headers-only C target — deliberately *separate* from the `CI2PD`
-        // binaryTarget above.
-        //
-        // Why split it out: both `CI2PD.xcframework` and LXSTSwift's `codec2.xcframework`
-        // used to bundle their own `Headers/module.modulemap`. When RetiOS links natively
-        // for macOS, both static-library xcframeworks land in the same app product, and
-        // Xcode's `ProcessXCFramework` build phase stages *each* bundled modulemap to the
-        // identical shared path `$(BUILT_PRODUCTS_DIR)/include/module.modulemap` — a hard
-        // "Multiple commands produce ... module.modulemap" build error, independent of the
-        // two modules' differing names/content.
-        //
-        // Stripping CI2PD's xcframework down to a pure headerless static library means
-        // `ProcessXCFramework` has no modulemap to copy for it — only codec2's remains, and
-        // the collision disappears. This regular target supplies the same `module CI2PD`
-        // Clang module via the normal (non-xcframework) header-map mechanism instead, which
-        // never goes through `ProcessXCFramework`. See `shims.c` for more detail.
+        // CI2PDCShims: the headers and module map of the `CI2PD` Clang module.
+        // They can't ship inside the xcframework. Xcode copies every xcframework's
+        // `module.modulemap` to one shared path, so an app that also links LXSTSwift's
+        // `codec2.xcframework` would fail with "Multiple commands produce module.modulemap".
         .target(
             name: "CI2PDCShims",
             path: "Sources/CI2PDCShims",
@@ -77,144 +62,82 @@ let package = Package(
                 "CBZip2",
                 .product(name: "Clibsodium", package: "swift-sodium"),
                 // CI2PD (binary .a) and CI2PDCShims (its Clang module).
-                // Platforms: macOS arm64 always; iOS arm64 after running build_ci2pd_ios.sh.
-                // The build script updates these conditions automatically once the iOS slice exists.
                 .target(name: "CI2PDCShims", condition: .when(platforms: [.macOS, .iOS])),
                 .target(name: "CI2PD", condition: .when(platforms: [.macOS, .iOS])),
             ],
             path: "Sources/ReticulumSwift",
             // Every pointer, C call and `nonisolated(unsafe)` access is marked `unsafe`.
             swiftSettings: [.strictMemorySafety()],
-            // CI2PD embeds full i2pd (C++) + Boost + OpenSSL — needs C++ runtime.
+            // CI2PD embeds full i2pd (C++) + Boost + OpenSSL, so it needs the C++
+            // runtime.
             linkerSettings: [
                 .linkedLibrary("c++"),
                 .linkedLibrary("c++abi"),
-                // zlib — i2pd (CI2PD) references _crc32/_deflate/_deflateEnd for its
+                // zlib: i2pd (CI2PD) references _crc32/_deflate/_deflateEnd for its
                 // gzip + reseed code. libz ships in every Apple SDK (like the libbz2
-                // CBZip2 already relies on). Required explicitly for the iOS / iOS-
-                // simulator link; macOS happened to resolve it transitively.
+                // CBZip2 relies on). The iOS and iOS Simulator links need it named.
                 .linkedLibrary("z"),
             ]
         ),
         .executableTarget(
             name: "rnsd",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnsd",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnsd"
         ),
         .executableTarget(
             name: "rnstatus",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnstatus",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnstatus"
         ),
         .executableTarget(
             name: "rnpath",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnpath",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnpath"
         ),
         .executableTarget(
             name: "rnprobe",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnprobe",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnprobe"
         ),
         .executableTarget(
             name: "rncp",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rncp",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rncp"
         ),
         .executableTarget(
             name: "rnid",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnid",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnid"
         ),
         .executableTarget(
             name: "rnx",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnx",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnx"
         ),
         .executableTarget(
             name: "rnir",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnir",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnir"
         ),
         .executableTarget(
             name: "rnpkg",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rnpkg",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rnpkg"
         ),
         .executableTarget(
             name: "rngcs",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rngcs",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rngcs"
         ),
         .executableTarget(
             name: "git-remote-rns",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/git-remote-rns",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/git-remote-rns"
         ),
         .executableTarget(
             name: "rngit",
             dependencies: ["ReticulumSwift"],
-            path: "Sources/rngit",
-            linkerSettings: [
-                .linkedLibrary("c++"),
-                .linkedLibrary("c++abi"),
-                .linkedLibrary("z"),
-            ]
+            path: "Sources/rngit"
         ),
         .testTarget(
             name: "ReticulumSwiftTests",

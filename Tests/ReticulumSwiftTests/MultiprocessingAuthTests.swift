@@ -15,21 +15,18 @@ import XCTest
 /// Tests for the `multiprocessing.connection` authentication handshake used by the
 /// RNS instance-control RPC channel (port 37429).
 ///
-/// Python reference: CPython `Lib/multiprocessing/connection.py`—•
-///   `_get_digest_name_and_payload(message)`
-///   • `_create_response(authkey, message)`
-///   • `_verify_challenge(authkey, message, response)`
-///   • `deliver_challenge` / `answer_challenge`
+/// Python reference: CPython `Lib/multiprocessing/connection.py`, functions
+/// `_get_digest_name_and_payload`, `_create_response`, `_verify_challenge`, `deliver_challenge` and
+/// `answer_challenge`.
 ///
-/// Two protocol generations exist and both must be supported, because a Swift
-/// a Python ≤3.11 client may drive `rnsd` and a Swift `rnstatus` may be
-/// driven against a Python ≥3.12 daemon:
-///   • **legacy** (≤3.11): challenge payload is 16 or 20 raw bytes, response is a
-///     bare HMAC-MD5 digest with no prefix.
-///   • **modern** (≥3.12): challenge payload is `{digest}` + 40 random bytes, and
-///     the response is `{digest}` + HMAC over the *entire* prefixed message.
+/// Both protocol generations must work, because a Python 3.11 client may drive `rnsd` and a Swift
+/// `rnstatus` may query a Python 3.12 daemon:
+/// - Legacy (3.11 and earlier): the challenge payload is 16 or 20 raw bytes, and the response is a
+///   bare HMAC-MD5 digest with no prefix.
+/// - Modern (3.12 and later): the challenge payload is `{digest}` and 40 random bytes, and the
+///   response is `{digest}` and an HMAC over the entire prefixed message.
 ///
-/// CPython 3.14.5 produced the golden vectors below.
+/// CPython 3.14.5 produced the golden vectors.
 final class MultiprocessingAuthTests: XCTestCase {
 
   /// The fixed key every case in this file authenticates with.

@@ -13,7 +13,8 @@ import Foundation
 /// Transport extension: interface-discovery + blackhole-updater lifecycle.
 ///
 /// Mirrors Python's `Transport.enable_discovery()`, `Transport.discover_interfaces()`,
-/// and `Transport.enable_blackhole_updater()`—see `RNS/Transport.py` lines 449–463.
+/// and `Transport.enable_blackhole_updater()`; see `RNS/Transport.py` lines 449 to
+/// 463.
 extension Transport {
 
   // MARK: - Interface discovery (publish side)
@@ -24,7 +25,7 @@ extension Transport {
   /// announcer once, start it, and leave a second call alone.
   ///
   /// A stamp generator has to be injected because the proof-of-work lives in LXMF, which
-  /// depends on this package rather than the other way round—the same inversion
+  /// depends on this package rather than the other way round, the same inversion
   /// `discoverInterfaces` uses for its validator.
   ///
   /// A no-op when the transport has no identity to announce from, which is the state before
@@ -44,7 +45,7 @@ extension Transport {
 
   /// Stop announcing discoverable interfaces and release the announcer.
   ///
-  /// Idempotent—safe to call when discovery announcing was never enabled.
+  /// Idempotent: safe to call when discovery announcing was never enabled.
   public func disableDiscovery() {
     interfaceAnnouncer?.stop()
     interfaceAnnouncer = nil
@@ -58,7 +59,7 @@ extension Transport {
   /// `InterfaceDiscovery` persistent store. Discovered interfaces are persisted to
   /// `storagePath` and forwarded to `callback`.
   ///
-  /// Idempotent—a second call while already running is a no-op.
+  /// Idempotent: a second call while already running is a no-op.
   ///
   /// Mirrors Python's `Transport.discover_interfaces()` which creates an
   /// `InterfaceDiscovery(discover_interfaces=True)`.
@@ -79,12 +80,8 @@ extension Transport {
     wantsDestinationType("rnstransport.discovery.interface", requester: applicationIdentity.hash)
 
     let discovery = InterfaceDiscovery(storagePath: storagePath)
-    // Python reaches its Reticulum singleton for this
-    // (`self.rns_instance.is_blackholed(...)`); Swift has none, so the check
-    // is injected. Without this the RNS 1.4.1 pruning of blackholed
-    // discoveries is dead code—the clauses are guarded on the closure
-    // being non-nil. Weak self: the store outlives nothing here, but the
-    // closure must not keep Transport alive.
+    // Python reaches its Reticulum singleton for this (`self.rns_instance.is_blackholed(...)`).
+    // Weak self, because the closure must not keep Transport alive.
     discovery.isBlackholed = { [weak self] hash in self?.isBlackholed(hash) ?? false }
 
     // Autoconnect reads the interface list and attaches what it dials. Python reaches the
@@ -125,7 +122,7 @@ extension Transport {
 
   /// Stop listening for interface discovery announces and release all associated state.
   ///
-  /// Idempotent—safe to call when discovery was never started.
+  /// Idempotent: safe to call when discovery was never started.
   public func stopDiscoverInterfaces() {
     if let h = discoveryAnnounceHandler {
       deregister(announceHandler: h)
@@ -159,7 +156,7 @@ extension Transport {
   /// Create and start the background blackhole-list updater.
   ///
   /// Uses `Reticulum.blackholeSources()` as the list of trusted source identities.
-  /// Idempotent—a second call while already running is a no-op.
+  /// Idempotent: a second call while already running is a no-op.
   ///
   /// Mirrors Python's `Transport.enable_blackhole_updater()`.
   public func enableBlackholeUpdater() {
@@ -171,7 +168,7 @@ extension Transport {
 
   /// Stop the blackhole-list updater and release it.
   ///
-  /// Idempotent—safe to call when the updater was never started.
+  /// Idempotent: safe to call when the updater was never started.
   public func disableBlackholeUpdater() {
     blackholeUpdater?.stop()
     blackholeUpdater = nil

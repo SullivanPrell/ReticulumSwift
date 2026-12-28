@@ -42,9 +42,8 @@ final class TransportPersistenceTests: XCTestCase {
     let rns1 = Reticulum(configuration: .init(storagePath: dir))
     try rns1.start()
 
-    // A persisted path records its interface's hash and is dropped on load when nothing
-    // matches (`bugs/027`, D6), so the same interface is registered on both runs—which is
-    // what a real daemon does when it rebuilds interfaces from one config file.
+    // A persisted path records its interface's hash and is dropped on load when nothing matches, so
+    // register the same interface on both runs, as a daemon does from one config file.
     let iface1 = LoopbackInterface(name: "test0")
     rns1.transport.register(interface: iface1)
 
@@ -160,11 +159,8 @@ final class TransportPersistenceTests: XCTestCase {
     let rns1 = Reticulum(configuration: .init(storagePath: dir))
     try rns1.start()
 
-    // The interface is registered on **both** runs on purpose. Since `bugs/027` a path whose
-    // stored interface hash resolves to nothing is dropped on load, so without this the
-    // assertion below would pass for that reason instead of for expiry—the test would stop
-    // testing what it's named for. A live path with the same setup is asserted alongside it
-    // to keep that honest.
+    // Register the interface on both runs, or the path would be dropped for its missing interface
+    // instead of its expiry. A live path with the same setup is asserted beside it.
     let iface1 = LoopbackInterface(name: "old0")
     rns1.transport.register(interface: iface1)
 

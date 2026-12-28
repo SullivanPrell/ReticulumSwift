@@ -12,19 +12,14 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The path table must be the file the reference writes, in name *and* shape.
+/// The path table must be the file Python writes, in name and shape.
 ///
-/// `bugs/029`—the port writes `storage/paths.json`, a JSON document whose entries inline the
-/// destination's public key and ratchet. The reference writes `storage/destination_table`,
-/// msgpack, whose entries are a 9-element list carrying a *reference* to a cached announce and
-/// nothing else about the identity: the public key comes back through `known_destinations` and the
-/// ratchet through `storage/ratchets/`. Re-encoding the port's shape as msgpack under the
-/// reference's name would produce a file Python still can't read, which is why the shape changes
-/// too (design D2).
+/// Python writes `storage/destination_table` as msgpack. Each entry is a 9-element list that refers
+/// to a cached announce and holds nothing else about the identity: the public key comes from
+/// `known_destinations` and the ratchet from `storage/ratchets/`.
 ///
-/// The announce reference is what makes this a *gated* change rather than a sibling of the
-/// announce-cache fix: the reference discards any entry whose announce can't be loaded
-/// (`Transport.py:334-345`), so field 7 has to name a file that actually parses.
+/// Python discards any entry whose announce can't be loaded (`Transport.py:334-345`), so field 7
+/// must name a file that parses.
 final class PathTableParityTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -43,8 +38,8 @@ final class PathTableParityTests: XCTestCase {
 
   // MARK: - Fixture
 
-  /// A transport holding one learned path, with the announce that established it in the cache—the
-  /// state the reference persists and restores from.
+  /// A transport holding one learned path, with the announce that established it in the cache,
+  /// the state the reference persists and restores from.
   private struct Fixture {
     let transport: Transport
     let interface: LoopbackInterface
@@ -125,11 +120,8 @@ final class PathTableParityTests: XCTestCase {
 
     try PathStore.snapshot(of: fixture.transport).write(to: tableURL)
 
-    // Deliberately no `fileExists(atPath: tableURL.path)` assertion here. `write(to:)` writes
-    // wherever it's pointed, so such a check would pass for any filename this test chose and
-    // observe nothing—the *call sites* decide the name. The name is guarded where it
-    // is actually decided: `StorageInventoryTests` (no call site composes its own literal) and
-    // task 2.9 (the created file set matches the reference's).
+    // Don't check `fileExists(atPath: tableURL.path)` here: `write(to:)` writes wherever it's
+    // pointed. `StorageInventoryTests` checks the name, where the call sites decide it.
     let decoded = try MsgPack.decode(Data(contentsOf: tableURL))
     guard case .array(let entries) = decoded else {
       return XCTFail(
@@ -195,8 +187,7 @@ final class PathTableParityTests: XCTestCase {
       """
       field 6 is `interface.get_hash()` (Transport.py:3388), resolved back with \
       `find_interface_from_hash` on load (:326). Names are deliberately not \
-      unique — every connection accepted by one listener is "Client on <name>" \
-      — which is `bugs/027`.
+      unique — every connection accepted by one listener is "Client on <name>".
       """)
 
     XCTAssertEqual(
@@ -270,7 +261,7 @@ final class PathTableParityTests: XCTestCase {
   }
 
   /// `announce_packet.hops += 1` (`Transport.py:337-339`), asserted at the step that produces
-  /// the packet—the gate `apply` gets its go/no-go from—because that's the only place the
+  /// the packet, the gate `apply` gets its go/no-go from, because that's the only place the
   /// value exists.
   ///
   /// The hop count isn't part of a packet's hashable part, so the increment
@@ -303,8 +294,9 @@ final class PathTableParityTests: XCTestCase {
       "the increment must not move the announce hash — hops is not hashable")
   }
 
-  /// `if announce_packet != None and receiving_interface != None`—an entry failing either
-  /// gate is dropped whole, not installed with a placeholder (`Transport.py:334-345`).
+  /// `if announce_packet != None and receiving_interface != None`: an entry failing
+  /// either gate is dropped whole, not installed with a placeholder
+  /// (`Transport.py:334-345`).
   func testEntryWithNoCachedAnnounceIsDropped() throws {
     let fixture = try makeFixture(cacheAnnounce: false)
     try PathStore.snapshot(of: fixture.transport).write(to: tableURL)
@@ -322,8 +314,8 @@ final class PathTableParityTests: XCTestCase {
       """)
   }
 
-  /// The identity comes back through `known_destinations`, not through the path entry—`Identity.recall(destination_hash)`,
-  /// loaded at `Reticulum.py:344` *before* the path table
+  /// The identity comes back through `known_destinations`, not through the path entry:
+  /// `Identity.recall(destination_hash)`, loaded at `Reticulum.py:344` *before* the path table
   /// is read at `:346`.
   ///
   /// The entry carries no public key of its own.
@@ -337,10 +329,8 @@ final class PathTableParityTests: XCTestCase {
       `known_destinations` (Identity.py:220) and the ratchet through `storage/ratchets/`. \
       Inlining them makes the file the port's shape under the reference's name.
       """
-    // Both encodings, because the defect stores it hex-encoded. Checking only for the raw
-    // 64 bytes passes against `paths.json`—they genuinely aren't in that file, they're
-    // 128 ASCII characters—so that assertion alone reports "no identity material" about the
-    // very file that inlines it. Observed: it passed before the fix.
+    // Check both encodings, because hex-encoded key material isn't found by a search for the raw 64
+    // bytes.
     XCTAssertNil(raw.range(of: fixture.identity.publicKeyBytes), explanation)
     XCTAssertNil(
       raw.range(of: Data(fixture.identity.publicKeyBytes.hexString.utf8)),

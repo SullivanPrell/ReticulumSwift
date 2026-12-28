@@ -17,7 +17,7 @@ import Darwin
 import Glibc
 #endif
 
-// `rnpath`—the Reticulum Path Management Utility.
+// `rnpath`: the Reticulum Path Management Utility.
 //
 // Python reference: RNS/Utilities/rnpath.py (RNS 1.4.0). This file is argument parsing,
 // printing and exit codes only; every decision, string and exit code lives in
@@ -25,12 +25,13 @@ import Glibc
 
 // MARK: - Output sinks
 
-/// Python's `print(x)`—one terminated line on stdout.
+/// Python's `print(x)`: one terminated line on stdout.
 func emit(_ line: String) {
   FileHandle.standardOutput.write(Data((line + "\n").utf8))
 }
 
-/// Python's `print(x, end="")` / `end=" "`—raw, unterminated, flushed immediately.
+/// Python's `print(x, end="")` / `end=" "`, raw, unterminated, flushed
+/// immediately.
 func emitProgress(_ text: String) {
   FileHandle.standardOutput.write(Data(text.utf8))
 }
@@ -55,7 +56,7 @@ let stdoutIsTTY = isatty(FileHandle.standardOutput.fileDescriptor) != 0
 //
 // The source must run on a *global* queue, not the main one. rnpath does its waiting by
 // blocking the main thread (see waitForPath below), so the main queue is never serviced and
-// a handler scheduled there would never run—while `SIG_IGN` had already disabled the
+// a handler scheduled there would never run, while `SIG_IGN` had already disabled the
 // default terminate action, leaving the process unkillable by Ctrl-C. Verified against the
 // real tool: SIGINT to a `rnpath -w 60 <hash>` must exit 0, as Python's does.
 signal(SIGINT, SIG_IGN)
@@ -105,7 +106,8 @@ parser.counted(["-v", "--verbose"], help: "")
 parser.positional("destination", help: "hexadecimal hash of the destination", required: false)
 parser.positional("list_filter", help: "filter for remote blackhole list view", required: false)
 
-/// Python: `parser.error(msg)`—usage block plus `rnpath: error: …` on stderr, exit 2.
+/// Python: `parser.error(msg)`: usage block plus `rnpath: error: …` on stderr, exit
+/// 2.
 func usageError(_ detail: String) -> Never {
   emitError(RNPathApp.errorText(detail))
   exit(RNPathApp.Result.usageError.rawValue)
@@ -180,7 +182,7 @@ if let hops: Int = requireNumber(
   convert: { Int($0) })
 {
   // argparse accepts any int; Transport filters on a UInt8. Clamping keeps a nonsensical
-  // value from wrapping—Python has no analogue because it never narrows.
+  // value from wrapping. Python has no analogue because it never narrows.
   options.maxHops = UInt8(clamping: hops)
 }
 options.minValue = requireNumber(
@@ -214,7 +216,7 @@ if parsed.positionals.count > 2 {
 }
 
 // Python: the no-mode help gate wraps the same block in blank lines and falls out of main()
-// with an implicit exit 0—program_setup is never called.
+// with an implicit exit 0: program_setup is never called.
 if options.shouldPrintHelp {
   emit("")
   emit(RNPathApp.helpText)
@@ -285,7 +287,7 @@ if let remoteHex = options.remote {
   remoteClient = client
   do {
     // Python derives the destination hash from the RAW identity hash, not a recalled
-    // Identity object—and uses the "Destination …" wording for a bad argument.
+    // Identity object, and uses the "Destination …" wording for a bad argument.
     let identityHash = try RNPathApp.parseDestination(remoteHex)
     guard let identityPath = options.managementIdentityPath else {
       // Python: expanduser(None) → TypeError → exit 20 printing the TypeError text.
@@ -336,8 +338,8 @@ let runner = RNPathRunner(
   blackholeListFetch: {
     // Python reuses the already-established management link here when both -R and -p are
     // given, because `remote_link` is non-nil and its spin-wait returns instantly
-    // (rnpath.py:127 then 150-151). A fresh blackhole link is established instead—a
-    // deliberate divergence from that bug.
+    // (rnpath.py:127 then 150-151). A fresh blackhole link is established instead, which
+    // avoids that bug.
     guard let hex = options.destination else { return nil }
     let identityHash = try RNPathApp.parseHash(hex)
     let client =

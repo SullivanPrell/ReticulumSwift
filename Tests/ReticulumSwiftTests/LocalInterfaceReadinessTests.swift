@@ -12,24 +12,14 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Regression coverage for the shared-instance client's *startup* traffic.
+/// A shared-instance client can send as soon as `LocalInterface.start()` returns.
 ///
-/// Bug: `LocalInterface.start()` returned as soon as `NWConnection.start()` had
-/// been called, long before the connection reached `.ready`. Since `send()`
-/// silently discards packets while `isOnline == false`, everything a local
-/// client emitted in that window went nowhere—most visibly the announce that
-/// every utility fires immediately after attaching (`rncp -l`, `rnid -a`, the
-/// LXMF delivery announce in RetiOS). The daemon accepted the socket and
-/// reported "Serving: 1 program", but its path table stayed empty, so a Swift
-/// local client behind a Swift shared instance was unreachable from the mesh.
-/// A *Python* client on the same Swift daemon worked, which is what made the
-/// fault look like a daemon-side forwarding gap rather than a client-side one.
+/// `send()` discards packets while `isOnline` is false, so `start()` must wait for the connection.
+/// Otherwise the announce that every utility sends right after attaching (`rncp -l`, `rnid -a`) is
+/// lost, and the client can't be reached from the mesh.
 ///
-/// Python has no such window: `LocalClientInterface.connect()`
-/// (RNS/Interfaces/LocalInterface.py:140) calls a blocking `socket.connect()`
-/// and only then sets `self.online = True`, so by the time
-/// `Reticulum.__start_local_client` returns the interface can already send—and
-/// if it can't connect at all it raises rather than coming up dead.
+/// Python's `LocalClientInterface.connect()` (`LocalInterface.py:140`) calls a blocking
+/// `socket.connect()` and only then sets `self.online = True`. If it can't connect, it raises.
 final class LocalInterfaceReadinessTests: XCTestCase {
 
   private var servers: [PosixTCPServer] = []
@@ -68,10 +58,10 @@ final class LocalInterfaceReadinessTests: XCTestCase {
 
   // MARK: - The interface itself
 
-  /// The core contract: once `start()` returns, `send()` must actually put
-  /// bytes on the wire.
+  /// The core contract: once `start()` returns, `send()` must put bytes on the
+  /// wire.
   ///
-  /// No sleep, no polling for `isOnline`—exactly what a
+  /// No sleep, no polling for `isOnline`, which is what a
   /// utility does when it announces on the line after attaching.
   func testStartBlocksUntilTheInterfaceCanSend() throws {
     let server = try startServer()
@@ -166,13 +156,14 @@ final class LocalInterfaceReadinessTests: XCTestCase {
   func testStartupAnnounceReachesTheSharedInstancePathTable() throws {
     let server = try startServer()
 
-    // Daemon side—a non-transport shared instance, as most rnsd installs are.
+    // Daemon side: a non-transport shared instance, as most rnsd installs are.
     let daemon = Transport.unstamped()
     daemon.transportEnabled = false
     daemon.register(interface: server)
     defer { daemon.stop() }
 
-    // Client side—exactly what InstanceConnection.attach does for a local client.
+    // Client side, which is what InstanceConnection.attach does for a local
+    // client.
     let client = Transport.unstamped()
     client.transportEnabled = false
     client.isConnectedToSharedInstance = true
@@ -186,7 +177,8 @@ final class LocalInterfaceReadinessTests: XCTestCase {
       identity: identity, direction: .in, kind: .single, appName: "rncp")
     client.register(destination: destination)
 
-    // No sleep between attaching and announcing—this is the window the bug lived in.
+    // No sleep between attaching and announcing, because the client must be ready when `start()`
+    // returns.
     _ = try client.announce(destination: destination, appData: Data("startup".utf8))
 
     let learned = expectation(description: "daemon learned a path")

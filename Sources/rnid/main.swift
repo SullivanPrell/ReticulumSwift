@@ -11,13 +11,13 @@
 import Foundation
 import ReticulumSwift
 
-// rnid—Reticulum Identity & Encryption Utility.
+// rnid: Reticulum Identity & Encryption Utility.
 //
 // Python reference: RNS/Utilities/rnid.py.
 //
 // This target does argument parsing, printing, terminal effects and exit codes only.
 // Every behaviour lives in ReticulumSwift's RNID* types so it stays testable, and so the
-// library keeps building for tvOS and watchOS—`Foundation.Process` (the editor) and
+// library keeps building for tvOS and watchOS: `Foundation.Process` (the editor) and
 // POSIX signals (SIGINT) are the two things that can't cross that line.
 
 // MARK: - Terminal output
@@ -101,7 +101,7 @@ final class ProcessEditor: RNIDEditor {
 
 /// Python: `spin(until, msg, timeout)` (rnid.py:1061-1076).
 ///
-/// Prints `msg + "  "` with `end=" "`—three trailing spaces in total—then animates the
+/// Prints `msg + "  "` with `end=" "` (three trailing spaces in total), then animates the
 /// seven braille glyphs every 100 ms, and finally erases the line.
 final class BrailleSpinner: RNIDPathWaiter {
   private static let symbols = Array("⢄⢂⢁⡁⡈⡐⡠")

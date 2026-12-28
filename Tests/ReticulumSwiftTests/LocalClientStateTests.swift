@@ -28,8 +28,6 @@ import XCTest
 /// | `cache/announces/<hash>` | unguarded | `Transport.py:2457`; cleaned only at `:3006` |
 /// | `blackhole/local` | unguarded | through RPC in a client (`Reticulum.py:2017-2021`) |
 /// | `discovery/` | n/a | `Reticulum.py:371-374` |
-///
-/// `bugs/063`.
 final class LocalClientStateTests: XCTestCase {
 
   private var temporaryDirectories: [URL] = []
@@ -184,7 +182,7 @@ final class LocalClientStateTests: XCTestCase {
     XCTAssertFalse(transport.testContainsPacketHash(seeded.packetHash), "Transport.py:340")
   }
 
-  /// The shared instance still restores its tables through `attach` (`bugs/041`).
+  /// The shared instance restores its tables through `attach`.
   func testTheSharedInstanceRestoresItsTransportTables() throws {
     let (directory, sharedPort) = try makeConfigDirectory(enableTransport: true)
     let storage = InstanceConnection.storagePath(for: directory)

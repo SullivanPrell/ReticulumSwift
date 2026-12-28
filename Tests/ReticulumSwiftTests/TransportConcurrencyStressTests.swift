@@ -12,18 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Concurrency smoke tests for the Transport bookkeeping locks introduced in the
-/// 2026-07-19 data-race hardening pass.
+/// Concurrency smoke tests for the Transport bookkeeping locks.
 ///
-/// The rest of the suite is single-threaded
-/// and can't exercise these races; this suite hammers the lock-protected accessors
-/// from many threads at once. A lock-order inversion or reentrant self-deadlock
-/// would make the test TIME OUT; a torn dictionary/array access would CRASH.
-/// Passing proves neither happens on these paths.
+/// They call the lock-protected accessors from many threads at once. A lock-order inversion or a
+/// reentrant self-deadlock makes the test time out, and a torn dictionary or array access makes it
+/// crash.
 final class TransportConcurrencyStressTests: XCTestCase {
 
   /// Minimal interface with ingress + rate control enabled so the ingress /
-  /// rate-table code paths actually execute (not just early return).
+  /// rate-table code paths execute instead of returning early.
   private final class StressIface: Interface, @unchecked Sendable {
     var name: String
     var bitrate: Int = 9600
@@ -90,17 +87,11 @@ final class TransportConcurrencyStressTests: XCTestCase {
     wait(for: [done], timeout: 60)
   }
 
-  /// Directly targets the register()/deregister() atomicity fix by hammering
-  /// register and deregister of the *same* interface from many threads at once.
+  /// Registers and deregisters the same interface from many threads at once.
   ///
-  /// Before the fix, register() assigned the ARC-refcounted closure pointers
-  /// `interface.rawInboundHandler`/`inboundHandler` OUTSIDE `lock`, so two
-  /// concurrent register()s tore those pointers (a refcount race that corrupts
-  /// the heap and surfaced as an unrelated "Duplicate keys" dictionary trap),
-  /// and a register() could interleave with a deregister() of the same iface.
-  /// With the whole register()/deregister() body under `lock`, this must be
-  /// clean under `--sanitize=thread` (a torn write CRASHES; a lock-order
-  /// inversion TIMES OUT).
+  /// `register()` assigns `interface.rawInboundHandler` and `inboundHandler`, which are
+  /// reference-counted, so a torn write corrupts the heap. The whole body of both methods runs
+  /// under `lock`. Run this under `--sanitize=thread` too.
   func testConcurrentSameInterfaceRegisterDeregisterIsRaceFree() {
     let transport = Transport()
     let iface = StressIface(name: "shared")

@@ -12,8 +12,9 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Unit tests for LocalInterface—verify properties, not network connectivity
-/// (no actual rnsd daemon is required).
+/// Unit tests for LocalInterface.
+///
+/// Verifies properties, not network connectivity (no rnsd daemon is required).
 final class LocalInterfaceTests: XCTestCase {
 
   func testDefaultConfiguration() {

@@ -15,16 +15,17 @@ import Foundation
 /// One end-to-end I2P tunnel connection, carrying HDLC-framed RNS packets.
 /// Python: `I2PInterfacePeer(Interface)` (I2PInterface.py)
 ///
-/// Wire format: identical to BackboneInterface—HDLC framing over a TCP byte
-/// stream. The byte stream here is a SAM 3.1 stream to the remote destination,
-/// provided by the local i2pd daemon (transparent to the framing layer).
+/// The wire format is the same as BackboneInterface: HDLC framing over a TCP
+/// byte stream. The byte stream here is a SAM 3.1 stream to the remote
+/// destination, provided by the local i2pd daemon (transparent to the framing
+/// layer).
 ///
-/// Outbound (initiator) peers dial through SAM on a dedicated queue—mirroring
+/// Outbound (initiator) peers dial through SAM on a dedicated queue, mirroring
 /// Python's thread-per-peer `tunnel_job`/`wait_job` model:
 ///
 ///   1. `NAMING LOOKUP` resolves a `.b32.i2p` address to a base64 destination
 ///   2. `SESSION CREATE` opens a control connection (held for the session's
-///      lifetime—closing it destroys the session)
+///      lifetime; closing it destroys the session)
 ///   3. `STREAM CONNECT` turns a third connection into the raw data pipe
 ///
 /// Failures at any step retry after `retryInterval` (Python: RECONNECT_WAIT),
@@ -33,11 +34,7 @@ import Foundation
 ///
 /// `@unchecked Sendable`: `lock` guards the connection state and `@Locked` the settings.
 public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Python class constants
@@ -121,8 +118,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   /// Identifier of the transport tunnel established over this interface.
   @Locked public var tunnelID: Data?
 
-  /// Lock-guarded—the existing `lock` serialized writers only, leaving a
-  /// reader on another thread racing every increment.
+  /// Lock-guarded, because `lock` serializes writers only and a reader on
+  /// another thread would race every increment.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -131,7 +128,7 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   /// Total bytes transmitted on this interface.
   public var txBytes: Int { counters.txBytes }
   // Each preceding add() corresponds to exactly one reassembled frame, so the
-  // packet counts are already tracked—surfacing them lets the parent
+  // packet counts are already tracked. Surfacing them lets the parent
   // `I2PInterface` report a meaningful total instead of a hardcoded 0.
   /// Total packets received on this interface.
   public var rxPackets: Int { counters.rxPackets }
@@ -139,8 +136,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   public var txPackets: Int { counters.txPackets }
 
   // `displayName` isn't declared here: Python's `I2PInterfacePeer[<name>]`
-  // (`I2PInterface.py:713-714`) is exactly the protocol's class-qualified default.
-  // See `Interface.displayName`.
+  // (`I2PInterface.py:713-714`) is the protocol's class-qualified default. See
+  // `Interface.displayName`.
 
   // MARK: - I2P-specific properties
 
@@ -177,8 +174,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   /// Max seconds to wait for one SAM reply line.
   ///
   /// SESSION CREATE on a cold
-  /// i2pd only answers once the local destination's tunnels are built,
-  /// which can take minutes—be generous.
+  /// i2pd only answers once the local destination's tunnels are built, which
+  /// can take minutes, so the timeout is long.
   @Locked public var handshakeTimeout: TimeInterval = 180
   /// Idle seconds before keepalives flow.
   ///
@@ -233,7 +230,7 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   private var escape = false
   private var rxBuffer = Data()
 
-  // MARK: - Init (outbound peer—targets a remote I2P destination)
+  // MARK: - Init (outbound peer: targets a remote I2P destination)
 
   /// Creates a peer connected to an I2P destination.
   ///
@@ -250,8 +247,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
     self.dialQueue = DispatchQueue(label: "ReticulumSwift.I2PInterfacePeer.dial.\(name)")
     self.watchdogQueue = DispatchQueue(label: "ReticulumSwift.I2PInterfacePeer.wd.\(name)")
 
-    // A peer is the real routing endpoint, so the parent's configuration has to reach it.
-    // Python does the same copy at `I2PInterface.py:846`. See `swift_devel/bugs/025-*.md`.
+    // A peer is the real routing endpoint, so it takes the parent's configuration, as
+    // `I2PInterface.py:846` does.
     if let parent = parentInterface {
       self.interfaceState.inherit(from: parent.interfaceState)
       self.bitrate = parent.bitrate
@@ -266,8 +263,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   /// Begin dialing the remote destination through SAM.
   ///
   /// Non-blocking; the
-  /// peer comes online asynchronously (and keeps retrying—I2P tunnels can
-  /// take minutes to build on a cold daemon).
+  /// peer comes online asynchronously (and keeps retrying: I2P tunnels can take
+  /// minutes to build on a cold daemon).
   public func start() throws {
     lock.lock()
     detached = false
@@ -304,8 +301,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
 
   /// HDLC-frame `data` and write it to the I2P stream.
   ///
-  /// Python: `process_outgoing`—note Python counts the *framed* length
-  /// (`txb += len(data)` after framing), unlike TCPInterface.
+  /// Python: `process_outgoing`: note Python counts the *framed* length (`txb
+  /// += len(data)` after framing), unlike TCPInterface.
   public func processOutgoing(_ data: Data) {
     lock.lock()
     guard isOnline, let stream = streamSocket else {
@@ -372,8 +369,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
       destination = value
     }
 
-    // 2. Create the stream session on a control connection that stays
-    //    open—i2pd destroys the session when this socket closes.
+    // 2. Create the stream session on a control connection that stays open:
+    //    i2pd destroys the session when this socket closes.
     let sessionID = SAMClient.randomSessionID()
     let control = makeSocket()
     do {
@@ -408,12 +405,12 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
       throw error
     }
 
-    // 4. Tunnel is up—go online and hand the socket to the data phase.
+    // 4. Tunnel is up: go online and hand the socket to the data phase.
     // `I2PInterface.py:501-504`.
     if !kissFraming { noteConnected() }
     lock.lock()
     if detached {
-      // stop() raced the dial—drop everything.
+      // stop() raced the dial: drop everything.
       lock.unlock()
       control.close()
       stream.close()
@@ -425,8 +422,8 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
     tunnelState = .active
     lastRead = Date()
     lastWrite = Date()
-    // Fresh connection—reset the HDLC decoder (Python re-inits these
-    // locals at the top of every read_loop).
+    // Fresh connection: reset the HDLC decoder (Python re-inits these locals at
+    // the top of every read_loop).
     inFrame = false
     escape = false
     rxBuffer.removeAll()

@@ -1,7 +1,6 @@
-# Running ReticulumSwift locally
+# Running locally
 
-This guide takes you from a fresh checkout to a running Reticulum node that
-talks to other nodes, including Python ones.
+Go from a fresh checkout to a node that talks to other nodes, including Python ones.
 
 ## 1. Prerequisites
 
@@ -21,7 +20,7 @@ swift build -c release      # optimized
 swift test                  # runs the full test suite
 ```
 
-> Hitting `SwiftShims` module-cache errors? `rm -rf .build && swift test`.
+For `SwiftShims` module-cache errors, run `rm -rf .build && swift test`.
 
 ## 3. Run the `rnsd` daemon
 
@@ -36,7 +35,7 @@ swift run rnsd --help
 ```
 
 On first run, if no config exists at `~/.reticulum/config`, `rnsd` writes a
-default one and starts with sane defaults. It does the following:
+default one. It then does the following:
 
 - create `~/.reticulum/storage/` for identity, path table, and ratchet state;
 - if `share_instance` is enabled, bind the shared-instance port `37428` and
@@ -74,7 +73,7 @@ that joins the public testnet over TCP looks like:
   the same network find each other with no further config.
 - A `TCPClientInterface` reaches a remote hub or another node over the internet.
 
-See [docs/INTERFACES.md](INTERFACES.md) for every interface type and its options.
+<doc:Interfaces> lists every interface type and its options.
 
 ## 5. Two nodes on one machine
 
@@ -94,11 +93,9 @@ other. With `-v` you see announces propagate between them.
 Because ReticulumSwift is wire-compatible, a Python `rnsd` and a Swift `rnsd`
 interoperate directly. Put them on the same `AutoInterface` LAN, or connect one
 to the other over TCP. Announces, links, and resource transfers all cross between
-the two. See [docs/INTEROP.md](INTEROP.md) for details and for how
-the project verifies this automatically.
+the two. <doc:Interoperability> has the details, and how the project checks them.
 
 ## 7. Using the library instead of the daemon
 
 `rnsd` is a thin wrapper around the library. For embedding the stack in your own
-app, see the Quick start in the [README](../README.md) and
-[docs/ARCHITECTURE.md](ARCHITECTURE.md).
+app, see [Get started](https://github.com/SullivanPrell/ReticulumSwift#get-started) in the README.

@@ -12,19 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `Transport.medium_path_timeout()` and the `lowest_interface_bitrate` it reads, both new in
-/// RNS 1.5.x (`Transport.py:3205`, `:568`).
+/// `Transport.medium_path_timeout()` and the `lowest_interface_bitrate` it reads
+/// (`Transport.py:3205`, `:568`).
 ///
-/// The problem it solves: every path-resolution timeout in the `rn*` utilities was a fixed
-/// number of seconds chosen for a fast link. On a LoRa-only node a single MTU takes several
-/// seconds each way, so `rnpath`, `rncp`, `rnprobe` and `rnx` gave up while the request was
-/// still in flight and reported the destination unreachable. The floor is now derived from
-/// the slowest online interface instead of assumed.
+/// The slowest online interface sets a floor for every path timeout in the `rn*` utilities. On a
+/// LoRa-only node a single MTU takes several seconds each way, so a fixed timeout would report a
+/// reachable destination as unreachable.
 ///
-/// The value is recomputed in `prioritizeInterfaces()`, which this port declared and then
-/// never called—Python calls it at transport start and again on every jobs pass
-/// (`Transport.py:524`, `:1151`). Without a caller the sort never ran either, so the
-/// interface list was in registration order rather than bitrate order.
+/// `prioritizeInterfaces()` recomputes the value and sorts the interfaces by bitrate, at transport
+/// start and on every jobs pass (`Transport.py:524`, `:1151`).
 final class MediumPathTimeoutTests: XCTestCase {
 
   private final class Iface: Interface, @unchecked Sendable {
@@ -41,7 +37,8 @@ final class MediumPathTimeoutTests: XCTestCase {
     func send(_ packet: Packet) throws {}
   }
 
-  /// `2*(MTU*8/bitrate) + DEFAULT_PER_HOP_TIMEOUT`—a full round trip for one MTU.
+  /// `2*(MTU*8/bitrate) + DEFAULT_PER_HOP_TIMEOUT`: a full round trip for one
+  /// MTU.
   private func expected(bitrate: Int) -> TimeInterval {
     2 * (Double(Constants.mtu) * 8 / Double(max(bitrate, Transport.minimumBitrate)))
       + Constants.defaultPerHopTimeout
@@ -53,9 +50,9 @@ final class MediumPathTimeoutTests: XCTestCase {
   /// adding the per-hop constant (`Transport.py:3207`).
   ///
   /// Every caller wraps this in
-  /// `max(timeout, …)`, so zero means "contribute nothing", not "time out immediately"—returning
-  /// `DEFAULT_PER_HOP_TIMEOUT` here would silently raise the floor under every
-  /// utility on a node whose interfaces haven't been prioritised yet.
+  /// `max(timeout, …)`, so zero means "contribute nothing", not "time out immediately".
+  /// Returning `DEFAULT_PER_HOP_TIMEOUT` here would raise the floor under every utility on a
+  /// node whose interfaces haven't been prioritised yet.
   func testMediumPathTimeoutIsZeroBeforeAnyBitrateIsKnown() {
     XCTAssertEqual(Transport().mediumPathTimeout(), 0)
   }
@@ -99,7 +96,7 @@ final class MediumPathTimeoutTests: XCTestCase {
   /// `bitrate` is falsy for both `None` and `0`.
   ///
   /// An offline LoRa radio must not go on
-  /// inflating every timeout on a node that's actually running over TCP.
+  /// inflating every timeout on a node that's running over TCP.
   func testOfflineAndZeroBitrateInterfacesAreExcluded() {
     let t = Transport()
     let offline = Iface(name: "lora", bitrate: 1200)
@@ -114,9 +111,9 @@ final class MediumPathTimeoutTests: XCTestCase {
   /// Python's `min()` over an empty generator raises, and the `except` leaves the previous
   /// value in place rather than clearing it (`Transport.py:568-569`).
   ///
-  /// Mirrored deliberately:
-  /// a node whose interfaces have all dropped has no paths to resolve either, so the only
-  /// observable difference would be utilities giving up *sooner* on a network that's down.
+  /// As in Python: a node whose interfaces have all dropped has no paths to resolve
+  /// either, so the only observable difference would be utilities giving up *sooner* on a
+  /// network that's down.
   func testTheLastKnownBitrateSurvivesEveryInterfaceGoingOffline() {
     let t = Transport()
     let iface = Iface(name: "lora", bitrate: 1200)
@@ -132,15 +129,16 @@ final class MediumPathTimeoutTests: XCTestCase {
 
   // MARK: - The sort
 
-  /// The ordering contract: fastest first, registration order among equals—Python's
-  /// `list.sort` is stable, and this now runs on every jobs pass, so a reshuffle of
-  /// same-bitrate interfaces would change announce emission order every five seconds.
+  /// The ordering contract: fastest first, registration order among equals.
   ///
-  /// This pins the contract, not the comparator. Swift's `sort(by:)` is documented as *not*
-  /// guaranteed stable, but today's implementation preserves order even at forty equal keys,
-  /// so replacing the index-decorated comparator with a bare `>` doesn't make this fail.
-  /// The comparator stays because the guarantee is the thing being relied on, and a future
-  /// stdlib is free to withdraw the accident.
+  /// Python's `list.sort` is stable, and this runs on every jobs pass, so a reshuffle
+  /// of same-bitrate interfaces would change announce emission order every five
+  /// seconds.
+  ///
+  /// Swift's `sort(by:)` is documented as *not* guaranteed stable, but today's
+  /// implementation preserves order even at forty equal keys, so replacing the
+  /// index-decorated comparator with a bare `>` doesn't make this fail. The comparator stays
+  /// because a future stdlib could change that order.
   func testEqualBitratesKeepRegistrationOrder() {
     let t = Transport()
     let names = (0..<40).map { "iface-\($0)" }
@@ -154,8 +152,7 @@ final class MediumPathTimeoutTests: XCTestCase {
 
   // MARK: - The wiring
 
-  /// The seam, not the value: `prioritizeInterfaces()` existed and was correct, and nothing
-  /// in `Sources/` called it.
+  /// Checks that `prioritizeInterfaces()` is called, not what it computes.
   ///
   /// Fails if the jobs loop stops refreshing the bitrate.
   func testTheJobsLoopRefreshesTheLowestBitrate() {

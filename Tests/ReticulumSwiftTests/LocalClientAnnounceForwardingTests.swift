@@ -12,17 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Regression coverage for the shared-instance "forward every announce to
-/// connected local clients immediately, regardless of transportEnabled" path.
+/// The shared instance forwards every announce to its local clients at once, whether or not
+/// `transportEnabled` is set.
 ///
-/// Bug: rnsd-swift only relayed announces to other interfaces from inside the
-/// `transportEnabled` mesh-relay block. Most single-user rnsd instances run
-/// with `enable_transport = No` (client-only), so apps sharing the daemon's
-/// connection over the shared-instance socket (nomadnet, rnstatus, MeshChatX)
-/// never received any announces the daemon overheard—even though the
-/// daemon's own path table updated fine. Python avoids this because its
-/// "if (len(Transport.local_client_interfaces)): ... send()" block is
-/// unconditional, separate from the transport_enabled-gated retransmit block.
+/// Most single-user `rnsd` instances run with `enable_transport = No`, and the apps on the
+/// shared-instance socket (`nomadnet`, `rnstatus`, MeshChatX) still need the announces the daemon
+/// hears. Python's `if (len(Transport.local_client_interfaces)):` block is separate from the one
+/// gated on `transport_enabled`.
 final class LocalClientAnnounceForwardingTests: XCTestCase {
 
   /// A loopback interface that records every outbound packet, paired with
@@ -106,8 +102,8 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
     )
     let announce = try Announce.make(for: destination)
 
-    // Simulate the announce itself arriving FROM the local client
-    // (for example, a local app originating it)—it must not be echoed back.
+    // Simulate the announce itself arriving FROM the local client (for example,
+    // a local app originating it). It must not be echoed back.
     localClient.inboundHandler?(announce, localClient)
 
     XCTAssertEqual(localClient.sent.count, 0)
@@ -140,7 +136,9 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
 
   /// A non-transport shared instance (enable_transport = No) must still
   /// propagate an announce originated by one of its connected clients out to
-  /// the wider mesh—otherwise no peer ever learns the client's destination.
+  /// the wider mesh.
+  ///
+  /// Otherwise no peer ever learns the client's destination.
   ///
   /// Mirrors Python `if (transport_enabled or is_from_local_client) and
   /// context != PATH_RESPONSE:` (Transport.py:2351) with immediate retransmit
@@ -174,8 +172,8 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
     XCTAssertEqual(mesh.sent.first?.transportID, transport.transportInstanceID)
   }
 
-  /// Guard: a plain MESH announce (not from a local client) must NOT be
-  /// relayed by a non-transport node—only transport nodes relay mesh
+  /// Guard: a plain MESH announce (not from a local client) must NOT be relayed
+  /// by a non-transport node, because only transport nodes relay mesh
   /// announces.
   ///
   /// This is the boundary the local-client OR-clause must not cross.
@@ -203,9 +201,8 @@ final class LocalClientAnnounceForwardingTests: XCTestCase {
   }
 
   func testAnnounceStillForwardedToLocalClientWhenTransportEnabled() throws {
-    // Regression guard: enabling transport must not disturb the
-    // separate, unconditional local-client forward. The relay reaches the local client
-    // too, as Python's announce-table retransmission does through `Transport.outbound`
+    // Enabling transport must not disturb the local-client forward. The relay reaches the local
+    // client too, as Python's announce-table retransmission does through `Transport.outbound`
     // (`Transport.py:1449`), after the immediate copy.
     let transport = Transport.unenforced()
     transport.transportEnabled = true

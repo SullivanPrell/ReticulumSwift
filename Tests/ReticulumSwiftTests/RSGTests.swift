@@ -12,17 +12,17 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for the RSG container—the byte format `rnid -s` / `-S` produce and `-V` consumes.
+/// Tests for the RSG container: the byte format `rnid -s` / `-S` produce and `-V`
+/// consumes.
 ///
-/// Python reference: RNS/Utilities/rnid.py—`create_rsg` (:488-516), `validate_rsg`
+/// Python reference: RNS/Utilities/rnid.py: `create_rsg` (:488-516), `validate_rsg`
 /// (:436-486), `rsg_is_legacy_format` (:431-434), `extract_signed_rsg_data` (:413-419),
 /// `get_rsg_hash` (:421-429), `wrap_rsg`/`unwrap_rsg` (:518-564).
 final class RSGTests: XCTestCase {
 
   // MARK: - Golden envelope bytes
 
-  /// The minimal envelope is exactly 160 bytes, generated live from RNS's vendored
-  /// umsgpack during the porting audit.
+  /// The minimal envelope is exactly 160 bytes, captured from RNS's vendored umsgpack.
   func testMinimalEnvelopeGoldenBytes() {
     let signedData = RSG.SignedData(
       hashType: "sha256",
@@ -152,7 +152,7 @@ final class RSGTests: XCTestCase {
 
   func testCreateSilentlyIgnoresEmptyMeta() throws {
     let identity = Identity()
-    // Python: `if meta and type(meta) == dict:`—an empty mapping never merges.
+    // Python: `if meta and type(meta) == dict:`: an empty mapping never merges.
     guard
       case .binary(let rsg) = try RSG.create(
         signer: identity, message: .bytes(Data("x".utf8)),
@@ -177,7 +177,7 @@ final class RSGTests: XCTestCase {
 
     let envelope = rsg.subdata(in: RSG.signatureLength..<rsg.count)
     let decoded = try RSG.SignedData.decode(envelope: envelope)
-    // Assert on order, not on a dictionary, so ordering is actually pinned.
+    // Assert on order, not on a dictionary, so ordering is pinned.
     XCTAssertEqual(decoded.meta.map { $0.0 }, ["signer", "pubkey", "custom"])
     XCTAssertEqual(decoded.signer, identity.hash)
     XCTAssertEqual(decoded.pubkey, identity.getPublicKey())
@@ -462,7 +462,7 @@ final class RSGTests: XCTestCase {
       init(_ data: Data) { self.data = data }
       func read(upTo count: Int) throws -> Data {
         guard offset < data.count else { return Data() }
-        // Deliberately short reads, in a pattern that never divides the payload evenly.
+        // Short reads, in a pattern that never divides the payload evenly.
         let take = min(min(count, 7919), data.count - offset)
         defer { offset += take }
         return data.subdata(in: offset..<(offset + take))
@@ -509,7 +509,7 @@ final class RSGTests: XCTestCase {
     for length in [1, 63, 64, 65, 128] {
       let payload = String(repeating: "x", count: length)
       let unwrapped = RSGArmour.unwrap(RSGArmour.wrap(payload))
-      // Padding is deliberately left for get_rsg_data to strip.
+      // Padding is left for get_rsg_data to strip.
       XCTAssertEqual(
         unwrapped?.replacingOccurrences(of: "=", with: ""), payload,
         "length \(length)")

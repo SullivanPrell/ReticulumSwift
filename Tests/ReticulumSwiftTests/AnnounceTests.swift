@@ -105,7 +105,7 @@ final class AnnounceTests: XCTestCase {
     )
     let packet = try Announce.make(for: destination)
     let decoded = try Announce.validate(packet, stamps: .unenforced)
-    // packetHash = truncatedHash(hashable_part)—must be 16 bytes
+    // packetHash = truncatedHash(hashable_part): must be 16 bytes
     XCTAssertEqual(decoded.packetHash.count, Constants.truncatedHashLength)
   }
 
@@ -124,10 +124,8 @@ final class AnnounceTests: XCTestCase {
     let transport = Transport.unenforced()
     let bIdentity = Identity()
     let bDest = try Destination(identity: bIdentity, direction: .in, kind: .single, appName: "test")
-    // The announced destination must NOT be registered on this transport: a node ignores
-    // announces for destinations it owns (`swift_devel/bugs/047`, Transport.py:1767-1772).
-    // This test registered the destination it then announced to itself, so it was passing only
-    // because that gate was missing; the registration was never what it was testing.
+    // Don't register the announced destination on this transport: a node ignores announces for
+    // destinations it owns (Transport.py:1767-1772).
 
     let handler = TestHandler()
     transport.register(announceHandler: handler)
@@ -165,10 +163,8 @@ final class AnnounceTests: XCTestCase {
     let transport = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "pr")
-    // Not registered on this transport. This test asserts the handler isn't called, and a
-    // node ignores announces for destinations it owns (`swift_devel/bugs/047`)—so with the
-    // destination registered it would pass whatever the path-response filter did, which is
-    // the one thing it exists to check.
+    // Don't register the destination on this transport. A node ignores announces for destinations
+    // it owns, so the test would pass whatever the path-response filter did.
 
     let handler = NoPathHandler()
     transport.register(announceHandler: handler)
@@ -206,10 +202,8 @@ final class AnnounceTests: XCTestCase {
     let transport = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "pr2")
-    // The announced destination must NOT be registered on this transport: a node ignores
-    // announces for destinations it owns (`swift_devel/bugs/047`, Transport.py:1767-1772).
-    // This test registered the destination it then announced to itself, so it was passing only
-    // because that gate was missing; the registration was never what it was testing.
+    // Don't register the announced destination on this transport: a node ignores announces for
+    // destinations it owns (Transport.py:1767-1772).
 
     let handler = PathHandler()
     transport.register(announceHandler: handler)

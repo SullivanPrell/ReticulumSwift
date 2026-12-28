@@ -15,11 +15,8 @@ import Foundation
 ///
 /// Call `start()` to begin emitting announces on the given transport and `stop()` to cancel.
 ///
-/// Renamed from `InterfaceAnnouncer` when the discovery publish side landed. That name belongs
-/// to Python's `Discovery.InterfaceAnnouncer`, which announces *interfaces* as discoverable
-/// endpoints and is a different thing entirely; this one re-announces one destination on a
-/// timer. Every `InterfaceAnnouncer.DEFAULT_STAMP_VALUE`-style citation in this package means
-/// the Python class, so the collision made each of them read as a reference to this type.
+/// Not Python's `Discovery.InterfaceAnnouncer`, which announces interfaces as discoverable
+/// endpoints; that's ``InterfaceAnnouncer``.
 public final class DestinationAnnouncer {
   /// Destination announced on each emit.
   public let destination: Destination
@@ -222,7 +219,7 @@ public final class BlackholeUpdater: @unchecked Sendable {
     // This runs on a Link response-callback thread, concurrently with
     // Transport's own thread and the RPC server. Serialize the whole
     // check-then-insert under Transport's blackhole lock (the loop body has
-    // no callouts, so holding the lock across it's deadlock-free).
+    // no callouts, so holding the lock across it is deadlock-free).
     transport.blackholeLock.lock()
     defer { transport.blackholeLock.unlock() }
     for (k, v) in entries {

@@ -21,16 +21,12 @@ import XCTest
 ///   `if len(raw) > RNS.Reticulum.MTU:`
 ///       `return … protocol_violation(f"Excessive announce packet frame size …")` (`:1804`)
 ///
-/// Both sit at the transport seam, so they cover *every* interface. This port had only the
-/// first one, only inside the HDLC deframer—which means UDP, RNode/KISS, AutoInterface,
-/// Weave and the KISS-framed I2P path had no inbound frame bound at all, and no interface at
-/// all bounded announces. A 1.5.x peer now drops these frames, so admitting them means
-/// accepting packets the rest of the network has discarded and, on a transport-mode node,
-/// forwarding them.
+/// Both sit in Transport, so they cover every interface. A Python peer drops these frames, so a
+/// transport node that admitted them would forward packets the rest of the network discards.
 final class InboundFrameSizeGuardTests: XCTestCase {
 
   /// Delivers raw bytes rather than pre-parsed packets, so the transport seam under test
-  /// actually runs.
+  /// runs.
   ///
   /// A double that calls `inboundHandler` instead would bypass every guard
   /// here and the suite would read as coverage while proving nothing.
@@ -64,25 +60,6 @@ final class InboundFrameSizeGuardTests: XCTestCase {
     }
   }
 
-  /// Feed `raw` at the seam and report whether it reached the transport core.
-  private func reachesCore(_ raw: Data, hwMtu: Int?, ifacSize: Int = 0) throws -> Bool {
-    let t = Transport.unstamped()
-    let iface = RawLoopbackInterface(name: "in", hwMtu: hwMtu)
-    iface.ifacSize = ifacSize
-    t.register(interface: iface)
-
-    let identity = Identity()
-    let destination = try Destination(
-      identity: identity, direction: .in,
-      kind: .single, appName: "sizeguard")
-    t.register(destination: destination)
-
-    let delivered = Locked(wrappedValue: false)
-    t.onPacketDelivered = { _, _, _ in delivered.wrappedValue = true }
-    iface.rawInboundHandler?(raw, iface)
-    return delivered.wrappedValue
-  }
-
   /// A DATA packet of exactly `total` bytes on the wire, addressed to `destinationHash`.
   private func frame(bytes total: Int, to destinationHash: Data) throws -> Data {
     let overhead = 2 + Constants.truncatedHashLength + 1
@@ -91,9 +68,9 @@ final class InboundFrameSizeGuardTests: XCTestCase {
       destinationHash: destinationHash,
       data: Data(repeating: 0x5A, count: total - overhead))
     // `packedBytes()`, not `pack()`: `pack()` enforces the 500-byte packet MTU, so it
-    // can't produce the frames under test—which is the point. A peer on a
-    // large-MTU medium (Backbone's HW_MTU is 1 MiB) legitimately puts frames this size
-    // on the wire, and an attacker can put any size there at all.
+    // can't produce the frames under test, which is the point. A peer on a large-MTU
+    // medium (Backbone's HW_MTU is 1 MiB) legitimately puts frames this size on the
+    // wire, and an attacker can put any size there at all.
     let raw = try packet.packedBytes()
     XCTAssertEqual(raw.count, total, "fixture must be exactly the size under test")
     return raw
@@ -210,7 +187,7 @@ final class InboundFrameSizeGuardTests: XCTestCase {
       identity: Identity(), direction: .in,
       kind: .single, appName: "bloat")
     // Push the announce past `Reticulum.MTU` with oversized app data. Everything else
-    // about the announce—signature, ratchet, name hash—stays valid, so the *only*
+    // about the announce (signature, ratchet, name hash) stays valid, so the *only*
     // reason for a drop is the size.
     try sender.announce(
       destination: destination,

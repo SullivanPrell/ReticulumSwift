@@ -12,7 +12,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for ``ArgumentParser``—the `argparse` subset the `rn*` utilities need.
+/// Tests for ``ArgumentParser``: the `argparse` subset the `rn*` utilities
+/// need.
 ///
 /// Python reference: the `argparse` setup in each of `RNS/Utilities/rn*.py`.
 /// Flag spellings are user-facing contract, so these tests pin the behaviours the
@@ -45,7 +46,7 @@ final class ArgumentParserTests: XCTestCase {
 
   func testFlag_shortFormResolvesToSameKey() throws {
     // A caller should be able to ask by the long name regardless of which
-    // spelling the user typed—argparse stores under a single dest.
+    // spelling the user typed, because argparse stores under a single dest.
     let result = try makeParser().parse(["-j"])
     XCTAssertTrue(result.flag("--json"))
   }
@@ -188,7 +189,7 @@ final class ArgumentParserTests: XCTestCase {
   }
 
   func testUnrecognisedBundle_throws() {
-    // "-vz"—z isn't declared, so the whole bundle is rejected rather than
+    // "-vz": z isn't declared, so the whole bundle is rejected rather than
     // silently applying the half that parsed.
     XCTAssertThrowsError(try makeParser().parse(["-vz"])) { error in
       XCTAssertEqual(error as? ArgumentError, .unrecognisedOption("-vz"))
@@ -196,11 +197,11 @@ final class ArgumentParserTests: XCTestCase {
   }
 
   func testBundleEndingInValueOption_takesTheRestAsItsValue() throws {
-    // "-wj" isn't a bundle of two flags: argparse stops at the first
-    // value-taking option in a cluster and hands it everything that follows,
-    // so this is `-w j`—and `-j` is never set. The value isn't validated
-    // here; a tool that wants a number reports its own conversion error, which
-    // is what argparse does too (`argument -w/--timeout: invalid int value: 'j'`).
+    // "-wj" isn't a bundle of two flags: argparse stops at the first value-taking
+    // option in a cluster and hands it everything that follows, so this is `-w j`,
+    // and `-j` is never set. The value isn't validated here; a tool that wants a
+    // number reports its own conversion error, which is what argparse does too
+    // (`argument -w/--timeout: invalid int value: 'j'`).
     let result = try makeParser().parse(["-wj", "abc"])
     XCTAssertEqual(result.value("--timeout"), "j")
     XCTAssertFalse(
@@ -271,8 +272,8 @@ final class ArgumentParserTests: XCTestCase {
   }
 
   func testAbbreviation_exactMatchWinsOverLongerCandidates() throws {
-    // "--verbose" is also a prefix of nothing else, but the point is that an exact
-    // hit is never treated as an ambiguous prefix of itself plus a longer sibling.
+    // An exact hit is never treated as an ambiguous prefix of itself plus a longer
+    // sibling.
     var parser = ArgumentParser(program: "rntest", overview: "Test utility")
     parser.flag(["--log"], help: "log")
     parser.flag(["--logfile"], help: "logfile")
@@ -311,7 +312,8 @@ final class ArgumentParserTests: XCTestCase {
   // MARK: - argparse error wording
 
   func testUnrecognisedOptionRendersAsPlural() {
-    // argparse always says "unrecognized arguments"—plural, even for a single token.
+    // argparse always says "unrecognized arguments": plural, even for a single
+    // token.
     XCTAssertEqual(
       ArgumentError.unrecognisedOption("--bogus").description,
       "unrecognized arguments: --bogus")

@@ -16,7 +16,7 @@ import XCTest
 ///   required_discovery_value, publish_blackhole,
 ///   interface_discovery_sources, autoconnect_discovered_interfaces.
 ///
-/// Mirrors Python Reticulum.__init__ lines 567–596.
+/// Mirrors Python Reticulum.__init__ lines 567 to 596.
 final class ReticulumDiscoveryConfig2Tests: XCTestCase {
 
   // MARK: - required_discovery_value

@@ -15,7 +15,7 @@ import Foundation
 /// Everything `main()` hands to `program_setup` (rnpath.py:101-104), one field per argument.
 public struct RNPathOptions: Equatable, Sendable {
 
-  /// `--config`—a Reticulum *config directory*, not a config file.
+  /// `--config`: a Reticulum *config directory*, not a config file.
   public var configDirectory: URL?
   /// Whether to print the path table.
   ///
@@ -57,15 +57,15 @@ public struct RNPathOptions: Equatable, Sendable {
   ///
   /// `-x` / `--drop-via`
   public var dropVia: Bool = false
-  /// `-w`—spinner deadline in the default mode.
+  /// `-w`: spinner deadline in the default mode.
   ///
   /// Default 15.
   public var timeout: TimeInterval = RNPathApp.defaultTimeout
-  /// `-R`—transport identity hash of the remote instance to manage.
+  /// `-R`: transport identity hash of the remote instance to manage.
   public var remote: String?
-  /// `-i`—identity file used to authenticate remote management.
+  /// `-i`: identity file used to authenticate remote management.
   public var managementIdentityPath: String?
-  /// `-W`—timeout for the path request toward the remote instance.
+  /// `-W`: timeout for the path request toward the remote instance.
   ///
   /// Default 15.
   public var remoteTimeout: TimeInterval = RNPathApp.defaultTimeout
@@ -94,7 +94,7 @@ public struct RNPathOptions: Equatable, Sendable {
   ///
   /// `-p` / `--blackholed-list`
   public var blackholedList: Bool = false
-  /// `-j` / `--json`—read only by `-t` and `-r`.
+  /// `-j` / `--json`: read only by `-t` and `-r`.
   public var json: Bool = false
   /// First positional.
   ///
@@ -102,7 +102,7 @@ public struct RNPathOptions: Equatable, Sendable {
   /// and the default mode, an identity hash for `-B`/`-U`/`-p`, and a plain substring
   /// *filter* for `-b`.
   public var destination: String?
-  /// Second positional—the filter for the remote blackhole list view.
+  /// Second positional: the filter for the remote blackhole list view.
   public var listFilter: String?
   /// `-v`, repeatable.
   ///
@@ -125,7 +125,7 @@ public struct RNPathOptions: Equatable, Sendable {
   /// ```
   ///
   /// Note which flags are *absent* from it: `-B`, `-U`, `-d`, `-p`, `-j`, `-m`, `-R`,
-  /// `-i`, `-w`, `-W` and `-v` don't suppress the help block on their own—though the
+  /// `-i`, `-w`, `-W` and `-v` don't suppress the help block on their own, though the
   /// first four all need a positional destination, which does.
   public var shouldPrintHelp: Bool {
     !dropAnnounces && !table && !rates && destination == nil && !dropVia && !blackholed
@@ -146,7 +146,7 @@ public struct RNPathOptions: Equatable, Sendable {
 
 /// The three `RNS.Transport` calls the default path-request mode makes.
 ///
-/// Python keeps these **local** even when attached to a shared instance—only
+/// Python keeps these **local** even when attached to a shared instance. Only
 /// `get_next_hop` / `get_next_hop_if_name` go over RPC (rnpath.py:447-474). Splitting them
 /// out here keeps that asymmetry explicit, and lets the spinner loop be driven from tests
 /// without a stack.
@@ -177,7 +177,7 @@ public final class TransportPathResolver: RNPathPathResolver {
 
 // MARK: - Runner
 
-/// `program_setup` (rnpath.py:101-477)—the mode dispatcher.
+/// `program_setup` (rnpath.py:101-477): the mode dispatcher.
 ///
 /// Reproduces the `if`/`elif` chain in order, because the order is observable: `rnpath -t -d
 /// <hash>` shows the table and drops nothing, and `rnpath -b -B <hash>` lists rather than
@@ -185,9 +185,10 @@ public final class TransportPathResolver: RNPathPathResolver {
 ///
 /// Never calls `exit()` or `print()`. Output goes to two sinks:
 ///
-/// - `output`—Python's `print(x)`: one line, terminated.
-/// - `progress`—Python's `print(x, end="")` / `end=" "`: raw, unterminated, flushed.
-///   The trailing space `end=" "` adds is baked into the strings passed here.
+/// - `output`: Python's `print(x)`: one line, terminated.
+/// - `progress`: Python's `print(x, end="")` / `end=" "`: raw, unterminated,
+///   flushed. The trailing space `end=" "` adds is baked into the strings passed
+///   here.
 ///
 /// The remote (`-R` / `-p`) half is injected as closures rather than a `Link`, so every
 /// branch below is drivable from XCTest.
@@ -202,8 +203,8 @@ public final class RNPathRunner {
 
   /// Establishes a *fresh* blackhole link and issues `/list`.
   ///
-  /// Returns `nil` when the response wasn't a map—Python's `if type(response) == dict`
-  /// gate—and an empty array when the remote genuinely has nothing blackholed, which
+  /// Returns `nil` when the response wasn't a map (Python's `if type(response) ==
+  /// dict` gate), and an empty array when the remote has nothing blackholed, which
   /// Python accepts and then reports as "No blackholed identity data available".
   public typealias BlackholeListFetcher = () throws -> [RNPathBlackholeEntry]?
 
@@ -263,7 +264,8 @@ public final class RNPathRunner {
     progressSink?(text)
   }
 
-  /// `print(output_rst_str, end=""); print(message)`—the shape every remote failure uses.
+  /// `print(output_rst_str, end=""); print(message)`: the shape every remote failure
+  /// uses.
   private func resetThen(_ message: String) {
     progress(RNPathApp.outputResetString)
     guard !options.noOutput else { return }
@@ -274,8 +276,8 @@ public final class RNPathRunner {
 
   /// Run the selected mode and return its exit code.
   public func run() -> RNPathApp.Result {
-    // Python: rnpath.py:129, 205, 224, 242, 295, 379, 389, 410, 431—a strict if/elif
-    // chain whose order is user-visible.
+    // Python: rnpath.py:129, 205, 224, 242, 295, 379, 389, 410, 431: a strict
+    // if/elif chain whose order is user-visible.
     if options.blackholed || options.blackholedList { return runBlackholeList() }
     if options.blackhole { return runBlackholeAdd() }
     if options.unblackhole { return runBlackholeLift() }
@@ -333,7 +335,7 @@ public final class RNPathRunner {
           return .remoteFailure
         }
         list = fetched
-        // Python: rnpath.py:162—ungated.
+        // Python: rnpath.py:162: ungated.
         progressUngated(RNPathApp.outputResetString)
       } catch let error as RNPathRemoteClient.RemoteError {
         return report(error)
@@ -380,8 +382,8 @@ public final class RNPathRunner {
     let raw = options.destination ?? ""
     do {
       let identityHash = try RNPathApp.parseHash(raw)
-      // Python: `until = time.time()+duration*60*60 if blackhole_duration else None`
-      //—`--duration 0` is falsy, so it means "indefinitely".
+      // Python: `until = time.time()+duration*60*60 if blackhole_duration else None`:
+      // `--duration 0` is falsy, so it means "indefinitely".
       let until: TimeInterval? = {
         guard let hours = options.blackholeDuration, hours != 0 else { return nil }
         return now().timeIntervalSince1970 + hours * 60 * 60
@@ -408,8 +410,8 @@ public final class RNPathRunner {
 
   private func runBlackholeLift() -> RNPathApp.Result {
     if remoteLinkPresent {
-      // sic—rnpath.py:228 reuses the -B wording verbatim, with no "Unblackholing"
-      // variant.
+      // sic: rnpath.py:228 reuses the -B wording verbatim, with no
+      // "Unblackholing" variant.
       resetThen("Blackholing identity on remote instances not yet implemented")
       return .notImplemented
     }
@@ -463,14 +465,14 @@ public final class RNPathRunner {
         maxHops: options.maxHops)
       do {
         let response = try requireRemoteRequest()(RNPathApp.pathRequestPath, payload)
-        // Python: `if response:`—an EMPTY list is falsy, so a remote with no paths
-        // is reported as a failure, indistinguishably from an ACL rejection or a
-        // request timeout. Faithful, if confusing.
+        // Python: `if response:`: an EMPTY list is falsy, so a remote with no
+        // paths is reported as a failure, indistinguishably from an ACL rejection
+        // or a request timeout. Faithful, if confusing.
         guard let decoded = RNPathRemoteClient.decodePathTable(response), !decoded.isEmpty else {
           resetThen("The remote request failed. Likely authentication failure.")
           return .remoteFailure
         }
-        // The remote table isn't re-sorted—rnpath.py:254's sort is local-only.
+        // The remote table isn't re-sorted: rnpath.py:254's sort is local-only.
         table = decoded
         progressUngated(RNPathApp.outputResetString)  // rnpath.py:265, ungated
       } catch let error as RNPathRemoteClient.RemoteError {
@@ -539,7 +541,7 @@ public final class RNPathRunner {
     } else {
       progress(RNPathApp.outputResetString)
       progress("Sending request... ")
-      // Python: ["rates", destination_hash]—TWO elements, no max_hops.
+      // Python: ["rates", destination_hash]: TWO elements, no max_hops.
       let payload = RNPathRemoteClient.pathRequestPayload(
         command: RNPathApp.commandRates,
         destinationHash: destinationHash,
@@ -561,8 +563,8 @@ public final class RNPathRunner {
       }
     }
 
-    // Python: this sort applies in BOTH the local and the remote case (rnpath.py:326)—unlike
-    // the path table's, which is local-only.
+    // Python: this sort applies in BOTH the local and the remote case (rnpath.py:326):
+    // unlike the path table's, which is local-only.
     table = RNPathRateEntry.sortedByLast(table)
 
     if options.json {
@@ -584,7 +586,7 @@ public final class RNPathRunner {
       if let line = RNPathFormatter.rateLine(entry, now: reference) {
         output(line)
       } else {
-        // Python: a per-entry exception prints two lines and CONTINUES—contrast
+        // Python: a per-entry exception prints two lines and CONTINUES, unlike
         // the blackhole loop, whose single try wraps the whole thing and aborts.
         output(RNPathFormatter.rateErrorLine(entry))
         output(RNPathFormatter.emptyTimestampsErrorMessage)
@@ -635,7 +637,7 @@ public final class RNPathRunner {
 
   private func runDropVia() -> RNPathApp.Result {
     if remoteLinkPresent {
-      // sic—"yet not implemented", verbatim from rnpath.py:414.
+      // sic: "yet not implemented", verbatim from rnpath.py:414.
       resetThen(
         "Dropping all paths via specific transport instance on remote instances yet not implemented"
       )
@@ -643,7 +645,7 @@ public final class RNPathRunner {
     }
     guard let transportHash = parsedDestinationOrFailure() else { return .generalFailure }
 
-    // Python: `if reticulum.drop_all_via(hash):`—an Int, and 0 is falsy.
+    // Python: `if reticulum.drop_all_via(hash):`: an Int, and 0 is falsy.
     let dropped = (try? management.dropAllVia(transportHash)) ?? 0
     if dropped != 0 {
       output("Dropped all paths via " + RNSUtilities.prettyhexrep(transportHash))
@@ -659,7 +661,7 @@ public final class RNPathRunner {
 
   private func runPathRequest() -> RNPathApp.Result {
     if remoteLinkPresent {
-      // sic—no "yet" in this one (rnpath.py:435).
+      // sic: no "yet" in this one (rnpath.py:435).
       resetThen("Requesting paths on remote instances not implemented")
       return .notImplemented
     }
@@ -706,7 +708,7 @@ public final class RNPathRunner {
       return .generalFailure
     }
 
-    // Python's next hop is never None for a known path—Transport.py:1796 stores the
+    // Python's next hop is never None for a known path: Transport.py:1796 stores the
     // destination hash itself for a direct peer, where Swift stores nil. Substitute it
     // rather than reporting invalid path data.
     let nextHop = nextHopBytes ?? destinationHash
@@ -747,8 +749,8 @@ public final class RNPathRunner {
     return error.result
   }
 
-  /// `str(e)`—``RNPathApp/ParseError`` carries the exact Python wording; anything else
-  /// falls back to the Swift description.
+  /// `str(e)`: ``RNPathApp/ParseError`` carries the exact Python wording; anything
+  /// else falls back to the Swift description.
   private func message(for error: Error) -> String {
     if let parseError = error as? RNPathApp.ParseError { return parseError.message }
     return "\(error)"

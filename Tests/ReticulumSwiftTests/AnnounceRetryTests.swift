@@ -81,7 +81,7 @@ final class AnnounceRetryTests: XCTestCase {
     )
     XCTAssertEqual(outbound.sent[1].transportID, t.transportInstanceID)
 
-    // No further retries—the retry limit has been reached.
+    // No further retries: the retry limit has been reached.
     t.processAnnounceRetries(now: Date().timeIntervalSince1970 + 120)
     XCTAssertEqual(outbound.sent.count, 2, "no further retransmissions beyond PATHFINDER_R")
   }
@@ -129,8 +129,9 @@ final class AnnounceRetryTests: XCTestCase {
     XCTAssertEqual(outbound.sent.count, 1, "retry cancelled after enough local rebroadcasts heard")
   }
 
-  /// An edge (non-transport) node never schedules a retry—it doesn't
-  /// forward announces at all.
+  /// An edge (non-transport) node never schedules a retry.
+  ///
+  /// It doesn't forward announces at all.
   func testNonTransportNodeSchedulesNoRetry() throws {
     let t = Transport.unenforced()
     t.transportEnabled = false

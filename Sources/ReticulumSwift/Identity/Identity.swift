@@ -36,10 +36,9 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
 
   /// Guards the mutable ratchet state (`unsafeActiveRatchetPrivateKey`,
   /// `unsafePreviousRatchets`, `unsafeActiveRatchetTime`). `Identity` is `@unchecked
-  /// Sendable`, and the send path uses the same identity (and rotates
-  /// the ratchet) and the receive path (which reads the key pool to decrypt)
-  /// concurrently—an unsynchronized read of the `Data?`/array while rotation
-  /// writes it can tear.
+  /// Sendable`, and the send path uses the same identity (and rotates the ratchet)
+  /// and the receive path (which reads the key pool to decrypt) concurrently: an
+  /// unsynchronized read of the `Data?`/array while rotation writes it can tear.
   ///
   /// Self-contained leaf lock: the guarded regions make no
   /// callouts, so it never nests with any other lock. Internal helpers suffixed
@@ -70,8 +69,8 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   ///
   /// A sender keeps using the ratchet it last
   /// heard announced until that ratchet expires or a newer announce arrives, so inbound
-  /// packets stay addressed to a retired ratchet for as long as the peer stays quiet—days,
-  /// not seconds. Bounded by `ratchetHistoryDepth` and aged out per `ratchetExpiry`.
+  /// packets stay addressed to a retired ratchet for as long as the peer stays quiet,
+  /// which can be days. Bounded by `ratchetHistoryDepth` and aged out per `ratchetExpiry`.
   private var unsafePreviousRatchets: [HistoricalRatchet] = []
   /// Retired ratchets still accepted for decrypting in-flight packets.
   public private(set) var previousRatchets: [HistoricalRatchet] {
@@ -90,14 +89,14 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   ///
   /// Python keeps a single list with the active ratchet at index 0 and caps the whole
   /// thing at `Destination.RATCHET_COUNT` (`Destination.py:209`, `:234`, `:287`), so the
-  /// figure that has to agree across implementations is the pool *total*—hence the
-  /// `- 1`. Sized this way, ``ratchetPrivateKeyPool`` holds exactly what Python's
-  /// `self.ratchets` holds.
+  /// figure that has to agree across implementations is the pool *total*, hence the `-
+  /// 1`. Sized this way, ``ratchetPrivateKeyPool`` holds what Python's `self.ratchets`
+  /// holds.
   ///
-  /// This was 8, about four hours of rotation at the 30-minute `RATCHET_INTERVAL`. Any
-  /// peer quiet for longer came back encrypting to a ratchet this node had already
-  /// discarded, and the packet failed to decrypt with nothing on the wire to say why—while
-  /// the same peer talking to a Python node was fine for thirty days.
+  /// A pool of 8 covers about four hours of rotation at the 30-minute `RATCHET_INTERVAL`.
+  /// A peer quiet for longer would encrypt to a ratchet this node had discarded, and the
+  /// packet would fail to decrypt with nothing on the wire to say why. A Python node keeps
+  /// thirty days of ratchets.
   public var ratchetHistoryDepth: Int = Destination.ratchetCount - 1
 
   /// Mirrors Python's `RNS.Identity.RATCHET_EXPIRY` (30 days).
@@ -506,7 +505,7 @@ public final class Identity: Equatable, Hashable, @unchecked Sendable {
   /// Mirrors Python's `RNS.Identity.validate_announce(packet, only_validate_signature=False)`,
   /// which reports a blackholed announcer as a plain failure unless asked to
   /// signal it (`Identity.py:556`). Callers that need to tell the two apart
-  /// want ``validateAnnounce(_:onlyValidateSignature:isBlackholed:)`` instead.
+  /// want `validateAnnounce(_:onlyValidateSignature:isBlackholed:)` instead.
   public static func validateAnnounce(_ packet: Packet, onlyValidateSignature: Bool = false) -> Bool
   {
     validateAnnounce(

@@ -12,21 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The last three implemented interface types a config file couldn't build—the remainder of
-/// `bugs/031` after the first four cases landed.
+/// `SerialInterface`, `RNodeMultiInterface` and `PipeInterface` build from their config blocks, and
+/// a `WeaveInterface` block is skipped.
 ///
-/// Python constructs `SerialInterface`
-/// (`Reticulum.py:1024-1026`), `RNodeMultiInterface` (`:1044-1047`, plus `start()`) and
-/// `WeaveInterface` (`:1049-1051`) from their blocks; this port had real, tested classes for all
-/// three and dropped their config entries through the default case with an ERROR log calling
-/// them "Unsupported"—a daemon configured with any of them started healthy and had no presence
-/// on that medium. Weave is the aggravated case: this port's own discovery emits
-/// `type = WeaveInterface` config entries (`InterfaceDiscovery.swift`, mirroring
-/// `Discovery.py:380-392`) that its own config path then rejected. Weave has since been
-/// disabled on purpose; its test below pins the skip.
-///
-/// `PipeInterface` (`Reticulum.py:1154-1156`) builds from its block too, through the `pipe`
-/// transport factory, which exists only on macOS.
+/// Python constructs them at `Reticulum.py:1024-1026`, `:1044-1047`, `:1154-1156` and `:1049-1051`.
+/// `PipeInterface` needs the `pipe` transport factory, which exists only on macOS. Weave is
+/// disabled on purpose.
 final class RemainingConstructionTests: XCTestCase {
 
   private final class StubSerialPort: SerialPortTransport {
@@ -92,9 +83,10 @@ final class RemainingConstructionTests: XCTestCase {
 
   // MARK: - The parser must see sub-blocks as sub-blocks
 
-  /// A `[[[sub]]]` line begins with `[[` and ends with `]]`, so the parser's subsection check
-  /// matched it first and every RNodeMulti sub-interface became a *top-level* interface named
-  /// `[High Datarate]` with type Unknown—the multi block itself lost its radio rows.
+  /// A `[[[sub]]]` line begins with `[[` and ends with `]]`, so a subsection check that ran
+  /// first would match it, and every RNodeMulti sub-interface would become a *top-level*
+  /// interface named `[High Datarate]` with type Unknown while the multi block lost its radio
+  /// rows.
   func testTripleBracketBlocksParseAsSubInterfacesNotInterfaces() {
     let cfg = parse(
       """
@@ -161,8 +153,8 @@ final class RemainingConstructionTests: XCTestCase {
   }
 
   /// Weave is disabled: its WDCL protocol still churns on RNS `master` and isn't documented
-  /// well enough to port, so a `WeaveInterface` block takes the unknown-type path—an ERROR
-  /// log and no interface—while the rest of the config still comes up.
+  /// well enough to port, so a `WeaveInterface` block takes the unknown-type path (an ERROR
+  /// log and no interface) while the rest of the config still comes up.
   func testAWeaveBlockIsSkippedWhileWeaveIsDisabled() throws {
     let stack = makeStack()
     try stack.synthesizeInterfaces(
@@ -224,8 +216,7 @@ final class RemainingConstructionTests: XCTestCase {
               type = SerialInterface
               enabled = yes
           """)),
-      "Python raises \"No port specified for ...\" (SerialInterface.py) and rnsd "
-        + "panics; constructing nothing silently is the bugs/031 shape"
+      "Python raises \"No port specified for ...\" (SerialInterface.py) and rnsd panics"
     ) { error in
       XCTAssertEqual(
         error as? InterfaceConstructionError,
@@ -249,8 +240,9 @@ final class RemainingConstructionTests: XCTestCase {
   }
 
   /// A sub-block is enabled when its own `interface_enabled` is true **or the parent used the
-  /// literal `enabled` spelling** (`RNodeMultiInterface.py:178`,`:188`)—a parent enabled via
-  /// `interface_enabled` doesn't blanket-enable its subs.
+  /// literal `enabled` spelling** (`RNodeMultiInterface.py:178`,`:188`).
+  ///
+  /// A parent enabled via `interface_enabled` doesn't blanket-enable its subs.
   ///
   /// Faithfully quirky.
   func testSubInterfaceEnablementFollowsThePythonQuirk() {

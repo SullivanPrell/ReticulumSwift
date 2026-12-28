@@ -12,13 +12,13 @@ import Foundation
 
 /// Protocol for objects that want to be notified of incoming announces.
 ///
-/// Mirrors Python's announce handler contract: the handler exposes an
-/// optional `aspectFilter` string (for example, `"lxmf.delivery"`) and a
+/// Mirrors Python's announce handler contract: the handler exposes an optional
+/// `aspectFilter` string (for example, `"lxmf.delivery"`) and a
 /// `receivedAnnounce` callback. When `aspectFilter` is non-nil, Transport
 /// computes the expected destination hash for that app/aspect combination
-/// paired with the announcing identity and only calls the handler when
-/// the hashes match—matching Python's `Transport._announce_handlers`
-/// dispatch logic exactly.
+/// paired with the announcing identity and only calls the handler when the
+/// hashes match, matching Python's `Transport._announce_handlers` dispatch
+/// logic exactly.
 public protocol AnnounceHandler: AnyObject {
   /// If non-nil, only announces whose destination hash matches
   /// `Destination.computeHash` for this filter + the announcing identity

@@ -17,16 +17,16 @@ import Foundation
 /// RSG is ASCII, so this port collapses them into one `String`-based implementation.
 public enum RSGArmour {
 
-  /// `"#### Start of rsg data #########################################"`—exactly 64
-  /// characters, 41 trailing `#`.
+  /// `"#### Start of rsg data #########################################"`, exactly
+  /// 64 characters, 41 trailing `#`.
   ///
   /// Python: `RSG_ASCII_HEADER + b"#"*(RSG_ASCII_ROW_WIDTH-len(RSG_ASCII_HEADER))`.
   public static let header: String =
     RNIDApp.rsgAsciiHeader
     + String(repeating: "#", count: RNIDApp.rsgAsciiRowWidth - RNIDApp.rsgAsciiHeader.count)
 
-  /// `"########################################### End of rsg data ####"`—exactly 64
-  /// characters, 43 leading `#`.
+  /// `"########################################### End of rsg data ####"`, exactly
+  /// 64 characters, 43 leading `#`.
   ///
   /// Python: `b"#"*(RSG_ASCII_ROW_WIDTH-len(RSG_ASCII_FOOTER)) + RSG_ASCII_FOOTER`.
   public static let footer: String =
@@ -65,14 +65,12 @@ public enum RSGArmour {
 
   /// Python: `unwrap_rsg(wrapped_rsg)` (rnid.py:553-564).
   ///
-  /// Skips blank lines and any line starting with `#` (which discards both the header and
-  /// the footer), concatenating the rest with no separator. The trailing `=` padding is
-  /// **not** stripped here—Python leaves that to `get_rsg_data`.
+  /// Skips blank lines and any line starting with `#`, which discards the header and the footer,
+  /// and joins the rest with no separator. It leaves the trailing `=` padding to the decoder, as
+  /// Python does.
   ///
-  /// This is **dead code in the reference tree**: `grep` finds exactly one occurrence, the
-  /// `def` line. It isn't called anywhere in `rnid.py` and isn't among the symbols
-  /// `rngit` imports. Ported for API parity only—no `rnid` code path ever accepts
-  /// armoured text as input, and wiring this in would add a behaviour Python doesn't have.
+  /// Nothing calls this in Python either. It's here for API parity, and `rnid` never accepts
+  /// armored text as input.
   public static func unwrap(_ wrapped: String) -> String? {
     var unwrapped = ""
     for line in wrapped.split(separator: "\n", omittingEmptySubsequences: false) {

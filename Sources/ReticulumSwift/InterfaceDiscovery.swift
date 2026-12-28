@@ -168,11 +168,10 @@ public protocol DiscoveryStampValidator {
   func stampValid(stamp: Data, targetCost: Double, workblock: Data) -> Bool
 }
 
-/// RNS 1.6.0's discovery stamper, `RNS.Stamps` (`Discovery.py:52`, `264`).
+/// The discovery stamper, `RNS.Stamps` in Python (`Discovery.py:52`, `264`).
 ///
-/// Before 1.6.0 Python imported `LXMF.LXStamper`, so this port took the stamper by injection.
-/// The stamps are still 32 bytes and an integer cost sets the same target, so a 1.5.x peer
-/// accepts what this produces.
+/// The stamps are 32 bytes and an integer cost sets the target, so an RNS 1.5.x peer accepts what
+/// this produces.
 public struct DiscoveryStamper: DiscoveryStampValidator, DiscoveryStampGenerator {
   /// Creates a stamper.
   public init() {}
@@ -251,7 +250,7 @@ public struct DiscoveredInterfaceInfo: Sendable {
   /// Hash this entry is stored and deduplicated under.
   public var discoveryHash: Data?
   /// The announcing operator's LXMF address as undelimited hex, when they published one.
-  /// `info["operator_lxmf_address"]` (`Discovery.py:430`), added in RNS 1.5.0—optional, so
+  /// `info["operator_lxmf_address"]` (`Discovery.py:430`), added in RNS 1.5.0: optional, so
   /// every pre-1.5.0 announce and every 1.5.x node that hasn't configured one leaves it nil.
   public var operatorLxmfAddress: String? = nil
   /// The announcing implementation's name, from `TRANSPORT_IMPL`, when it published one.
@@ -294,14 +293,13 @@ public enum InterfaceDiscoveryHelpers {
 
   /// Short identifier for this implementation, published as `TRANSPORT_IMPL` (0xFD).
   ///
-  /// Python hardcodes `IMPLEMENTATION_NAME = "RNS"`. The field exists precisely so a
-  /// discovery consumer can tell one stack from another, so this port announces its own name
-  /// rather than impersonating the reference.
+  /// Python announces `IMPLEMENTATION_NAME = "RNS"`. The field exists so that a consumer can tell
+  /// one stack from another, so this package announces its own name.
   public static let implementationName = "RNSwift"
 
   /// Build tag published as `TRANSPORT_VERS` (0xFC).
   ///
-  /// This is ``Reticulum/version``—the port's own release line—not
+  /// This is ``Reticulum/version``, the port's own release line, not
   /// ``Reticulum/rnsProtocolVersion``. The field identifies *a build of an implementation*,
   /// which is what a consumer needs to attribute a behaviour or a bug; the protocol level it
   /// matches is a separate, coarser fact.
@@ -345,7 +343,7 @@ public enum InterfaceDiscoveryHelpers {
   /// Mirrors Python `is_ygg_ipv6(address_string)` (`Discovery.py:877-879`).
   ///
   /// An address in this range is only reachable through a running Yggdrasil node, and nothing
-  /// here can tell whether one is running—which is why autoconnect skips these rather than
+  /// here can tell whether one is running, which is why autoconnect skips these rather than
   /// dialling and failing.
   public static func isYggIPv6(_ address: String) -> Bool {
     var buf6 = in6_addr()
@@ -359,16 +357,16 @@ public enum InterfaceDiscoveryHelpers {
 
   /// Return true if `address` is a Tor onion address.
   ///
-  /// Mirrors Python `is_onion_address(address_string)` (`Discovery.py:881-883`)—a
-  /// case-insensitive suffix match, not a validity check.
+  /// Mirrors Python `is_onion_address(address_string)` (`Discovery.py:881-883`):
+  /// a case-insensitive suffix match, not a validity check.
   public static func isOnionAddress(_ address: String) -> Bool {
     address.lowercased().hasSuffix(".onion")
   }
 
   /// Addresses that never name a reachable peer, because they name this node.
   ///
-  /// Mirrors Python `INVALID_IP_ADDRESSES` (`Discovery.py:885`)—an exact two-entry deny
-  /// list, so `127.0.0.2` is not on it.
+  /// Mirrors Python `INVALID_IP_ADDRESSES` (`Discovery.py:885`): an exact two-entry
+  /// deny list, so `127.0.0.2` is not on it.
   public static let invalidIPAddresses: Set<String> = ["127.0.0.1", "0.0.0.0"]
 
   /// Mirrors Python `is_invalid_ip_address(address_string)` (`Discovery.py:886-888`).
@@ -482,9 +480,9 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
   ) {
     // `interface_discovery_sources` is an allowlist of announcing identities.
     // Python rejects at reception, before any of the work below
-    // (Discovery.py:248-251)—enforcing it only when pruning stored records,
-    // as this used to, means a non-authorised peer is still dialled for the
-    // whole interval between its announce and the next prune.
+    // (Discovery.py:248-251). Enforcing it only when pruning stored records
+    // would leave a non-authorised peer dialled for the whole interval between
+    // its announce and the next prune.
     let discoverySources = Reticulum.interfaceDiscoverySources()
     if !discoverySources.isEmpty, !discoverySources.contains(identity.hash) {
       Reticulum.log(
@@ -672,12 +670,12 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
     let hashMaterial = (transportIDHex + name).data(using: .utf8) ?? Data()
     info.discoveryHash = Hashes.fullHash(hashMaterial)
 
-    // `if info and OP_ADDR in unpacked` (`Discovery.py:427-430`). Two different failure
-    // modes, deliberately: a *type* violation raises inside Python's try and abandons the
-    // whole announce, while a merely wrong-*length* value just fails the `==` test and is
-    // dropped on its own. The asymmetry matters—a bad optional field must not be able to
-    // blackhole an otherwise reachable node, but a field of the wrong type means the sender
-    // and this parser disagree about the payload's shape, which isn't recoverable.
+    // `if info and OP_ADDR in unpacked` (`Discovery.py:427-430`). There are two failure
+    // modes. A *type* violation raises inside Python's try and abandons the whole announce,
+    // while a merely wrong-*length* value just fails the `==` test and is dropped on its
+    // own. The asymmetry matters: a bad optional field must not be able to blackhole an
+    // otherwise reachable node, but a field of the wrong type means the sender and this
+    // parser disagree about the payload's shape, which isn't recoverable.
     if let opAddr = d[DiscoveryFieldKey.operatorAddress.rawValue] {
       switch opAddr {
       case .nil:
@@ -711,8 +709,8 @@ public final class InterfaceAnnounceHandler: AnnounceHandler {
     // BackboneInterface's client side relies on epoll/kqueue semantics that
     // don't hold on Darwin, so a discovered peer must be dialled as a plain
     // TCPClientInterface instead. This is the whole platform ReticulumSwift
-    // targets, so every discovered peer takes the TCP path here—and the
-    // key changes with it: TCPClientInterface reads `target_host`, whereas
+    // targets, so every discovered peer takes the TCP path here, and the key
+    // changes with it: TCPClientInterface reads `target_host`, whereas
     // BackboneInterface reads `remote`.
     #if canImport(Darwin)
     let connType = "TCPClientInterface"
@@ -854,11 +852,12 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   /// Seconds of silence after which a discovered interface is dropped.
   public static let thresholdRemove: TimeInterval = 7 * 24 * 60 * 60  // 7 days
 
-  /// Python: `InterfaceDiscovery.MONITOR_INTERVAL`—how often the autoconnect monitor wakes.
+  /// Python: `InterfaceDiscovery.MONITOR_INTERVAL`: how often the autoconnect monitor
+  /// wakes.
   public static let monitorInterval: TimeInterval = 5
 
-  /// Python: `InterfaceDiscovery.DETACH_THRESHOLD`—seconds an auto-connected interface may
-  /// stay down before it's torn down and its slot freed.
+  /// Python: `InterfaceDiscovery.DETACH_THRESHOLD`: seconds an auto-connected interface
+  /// may stay down before it's torn down and its slot freed.
   public static let detachThreshold: TimeInterval = 12
 
   /// The types autoconnect dials, matched against the announced type.
@@ -882,8 +881,8 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   /// Python: `InterfaceDiscovery.AC_TRANSPORT_MODE` (`Discovery.py:452`).
   public static let acTransportMode: InterfaceMode = .gateway
 
-  /// Python: `InterfaceDiscovery.AC_GRAVITY` (`Discovery.py:453`)—zero, so an auto-connected
-  /// peer never outranks a configured one in path selection.
+  /// Python: `InterfaceDiscovery.AC_GRAVITY` (`Discovery.py:453`): zero, so an
+  /// auto-connected peer never outranks a configured one in path selection.
   public static let acGravity = 0
 
   /// Status of an interface heard from recently.
@@ -910,16 +909,11 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   private let storagePath: URL
   private let lock = NSLock()
 
-  /// Predicate used to drop persisted discoveries belonging to blackholed
-  /// identities.
+  /// Predicate that drops persisted discoveries of blackholed identities.
   ///
-  /// Python reaches its `Reticulum` singleton
-  /// (`self.rns_instance.is_blackholed(...)`); Swift has no such singleton, so
-  /// the owner injects the check. Left `nil` the blackhole clauses are skipped,
-  /// which is the pre-1.4.1 behaviour.
-  ///
-  /// Hold this weakly at the call site—`Transport.isBlackholed` is the
-  /// intended implementation and `Transport` may outlive nothing here.
+  /// Python asks its `Reticulum` singleton (`self.rns_instance.is_blackholed(...)`). Here the owner
+  /// injects the check, normally `Transport.isBlackholed`, held weakly. While it's `nil`, the
+  /// blackhole clauses are skipped.
   public var isBlackholed: (@Sendable (Data) -> Bool)?
 
   // MARK: - Autoconnect collaborators
@@ -937,7 +931,7 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   /// has gone and none is left to find new ones (`Discovery.py:650-654`).
   ///
   /// Injected because it needs the parsed config, which lives on `Reticulum` rather than on
-  /// `Transport`. Left nil the re-enable clause is skipped—a node that never configured a
+  /// `Transport`. Left nil the re-enable clause is skipped: a node that never configured a
   /// bootstrap interface has nothing to bring back.
   @Locked public var reenableBootstrapInterfaces: (@Sendable () -> Void)?
 
@@ -993,7 +987,8 @@ public final class InterfaceDiscovery: @unchecked Sendable {
 
     var persistedInfo = info
     if FileManager.default.fileExists(atPath: filepath.path) {
-      // Update existing entry—preserve discovered timestamp, increment heard_count
+      // Update existing entry: preserve discovered timestamp, increment
+      // heard_count
       if let existing = loadFile(at: filepath) {
         persistedInfo.discovered = existing.discovered
         persistedInfo.heardCount = (existing.heardCount) + 1
@@ -1098,7 +1093,7 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   ///
   /// Mirrors Python's `InterfaceDiscovery.autoconnect(info)` (`Discovery.py:714-781`). Silent
   /// on every declined path, because most arriving announces describe endpoints this node
-  /// either already has, can't reach, or has no slot for—and the job runs on every announce.
+  /// either already has, can't reach, or has no slot for, and the job runs on every announce.
   public func autoconnect(_ info: DiscoveredInterfaceInfo) {
     guard Reticulum.shouldAutoconnectDiscoveredInterfaces() else { return }
     guard autoconnectCount() < Reticulum.maxAutoconnectedInterfaces() else { return }
@@ -1205,7 +1200,7 @@ public final class InterfaceDiscovery: @unchecked Sendable {
     }
 
     // A discovered endpoint that published its segment credentials is joined on that
-    // segment, which is the whole point of `publish_ifac` (`Discovery.py:753-754`). The same
+    // segment, which is what `publish_ifac` is for (`Discovery.py:753-754`). The same
     // derivation the config path uses, so a discovered peer and a configured one land on
     // identical keys.
     //
@@ -1268,8 +1263,8 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   /// Whether any attached interface already reaches this endpoint.
   ///
   /// Mirrors `interface_exists` (`Discovery.py:700-712`): the autoconnect hash catches one this
-  /// object dialled, and the host/port comparison catches one the operator configured by
-  /// hand—which carries no hash.
+  /// object dialled, and the host/port comparison catches one the operator configured by hand,
+  /// which carries no hash.
   public func interfaceExists(_ info: DiscoveredInterfaceInfo) -> Bool {
     guard let transport else { return false }
     let hash = endpointHash(info)
@@ -1357,8 +1352,7 @@ public final class InterfaceDiscovery: @unchecked Sendable {
   /// stayed down, and keep the slot count where the operator asked for it.
   ///
   /// Mirrors the body of `__monitor_job` (`Discovery.py:611-668`). Split out from the loop so
-  /// it can be driven directly—a job that only runs on a five-second timer is a job no test
-  /// observes.
+  /// a test can drive it without waiting for the five-second timer.
   public func monitorTick() {
     guard let transport else { return }
 

@@ -11,7 +11,7 @@
 import Foundation
 import ReticulumSwift
 
-// git-remote-rns—the remote helper git runs for an rns:// remote.
+// git-remote-rns: the remote helper git runs for an rns:// remote.
 //
 // git writes commands on standard input and reads answers on standard output, so both streams
 // carry the protocol and everything the helper says goes to standard error. Streams and the exit

@@ -12,8 +12,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for link establishment rate, destination deregistration, and
-/// request handler deregistration—parity with Python Link/Transport/Destination.
+/// Tests for link establishment rate, destination deregistration, and request
+/// handler deregistration, parity with Python Link/Transport/Destination.
 final class LinkEstablishmentRateTests: XCTestCase {
 
   final class Loopback: Interface, @unchecked Sendable {
@@ -141,7 +141,7 @@ final class LinkEstablishmentRateTests: XCTestCase {
     aT.register(interface: a)
     bT.register(interface: b)
 
-    // Deregister before initiating—link shouldn't be answered.
+    // Deregister before initiating: link shouldn't be answered.
     bT.deregister(destination: bDest)
 
     let established = expectation(description: "established")

@@ -12,15 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Regression tests for the NomadNet "pages won't load" bug: a page request
-/// used a fixed timeout that was never disarmed once the response began arriving
-/// as a Resource, so any response that took longer than the timeout to transfer
-/// (any real, multi-KB page over a slower / multi-hop mesh) was aborted
-/// mid-download.
+/// A request's fixed timeout stops applying once its response starts arriving.
 ///
-/// Python disarms the request timeout the moment the response
-/// enters RECEIVING and lets the Resource's own watchdog finish the transfer
-/// (RNS/Link.py `RequestReceipt.response_resource_progress`).
+/// A page can take longer to transfer than the request timeout. Python disarms the timeout when the
+/// response enters RECEIVING, and the Resource's own watchdog finishes the transfer (RNS/Link.py
+/// `RequestReceipt.response_resource_progress`).
 final class RequestReceiptTimeoutTests: XCTestCase {
 
   private func makeReceipt(timeout: TimeInterval) -> RequestReceipt {
@@ -29,10 +25,7 @@ final class RequestReceiptTimeoutTests: XCTestCase {
       requestSize: 8, timeout: timeout)
   }
 
-  /// Baseline / fail-safe: with no response at all, the fixed timeout still
-  /// fires.
-  ///
-  /// (Guards against the fix accidentally disabling the timeout.)
+  /// With no response at all, the fixed timeout fires.
   func testTimeoutFiresWhenNoResponseArrives() {
     let receipt = makeReceipt(timeout: 0.2)
     let failed = expectation(description: "timeout fired")
@@ -44,9 +37,10 @@ final class RequestReceiptTimeoutTests: XCTestCase {
     XCTAssertTrue(receipt.isFailed)
   }
 
-  /// The fix: once the response begins arriving as a Resource, the request
-  /// timeout is disarmed and doesn't fire, even well past the original
-  /// deadline—the Resource watchdog governs the transfer from here.
+  /// Once the response begins arriving as a Resource, the request timeout is disarmed.
+  ///
+  /// It doesn't fire even well past the original deadline, because the Resource watchdog
+  /// governs the transfer from here.
   func testResponseResourceStartDisarmsRequestTimeout() {
     let receipt = makeReceipt(timeout: 0.2)
     let failReason = Locked<String?>(wrappedValue: nil)
@@ -76,11 +70,11 @@ final class RequestReceiptTimeoutTests: XCTestCase {
     XCTAssertTrue(receipt.isReady)
   }
 
-  /// Safety: a response Resource that stalls after it started must still
-  /// conclude the receipt as failed (Link wires the resource's onFailed to
-  /// `fail`), not hang forever now that the request timeout is disarmed.
+  /// A response Resource that stalls after it started must conclude the receipt as failed.
+  ///
+  /// The request timeout is disarmed by then, so Link wires the resource's onFailed to `fail`.
   func testFailAfterReceivingStartConcludesReceipt() {
-    let receipt = makeReceipt(timeout: 30)  // long—not the trigger here
+    let receipt = makeReceipt(timeout: 30)  // long, not the trigger here
     receipt.beginReceivingResponse()
     let failed = expectation(description: "explicit fail concludes receipt")
     receipt.onFailed = { _, _ in failed.fulfill() }

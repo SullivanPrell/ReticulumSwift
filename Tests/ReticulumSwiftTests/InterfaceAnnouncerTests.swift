@@ -41,11 +41,10 @@ private final class AcceptAnyStamp: DiscoveryStampValidator {
   func stampValid(stamp: Data, targetCost: Double, workblock: Data) -> Bool { true }
 }
 
-/// The interface-discovery publish side—Python's `Discovery.InterfaceAnnouncer`.
+/// The interface-discovery publish side: Python's `Discovery.InterfaceAnnouncer`.
 ///
-/// The receive side has been complete since RNS 1.4.0, so the strongest assertion available is
-/// the round trip: a payload this class builds has to decode through this port's own
-/// `InterfaceAnnounceHandler`, which was itself written against Python announces.
+/// The strongest assertion available is the round trip: `InterfaceAnnounceHandler`, which reads
+/// Python announces, must decode a payload this class builds.
 final class InterfaceAnnouncerTests: XCTestCase {
 
   private var transport: Transport!
@@ -125,7 +124,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
   // MARK: - The type gate
 
   /// `DISCOVERABLE_INTERFACE_TYPES` (`Discovery.py:47-48`) gates the whole builder, and it
-  /// holds the *published* type name—so a spawned TCP client is judged as the
+  /// holds the *published* type name, so a spawned TCP client is judged as the
   /// `TCPClientInterface` it presents as.
   func testAnUndiscoverableTypeProducesNothing() throws {
     let udp = UDPInterface(name: "udp", listenPort: 4244)
@@ -155,8 +154,9 @@ final class InterfaceAnnouncerTests: XCTestCase {
   }
 
   /// `OP_ADDR` carries the operator's LXMF address and is present only when one is
-  /// configured (`Discovery.py:147`)—an absent key, not a nil value, so the payload of an
-  /// operator who hasn't published an address is byte-identical to the pre-1.5.0 shape.
+  /// configured (`Discovery.py:147`): an absent key, not a nil value, so the payload of
+  /// an operator who hasn't published an address is byte-identical to the pre-1.5.0
+  /// shape.
   func testTheOperatorAddressAppearsOnlyWhenConfigured() throws {
     let plain = try XCTUnwrap(try announcer().announceData(for: discoverableServer()))
     XCTAssertNil(try fields(plain)[0xF0])
@@ -218,7 +218,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
   }
 
   /// `publish_ifac` puts the segment's name and passphrase in the announce so a peer can
-  /// generate a config entry that actually joins it (`Discovery.py:203-205`).
+  /// generate a config entry that joins it (`Discovery.py:203-205`).
   ///
   /// Off by default,
   /// because the passphrase is the segment's shared secret.
@@ -338,8 +338,7 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
   /// A node holding the network identity reads an encrypted announce.
   ///
-  /// Python decrypts it with `Transport.network_identity` (`Discovery.py:314-316`). The port
-  /// dropped every one.
+  /// Python decrypts it with `Transport.network_identity` (`Discovery.py:314-316`).
   func testAnEncryptedAnnounceDecodesWithTheNetworkIdentity() throws {
     let network = Identity()
     transport.setNetworkIdentity(network)
@@ -465,8 +464,8 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
   // MARK: - Transport lifecycle
 
-  /// Python: `Transport.enable_discovery()` (`Transport.py:574-577`)—create the announcer once
-  /// and start it.
+  /// Python: `Transport.enable_discovery()` (`Transport.py:574-577`): create the announcer
+  /// once and start it.
   ///
   /// The second call is a no-op, so a stack that reloads its config doesn't end
   /// up with two announcers racing over `last_discovery_announce`.
@@ -498,11 +497,9 @@ final class InterfaceAnnouncerTests: XCTestCase {
 
   // MARK: - Round trip
 
-  /// The whole point of the publish side: a payload built here has to decode through the
-  /// receive side, which was written against Python's announces.
+  /// A payload built by the publish side decodes through the receive side.
   ///
-  /// Anything that disagrees
-  /// about key numbering, value types or the stamp's position fails here.
+  /// A disagreement about key numbering, value types or the stamp's position fails here.
   func testTheEmittedPayloadDecodesThroughThisPortsReceiveSide() throws {
     let server = discoverableServer()
     server.discoveryLxmfAddress = Data(repeating: 0x5A, count: 16)

@@ -185,8 +185,10 @@ final class RemotePathHandlerShapeTests: XCTestCase {
   // MARK: - /status
 
   /// `/status` is registered as a NATIVE handler, so its response is embedded in the
-  /// envelope as a msgpack value rather than a BIN blob—Python's `rnstatus` does
-  /// `isinstance(request_receipt.response, list)` and rejects the bytes form.
+  /// envelope as a msgpack value rather than a BIN blob.
+  ///
+  /// Python's `rnstatus` does `isinstance(request_receipt.response, list)` and
+  /// rejects the bytes form.
   private func invokeStatusHandler(_ transport: Transport, includeLinkStats: Bool) throws
     -> [MsgPack.Value]
   {
@@ -200,7 +202,7 @@ final class RemotePathHandlerShapeTests: XCTestCase {
   }
 
   func testStatusReturnsTheFullInterfaceStatsPayload() throws {
-    // Python: response.append(Transport.owner.get_interface_stats())—the whole dict,
+    // Python: response.append(Transport.owner.get_interface_stats()): the whole dict,
     // which rnstatus then indexes by "interfaces", "rxb", "txs" and so on. Returning a
     // summarised list of per-interface names would leave rnstatus -R with nothing to read.
     let transport = try makeTransport()
@@ -240,11 +242,11 @@ final class RemotePathHandlerShapeTests: XCTestCase {
       XCTAssertNotNil(iface[key], "interface stats should carry \"\(key)\"")
     }
 
-    // `announce_queue` is deliberately NOT in that list. Python creates the attribute
-    // lazily, the first time an announce is queued on an interface (Transport.py:1277),
-    // and `get_interface_stats` emits the key only when `hasattr` succeeds—so on a
-    // freshly registered interface Python omits it, and rnstatus's `if "announce_queue"
-    // in ifstat` guard is what makes that meaningful.
+    // `announce_queue` is NOT in that list. Python creates the attribute lazily, the
+    // first time an announce is queued on an interface (Transport.py:1277), and
+    // `get_interface_stats` emits the key only when `hasattr` succeeds, so on a freshly
+    // registered interface Python omits it, and rnstatus's `if "announce_queue" in
+    // ifstat` guard is what makes that meaningful.
     XCTAssertNil(
       iface["announce_queue"],
       "an interface that has never queued an announce must not claim a queue")
@@ -254,13 +256,12 @@ final class RemotePathHandlerShapeTests: XCTestCase {
     // `rnstatus -j` serialises this dictionary with json.dumps, which preserves
     // insertion order, so the order is part of the -j output contract. This is Python's
     // sequence in get_interface_stats (Reticulum.py:1397-1566) for an interface with no
-    // optional blocks—checked against a live Python daemon's own -j output.
+    // optional blocks, checked against a live Python daemon's own -j output.
     //
     // `InterfaceStatsKeyParityTests` pins the same sequence, but only the unconditional
     // tail and only through `InterfaceStatsPayload.build`. This one covers the whole
     // emitted sequence, conditional blocks included, over the RPC path a real `rnstatus`
-    // actually calls—so a handler that reshapes a correctly built payload still fails
-    // here.
+    // calls, so a handler that reshapes a correctly built payload still fails here.
     let transport = try makeTransport()
     transport.register(interface: LoopbackInterface(name: "StatusShapeTest"))
 
@@ -296,7 +297,7 @@ final class RemotePathHandlerShapeTests: XCTestCase {
         "pr_burst_active", "pr_burst_activated", "pr_burst_count",
         "status", "mode",
         // RNS 1.4.1 appended both after `mode`, and Python still emits them there
-        // in 1.5.2—so they extend this sequence rather than reordering it.
+        // in 1.5.2, so they extend this sequence rather than reordering it.
         "gravity", "announces_to_internal",
         "protocol_violations", "ifac_violations", "packet_filter_hits",
         // RNS 1.6.1 (`Reticulum.py:1927-1941`).

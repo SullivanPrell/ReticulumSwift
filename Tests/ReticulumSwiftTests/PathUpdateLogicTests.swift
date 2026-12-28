@@ -72,7 +72,7 @@ final class PathUpdateLogicTests: XCTestCase {
     deliverAnnounce(packet: packet, hops: 3, to: t, on: iface)
     XCTAssertEqual(t.paths[dest.hash]?.hops, 3, "initial path should be 3 hops")
 
-    // Second: 1-hop announce (better path)—must be a different, later announce
+    // Second: 1-hop announce (better path): must be a different, later announce
     // (different random hash + strictly newer emission second; a same-second
     // fewer-hop announce ties under the freshness gate and doesn't replace).
     let packet2 = try Announce.make(for: dest, timestamp: t0 + 2)
@@ -92,7 +92,7 @@ final class PathUpdateLogicTests: XCTestCase {
     deliverAnnounce(packet: packet1, hops: 1, to: t, on: iface)
     XCTAssertEqual(t.paths[dest.hash]?.hops, 1)
 
-    // Second: 5-hop announce (worse path)—shouldn't update
+    // Second: 5-hop announce (worse path), which shouldn't update
     let packet2 = try Announce.make(for: dest)
     deliverAnnounce(packet: packet2, hops: 5, to: t, on: iface)
     XCTAssertEqual(t.paths[dest.hash]?.hops, 1, "better path should NOT be replaced by worse one")
@@ -109,7 +109,7 @@ final class PathUpdateLogicTests: XCTestCase {
     deliverAnnounce(packet: packet1, hops: 2, to: t, on: iface)
     XCTAssertEqual(t.paths[dest.hash]?.hops, 2)
 
-    // Same hop count—should update (newer announce has fresh timestamp)
+    // Same hop count: should update (newer announce has fresh timestamp)
     let packet2 = try Announce.make(for: dest)
     deliverAnnounce(packet: packet2, hops: 2, to: t, on: iface)
     XCTAssertEqual(t.paths[dest.hash]?.hops, 2, "same-hop path should still be stored")

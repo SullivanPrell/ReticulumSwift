@@ -13,15 +13,15 @@ import ReticulumSwift
 
 #if os(macOS)
 
-/// The only `Foundation.Process` user in the rnx port—macOS-only, because `Process` does
-/// not exist on iOS, tvOS or watchOS.
+/// The only `Foundation.Process` user in the rnx port. macOS only, because `Process`
+/// does not exist on iOS, tvOS or watchOS.
 ///
 /// Python reference: `subprocess.Popen(shlex.split(command), stdin=PIPE, stdout=PIPE,
 /// stderr=PIPE)` plus the poll loop at rnx.py:178-219.
 ///
 /// **No shell is involved.** Pipes, redirects, globs, `&&` and `$VAR` all arrive as literal
-/// argv elements, exactly as in Python. Routing through `/bin/sh` would be a wire-visible
-/// behaviour change, so it's deliberately not done.
+/// argv elements, as in Python. Routing through `/bin/sh` would be a wire-visible behaviour
+/// change, so it isn't done.
 final class ProcessCommandExecutor: RNXCommandExecutor {
 
   /// Poll cadence while waiting for the child.
@@ -93,8 +93,8 @@ final class ProcessCommandExecutor: RNXCommandExecutor {
       errCollector.append(stderrPipe.fileHandleForReading.readDataToEndOfFile())
     }
 
-    // Python: `process.stdin.write(stdin)` with no flush and no close—communicate()
-    // is what actually closes it and delivers EOF. Closing here is the same net effect.
+    // Python: `process.stdin.write(stdin)` with no flush and no close; communicate()
+    // closes it and delivers EOF. Closing here is the same net effect.
     if let stdin, !stdin.isEmpty {
       try? stdinPipe.fileHandleForWriting.write(contentsOf: stdin)
     }
@@ -104,7 +104,7 @@ final class ProcessCommandExecutor: RNXCommandExecutor {
     var timedOut = false
     while process.isRunning {
       if let timeout, Date().timeIntervalSince(startedAt) > timeout {
-        // Python: rnx.py:206-216—log, terminate(), wait(), harvest.
+        // Python: rnx.py:206-216: log, terminate(), wait(), harvest.
         Reticulum.log("Command [\(command)] timed out and is being killed...")
         timedOut = true
         process.terminate()

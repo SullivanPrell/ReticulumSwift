@@ -103,7 +103,7 @@ final class AnnounceRateTableTests: XCTestCase {
     // First announce (always allowed, seeds the table)
     _ = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
 
-    // Second announce 1 second later—violates 10 seconds target
+    // Second announce 1 second later: violates 10 seconds target
     now += 1.0
     let blocked = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
     // With grace=0, first violation should block.
@@ -188,7 +188,8 @@ final class AnnounceRateTableTests: XCTestCase {
     now += 1.0
     _ = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
 
-    // Now send a compliant announce (6 seconds gap > target 5 seconds)—violation count decreases
+    // Now send a compliant announce (6 seconds gap > target 5 seconds): violation count
+    // decreases
     now += 6.0
     let blocked = t.isAnnounceRateBlocked(destinationHash: dest, interface: iface, now: now)
     XCTAssertFalse(
@@ -222,10 +223,8 @@ final class AnnounceRateTableTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "ratelimit", aspects: ["test"])
-    // The announced destination must NOT be registered on this transport: a node ignores
-    // announces for destinations it owns (`swift_devel/bugs/047`, Transport.py:1767-1772).
-    // This test registered the destination it then announced to itself, so it was passing only
-    // because that gate was missing; the registration was never what it was testing.
+    // Don't register the announced destination on this transport: a node ignores announces for
+    // destinations it owns (Transport.py:1767-1772).
 
     // Interface with tight rate limiting: target=60 seconds, grace=0
     let iface = RateLimitedInterface(name: "tight", rateTarget: 60.0, grace: 0, penalty: 0)

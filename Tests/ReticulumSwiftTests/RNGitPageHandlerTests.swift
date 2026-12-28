@@ -250,7 +250,7 @@ final class RNGitPageHandlerTests: XCTestCase {
   }
 
   /// A group no group of that name has, and a group whose repositories are all closed, both
-  /// read as "not found"—the same message either way.
+  /// read as "not found", the same message either way.
   func testGroupPageNotFoundForUnknownGroup() throws {
     var handler = Self.handler(access: Self.access())
     let page = try XCTUnwrap(
@@ -447,8 +447,8 @@ final class RNGitPageHandlerTests: XCTestCase {
   ///
   /// The first click reads back "Thanks (0)", not "(1)": the reference's own
   /// `repository_thanks` writes the new count to disk but falls out of its `if` without
-  /// returning it when the file did not already exist, so only the next call—deduped or
-  /// not—actually reads that count back.
+  /// returning it when the file did not already exist, so only the next call, deduped
+  /// or not, reads that count back.
   func testRepoPageThanksCountsOnceThenAgainForADifferentLink() throws {
     let linkA = Data(repeating: 0x01, count: 16)
     let linkB = Data(repeating: 0x02, count: 16)
@@ -559,7 +559,7 @@ final class RNGitPageHandlerTests: XCTestCase {
   // MARK: - Tree page
 
   /// Root listing sorts directories and the submodule ahead of files, then alphabetically by
-  /// lowercased name within each group—the reference's own `sort_key`.
+  /// lowercased name within each group, the reference's own `sort_key`.
   ///
   /// Root has no parent directory to link back to.
   func testTreePageSortsDirectoriesAndSubmodulesBeforeFilesAlphabetically() throws {
@@ -958,8 +958,8 @@ final class RNGitPageHandlerTests: XCTestCase {
 
   /// Two commits touching the same three files, so the second commit's own status detection (the
   /// only one with a parent to compare against) reports all four letters: `alpha.txt` modified,
-  /// `beta.txt` deleted, `gamma.txt` added, and `pic.bin`—a binary file present on both sides,
-  /// which numstat can only ever report as `-`/`-`—left at the reader's own fallback of "R".
+  /// `beta.txt` deleted, `gamma.txt` added, and `pic.bin` (a binary file present on both sides,
+  /// which numstat can only ever report as `-`/`-`) left at the reader's own fallback of "R".
   private func makeHistoryRepository() throws -> String {
     let path = fixtureBase + "/history"
     let script = #"""
@@ -1126,8 +1126,8 @@ final class RNGitPageHandlerTests: XCTestCase {
     XCTAssertTrue(page.contains("Date      : 2023-11-14T22:13:20Z"))
   }
 
-  /// An unsigned commit computes "Not signed" internally but never actually renders the
-  /// "Signature  :" line—`show_sig` only turns true inside the three signed branches, so this
+  /// An unsigned commit computes "Not signed" internally but never renders the
+  /// "Signature  :" line: `show_sig` only turns true inside the three signed branches, so this
   /// is the reference's own control flow, not an omission to fix.
   func testCommitPageSignatureLineOmittedWhenUnsigned() throws {
     let hash = try revParse("HEAD", in: demoRepository)

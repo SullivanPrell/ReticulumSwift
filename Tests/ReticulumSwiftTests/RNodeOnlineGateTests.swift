@@ -15,19 +15,18 @@ import XCTest
 /// Python gates `online` on the full bring-up chain: `configure_device` sends detect, waits
 /// (bounded), and on no answer closes the port and stays offline (`RNodeInterface.py:432-448`);
 /// on detect it runs `initRadio()` then `validateRadioState()`, and only then sets
-/// `interface_ready = True` / `online = True` (`:457-462`)—a parameter mismatch aborts
-/// startup and closes the port (`:463-467`).
+/// `interface_ready = True` / `online = True` (`:457-462`): a parameter mismatch aborts startup
+/// and closes the port (`:463-467`).
 ///
 /// The port's `start()` was `open(); isOnline = true`
 /// with `detect`/`initRadio`/`validateRadioState` production-dead (zero call sites): a
 /// host-mode RNode never received CMD_FREQUENCY/…/CMD_RADIO_STATE ON, so its radio stayed off
 /// while `rnstatus` reported the interface Up. These tests drive `start()` end to end against
-/// mock transports—the existing tests called the helpers by hand, which is exactly how the
-/// dead path hid behind green.
+/// mock transports, so a helper that nothing calls can't pass.
 final class RNodeOnlineGateTests: XCTestCase {
 
-  /// Answers a detect write with a detect response plus echoes of every radio parameter—what
-  /// real firmware does as each `set*` command lands.
+  /// Answers a detect write with a detect response plus echoes of every radio parameter, as
+  /// real firmware does when each `set*` command lands.
   ///
   /// Echo values are configurable so a
   /// mismatch can be staged; defaults echo whatever the interface was configured with.
@@ -76,7 +75,7 @@ final class RNodeOnlineGateTests: XCTestCase {
     }
   }
 
-  /// Accepts everything, answers nothing—an absent or dead device.
+  /// Accepts everything, answers nothing: an absent or dead device.
   private final class SilentRNodeTransport: RNodeTransport {
     var onTransportError: (@Sendable (Error) -> Void)?
     var byteHandler: (@Sendable (Data) -> Void)?
@@ -102,8 +101,8 @@ final class RNodeOnlineGateTests: XCTestCase {
     let iface = configuredInterface(transport: transport)
     transport.echoSource = iface
     try iface.start()
-    // `start()` no longer blocks—the bring-up runs off the caller's thread, because a
-    // transport may deliver its bytes on that very thread (`RNodeBringUpThreadingTests`).
+    // `start()` doesn't block, because a transport may deliver its bytes on the caller's thread
+    // (`RNodeBringUpThreadingTests`).
     XCTAssertTrue(
       iface.waitUntilOnline(timeout: 3.0),
       "the bring-up must reach online with a device that answers")
@@ -114,8 +113,7 @@ final class RNodeOnlineGateTests: XCTestCase {
       iface.interfaceReady,
       "Python sets interface_ready only on a validated bring-up "
         + "(RNodeInterface.py:459)")
-    // The radio must actually have been configured and turned on—the defect was a
-    // healthy-looking interface whose modem never received a single command.
+    // The radio must have been configured and turned on, not only reported online.
     let allWrites = transport.writes.reduce(Data(), +)
     for (cmd, label) in [
       (KISS.cmdFrequency, "frequency"), (KISS.cmdBandwidth, "bandwidth"),
@@ -152,7 +150,7 @@ final class RNodeOnlineGateTests: XCTestCase {
   /// A failed bring-up redials rather than parking the interface offline for good.
   ///
   /// Python's failed `configure_device` closes the port (`RNodeInterface.py:452-453`), which
-  /// ends the read loop and lands in `reconnect_port`—a 5 s retry until the device answers
+  /// ends the read loop and lands in `reconnect_port`: a 5 s retry until the device answers
   /// (`:1172-1187`). RNS 1.5.3 hardened the BLE arm of the same path, forcing the link down on
   /// a detect timeout so the retry gets a fresh connection (`:446-450`).
   func testAFailedBringUpRedialsUntilTheDeviceAnswers() throws {
@@ -220,9 +218,6 @@ final class RNodeOnlineGateTests: XCTestCase {
   /// Python None-guards only the frequency comparison; bandwidth, txpower, sf and state
   /// compare unconditionally, so a device that echoed *nothing* is a mismatch
   /// (`RNodeInterface.py:670-685`).
-  ///
-  /// The port guarded every comparison with `if let`, which
-  /// made validation vacuously true against total silence.
   func testValidationFailsWhenNothingWasEchoed() {
     let iface = configuredInterface(transport: SilentRNodeTransport())
     XCTAssertFalse(

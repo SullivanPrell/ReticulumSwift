@@ -18,10 +18,10 @@ import XCTest
 /// file covers the ones it emits only when the interface happens to carry the attribute:
 /// `hasattr(interface, "peers")`, `hasattr(interface, "cpu_temp")`, and so on. `rnstatus`
 /// guards each of these reads with `if "key" in ifstat`, so a missing one costs a display
-/// line rather than the whole listing—but the line is the only place an operator reads a
+/// line rather than the whole listing, but the line is the only place an operator reads a
 /// peer count, a radio's temperature, or which parent spawned a client interface.
 ///
-/// Two upstream keys stay deliberately unemitted, and the last two tests pin that.
+/// Two upstream keys stay unemitted, and the last two tests pin that.
 final class InterfaceStatsConditionalKeyTests: XCTestCase {
 
   // MARK: - Helpers
@@ -83,15 +83,12 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
 
   // MARK: - Device load
 
-  /// `cpu_load` and `mem_load` are `@property` on Python's `WeaveInterface`, so `hasattr`
-  /// is always true and the keys are always emitted.
+  /// A Weave interface that hasn't heard from its switch reports zero load.
   ///
-  /// Both read through `self.device`, which
-  /// `final_init` assigns unconditionally (`WeaveInterface.py:883`)—so the `if not
-  /// self.device: return None` arm never runs for an interface old enough to appear in a
-  /// stats payload, and the readings are the device's initialised zeros until the switch
-  /// first reports. Publishing null here instead would put this port's listing at odds with
-  /// a Python daemon describing the same silent switch.
+  /// `cpu_load` and `mem_load` are `@property` on Python's `WeaveInterface`, so `hasattr` is always
+  /// true and the keys are always emitted. Both read `self.device`, which `final_init` always
+  /// assigns (`WeaveInterface.py:883`), so the readings are the device's initial zeros until the
+  /// switch first reports.
   func testAWeaveInterfaceThatHasHeardNoStatsReportsZeroLoad() throws {
     let stats = try row(for: weaveInterface(name: "weave-noload"))
     XCTAssertEqual(stats["cpu_load"]?.asDouble, 0.0)
@@ -132,7 +129,7 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   }
 
   /// A switch that reports a zero total divides by zero upstream, so there is no reference
-  /// behaviour to copy—only a hazard to avoid.
+  /// behaviour to copy.
   ///
   /// A NaN would survive into the payload and
   /// reach `rnstatus` as a printed "nan %".
@@ -187,7 +184,7 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   /// naming which server, radio or tunnel each one belongs to.
   func testEverySpawnedInterfaceNamesItsParent() throws {
     // Each case holds its parent for the length of the check: the back-references are weak,
-    // and a parent collected mid-test would quietly turn this into an assertion about the
+    // and a parent collected mid-test would turn this into an assertion about the
     // absent-parent path instead.
     let server = TCPServerInterface(name: "tcpserver-parent", port: 4246)
     let i2p = I2PInterface(
@@ -252,8 +249,8 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   }
 
   /// A spawned interface whose parent has gone away publishes nothing rather than a
-  /// placeholder—the references are weak, and upstream's `!= None` test has the same
-  /// effect once Python collects the parent.
+  /// placeholder: the references are weak, and upstream's `!= None` test has the
+  /// same effect once Python collects the parent.
   func testASpawnedInterfaceWithADroppedParentOmitsTheKeys() throws {
     var peer: WeaveInterfacePeer! = nil
     do {
@@ -299,9 +296,9 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
   /// `WeaveInterfacePeer` declares (`:1014`).
   ///
   /// Publishing all three from the peer describes
-  /// each peer as the switch, and leaves the interface actually attached to that switch
-  /// reporting nothing—`rnstatus` prints "Switch ID" from whichever row carries the key
-  /// (`rnstatus.py:543-553`).
+  /// each peer as the switch, and leaves the interface attached to that switch
+  /// reporting nothing: `rnstatus` prints "Switch ID" from whichever row carries the
+  /// key (`rnstatus.py:543-553`).
   func testAWeaveInterfacePublishesTheSwitchAndEndpointItIsAttachedTo() throws {
     let iface = weaveInterface(name: "weave-ids")
     let stats = try row(for: iface)
@@ -344,15 +341,12 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
     XCTAssertEqual(stats["endpoint_id"], .nil)
   }
 
-  // MARK: - Keys this port deliberately leaves out
+  // MARK: - Keys left out on purpose
 
-  /// `interference_last_ts` / `interference_last_dbm` come from `r_interference_l`, which
-  /// upstream initialises to `None` and never assigns: a comment disables every write
-  /// (`RNodeInterface.py:281,957-966`).
+  /// `interference_last_ts` and `interference_last_dbm` never appear in Python's output either.
   ///
-  /// The guard is `type(...) == list`, so upstream's own
-  /// keys never appear. Emitting them here would put this port's listing ahead of the
-  /// reference for a field with no defined meaning yet.
+  /// They come from `r_interference_l`, which Python initializes to `None` and never assigns,
+  /// because every write is commented out (`RNodeInterface.py:281`, `:957-966`).
   func testTheInterferenceHistoryKeysStayUnemitted() throws {
     let stats = try row(
       for: RNodeInterface(

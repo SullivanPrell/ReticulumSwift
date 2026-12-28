@@ -14,10 +14,9 @@ import XCTest
 
 /// The `argparse` error page every utility prints when parsing fails.
 ///
-/// Python's `ArgumentParser.error()` writes the **usage block**—never the full options
-/// table—followed by `prog: error: <detail>`, to stderr, and exits 2. Each assertion here
-/// was checked against the installed Python tool before it was written; the reference
-/// wording appears in the comments.
+/// Python's `ArgumentParser.error()` writes the **usage block**, never the full options
+/// table, followed by `prog: error: <detail>`, to stderr, and exits 2. The comments give
+/// the reference wording.
 final class UtilityErrorPageTests: XCTestCase {
 
   // MARK: - The usage block is the first paragraph of the help text
@@ -25,7 +24,7 @@ final class UtilityErrorPageTests: XCTestCase {
   /// A utility's error page must reuse its help text's usage block verbatim.
   ///
   /// Deriving it
-  /// rather than restating it's what stops the two drifting apart when a flag is added.
+  /// rather than restating it is what stops the two drifting apart when a flag is added.
   private func assertUsageIsHelpsFirstParagraph(
     _ usage: String, _ help: String,
     file: StaticString = #filePath,
@@ -75,8 +74,7 @@ final class UtilityErrorPageTests: XCTestCase {
   }
 
   func testRNIDErrorPageShape() {
-    // Regression: this used to print the entire help text—options table and all—where
-    // Python prints four lines of usage and one line of error.
+    // Python prints four lines of usage and one line of error, not the whole help text.
     let page = RNIDCommandLine.errorText("unrecognized arguments: --bogus")
     XCTAssertTrue(page.hasPrefix(RNIDCommandLine.usageText))
     XCTAssertTrue(page.hasSuffix("\nrnid: error: unrecognized arguments: --bogus"), page)
@@ -128,8 +126,8 @@ final class UtilityErrorPageTests: XCTestCase {
   }
 
   func testAmbiguousAbbreviationIsRejectedEverywhere() {
-    // Python: "ambiguous option: --ver could match --version, --verbose"—candidates
-    // in declaration order.
+    // Python: "ambiguous option: --ver could match --version, --verbose":
+    // candidates in declaration order.
     for (name, parser) in [
       ("rnstatus", RNStatusApp.makeParser()),
       ("rnprobe", NetworkProbe.Arguments.makeParser()),

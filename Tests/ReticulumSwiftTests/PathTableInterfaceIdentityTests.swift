@@ -12,27 +12,20 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The path table routes by interface identity, not by interface name—`bugs/027`.
+/// The path table routes by interface identity, not by interface name.
 ///
-/// The reference stores the interface **object** in the path table and transmits through it
-/// (`Transport.py:1639`, `:1693`), stringifying it only for display (`Reticulum.py:1532`).
-/// Interface names aren't unique by design: every connection accepted by one listening
-/// interface is named `"Client on <server name>"` (`TCPInterface.py:590`), which this port
-/// mirrors deliberately. Python can afford that because it never looks an interface up by name.
+/// Python stores the interface object in the path table and transmits through it
+/// (`Transport.py:1639`, `:1693`), and uses its string only for display (`Reticulum.py:1532`).
+/// Names aren't unique: every connection accepted by one listening interface is `"Client on <server
+/// name>"` (`TCPInterface.py:590`).
 ///
-/// This port stored `nextHopInterfaceName` and resolved it with
-/// `interfaces.first(where: { $0.name == … })`, so with two clients on one listening interface
-/// every route resolved to whichever client was registered first—regardless of which one
-/// actually heard the announce. Silent: the send succeeds and the packet goes to the wrong peer,
-/// while the path table insists it has a route.
-///
-/// **Why no existing test could fail.** Every one attaches a single client, where
-/// `first(where:)` is accidentally correct. A second client is the whole test.
+/// Every test here attaches two clients to one server, because with a single client a lookup by
+/// name finds the right one by accident.
 final class PathTableInterfaceIdentityTests: XCTestCase {
 
   /// Records what it was asked to send.
   ///
-  /// Two of these share one `name`, exactly as Python's
+  /// Two of these share one `name`, as Python's
   /// spawned `"Client on <server>"` interfaces do.
   private final class RecordingInterface: Interface, @unchecked Sendable {
     let name: String
@@ -104,8 +97,8 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
         + "client registered first, not the one that heard the announce")
   }
 
-  /// The same defect from the other side: the *first*-registered client isn't privileged, so
-  /// learning via clientA must not start routing through clientB either.
+  /// The first-registered client isn't special either: a path learned through clientA must not
+  /// route through clientB.
   func testAPathLearnedViaTheFirstClientLeavesThroughTheFirstClient() throws {
     let transport = Transport.unenforced()
     let clientA = RecordingInterface(name: "Client on hub", label: "A")
@@ -176,23 +169,13 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
         + "does when it stringifies the stored object for display")
   }
 
-  // MARK: - The link table is the same defect in a second table
+  // MARK: - The link table
 
   /// A relayed link between two clients of one listening interface steers by identity.
   ///
-  /// `LinkRoute` had exactly the defect `bugs/027` describes, in the link table rather than
-  /// the path table—and the first pass at §8 fixed only the path table, because that's
-  /// what the bug file enumerated. The interop suite caught the rest: a file transfer between
-  /// two clients of one Swift hub failed while the same transfer through a *Python* hub
-  /// succeeded.
-  ///
-  /// The split is what made it confusing. A LINKREQUEST is routed through the *path* table, so
-  /// the link came up fine; everything afterwards goes through the *link* table, so the
-  /// transfer stalled. It read as a resource bug.
-  ///
-  /// With names, `forwardLinkTraffic`'s "which side didn't deliver it" test compares two equal
-  /// strings for a hairpin, matches the first branch, and sends the packet back out the
-  /// interface it arrived on.
+  /// The path table routes the LINKREQUEST, and the link table routes everything after it. A name
+  /// comparison in `forwardLinkTraffic` would find both sides equal and send each packet back out
+  /// the interface it arrived on, so the link would come up and then stall.
   func testARelayedLinkBetweenTwoClientsOfOneServerSteersToTheOtherClient() throws {
     let transport = Transport.unenforced()
     transport.transportEnabled = true
@@ -246,13 +229,11 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
 
   // MARK: - The structural guard
 
-  /// No production code builds a path from an interface *name*.
+  /// No production code builds a path from an interface name.
   ///
-  /// `PathEntry` keeps a name-only initializer for table-bookkeeping tests and for the moment
-  /// before persistence resolves a stored interface hash—such a path is deliberately not
-  /// routable. But a production site reaching for it would silently create an unroutable
-  /// route, and re-adding a name fallback to compensate is how `bugs/013` came back three
-  /// times. So the assignment form is pinned, the way D7 pins `$HOME` resolution.
+  /// `PathEntry` keeps a name-only initializer for table-bookkeeping tests, and for the time before
+  /// persistence resolves a stored interface hash. Such a path isn't routable, so this checks the
+  /// source text for other uses.
   func testNoProductionCodeBuildsAPathFromAnInterfaceName() throws {
     let sourcesDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent().deletingLastPathComponent()
@@ -297,13 +278,10 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
       """)
   }
 
-  /// The other way to build an unroutable path is `PathEntry(unattachedPathTo:…)`, added for the
-  /// tunnel restore (`bugs/029`), and it would be a hole in the guard above if any site could
-  /// reach for it.
+  /// Only the tunnel restore uses `PathEntry(unattachedPathTo:…)`.
   ///
-  /// The reference has exactly one place that produces a path with `receiving_interface = None`
-  ///—the tunnel-table restore at `Transport.py:483`—so the port has exactly one too.
-  /// Anywhere else, an unattached path is a route that silently goes nowhere.
+  /// Python has one place that produces a path with `receiving_interface = None`, the tunnel-table
+  /// restore at `Transport.py:483`. Anywhere else, an unattached path is a route that goes nowhere.
   func testOnlyTheTunnelRestoreBuildsAnUnattachedPath() throws {
     let sourcesDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent().deletingLastPathComponent()
@@ -345,7 +323,7 @@ final class PathTableInterfaceIdentityTests: XCTestCase {
 
   // MARK: - A vanished interface isn't a routing target
 
-  /// Spec: "A vanished client does not remain a routing target"—the deregistration half.
+  /// Spec: "A vanished client does not remain a routing target", for deregistration.
   ///
   /// A route through a client that's gone must stop resolving rather than silently falling
   /// back to a sibling that shares its name.

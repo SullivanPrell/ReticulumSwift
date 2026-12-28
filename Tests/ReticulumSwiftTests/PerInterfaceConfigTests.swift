@@ -12,22 +12,10 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The other half of `bugs/025`—a configured per-interface attribute must take effect.
+/// A configured per-interface attribute must take effect.
 ///
-/// §1 of this change made `mode`, the three `announce_rate_*` values, `announce_cap`, `bitrate`,
-/// `ingress_control` and the `ic_*` family settable, because Python mutates all of them at runtime
-/// and this port had declared them get-only. That removed the compile-time blocker and left the
-/// values with nowhere to come *from*: `synthesizeInterfaces` applied exactly two attributes,
-/// `gravity` and `announces_to_internal`, and no other per-interface key was read anywhere in
-/// `Sources/`.
-///
-/// Which is the same defect one step earlier, and the spec says so: "a configuration value with
-/// nowhere to be written is indistinguishable from a configuration value that's never read, and
-/// both are failures of this requirement."
-///
-/// Every assertion starts from a config **string** and ends at the interface the config path
-/// produced. Nothing sets an attribute directly—that would prove the setters §1 added, which is
-/// not what was missing.
+/// Every assertion starts from a config string and ends at the interface that the config path
+/// produced. No test sets an attribute directly, because that would skip the parser.
 final class PerInterfaceConfigTests: XCTestCase {
 
   private var tmpDirs: [URL] = []
@@ -63,8 +51,7 @@ final class PerInterfaceConfigTests: XCTestCase {
 
   // MARK: - Mode
 
-  /// The spec's first scenario. `Reticulum.py:737-769` accepts every alias, and
-  /// `InterfaceMode(configName:)` already parses them—nothing read the key.
+  /// `Reticulum.py:737-769` accepts every alias.
   func testInterfaceModeIsHonoured() throws {
     for (configured, expected): (String, InterfaceMode) in [
       ("full", .full),
@@ -81,7 +68,7 @@ final class PerInterfaceConfigTests: XCTestCase {
         """
         interface_mode = \(configured) did not take effect — the interface \
         reports \(iface.mode). Transport's announce and propagation rules \
-        branch on mode, so the whole block is inert (bugs/025).
+        branch on mode, so the whole block is inert.
         """)
     }
   }
@@ -96,8 +83,9 @@ final class PerInterfaceConfigTests: XCTestCase {
     XCTAssertEqual(try synthesise("    interface_mode = Access_Point").mode, .accessPoint)
   }
 
-  /// An unrecognized value leaves the default in place rather than throwing—Python's
-  /// if/elif chain simply falls through with `interface_mode` still `MODE_FULL`.
+  /// An unrecognized value leaves the default in place rather than throwing.
+  ///
+  /// Python's if/elif chain falls through with `interface_mode` still `MODE_FULL`.
   func testUnrecognisedModeLeavesTheDefault() throws {
     XCTAssertEqual(try synthesise("    interface_mode = nonsense").mode, .full)
   }
@@ -217,9 +205,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     XCTAssertEqual(iface.interfaceState.icHeldReleaseInterval, 7.75, accuracy: 1e-9)
   }
 
-  /// The spec's per-interface scenario: two interfaces in one config with different values must
-  /// not affect each other. §1 made the `ic_*` set per-interface; this asserts a *config* can
-  /// actually produce two different ones, which is the only way the requirement is observable.
+  /// Two interfaces in one config with different `ic_*` values must not affect each other.
   func testTwoInterfacesInOneConfigKeepTheirOwnValues() throws {
     let tmp = FileManager.default.temporaryDirectory
       .appendingPathComponent("per-iface-pair-\(UUID().uuidString)")
@@ -266,16 +252,10 @@ final class PerInterfaceConfigTests: XCTestCase {
 
   // MARK: - The values are read, not merely stored
 
-  /// Task 1.3 of this change moved the `ic_*` tunables onto `InterfaceState` and its tests
-  /// asserted the values by **reading the box back**. Transport's decision path went on reading
-  /// `IngressControlState`'s statics, so the per-interface values were written and never
-  /// consulted: inert, in precisely the way `bugs/025` describes. Found while writing the parser
-  ///—and the parser would have been pointless without this, since it would have filled a box
-  /// nothing reads.
+  /// Two interfaces with different `ic_burst_freq`, fed the same announce stream, must reach
+  /// different ingress-limiting decisions.
   ///
-  /// So this asserts through **behaviour**: two interfaces configured with different
-  /// `ic_burst_freq`, fed the identical announce stream, must reach different ingress-limiting
-  /// decisions. Reading the box back can't distinguish that.
+  /// Reading the value back from `InterfaceState` wouldn't show whether Transport uses it.
   func testConfiguredIngressThresholdChangesTheLimitingDecision() throws {
     let tmp = FileManager.default.temporaryDirectory
       .appendingPathComponent("per-iface-ic-\(UUID().uuidString)")
@@ -287,8 +267,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     // Both the new-interface and mature thresholds are set to the same value on each
     // interface, so the age branch can't decide the outcome. The synthesised interfaces'
     // `createdAt` is real wall-clock time while the announce timeline below is a synthetic
-    // 1000, which makes `age` negative and selects the *new* threshold—a detail worth
-    // pinning down rather than working around with a fabricated `ic_new_time`.
+    // 1000, which makes `age` negative and selects the *new* threshold.
     try reticulum.synthesizeInterfaces(
       from: ReticulumConfig.parse(
         """
@@ -313,7 +292,7 @@ final class PerInterfaceConfigTests: XCTestCase {
     let tolerant = try XCTUnwrap(byName["Tolerant"])
     let twitchy = try XCTUnwrap(byName["Twitchy"])
 
-    // The identical stream: 60 announces across one second—60 Hz.
+    // The identical stream: 60 announces across one second, 60 Hz.
     let base: TimeInterval = 1000
     for iface in [tolerant, twitchy] {
       for i in 0..<60 {
@@ -325,9 +304,7 @@ final class PerInterfaceConfigTests: XCTestCase {
       reticulum.transport.shouldIngressLimit(on: tolerant, now: base + 1.0),
       """
       60 Hz did not stay under a configured burst frequency of 500, which means the \
-      decision is not reading the interface's own value. Before this task \
-      Transport read IngressControlState's static 10 Hz for every interface, so \
-      the configured value was stored and ignored (bugs/025).
+      decision is not reading the interface's own value.
       """)
     XCTAssertTrue(
       reticulum.transport.shouldIngressLimit(on: twitchy, now: base + 1.0),

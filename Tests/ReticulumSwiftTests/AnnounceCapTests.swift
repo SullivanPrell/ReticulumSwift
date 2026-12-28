@@ -28,21 +28,6 @@ final class AnnounceCapTests: XCTestCase {
     super.tearDown()
   }
 
-  final class BandwidthInterface: Interface, @unchecked Sendable {
-    var name: String
-    var bitrate: Int
-    var isOnline: Bool = true
-    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
-    var sent: [Packet] = []
-    init(name: String, bitrate: Int) {
-      self.name = name
-      self.bitrate = bitrate
-    }
-    func start() throws {}
-    func stop() {}
-    func send(_ packet: Packet) throws { sent.append(packet) }
-  }
-
   // MARK: - AnnounceQueue cap behavior
 
   func testFastInterfaceTransmitsImmediately() {
@@ -185,9 +170,8 @@ final class AnnounceCapTests: XCTestCase {
   // MARK: - Helpers
 
   func testQueueHoldsFarMoreThan16Announces() {
-    // Regression: the per-interface cap was 16, silently dropping forwarded
-    // announces on any network with more than ~16 destinations announcing in
-    // one rate-limit window. Python allows MAX_QUEUED_ANNOUNCES = 16384.
+    // A lower cap drops forwarded announces on any network where more destinations announce in one
+    // rate-limit window. Python allows MAX_QUEUED_ANNOUNCES = 16384.
     let queue = AnnounceQueue()
     let bitrate = 9600  // low rate → everything after the first queues
     let now = 0.0

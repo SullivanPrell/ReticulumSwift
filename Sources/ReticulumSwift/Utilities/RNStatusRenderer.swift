@@ -15,7 +15,7 @@ import Foundation
 /// Python reference: `RNS/Utilities/rnstatus.py`, `program_setup` (rnstatus.py:155-685).
 /// Everything here returns a `String` instead of printing, so the golden output can be
 /// asserted from XCTest with no terminal, no socket and no live stack. `now` is injected
-/// for the same reason—several lines are age-dependent.
+/// for the same reason, because several lines are age-dependent.
 ///
 /// Trailing whitespace on the frequency and traffic lines is **significant**: Python pads
 /// the columns to a common width and then appends possibly empty suffixes, so those lines
@@ -116,9 +116,9 @@ public struct RNStatusRenderer {
   /// bare link-table line) and the unconditional trailing blank line.
   ///
   /// Python: rnstatus.py:361-675.
-  /// `activeLinkCount` defaults to nil so a caller that has no such number—a peer predating
-  /// the RPC verb, or the remote `/status` path, which returns only two slots—renders exactly
-  /// what it rendered before.
+  /// `activeLinkCount` defaults to nil so a caller that has no such number (a peer predating
+  /// the RPC verb, or the remote `/status` path, which returns only two slots) renders
+  /// without it.
   public func render(stats: RNStatusStats, linkCount: Int?, activeLinkCount: Int? = nil) -> String {
     var out = ""
 
@@ -133,8 +133,8 @@ public struct RNStatusRenderer {
       out += renderInterface(ifstat)
     }
 
-    // Python: lstr (rnstatus.py:642-648). Note the leading comma when a transport_id
-    // exists—the suffix is designed to ride on the end of the "Uptime is …" line.
+    // Python: lstr (rnstatus.py:642-648). The leading comma when a transport_id
+    // exists lets the suffix ride on the end of the "Uptime is …" line.
     var lstr = ""
     if let linkCount, options.linkStats {
       let plural = linkCount == 1 ? "y" : "ies"
@@ -246,7 +246,8 @@ public struct RNStatusRenderer {
       }
     }
 
-    // Python: rnstatus.py:786-802—OUTSIDE the traffic-totals guard, so `-q` stands alone.
+    // Python: rnstatus.py:786-802: OUTSIDE the traffic-totals guard, so `-q` stands
+    // alone.
     //
     // Python subscripts all ten counters and all five pressures without a presence
     // test, so a peer that omits any of them makes its own tool raise a KeyError.
@@ -280,8 +281,8 @@ public struct RNStatusRenderer {
         out += " Probe responder at " + RNSUtilities.prettyhexrep(probeResponder) + " active\n"
       }
       if stats.transportUptime != nil {
-        // NOTE: when transport_uptime is absent, lstr is never printed at all—the
-        // link-table suffix only ever rides on this line.
+        // When transport_uptime is absent, lstr is never printed, because the
+        // link-table suffix only rides on this line.
         out += " Uptime is " + Self.prettytime(stats.raw("transport_uptime")) + lstr + "\n"
       }
     } else if !lstr.isEmpty {
@@ -321,12 +322,12 @@ public struct RNStatusRenderer {
       } else {
         var text = "Clients   : \(count)"
         if ifstat.has("blocked_ips"), let blocked = ifstat.int("blocked_ips"), blocked > 0 {
-          // Python: `"…"+str(n)+" IP"+"s" if p else ""`—the conditional binds
+          // Python: `"…"+str(n)+" IP"+"s" if p else ""`: the conditional binds
           // around the whole right-hand side and sits inside `if p:`, so the
           // count is always pluralised.
           text += "\n    Blocked   : \(blocked) IPs"
         }
-        // Python: rnstatus.py:473-474—appended outside the `blocked_ips > 0`
+        // Python: rnstatus.py:473-474: appended outside the `blocked_ips > 0`
         // branch, so a peer reporting a list but a zero count still prints it.
         if options.blockedIPs, let list = ifstat.raw("blocked_ip_list")?.asArray, !list.isEmpty {
           for entry in list {
@@ -366,15 +367,15 @@ public struct RNStatusRenderer {
     }
 
     // Python: rnstatus.py:495-496. Subscripted without a presence guard, so a payload
-    // that omits txdrp raises there; here an absent key is simply no drops.
+    // that omits txdrp raises there; here an absent key means no drops.
     if let drops = ifstat.int("txdrp"), drops != 0 {
       out += "    TX Drops  : \(drops) (\(RNSUtilities.prettysize(ifstat.double("txdrb") ?? 0)))\n"
     }
 
     if ifstat.has("bitrate"), let bitrate = ifstat.double("bitrate") {
-      // Python: `f"… {speed_str(bitrate)}, MTU {ifstat['mtu']}"` (rnstatus.py:499)—the
-      // MTU sits bare inside the bitrate guard, so a payload carrying a bitrate but
-      // no mtu raises there. Rendering the rate alone is the graceful reading.
+      // Python: `f"… {speed_str(bitrate)}, MTU {ifstat['mtu']}"` (rnstatus.py:499):
+      // the MTU sits bare inside the bitrate guard, so a payload carrying a bitrate
+      // but no mtu raises there. Rendering the rate alone is the graceful reading.
       let mtu = ifstat.int("mtu").map { ", MTU \($0)" } ?? ""
       out += "    Rate      : \(RNStatusApp.speedStr(bitrate))\(mtu)\n"
     }
@@ -415,8 +416,8 @@ public struct RNStatusRenderer {
           lstr =
             "\n    Intrfrnc. : \(dbm) dBm \(Self.prettytime(ago, isFloat: true, compact: true)) ago"
         }
-        // Python: `f"…{nf} dBm" if nf else lstr`—nf == 0 is falsy too, so a
-        // zero reading takes the "last seen" branch rather than printing "0 dBm".
+        // Python: `f"…{nf} dBm" if nf else lstr`: nf == 0 is falsy too, so a zero
+        // reading takes the "last seen" branch rather than printing "0 dBm".
         nstr =
           Self.isTruthy(interference)
           ? "\n    Intrfrnc. : \(Self.pythonStr(interference)) dBm" : lstr
@@ -448,8 +449,8 @@ public struct RNStatusRenderer {
 
     if ifstat.has("mem_load") {
       // PYTHON BUG, mirrored: the line is gated on `ifstat["cpu_load"]`, not
-      // `ifstat["mem_load"]` (rnstatus.py:504). DELIBERATE DIVERGENCE: Python raises
-      // an uncaught KeyError—aborting the whole run—when `mem_load` is present
+      // `ifstat["mem_load"]` (rnstatus.py:504). Difference from Python: it raises an
+      // uncaught KeyError, aborting the whole run, when `mem_load` is present
       // without `cpu_load`; Swift treats the absent key as nil and prints "Unknown".
       if let cpuLoad = ifstat.raw("cpu_load"), !cpuLoad.isNil {
         out += "    Mem usage : \(Self.pythonStr(ifstat.raw("mem_load") ?? .nil)) %\n"
@@ -579,20 +580,20 @@ public struct RNStatusRenderer {
       iaf = frequency(incoming)
 
       var cspec = "c"
-      // NOTE: this mutates `clients` and the mutation is visible to the
-      // path-request block below—Python does the same.
+      // This mutates `clients` and the mutation is visible to the path-request
+      // block below. Python does the same.
       if clients == nil, ifstat.has("peers"), let peers = ifstat.int("peers"), peers != 0 {
         clients = peers
         cspec = "p"
       }
       if let count = clients, count > 0 {
-        // Python divides the RAW outgoing frequency here, not the adjusted one—and
-        // the string carries a LEADING space (rnstatus.py:618), which is why every
-        // print site below interpolates it with a single separating space.
+        // Python divides the RAW outgoing frequency here, not the adjusted one,
+        // and the string carries a LEADING space (rnstatus.py:618), so every print
+        // site below interpolates it with a single separating space.
         pcStr = " \(frequency(rawOutgoing / Double(count)))/\(cspec)"
       }
       // Python: rnstatus.py:621-626. The guard tests the PATH-REQUEST speed keys
-      // while the body reads the ANNOUNCE ones—reproduced verbatim, because an
+      // while the body reads the ANNOUNCE ones, reproduced verbatim because an
       // interface reporting arxs/atxs but not prxs/ptxs prints no suffix on Python.
       if ifstat.has("prxs"), ifstat.has("rxs"), ifstat.has("ptxs"), ifstat.has("txs") {
         let apctstr =
@@ -634,7 +635,7 @@ public struct RNStatusRenderer {
       psr = true
     }
 
-    // Padding, in CHARACTERS—"↑"/"↓" are one character but three UTF-8 bytes.
+    // Padding, in CHARACTERS: "↑"/"↓" are one character but three UTF-8 bytes.
     if !asr {
       iaf = ""
       oaf = ""
@@ -657,7 +658,7 @@ public struct RNStatusRenderer {
     txbStr += String(repeating: " ", count: mlen - txbStr.count)
 
     // Python: rnstatus.py:668-673. Both keys must be present, and the line appears
-    // only when at least one counter is non-zero—but it then prints BOTH, so an
+    // only when at least one counter is non-zero, but it then prints BOTH, so an
     // interface with IFAC violations alone still renders "0 protocol, 2 IFAC".
     if ifstat.has("protocol_violations"), ifstat.has("ifac_violations") {
       let pv = ifstat.int("protocol_violations") ?? 0
@@ -731,8 +732,9 @@ public struct RNStatusRenderer {
   /// Python: rnstatus.py:311-359 (RNS 1.5.5).
   ///
   /// Column widths are Python `str.format` `<N` specifiers, which pad but **never
-  /// truncate**—an over-long Type pushes the rest of the row right. Only Name and Running
-  /// are explicitly clipped. All widths count characters, so the ✓/×/… markers are 1 wide.
+  /// truncate**, so an over-long Type pushes the rest of the row right. Only Name and
+  /// Running are explicitly clipped. All widths count characters, so the ✓/×/… markers are
+  /// 1 wide.
   ///
   /// The table skips stale entries and entries naming no implementation unless
   /// ``Options/showStale`` or ``Options/showUnknown`` is set.
@@ -740,7 +742,7 @@ public struct RNStatusRenderer {
   /// The caller-supplied order is preserved; `listDiscoveredInterfaces()` has already
   /// sorted descending on `(statusCode, value, lastHeard)`.
   public func renderDiscoveredTable(_ interfaces: [DiscoveredInterfaceInfo]) -> String {
-    var out = "\n"  // rnstatus.py:185—unconditional, before any mode branch
+    var out = "\n"  // rnstatus.py:185: unconditional, before any mode branch
     out +=
       Self.pad("Name", 25) + " " + Self.pad("Type", 10) + "   " + Self.pad("Status", 10)
       + " " + Self.pad("Last Heard", 12) + " " + Self.pad("Value", 7) + " "
@@ -798,8 +800,8 @@ public struct RNStatusRenderer {
   /// entry printed can follow a separator.
   ///
   /// Python wraps each entry in a bare `try/except: pass` spanning the *whole* render,
-  /// so an entry missing `config_entry` prints its full header block and then simply
-  /// stops—no separator, no diagnostic. That behaviour is reproduced here.
+  /// so an entry missing `config_entry` prints its full header block and then stops,
+  /// with no separator or diagnostic. That behaviour is reproduced here.
   ///
   /// DELIBERATE DIVERGENCE, one case: a `KISSInterface` discovery record always carries a
   /// `frequency` key, sometimes with a null value. Python's `f"{None:,}"` then raises and
@@ -903,7 +905,8 @@ public struct RNStatusRenderer {
     return true
   }
 
-  /// Python: rnstatus.py:235-238—case-insensitive substring on the discovered name.
+  /// Python: rnstatus.py:235-238: case-insensitive substring on the discovered
+  /// name.
   ///
   /// Neither the burst filter nor the interface hide list applies in discovered mode.
   private func filtered(_ interfaces: [DiscoveredInterfaceInfo]) -> [DiscoveredInterfaceInfo] {
@@ -913,7 +916,8 @@ public struct RNStatusRenderer {
 
   // MARK: - Formatting helpers
 
-  /// Python `f"{value:<width}"`—pads with spaces, never truncates, counts characters.
+  /// Python `f"{value:<width}"`: pads with spaces, never truncates, counts
+  /// characters.
   static func pad(_ value: String, _ width: Int) -> String {
     value.count >= width ? value : value + String(repeating: " ", count: width - value.count)
   }
@@ -922,8 +926,8 @@ public struct RNStatusRenderer {
   ///
   /// The stats dict carries ints, floats, strings, bools and None interchangeably in the
   /// same field depending on which node produced it, and rnstatus interpolates them with
-  /// `str(...)`. Reproducing `str`—rather than a Swift `\(...)` of a coerced type—is
-  /// what keeps `41` from becoming `41.0`.
+  /// `str(...)`. Reproducing `str`, rather than a Swift `\(...)` of a coerced type,
+  /// keeps `41` from becoming `41.0`.
   static func pythonStr(_ value: MsgPack.Value) -> String {
     switch value {
     case .nil: return "None"
@@ -960,7 +964,7 @@ public struct RNStatusRenderer {
   /// Verified live: `RNS.prettytime(90.0) == "1m and 30.0s"`.
   ///
   /// ``RNSUtilities/prettytime(_:verbose:compact:)`` takes a `TimeInterval` and always
-  /// collapses whole values to `Int`, so it can't express the float form—and its
+  /// collapses whole values to `Int`, so it can't express the float form, and its
   /// int-input behaviour is locked in by `PrettyTimeTests`. rnstatus needs both: the
   /// transport uptime and burst durations arrive as floats, while `announce_rate_target`
   /// is an int from the config file. So `isFloat` carries the wire type through.
@@ -974,7 +978,8 @@ public struct RNStatusRenderer {
     remaining = remaining.truncatingRemainder(dividingBy: 3600)
     let minutes = Int(remaining / 60)
     remaining = remaining.truncatingRemainder(dividingBy: 60)
-    // Python: int(time) when compact, else round(time, 2)—banker's on the exact value.
+    // Python: int(time) when compact, else round(time, 2): banker's on the exact
+    // value.
     let seconds: Double =
       unsafe compact
       ? Double(Int(remaining))
@@ -1017,7 +1022,8 @@ public struct RNStatusRenderer {
     return prettytime(number, isFloat: false, compact: compact)
   }
 
-  /// Python `repr(float)` / `str(float)`—shortest representation that round-trips.
+  /// Python `repr(float)` / `str(float)`: shortest representation that
+  /// round-trips.
   ///
   /// Swift's default `Double` description has the same shortest-round-trip contract, so
   /// `55.0` renders as `"55.0"` and `55.6761` as `"55.6761"`, matching Python.
@@ -1036,7 +1042,7 @@ public struct RNStatusRenderer {
     )
   }
 
-  /// Python `int(float)`—truncation toward zero, not rounding.
+  /// Python `int(float)`, truncation toward zero, not rounding.
   static func pythonInt(_ value: Double) -> Int {
     guard value.isFinite else { return 0 }
     return Int(value.rounded(.towardZero))
@@ -1098,7 +1104,7 @@ public struct RNStatusRenderer {
   /// Python `str(round(value, digits))`.
   ///
   /// `round(x, n)` rounds the *exact decimal expansion* of the binary double, half to
-  /// even—not the scaled value. `(x * 1e4).rounded() / 1e4` gets a different answer
+  /// even, not the scaled value. `(x * 1e4).rounded() / 1e4` gets a different answer
   /// for coordinates whose fifth decimal is a 5 (verified live: `round(3.07455, 4)` is
   /// `3.0745`, while the scale-and-round approach yields `3.0746`). Formatting with
   /// `%.*f` delegates to the C library, which rounds correctly and half-to-even, and
@@ -1108,7 +1114,7 @@ public struct RNStatusRenderer {
     return pythonFloat(Double(text) ?? value)
   }
 
-  /// Python `f"{value:,}"`—comma thousands separators.
+  /// Python `f"{value:,}"`: comma thousands separators.
   ///
   /// `DiscoveredInterfaceInfo.frequency`/`.bandwidth` are `Double?` in Swift where the
   /// wire carries an int, so an integral value is emitted as `867,200,000` rather than

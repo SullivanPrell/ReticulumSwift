@@ -20,7 +20,7 @@ import XCTest
 /// cut at random points, compare every frame against the oracle below.
 final class HDLCDifferentialTests: XCTestCase {
 
-  /// The per-byte decoder `HDLC.FrameDecoder` used through ReticulumSwift 1.29.0.
+  /// A simple per-byte decoder that the tests compare with `HDLC.FrameDecoder`.
   private final class OracleDecoder {
     private var buffer: [UInt8] = []
     private var inFrame = false

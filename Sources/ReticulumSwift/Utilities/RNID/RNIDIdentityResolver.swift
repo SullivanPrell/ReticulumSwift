@@ -16,10 +16,10 @@ import Foundation
 /// `get_operating_identity` (rnid.py:202-370). `validate_args` has already made these
 /// mutually exclusive by the time the resolver runs.
 public enum RNIDIdentitySource: Equatable {
-  /// Python: `-g`/`--generate <path>`. The path is deliberately **not** tilde-expanded.
+  /// Python: `-g`/`--generate <path>`. The path isn't tilde-expanded.
   case generate(path: String, force: Bool)
-  /// Python: `-i`/`--identity <value>`—either a path to an Identity file or a 32-character
-  /// hex hash. Which one it's is decided at resolve time, exactly as Python decides it.
+  /// Python: `-i`/`--identity <value>`: either a path to an Identity file or a
+  /// 32-character hex hash. `resolve` decides which, as Python does.
   case identityArgument(String)
   /// Python: `-m`/`--import-pub <value>`.
   case importPublic(String)
@@ -67,8 +67,8 @@ public final class RNIDIdentityResolver {
 
   /// Python: `get_operating_identity(args, allow_none, no_cache)`.
   ///
-  /// A `.success(nil)` is Python's `return None`—legal only when `allowNone`, which
-  /// `main` derives from `op_requires_identity`.
+  /// A `.success(nil)` is Python's `return None`, legal only when `allowNone`,
+  /// which `main` derives from `op_requires_identity`.
   public func resolve(
     source: RNIDIdentitySource,
     allowNone: Bool = false,
@@ -99,9 +99,9 @@ public final class RNIDIdentityResolver {
 
   /// Python: rnid.py:206-214.
   ///
-  /// Note the identity is constructed **before** the file check, and note that `-g` is the
-  /// one input path Python never runs through `os.path.expanduser`—`rnid -g ~/x.rid`
-  /// creates a literal file named `~/x.rid` in the working directory. Reproduced.
+  /// The identity is constructed **before** the file check, and `-g` is the one input path
+  /// Python never runs through `os.path.expanduser`: `rnid -g ~/x.rid` creates a literal
+  /// file named `~/x.rid` in the working directory, here too.
   private func generate(path: String, force: Bool) -> Swift.Result<Identity?, RNIDApp.Result> {
     let identity = Identity()
 
@@ -118,7 +118,7 @@ public final class RNIDIdentityResolver {
     do {
       try fileSystem.writeData(privateKey, atPath: path)
     } catch {
-      // Python's misspelling "ocurred" is deliberate—three sites in rnid.py.
+      // Python's misspelling "ocurred" is deliberate: three sites in rnid.py.
       output.line("An error ocurred while saving the generated Identity: \(error)")
       return .failure(.writeError)
     }
@@ -148,7 +148,7 @@ public final class RNIDIdentityResolver {
         // Python's from_file → load_private_key accepts ANY 64 bytes, so pointing -i
         // at a 64-byte .pub file silently yields a WRONG identity rather than an
         // error. Swift's Identity(privateKeyBytes:) only length-checks too, so the
-        // quirk ports for free—don't "fix" it or -i behaviour diverges.
+        // quirk ports for free. Don't "fix" it or -i behaviour diverges.
         let identity = try Identity(privateKeyBytes: blob)
         output.line("Loaded Identity \(RNIDRender.identity(identity)) from \(loadPath)")
         return .success(identity)
@@ -158,7 +158,8 @@ public final class RNIDIdentityResolver {
       }
     }
 
-    // 2. -N disables cache and network lookup entirely—checked BEFORE any recall.
+    // 2. -N disables cache and network lookup entirely, checked BEFORE any
+    //    recall.
     if noCache {
       if allowNone { return .success(nil) }
       output.line("Could not resolve identity")
@@ -173,7 +174,8 @@ public final class RNIDIdentityResolver {
     return recall(hexHash: value, allowNone: allowNone, request: request, timeout: timeout)
   }
 
-  /// Python: rnid.py:235-276—`RNS.Identity.recall(h) or RNS.Identity.recall(h, from_identity_hash=True)`.
+  /// Python: rnid.py:235-276: `RNS.Identity.recall(h) or RNS.Identity.recall(h,
+  /// from_identity_hash=True)`.
   private func recall(
     hexHash: String,
     allowNone: Bool,
@@ -199,7 +201,7 @@ public final class RNIDIdentityResolver {
         return .failure(.noIdentity)
       }
 
-      // Cover both interpretations of the supplied hash, exactly as Python does.
+      // Cover both interpretations of the supplied hash, as Python does.
       guard let transport else {
         output.line("Invalid hexadecimal hash provided: no Reticulum instance available")
         return .failure(.invalidIdentity)
@@ -221,8 +223,8 @@ public final class RNIDIdentityResolver {
 
       let message = "Requesting unknown Identity for \(RNSUtilities.prettyhexrep(requestedHash))"
       // Python DISCARDS spin()'s return value and re-invokes the predicate itself
-      // (rnid.py:259)—so must this resolver, or a waiter that returns true on a spurious wake
-      // would report a recall that never happened.
+      // (rnid.py:259), so must this resolver, or a waiter that returns true on a spurious
+      // wake would report a recall that never happened.
       _ = pathWaiter?.wait(
         until: { self.recallEitherWay(requestedHash) != nil },
         message: message,
@@ -261,10 +263,10 @@ public final class RNIDIdentityResolver {
   /// Python: `RNS.Identity.recall(h) or RNS.Identity.recall(h, from_identity_hash=True)`
   /// (RNS/Identity.py:115-158).
   ///
-  /// The destination-hash form has two lookups, not one: `known_destinations`, then a scan
-  /// of `Transport.destinations` for a locally registered destination whose hash matches.
-  /// Both branches also call `_used_destination_data`, which is why
-  /// `Transport.markDestinationUsed` is invoked here.
+  /// The destination-hash form has two lookups: `known_destinations`, then a scan of
+  /// `Transport.destinations` for a locally registered destination whose hash matches.
+  /// Both branches also call `_used_destination_data`, so `Transport.markDestinationUsed`
+  /// is invoked here.
   private func recallEitherWay(_ hash: Data) -> Identity? {
     guard let transport else { return nil }
 
@@ -279,7 +281,7 @@ public final class RNIDIdentityResolver {
       transport.markDestinationUsed(hash)
       return identity
     }
-    // (c) from_identity_hash=True—scan for an identity whose own hash matches.
+    // (c) from_identity_hash=True: scan for an identity whose own hash matches.
     for (destinationHash, identity) in transport.knownIdentities where identity.hash == hash {
       transport.markDestinationUsed(destinationHash)
       return identity

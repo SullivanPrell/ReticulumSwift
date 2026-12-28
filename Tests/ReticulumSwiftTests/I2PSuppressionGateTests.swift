@@ -12,18 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/022`—the non-connectable-I2P suppression gate, driven from a **real** `I2PInterface`.
+/// `rnstatus` hides a non-connectable I2P interface, tested with a real `I2PInterface`.
 ///
-/// `RNStatusStats.shouldHide` is a faithful port of `rnstatus.py:393-403` and its own tests pass
-/// (`RNStatusStatsTests.swift:115-123`). They pass against a hand-built stats dict whose `name`
-/// they set to `"I2PInterface[x]"`—the string the gate keys on. Meanwhile the production path
-/// published `I2PInterface.displayName == name`, so a real interface named `"I2P"` produced the
-/// row name `"I2P"`, the prefix never matched, and the gate was **dead**: it proved its own
-/// predicate while suppressing nothing.
-///
-/// So this suite never names a row. It registers the interface, builds the payload the way the
-/// daemon does, and asserts on what `rnstatus` renders—which is the only place the defect was
-/// observable.
+/// `RNStatusStats.shouldHide` (`rnstatus.py:393-403`) matches on the row name, so these tests never
+/// set that name. They register the interface, build the payload the way the daemon does, and check
+/// what `rnstatus` renders.
 final class I2PSuppressionGateTests: XCTestCase {
 
   private func makeI2P(name: String, connectable: Bool) -> I2PInterface {
@@ -61,7 +54,7 @@ final class I2PSuppressionGateTests: XCTestCase {
         suppresses it in both cases. If this fails with the published name \
         being the bare "\(iface.name)", the gate is not broken — the \
         published name is, and it never matched the "I2PInterface[" prefix \
-        the gate keys on (bugs/022).
+        the gate keys on.
         """)
     }
   }
@@ -82,10 +75,7 @@ final class I2PSuppressionGateTests: XCTestCase {
     }
   }
 
-  /// The suppression must follow the *interface*, not a name an operator happened to choose.
-  ///
-  /// Before `bugs/022` the row name was the configured name, so whether the gate fired
-  /// depended on the operator naming their interface `"I2PInterface[…]"` by hand.
+  /// The suppression must follow the interface, not the name an operator chose for it.
   func testSuppressionDoesNotDependOnTheConfiguredName() {
     for configured in ["I2P", "i2p-hidden-service", "my tunnel", "I2PInterface"] {
       let transport = Transport()

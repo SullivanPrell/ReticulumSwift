@@ -12,20 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Concurrency stress tests for the `ResourceTransfer.stateLock` introduced in the
-/// 2026-07-19 deferred data-race hardening pass.
+/// Concurrency stress tests for `ResourceTransfer.stateLock`.
 ///
-/// The rest of the resource suite is
-/// single-threaded and can't exercise the watchdog-vs-receive-thread races; this suite
-/// hammers the transfer's public accessors and internal entry points from many threads
-/// at once, with a fast watchdog firing on its own queue and random cancellation.
+/// They call the transfer's public accessors and internal entry points from many threads at once,
+/// with a fast watchdog on its own queue and random cancellation.
 ///
-/// A lock-order inversion or reentrant self-deadlock (for example, holding `stateLock` across
-/// a `link.*` callout) would make these tests TIME OUT; a torn read of `status` (an
-/// enum carrying a `String`) or of the `advertisement` class reference, or a
-/// mutation-during-iteration of the `parts`/`hashmap` arrays, would CRASH. Passing
-/// under ThreadSanitizer (`swift test -Xswiftc -sanitize=thread --filter
-/// ResourceTransferConcurrencyTests`) proves none of those happen on these paths.
+/// Holding `stateLock` across a `link.*` call makes these tests time out. A torn read or a changed
+/// array makes them crash. Run them under the Thread Sanitizer too:
+///
+///     swift test -Xswiftc -sanitize=thread --filter ResourceTransferConcurrencyTests
 final class ResourceTransferConcurrencyTests: XCTestCase {
 
   private final class LoopbackInterface: Interface, @unchecked Sendable {
@@ -144,7 +139,7 @@ final class ResourceTransferConcurrencyTests: XCTestCase {
       done.fulfill()
     }
     wait(for: [done], timeout: 60)
-    // No assertion on final state—the point is "no crash, no TSan race, no deadlock".
+    // No assertion on final state. This checks for crashes, TSan races and deadlocks.
     _ = rt.status
   }
 

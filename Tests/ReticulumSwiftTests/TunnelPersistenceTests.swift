@@ -12,18 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `storage/tunnels`—the one file in `bugs/029` that isn't a divergence but an absence.
+/// `storage/tunnels` persists the tunnel table.
 ///
-/// The reference writes the tunnel table on the same clock as the path table
-/// (`Transport.persist_data` at `Transport.py:3962-3967`) and restores it at start (`:462-500`).
-/// The port writes no counterpart at all, so a node with an established tunnel loses every tunnel
-/// path across a restart and can't serve them again until the peer re-announces—which for a
-/// tunnel endpoint that's itself waiting isn't guaranteed to happen at all.
+/// Python writes it on the same clock as the path table (`Transport.persist_data`,
+/// `Transport.py:3962-3967`) and restores it at start (`:462-500`), so tunnel paths survive a
+/// restart.
 ///
-/// The entry is `[tunnel_id, interface_hash, paths, expires]` (`:3487`), where each path is the
-/// same 8-element list the destination table uses. So the two files share a codec, and the tunnel
-/// restore has the same announce-cache dependency: a path whose announce can't be loaded is
-/// dropped (`:398`).
+/// The entry is `[tunnel_id, interface_hash, paths, expires]` (`:3487`), and each path is the list
+/// the destination table uses, so the two files share a codec. A path whose announce can't be
+/// loaded is dropped (`:398`).
 final class TunnelPersistenceTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -118,8 +115,8 @@ final class TunnelPersistenceTests: XCTestCase {
 
   // MARK: - The shape
 
-  /// `serialised_tunnel = [tunnel_id, interface_hash, serialised_paths, expires]`—`Transport.py:3942`,
-  /// indexed positionally at `:373-376`.
+  /// `serialised_tunnel = [tunnel_id, interface_hash, serialised_paths, expires]`
+  /// (`Transport.py:3942`), indexed positionally at `:373-376`.
   func testEntryIsTheReferenceFourElementList() throws {
     let (live, iface) = makeTransport()
     let tunnelID = Hashes.fullHash(Data("shape".utf8))
@@ -154,7 +151,7 @@ final class TunnelPersistenceTests: XCTestCase {
   }
 
   /// `if interface != None: interface_hash = interface.get_hash() else: interface_hash = None`
-  /// (`Transport.py:3912-3913`)—a tunnel whose interface has gone is still written, with a
+  /// (`Transport.py:3912-3913`): a tunnel whose interface has gone is still written, with a
   /// null interface. `TunnelEntry.iface` is weak here, so this is the state after the interface
   /// is deregistered, not a hypothetical.
   func testTunnelWithNoInterfaceIsStillWritten() throws {
@@ -175,8 +172,8 @@ final class TunnelPersistenceTests: XCTestCase {
       "a tunnel whose interface is gone writes None, not a placeholder")
   }
 
-  /// `if announce_packet != None: … tunnel_paths[destination_hash] = tunnel_path` and
-  /// `if len(tunnel_paths) > 0` (`Transport.py:483-498`)—a tunnel all of whose paths lost
+  /// `if announce_packet != None: … tunnel_paths[destination_hash] = tunnel_path` and `if
+  /// len(tunnel_paths) > 0` (`Transport.py:483-498`): a tunnel all of whose paths lost
   /// their announce isn't restored at all.
   func testTunnelWithNoRestorablePathIsDropped() throws {
     let (live, iface) = makeTransport()
@@ -198,9 +195,9 @@ final class TunnelPersistenceTests: XCTestCase {
       """)
   }
 
-  /// The restored tunnel's interface is null, exactly as `tunnel = [tunnel_id, None,
-  /// tunnel_paths, expires]` sets it (`Transport.py:498`): the tunnel is re-attached to a live
-  /// interface when the endpoint reappears, not by the restore.
+  /// The restored tunnel's interface is null, as `tunnel = [tunnel_id, None, tunnel_paths,
+  /// expires]` sets it (`Transport.py:498`): the tunnel is re-attached to a live interface
+  /// when the endpoint reappears, not by the restore.
   func testRestoredTunnelHasNoInterfaceUntilTheEndpointReappears() throws {
     let (live, iface) = makeTransport()
     let tunnelID = Hashes.fullHash(Data("reattach".utf8))
@@ -218,11 +215,8 @@ final class TunnelPersistenceTests: XCTestCase {
 
   // MARK: - Wired into the lifecycle
 
-  /// Python persists all three tables together (`Transport.persist_data`,
-  /// `Transport.py:3962-3967`) and restores the tunnel table immediately after the destination
-  /// table (`:365`).
-  ///
-  /// A `TunnelStore` nothing calls is the same defect one level out.
+  /// Python persists all three tables together (`Transport.persist_data`, `Transport.py:3962-3967`)
+  /// and restores the tunnel table right after the destination table (`:365`).
   func testReticulumStopWritesTunnelsAndStartRestoresThem() throws {
     let dir = tmpDir.appendingPathComponent("lifecycle")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

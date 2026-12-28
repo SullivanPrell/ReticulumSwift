@@ -415,8 +415,8 @@ final class LinkHopCountTests: XCTestCase {
     let destination: Destination
   }
 
-  /// A—R—B. R's path to B's destination stores `relayPathHops` on the wire although B is
-  /// adjacent, and A's path runs through R.
+  /// A connects to R, and R to B. R's path to B's destination stores `relayPathHops` on
+  /// the wire although B is adjacent, and A's path runs through R.
   private func makeChain(relayPathHops: UInt8) throws -> Chain {
     let a = Transport.unenforced()
     let r = Transport.unenforced()

@@ -17,10 +17,8 @@ import XCTest
 /// Python counts the metadata block as part of the resource
 /// (`total_size = data_size + metadata_size`, `Resource.py:297`), and gives segment 1
 /// that much less room for data (`first_read_size = MAX_EFFICIENT_SIZE - metadata_size`,
-/// `Resource.py:311`). This port counted neither, so a resource carrying metadata
-/// advertised a short size and split on different boundaries than the reference. Nothing
-/// in the port sent metadata alongside a payload over `MAX_EFFICIENT_SIZE`, so a
-/// Swift-to-Swift transfer still round-tripped and the divergence stayed invisible.
+/// `Resource.py:311`). A Swift-to-Swift transfer succeeds even if both ends get this wrong, so
+/// these tests compare against Python's sizes.
 final class ResourceMetadataSegmentationTests: XCTestCase {
 
   final class LoopbackInterface: Interface, @unchecked Sendable {

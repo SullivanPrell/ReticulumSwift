@@ -12,16 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Cluster B + D2—the path-table freshness gate.
+/// The path-table freshness gate, Python's `should_add` ladder (Transport.py:1801-1875).
 ///
-/// Ports Python's `should_add` ladder (Transport.inbound, Transport.py:1801-1875)
-/// exactly. The invariant: an announce only replaces an existing path when it's
-/// genuinely NEWER (emission second strictly greater than the max emission across
-/// the path's recorded random blobs), or when it's the same announce arriving via
-/// an alternate route to revive a path previously marked unresponsive. Emission
-/// timestamps are second-resolution, so same-second announces tie and neither
-/// displaces the other; hop-count convergence happens across successive (later)
-/// announces, not within one announce flood.
+/// An announce replaces an existing path only when it's newer (its emission second is greater than
+/// the latest across the path's recorded random blobs), or when it's the same announce reviving a
+/// path marked unresponsive. Emission timestamps have one-second resolution, so same-second
+/// announces tie and neither displaces the other.
 ///
 /// The assertions read `PathEntry.hops`: the wire count of the announce the table kept.
 final class PathFreshnessGateTests: XCTestCase {
@@ -42,10 +38,7 @@ final class PathFreshnessGateTests: XCTestCase {
 
   // MARK: - Freshness gate (B1/B2/B3)
 
-  /// A fewer-hop announce emitted in the SAME second as the existing path must
-  /// NOT replace it.
-  ///
-  /// (Old "fewer hops always wins" behavior—the bug.)
+  /// A fewer-hop announce emitted in the same second as the existing path must not replace it.
   func testSameSecondFewerHopsDoesNotReplace() throws {
     let t = Transport.unenforced()
     let a = NamedInterface(name: "A")
@@ -152,7 +145,7 @@ final class PathFreshnessGateTests: XCTestCase {
     XCTAssertEqual(t.paths[dest.hash]?.nextHopInterfaceName, "A")
   }
 
-  // MARK: - Unresponsive revival (D2)
+  // MARK: - Unresponsive revival
 
   /// The SAME announce (same blob, same emission second) arriving via a longer
   /// alternate route MUST revive a path that was marked unresponsive.

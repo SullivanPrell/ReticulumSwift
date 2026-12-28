@@ -16,15 +16,11 @@ import XCTest
 /// Covers the port fixture the socket suites pick throwaway ports with.
 ///
 /// Several suites assert that connecting somewhere fails, and the port they connect to is
-/// the whole setup for that assertion. While the port was a random pick out of a range,
-/// nothing checked it: a collision with any listener on the machine turned
-/// `LocalInterfaceReadinessTests.testStartThrowsWhenNothingIsListening` into
-/// "XCTAssertThrowsError failed: did not throw an error"—a failure about the host rather
-/// than about the interface. Six consecutive full-suite runs on one tree scored
-/// 0, 5, 0, 2, 0, 0 failures, and both failing runs were that test.
+/// the whole setup for that assertion. A random port can collide with a listener on the
+/// machine, and the suite then fails because of the host.
 ///
-/// So the fixture proves the port instead, and these cases pin the proof: each condition a
-/// real port can be in is staged with a socket of this file's own and fed to the fixture.
+/// So the fixture proves the port is free. Each case here stages one condition a real port can
+/// be in, with a socket of its own, and feeds it to the fixture.
 final class LoopbackPortFixtureTests: XCTestCase {
 
   private var sockets: [Int32] = []
@@ -94,7 +90,7 @@ final class LoopbackPortFixtureTests: XCTestCase {
 
   // MARK: - Choosing a port
 
-  /// The defect itself: a candidate that something is already listening on must not come back.
+  /// A candidate that something is already listening on must not come back.
   func testACandidateThatIsInUseIsRejected() throws {
     let busy = try openSocket(listening: true)
     guard let spare = kernelAssignedLoopbackPort() else {

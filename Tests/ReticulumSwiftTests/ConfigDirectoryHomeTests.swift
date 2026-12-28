@@ -14,21 +14,10 @@ import XCTest
 
 /// `~` must expand to `$HOME` when it's set, as Python's `os.path.expanduser` does.
 ///
-/// Python reaches `~/.reticulum` through `os.path.expanduser("~")`, which returns `$HOME`
-/// when set and only consults the password database otherwise. `NSHomeDirectory()`—and
-/// `FileManager.homeDirectoryForCurrentUser`, which `rnsd` used—doesn't: on macOS it
-/// always reports the account's real home.
-///
-/// So a Swift utility launched with `HOME` pointed at a sandbox read and wrote the
-/// developer's actual `~/.reticulum` instead. Found while fixing `bugs/013`: `tri-test`
-/// isolates every subprocess by setting `HOME`, and its Swift half was quietly ignoring it
-///—a "sandboxed" `rnstatus` picked up the real transport identity, authenticated to the
-/// developer's live daemon on 37428, and reported *its* status. The Python half had been
-/// correctly isolated the whole time, which is why nothing looked wrong.
-///
-/// Beyond the test suite this is a real hazard: `$HOME` is the standard way to sandbox a
-/// tool, and several utilities keep state there directly (`rncp` uses `$HOME/.rncp` for its
-/// identity and allow-list).
+/// `NSHomeDirectory()` and `FileManager.homeDirectoryForCurrentUser` ignore `$HOME` on macOS.
+/// `$HOME` is the standard way to sandbox a tool, and several utilities keep state there (`rncp`
+/// uses `$HOME/.rncp` for its identity and allow-list). A utility that ignores it would read the
+/// account's real `~/.reticulum` and attach to its live daemon.
 final class ConfigDirectoryHomeTests: XCTestCase {
 
   func testHomeDirectoryHonoursTheEnvironment() {
@@ -49,7 +38,7 @@ final class ConfigDirectoryHomeTests: XCTestCase {
       NSHomeDirectory())
   }
 
-  /// The end a caller actually observes: the config directory follows the sandboxed home.
+  /// What a caller observes: the config directory follows the sandboxed home.
   func testConfigDirectoryFollowsTheSandboxedHome() {
     let home = URL(fileURLWithPath: "/tmp/sandbox-home")
     let resolved = InstanceConnection.resolveConfigDirectory(

@@ -110,7 +110,7 @@ final class IFACTests: XCTestCase {
     configureIfacFromConfigBlock(on: iface, netname: "testnet")
 
     let raw = try makePacket().pack()
-    // IFAC flag not set—must be dropped when interface has IFAC enabled
+    // IFAC flag not set: must be dropped when interface has IFAC enabled
     XCTAssertNil(iface.unwrapIfac(raw))
   }
 
@@ -118,7 +118,7 @@ final class IFACTests: XCTestCase {
     let iface = IFACInterface("a")  // no IFAC configured
 
     var raw = try makePacket().pack()
-    // Manually set IFAC flag without actually embedding a code
+    // Manually set IFAC flag without embedding a code
     raw[0] |= 0x80
     XCTAssertNil(iface.unwrapIfac(raw), "spurious IFAC flag must be dropped")
   }

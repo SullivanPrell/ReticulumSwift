@@ -18,8 +18,7 @@ import XCTest
 /// `rnstatus` reads most of the per-interface fields behind `if "key" in ifstat`, but the
 /// top-level ones it does **not**: `stats['rxpps']` under `-p` and `stats['rxqt']` under
 /// `-q` are bare subscripts (`rnstatus.py:740`, `:785`). A Python operator pointing their
-/// own `rnstatus` at this daemon gets a `KeyError` traceback and no output at all—the
-/// failure mode a missing `txdrp` already produced once.
+/// own `rnstatus` at this daemon gets a `KeyError` traceback and no output at all.
 ///
 /// Order matters as well as presence: `rnstatus -j` dumps the dictionary in insertion
 /// order, so the JSON a Swift daemon emits should be diffable against a Python one.

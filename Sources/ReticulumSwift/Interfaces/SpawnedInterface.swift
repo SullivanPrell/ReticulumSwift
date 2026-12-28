@@ -15,8 +15,8 @@ import Foundation
 /// Python has no such protocol: `get_interface_stats` asks
 /// `hasattr(interface, "parent_interface")` and reads the attribute whatever type carries it
 /// (`Reticulum.py`). Duck typing makes that uniform for free. Declaring it here is what keeps
-/// the stats payload from growing one `as?` cast per spawned type—a shape in which the fifth
-/// type someone adds publishes no parent, and nothing says so.
+/// the stats payload from growing one `as?` cast per spawned type, where a forgotten type
+/// would publish no parent and nothing would say so.
 ///
 /// The published name and hash are the only thing distinguishing several sibling interfaces in
 /// an `rnstatus` listing: clients of one server share a display name by design, and the parent

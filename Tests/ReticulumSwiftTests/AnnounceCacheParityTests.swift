@@ -12,13 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The announce cache must be the file the reference writes, not merely a file by the same name.
+/// The announce cache must be in the format Python writes, not only have the same name.
 ///
-/// `bugs/029`—this is the fifth divergence, and it **gates the fourth**. The reference stores a
-/// path table entry's announce by hash in `storage/cache/announces/` and discards any entry whose
-/// announce can't be loaded (`Transport.py:334-345`). So a correctly encoded `destination_table`
-/// beside a JSON announce cache restores *nothing*: the names would look right, the path table
-/// would parse, and every path would still be dropped. The cache comes first.
+/// Python stores a path table entry's announce by hash in `storage/cache/announces/`, and discards
+/// any entry whose announce can't be loaded (`Transport.py:334-345`). So a `destination_table`
+/// restores nothing without a readable cache beside it.
 final class AnnounceCacheParityTests: XCTestCase {
 
   private var tmpDir: URL!
@@ -134,7 +132,9 @@ final class AnnounceCacheParityTests: XCTestCase {
   }
 
   /// A stored name that matches no registered interface leaves the packet without one, rather
-  /// than failing the read—Python's loop simply finds no match (`Transport.py:2680-2683`).
+  /// than failing the read.
+  ///
+  /// Python's loop finds no match (`Transport.py:2680-2683`).
   func testUnknownInterfaceNameLeavesPacketWithoutOne() throws {
     let transport = Transport()
     transport.cacheDirectory = tmpDir

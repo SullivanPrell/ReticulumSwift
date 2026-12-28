@@ -129,12 +129,11 @@ final class Header2AnnounceTests: XCTestCase {
     XCTAssertEqual(sent?.transportID, relayTransportID, "should use stored next-hop transport ID")
   }
 
-  /// Regression test for single-hop paths via a backbone transport node.
+  /// Single-hop paths through a backbone transport node.
   ///
-  /// When the destination is 1 hop away but the announce arrived as HEADER_2
-  /// (that is, the path goes through a backbone), `send()` must wrap the outbound
-  /// packet in HEADER_2 with the backbone's transport ID.  Without this the
-  /// backbone drops the packet because it has no transport_id to route on.
+  /// When the destination is 1 hop away but the announce arrived as HEADER_2, `send()` must wrap
+  /// the outbound packet in HEADER_2 with the backbone's transport ID. The backbone drops a packet
+  /// with no transport ID, because it can't route it.
   func testOutboundPacketUsesTransportIDForOneHopBackbonePath() throws {
     let t = Transport.unenforced()
     let outIface = CapturingInterface(name: "backbone-tcp")
@@ -181,10 +180,8 @@ final class Header2AnnounceTests: XCTestCase {
   /// transport ID) yet the destination is delivered locally by the instance.
   ///
   /// Such a packet
-  /// must go out HEADER_1. Stamping HEADER_2 with the instance's transport ID—which the
-  /// old `nextHopTransportID != nil` gate did—produced a packet a Python peer drops (a
-  /// local client isn't the addressed transport), silently breaking every link a Swift
-  /// shared-instance client tried to open to a Python peer (rncp, LXMF, NomadNet).
+  /// must go out HEADER_1. A Python peer drops a HEADER_2 packet stamped with the instance's
+  /// transport ID, because a local client isn't the addressed transport.
   func testOutboundZeroHopSharedInstanceClientUsesHeader1() throws {
     let t = Transport.unenforced()
     t.isConnectedToSharedInstance = true

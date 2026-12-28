@@ -16,15 +16,16 @@ import Darwin
 import Glibc
 #endif
 
-/// Client for the RNS instance-control RPC channel—the counterpart of ``RPCServer``.
+/// Client for the RNS instance-control RPC channel, the counterpart of
+/// ``RPCServer``.
 ///
 /// Python reference: `RNS/Reticulum.py`, `get_rpc_client()` and every accessor guarded by
 /// `if self.is_connected_to_shared_instance:` (`get_interface_stats`, `get_path_table`,
 /// `get_rate_table`, `get_link_count`, `get_next_hop`, `drop_path`, …).
 ///
-/// This is what lets `rnstatus`, `rnpath` and `rnprobe` report on a *running* daemon rather
-/// than on their own in-process stack: when a shared instance already owns the local ports,
-/// the utility attaches to it and asks over RPC instead of standing up a second Transport.
+/// This lets `rnstatus`, `rnpath` and `rnprobe` report on a *running* daemon rather than on
+/// their own in-process stack: when a shared instance already owns the local ports, the
+/// utility attaches to it and asks over RPC instead of standing up a second Transport.
 ///
 /// ## Protocol
 ///
@@ -44,7 +45,7 @@ public final class RPCClient: Sendable {
   /// Python: `Reticulum.local_control_port = 37429`.
   public static let defaultControlPort: UInt16 = 37429
 
-  /// Default shared-instance data port, used by ``isSharedInstanceRunning(host:port:)``.
+  /// Default shared-instance data port, used by `isSharedInstanceRunning(host:port:)`.
   ///
   /// Python: `Reticulum.shared_instance_port = 37428`.
   public static let defaultSharedInstancePort: UInt16 = 37428
@@ -58,7 +59,7 @@ public final class RPCClient: Sendable {
   /// - Parameters:
   ///   - host: control-socket host. Python only ever binds `127.0.0.1`.
   ///   - port: control-socket port (`instance_control_port` in the config file).
-  ///   - authkey: shared secret—see ``authkey(storagePath:)``.
+  ///   - authkey: shared secret; see ``authkey(storagePath:)``.
   ///   - timeout: per-operation socket timeout in seconds.
   ///   - socketPath: the Unix socket a ``RPCServer`` given the same path listens on; when set,
   ///     `host` and `port` are unused.
@@ -85,7 +86,7 @@ public final class RPCClient: Sendable {
   /// (`RNS/Transport.py`, `Transport.start`).
   ///
   /// - Parameter storagePath: the instance's storage directory (`~/.reticulum/storage`).
-  /// - Throws: ``RPCClientError/noInstanceIdentity`` if the identity file is absent or unreadable.
+  /// - Throws: `RPCClientError/noInstanceIdentity` if the identity file is absent or unreadable.
   /// - Returns: The full hash of the instance's transport identity private key.
   public static func authkey(storagePath: URL) throws -> Data {
     let identityURL = StorageInventory.url(.transportIdentity, storage: storagePath)
@@ -271,8 +272,9 @@ public final class RPCClient: Sendable {
     try get("packet_q", extra: [("packet_hash", .bytes(packetHash))]).asDouble
   }
 
-  /// Python: `get_blackholed_identities()`—the whole `Transport.blackholed_identities`
-  /// dict, keyed by identity hash, each value carrying `source`, `until` and `reason`.
+  /// Python: `get_blackholed_identities()`: the whole
+  /// `Transport.blackholed_identities` dict, keyed by identity hash, each value
+  /// carrying `source`, `until` and `reason`.
   public func blackholedIdentities() throws -> [Data: Transport.BlackholeEntry] {
     guard case .map(let pairs) = try get("blackholed_identities") else { return [:] }
     var result: [Data: Transport.BlackholeEntry] = [:]
@@ -298,13 +300,14 @@ public final class RPCClient: Sendable {
     return false
   }
 
-  /// Python: `drop_path(destination_hash)`—returns whether a path was actually removed.
+  /// Python: `drop_path(destination_hash)`: returns whether a path was removed.
   @discardableResult
   public func dropPath(destinationHash: Data) throws -> Bool {
     try drop("path", extra: [("destination_hash", .bytes(destinationHash))]).asBool ?? false
   }
 
-  /// Python: `drop_all_via(transport_hash)`—returns the number of paths dropped.
+  /// Python: `drop_all_via(transport_hash)`: returns the number of paths
+  /// dropped.
   @discardableResult
   public func dropAllVia(transportHash: Data) throws -> Int {
     try drop("all_via", extra: [("destination_hash", .bytes(transportHash))]).asInt ?? 0
@@ -541,7 +544,8 @@ public enum RPCClientError: Error, CustomStringConvertible {
   case connectionClosed
   /// The peer's greeting didn't follow the `multiprocessing.connection` protocol.
   case handshakeFailed(String)
-  /// The shared secret didn't match—usually a different instance's storage directory.
+  /// The shared secret didn't match: usually a different instance's storage
+  /// directory.
   case authenticationFailed
   /// The response wasn't decodable.
   case malformedResponse(String)

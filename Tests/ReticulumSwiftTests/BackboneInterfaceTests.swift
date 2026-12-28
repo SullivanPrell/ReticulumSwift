@@ -12,9 +12,9 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for BackboneInterface—the high-bandwidth TCP backbone interface.
+/// Tests for BackboneInterface: the high-bandwidth TCP backbone interface.
 ///
-/// Python reference (BackboneInterface.py—BackboneClientInterface):
+/// Python reference (BackboneInterface.py: BackboneClientInterface):
 ///   HW_MTU             = 1_048_576   (1 MB, vs 262144 for TCPClientInterface)
 ///   BITRATE_GUESS      = 100_000_000 (100 Mbps)
 ///   AUTOCONFIGURE_MTU  = True

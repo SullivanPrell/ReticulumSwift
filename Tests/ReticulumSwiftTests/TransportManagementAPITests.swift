@@ -13,8 +13,8 @@ import XCTest
 @testable import ReticulumSwift
 
 /// Tests for Transport management API methods mirroring Python's Transport.
-///   - `Transport.prioritize_interfaces()`—sort by bitrate descending
-///   - `Transport.drop_announce_queues()`—clear all announce queues
+///   - `Transport.prioritize_interfaces()`: sort by bitrate descending
+///   - `Transport.drop_announce_queues()`: clear all announce queues
 final class TransportManagementAPITests: XCTestCase {
 
   final class MockInterface: Interface, @unchecked Sendable {

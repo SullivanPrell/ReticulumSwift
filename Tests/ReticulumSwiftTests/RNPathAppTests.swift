@@ -14,9 +14,9 @@ import XCTest
 
 /// Tests for the `rnpath` port.
 ///
-/// Python reference: `reference_implementations/reticulum/RNS/Utilities/rnpath.py`
-/// (RNS 1.4.0). Golden strings come from running the installed `rnpath` and `RNS` on this
-/// machine—the help block was captured under Python 3.11.3 with `COLUMNS=80`, and every
+/// Python reference: `reference_implementations/reticulum/RNS/Utilities/rnpath.py` (RNS
+/// 1.4.0). Golden strings come from running the installed `rnpath` and `RNS` on this
+/// machine. The help block was captured under Python 3.11.3 with `COLUMNS=80`, and every
 /// `pretty_date` / `hour_rate` value was read back from `RNS.Utilities.rnpath.pretty_date`
 /// and Python's own `round`/`str` directly.
 
@@ -44,7 +44,8 @@ final class RNPathAppConstantsTests: XCTestCase {
 
   func testDestinationNames() {
     XCTAssertEqual(RNPathApp.appName, "rnpath")
-    // Python: RNS.Destination(..., "rnstransport", "remote", "management")—rnpath.py:87
+    // Python: RNS.Destination(..., "rnstransport", "remote", "management")
+    // (rnpath.py:87)
     XCTAssertEqual(RNPathApp.transportAppName, "rnstransport")
     XCTAssertEqual(RNPathApp.managementAspects, ["remote", "management"])
     XCTAssertEqual(RNPathApp.blackholeAspects, ["info", "blackhole"])
@@ -72,7 +73,8 @@ final class RNPathAppConstantsTests: XCTestCase {
     XCTAssertTrue(RNPathApp.outputResetString.hasSuffix("\r"))
     XCTAssertEqual(RNPathApp.outputResetString.filter { $0 == " " }.count, 58)
 
-    // Python: the DIFFERENT inline string at rnpath.py:465 and 476—55 spaces, not 58.
+    // Python: the DIFFERENT inline string at rnpath.py:465 and 476, 55 spaces, not
+    // 58.
     XCTAssertEqual(RNPathApp.lineClearString.count, 57)
     XCTAssertEqual(RNPathApp.lineClearString.filter { $0 == " " }.count, 55)
     XCTAssertNotEqual(RNPathApp.lineClearString, RNPathApp.outputResetString)
@@ -102,13 +104,9 @@ final class RNPathAppConstantsTests: XCTestCase {
   }
 
   func testVersionReportsThePackageVersionLikeEveryOtherUtility() {
-    // Python: argparse version="rnpath {RNS._version.__version__}" (rnpath.py:484)—the
-    // version of the software actually running. The Swift analogue is this port's
-    // own release, and all nine utilities must answer identically, so that a version
-    // pasted into a bug report identifies one build rather than nine.
-    //
-    // Reticulum.rnsProtocolVersion is a different fact—the RNS release this build is
-    // wire-compatible with—and is deliberately NOT what --version reports.
+    // Python: argparse version="rnpath {RNS._version.__version__}" (rnpath.py:484), the version of
+    // the running software. That's this package's own release, not Reticulum.rnsProtocolVersion,
+    // and all nine utilities report it.
     XCTAssertEqual(RNPathApp.versionString, "rnpath \(Reticulum.version)")
     XCTAssertNotEqual(Reticulum.rnsProtocolVersion, Reticulum.version)
     XCTAssertEqual(Reticulum.version, "1.43.0")
@@ -120,7 +118,7 @@ final class RNPathAppConstantsTests: XCTestCase {
 final class RNPathParseTests: XCTestCase {
 
   func testParseHashWording() {
-    // Python: rnpath.py:95—used by -p/-B/-U, whose failures exit 20.
+    // Python: rnpath.py:95: used by -p/-B/-U, whose failures exit 20.
     XCTAssertThrowsError(try RNPathApp.parseHash("")) { error in
       XCTAssertEqual(error as? RNPathApp.ParseError, .invalidHashLength)
       XCTAssertEqual(
@@ -140,7 +138,8 @@ final class RNPathParseTests: XCTestCase {
   }
 
   func testParseDestinationWording() {
-    // Python: rnpath.py:247/249—the -t/-r/-d/-x/default copies, whose failures exit 1.
+    // Python: rnpath.py:247/249: the -t/-r/-d/-x/default copies, whose failures exit
+    // 1.
     XCTAssertThrowsError(try RNPathApp.parseDestination("abc")) { error in
       XCTAssertEqual(
         (error as? RNPathApp.ParseError)?.message,
@@ -161,8 +160,8 @@ final class RNPathParseTests: XCTestCase {
     XCTAssertEqual(try RNPathApp.parseHash(hexA).count, 16)
   }
 
-  /// Regression guard: `Data(hex:)` delegates to `UInt8(_:radix: 16)`, which accepts a
-  /// leading "+" where Python's `bytes.fromhex` doesn't.
+  /// `Data(hex:)` delegates to `UInt8(_:radix: 16)`, which accepts a leading "+" where Python's
+  /// `bytes.fromhex` doesn't.
   func testLeadingPlusIsRejected() {
     XCTAssertEqual(UInt8("+a", radix: 16), 10, "precondition: the Swift hole still exists")
     XCTAssertThrowsError(try RNPathApp.parseHash("+a" + String(repeating: "0", count: 30))) {
@@ -204,7 +203,7 @@ final class RNPathPrettyDateTests: XCTestCase {
     XCTAssertEqual(ago(59), "59 seconds")
     XCTAssertEqual(ago(60), "1 minute")
     XCTAssertEqual(ago(69), "1 minute")
-    // Python: int(70/60) == 1 with no singularisation—"1 minutes", sic.
+    // Python: int(70/60) == 1 with no singularisation: "1 minutes", sic.
     XCTAssertEqual(ago(70), "1 minutes")
     XCTAssertEqual(ago(7199), "119 minutes")
     XCTAssertEqual(ago(7200), "2 hours")
@@ -432,8 +431,8 @@ final class RNPathRateLineTests: XCTestCase {
     XCTAssertEqual(
       line,
       "<aabbccddeeff00112233445566778899> last heard 30 seconds ago, "
-        // pretty_date(3600 ago) is "60 minutes"—Python's minutes branch
-        // runs all the way to 7200 seconds, verified against the live helper.
+        // pretty_date(3600 ago) is "60 minutes": Python's minutes branch runs
+        // all the way to 7200 seconds, verified against the live helper.
         + "3 announces/hour in the last 60 minutes")
   }
 
@@ -453,14 +452,17 @@ final class RNPathRateLineTests: XCTestCase {
     XCTAssertFalse(
       RNPathFormatter.rateLine(entry(blockedUntil: now - 10), now: now)!
         .contains("new announces allowed in"))
-    // Python: bli = now - (int(blocked_until) - now)—600 seconds ahead reads back as 600 seconds past.
+    // Python: bli = now - (int(blocked_until) - now): 600 seconds ahead reads back as 600 seconds
+    // past.
     XCTAssertTrue(
       RNPathFormatter.rateLine(entry(blockedUntil: now + 600), now: now)!
         .hasSuffix(", new announces allowed in 10 minutes"))
   }
 
-  /// Python: span = max(now - timestamps[0], 3600.0)—the one-hour floor means a
-  /// destination first heard 30 minutes ago still reports per hour, not per half-hour.
+  /// Python: `span = max(now - timestamps[0], 3600.0)`.
+  ///
+  /// The one-hour floor means a destination first heard 30 minutes ago still
+  /// reports per hour, not per half-hour.
   func testSpanIsFlooredAtOneHour() {
     let recent = entry(timestamps: [now - 1800, now - 900])
     XCTAssertTrue(RNPathFormatter.rateLine(recent, now: now)!.contains("2 announces/hour"))
@@ -510,7 +512,8 @@ final class RNPathBlackholeLineTests: XCTestCase {
 
   func testIndefinite() {
     XCTAssertEqual(line(), "<aabbccddeeff00112233445566778899> blackholed indefinitely")
-    // Python tests `if until:`—a zero is falsy, so it's "indefinitely", not "for 0s".
+    // Python tests `if until:`: a zero is falsy, so it's "indefinitely", not "for
+    // 0s".
     XCTAssertEqual(line(until: 0), "<aabbccddeeff00112233445566778899> blackholed indefinitely")
   }
 
@@ -549,8 +552,8 @@ final class RNPathBlackholeFilterTests: XCTestCase {
     RNPathBlackholeEntry(identityHash: hashA, source: source, until: nil, reason: reason)
   }
 
-  /// Python: filter_str = f"{hash} {until_str} {reason_str} {by_str}" (rnpath.py:192)—a
-  /// space-join over fragments that already carry leading spaces.
+  /// Python: filter_str = f"{hash} {until_str} {reason_str} {by_str}" (rnpath.py:192):
+  /// a space-join over fragments that already carry leading spaces.
   func testFilterStringDiffersFromThePrintedLine() {
     let filterString = RNPathFormatter.blackholeFilterString(
       entry(), now: now, localTransportIdentityHash: hashC)
@@ -587,7 +590,7 @@ final class RNPathBlackholeFilterTests: XCTestCase {
 final class RNPathFilterSourceTests: XCTestCase {
 
   /// Python: `blackholed` chooses the FETCH source first (rnpath.py:131) but the
-  /// FILTER source by `remote_blackhole_list` (rnpath.py:194)—different flags.
+  /// FILTER source by `remote_blackhole_list` (rnpath.py:194): different flags.
   func testFilterSourceSplit() {
     var options = RNPathOptions()
     options.blackholed = true
@@ -674,7 +677,7 @@ final class RNPathModelCodecTests: XCTestCase {
 
   func testPathEntryKeyOrderMatchesPython() {
     // Python dict insertion order (Reticulum.py:1482-1485): hash, timestamp, via,
-    // hops, expires, interface. Deliberately NOT the order Swift's RPCServer emits.
+    // hops, expires, interface. NOT the order Swift's RPCServer emits.
     guard
       case .map(let pairs) = RNPathTableEntry(
         destinationHash: hashA, timestamp: 0,
@@ -752,7 +755,8 @@ final class RNPathModelCodecTests: XCTestCase {
   }
 
   /// The bridging init must convert Dates to epoch seconds and resolve the interface's
-  /// short config name to its display name—before sorting, since that string is the key.
+  /// short config name to its display name, before sorting, since that string is the
+  /// key.
   func testBridgingFromTransportEntry() {
     let transport = Transport()
     let interface = UDPInterface(name: "Bridge", listenPort: 0)
@@ -807,8 +811,7 @@ final class RNPathBlackholeDecodeTests: XCTestCase {
     XCTAssertNil(entry?.reason)
   }
 
-  /// Defensive: a stale peer sending the old `{hash: true}` shape must not crash or drop
-  /// the entry, even though Swift's RPCServer no longer emits it.
+  /// A peer that sends the `{hash: true}` shape must not crash the decoder or drop the entry.
   func testLegacyBooleanShape() {
     let entries = RNPathBlackholeEntry.decodeList(.map([(.bytes(hashA), .bool(true))]))
     XCTAssertEqual(entries?.count, 1)
@@ -816,7 +819,7 @@ final class RNPathBlackholeDecodeTests: XCTestCase {
   }
 
   func testNonMapResponseIsRejected() {
-    // Python: `if type(response) == dict:`—an array isn't a dict.
+    // Python: `if type(response) == dict:`: an array isn't a dict.
     XCTAssertNil(RNPathBlackholeEntry.decodeList(.array([])))
     // …but an EMPTY map IS a dict, and is accepted.
     XCTAssertEqual(RNPathBlackholeEntry.decodeList(.map([]))?.count, 0)
@@ -848,7 +851,8 @@ final class RNPathRemotePayloadTests: XCTestCase {
     XCTAssertEqual(empty, .array([.string("table"), .nil, .nil]))
   }
 
-  /// Python: data = ["rates", destination_hash]—TWO elements, no max_hops (rnpath.py:313).
+  /// Python: data = ["rates", destination_hash]: TWO elements, no max_hops
+  /// (rnpath.py:313).
   func testRatesPayloadHasTwoElements() {
     let payload = RNPathRemoteClient.pathRequestPayload(
       command: "rates",
@@ -958,8 +962,8 @@ final class RNPathJSONTests: XCTestCase {
     XCTAssertEqual(RNPathFormatter.jsonNumber(9.0), "9.0")
     XCTAssertEqual(RNPathFormatter.jsonNumber(0.0), "0.0")
     XCTAssertEqual(RNPathFormatter.jsonNumber(1.5), "1.5")
-    // Shortest round-trip repr, matching Python—this exact value appears in the
-    // captured `rnpath -t -j` reference output.
+    // Shortest round-trip repr, matching Python: this exact value appears in
+    // the captured `rnpath -t -j` reference output.
     XCTAssertEqual(RNPathFormatter.jsonNumber(1784759441.9780102), "1784759441.9780102")
   }
 
@@ -1057,8 +1061,8 @@ final class RNPathRemoteDecodeTests: XCTestCase {
 
 final class RNPathManagementSourceSelectionTests: XCTestCase {
 
-  /// The single highest-value integration decision: choosing wrong makes `-b`/`-t`/`-r`
-  /// silently report the *client's* empty tables while a daemon owns the real ones.
+  /// Choosing wrong makes `-b`/`-t`/`-r` report the *client's* empty tables while a
+  /// daemon owns the real ones.
   func testRoleSelection() {
     XCTAssertEqual(RNPathApp.managementSourceKind(role: .localClient, hasRPC: true), .rpc)
     XCTAssertEqual(RNPathApp.managementSourceKind(role: .sharedInstance, hasRPC: true), .local)
@@ -1085,8 +1089,8 @@ private final class MockManagementSource: RNPathManagementSource {
 
   var localTransportIdentityHash: Data?
 
-  /// Zero is the "unknown" answer, so by default the mock leaves `-w` exactly as given and
-  /// every existing expectation about the spinner deadline still describes the same value.
+  /// Zero is the "unknown" answer, so by default the mock leaves `-w` as given and the
+  /// expectations about the spinner deadline hold.
   var stubMediumPathTimeout: TimeInterval = 0
   func mediumPathTimeout() -> TimeInterval { stubMediumPathTimeout }
 
@@ -1336,8 +1340,8 @@ final class RNPathRunnerTableTests: XCTestCase {
       ["Destination length is invalid, must be 32 hexadecimal characters (16 bytes)."])
   }
 
-  /// Python: `if response:`—an empty remote table is falsy and reported as a failure,
-  /// indistinguishably from an ACL rejection or a request timeout.
+  /// Python: `if response:`: an empty remote table is falsy and reported as a
+  /// failure, indistinguishably from an ACL rejection or a request timeout.
   func testEmptyRemoteTableIsTreatedAsAFailure() {
     var options = RNPathOptions()
     options.table = true
@@ -1416,7 +1420,7 @@ final class RNPathRunnerRatesTests: XCTestCase {
     XCTAssertTrue(recorder.lines[2].hasPrefix("<aabb"))
   }
 
-  /// Python: `if len(table) == 0: print(...)` and then simply *returns*—main()'s
+  /// Python: `if len(table) == 0: print(...)` and then *returns*, and main()'s
   /// sys.exit(0) runs, so this isn't a failure.
   func testEmptyTableExitsZero() {
     var options = RNPathOptions()
@@ -1478,7 +1482,7 @@ final class RNPathRunnerRatesTests: XCTestCase {
     XCTAssertTrue(recorder.lines[2].hasPrefix("<0102"))
   }
 
-  /// Python: ["rates", destination_hash]—no max_hops element.
+  /// Python: ["rates", destination_hash]: no max_hops element.
   func testRemoteRatesPayloadHasNoMaxHops() {
     var options = RNPathOptions()
     options.rates = true
@@ -1527,7 +1531,7 @@ final class RNPathRunnerDropTests: XCTestCase {
     }
   }
 
-  /// Python: `if reticulum.drop_all_via(hash):`—an Int, and 0 is falsy.
+  /// Python: `if reticulum.drop_all_via(hash):`: an Int, and 0 is falsy.
   func testDropAllViaTreatsZeroAsFailure() {
     for (count, expectedCode) in [(3, RNPathApp.Result.ok), (0, RNPathApp.Result.generalFailure)] {
       var options = RNPathOptions()
@@ -1641,8 +1645,8 @@ final class RNPathRunnerBlackholeTests: XCTestCase {
     }
   }
 
-  /// Python: `until = time.time()+duration*60*60 if blackhole_duration else None`—`--duration`
-  /// is in HOURS, and 0 is falsy.
+  /// Python: `until = time.time()+duration*60*60 if blackhole_duration else None`:
+  /// `--duration` is in HOURS, and 0 is falsy.
   func testDurationIsInHoursAndZeroMeansIndefinite() {
     var options = RNPathOptions()
     options.blackhole = true
@@ -1677,7 +1681,7 @@ final class RNPathRunnerBlackholeTests: XCTestCase {
   }
 
   /// The same try catches a bad hash for -B, so it reports the "Could not blackhole"
-  /// wrapper rather than the bare parse message—and exits 20, not 1.
+  /// wrapper rather than the bare parse message, and exits 20, not 1.
   func testBadHashIsWrappedInTheBlackholeMessage() {
     var options = RNPathOptions()
     options.blackhole = true
@@ -1723,7 +1727,7 @@ final class RNPathRunnerBlackholeTests: XCTestCase {
       makeRunner(options, management: management, recorder: filtered, now: now).run(), .ok)
     XCTAssertEqual(filtered.lines.count, 1)
 
-    // …and " blackholed "—which is only in the printed line—matches nothing.
+    // …and " blackholed ", which is only in the printed line, matches nothing.
     options.destination = "blackholed"
     let none = OutputRecorder()
     XCTAssertEqual(makeRunner(options, management: management, recorder: none, now: now).run(), .ok)
@@ -1757,7 +1761,7 @@ final class RNPathRunnerBlackholeTests: XCTestCase {
   }
 
   /// Python's `-p` accepts an EMPTY dict (it's still a dict) and then falls through to
-  /// "No blackholed identity data available" + exit 20—not the exit-10 failure path.
+  /// "No blackholed identity data available" + exit 20, not the exit-10 failure path.
   func testRemoteEmptyMapIsSuccessThenEmpty() {
     var options = RNPathOptions()
     options.blackholedList = true
@@ -1848,7 +1852,7 @@ final class RNPathRunnerNotImplementedTests: XCTestCase {
           $0.destination = hexA
         }
       ),
-      // sic—-U reuses the -B wording verbatim (rnpath.py:228).
+      // sic: -U reuses the -B wording verbatim (rnpath.py:228).
       (
         "Blackholing identity on remote instances not yet implemented",
         {
@@ -1867,7 +1871,7 @@ final class RNPathRunnerNotImplementedTests: XCTestCase {
           $0.destination = hexA
         }
       ),
-      // sic—"yet not implemented" word order (rnpath.py:414).
+      // sic: "yet not implemented" word order (rnpath.py:414).
       (
         "Dropping all paths via specific transport instance on remote instances yet not implemented",
         {
@@ -1875,7 +1879,7 @@ final class RNPathRunnerNotImplementedTests: XCTestCase {
           $0.destination = hexA
         }
       ),
-      // sic—no "yet" at all in the default mode (rnpath.py:435).
+      // sic: no "yet" at all in the default mode (rnpath.py:435).
       (
         "Requesting paths on remote instances not implemented",
         { $0.destination = hexA }
@@ -2105,7 +2109,7 @@ final class RNPathArgumentParsingTests: XCTestCase {
     XCTAssertEqual(try makeParser().parse(["--max", "3"]).int("--max"), 3)
     XCTAssertEqual(try makeParser().parse(["-t"]).flag("--table"), true)
     XCTAssertEqual(try makeParser().parse(["--table"]).flag("--table"), true)
-    // -B and -b are distinct flags—case matters.
+    // -B and -b are distinct flags; case matters.
     let parsed = try makeParser().parse(["-B"])
     XCTAssertTrue(parsed.flag("--blackhole"))
     XCTAssertFalse(parsed.flag("--blackholed"))
@@ -2128,7 +2132,7 @@ final class RNPathArgumentParsingTests: XCTestCase {
   }
 
   /// The literal must stay byte-identical to argparse's own 80-column rendering: RNS 1.6.1's
-  /// `rnpath --help`, with `-m` in the Python 3.10–3.12 form the literal is pinned to.
+  /// `rnpath --help`, with `-m` in the Python 3.10 to 3.12 form the literal is pinned to.
   func testHelpTextMatchesArgparse() {
     let expected = """
       usage: rnpath [-h] [--config CONFIG] [--version] [-t] [-a] [-u] [-V] [-E]

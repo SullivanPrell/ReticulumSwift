@@ -12,24 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Concurrency stress test for the `WeaveDevice.endpoints` lock added in the
-/// 2026-07-19 hardening pass (the deferred "Weave device.endpoints prune"
-/// follow-up).
+/// Concurrency stress test for `WeaveDevice.endpointsLock`.
 ///
-/// The endpoint registry is written from the WDCL receive thread
-/// (`endpointAlive` / `endpointVia`, reached via `incomingFrame`) and both read
-/// and pruned from the periodic jobs thread (`WeaveInterface.peerJobs` →
-/// `pruneEndpoints`). Those are *different* threads with no shared serial queue,
-/// so—the Python reference survives only under the GIL—Swift needs an
-/// explicit lock. This suite hammers all four operations (learn / route / prune /
-/// snapshot-read) from many threads at once.
+/// The WDCL receive thread writes the endpoint registry (`endpointAlive`, `endpointVia`), and the
+/// periodic jobs thread reads and prunes it (`pruneEndpoints`). This runs all four operations from
+/// many threads at once.
 ///
-/// Without `WeaveDevice.endpointsLock` this races the backing `Dictionary` and
-/// CRASHES ("Fatal error: Duplicate keys" / heap corruption); a lock-order
-/// inversion or reentrant self-deadlock would make it TIME OUT. Passing proves
-/// neither happens. Must also be clean under `swift test --sanitize=thread`
-/// (0 data races)—the reads deliberately touch `WeaveEndpoint` fields, which
-/// is safe because a record is never mutated in place once inserted.
+/// Without the lock, the `Dictionary` races and crashes. A lock-order inversion makes the test time
+/// out. Run it under `swift test --sanitize=thread` too. The reads touch `WeaveEndpoint` fields,
+/// which is safe because a record never changes after it's inserted.
 final class WeaveConcurrencyStressTests: XCTestCase {
 
   func testEndpointRegistryConcurrentLearnPruneRead() {

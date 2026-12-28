@@ -67,8 +67,9 @@ public enum KISS {
   public static let cmdError: UInt8 = 0x90
   public static let cmdUnknown: UInt8 = 0xFE
 
-  // MARK:–KISS TNC protocol aliases (KISSInterface / AX25KISSInterface)
-  // 0x01–0x06 overlap with RNode radio cmd bytes; semantics differ per interface type.
+  // MARK: - KISS TNC protocol aliases (KISSInterface / AX25KISSInterface)
+  // 0x01 to 0x06 overlap with RNode radio cmd bytes; semantics differ per interface
+  // type.
   public static let cmdTxDelay: UInt8 = 0x01  // == cmdFrequency in RNode context
   public static let cmdP: UInt8 = 0x02  // == cmdBandwidth in RNode context
   public static let cmdSlotTime: UInt8 = 0x03  // == cmdTxpower in RNode context
@@ -83,9 +84,9 @@ public enum KISS {
   /// CMD_INTERFACES: detect response lists hardware interface types.
   public static let cmdInterfaces: UInt8 = 0x71
 
-  /// Incoming data command bytes—one per sub-interface channel
-  /// (command byte in KISS frame that carries data FROM a specific channel).
-  public static let cmdInt0Data: UInt8 = 0x00  // same as cmdData—channel 0
+  /// Incoming data command bytes: one per sub-interface channel (command byte
+  /// in KISS frame that carries data FROM a specific channel).
+  public static let cmdInt0Data: UInt8 = 0x00  // same as cmdData: channel 0
   public static let cmdInt1Data: UInt8 = 0x10
   public static let cmdInt2Data: UInt8 = 0x20
   public static let cmdInt3Data: UInt8 = 0x70
@@ -146,7 +147,7 @@ public enum KISS {
   public static let platformESP32: UInt8 = 0x80
   public static let platformNRF52: UInt8 = 0x70
 
-  // MARK:–KISS escape / frame helpers
+  // MARK: - KISS escape / frame helpers
 
   public static func escape(_ data: Data) -> Data {
     var out = Data()
@@ -179,7 +180,7 @@ public enum KISS {
   /// Equivalent to `frameData(data)` with `CMD_DATA`.
   public static func frame(_ data: Data) -> Data { frameData(data) }
 
-  // MARK:–Frame decoder
+  // MARK: - Frame decoder
 
   /// Stateful KISS frame decoder.
   ///
@@ -209,7 +210,7 @@ public enum KISS {
       var frames: [(UInt8, Data)] = []
       for byte in bytes {
         if buffer.count > FrameDecoder.maxFrameBytes {
-          // Runaway/unterminated frame—discard and resynchronize.
+          // Runaway/unterminated frame: discard and resynchronize.
           buffer.removeAll(keepingCapacity: false)
           inFrame = false
           pendingEscape = false
@@ -266,11 +267,7 @@ public enum KISS {
 /// `@unchecked Sendable`: `@Locked` guards the settings and radio state, and only the
 /// transport's byte handler feeds the KISS decoder.
 public final class RNodeInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Python marks this type discoverable (`RNodeInterface.py:302`).
@@ -287,7 +284,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
       spreadingFactor: sf, codingRate: cr)
   }
 
-  // MARK:–Class constants (Python: RNodeInterface.XXXX)
+  // MARK: - Class constants (Python: RNodeInterface.XXXX)
 
   /// Hardware MTU in bytes for an RNode radio frame.
   public static let hwMtuValue: Int = 508
@@ -321,7 +318,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Battery state for a fully charged device.
   public static let batteryStateCharged: UInt8 = 0x03
 
-  // MARK:–Interface protocol
+  // MARK: - Interface protocol
 
   /// Configured interface name.
   public let name: String
@@ -345,25 +342,24 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   @Locked public var ifacIdentity: Identity?
   /// IFAC key, when a network name or passphrase is configured.
   @Locked public var ifacKey: Data?
-  /// IFAC token size in bytes when a network name / passphrase is configured but no explicit
-  /// `ifac_size` is given.
+  /// IFAC token size in bytes when a network name or passphrase is configured without an explicit
+  /// `ifac_size`.
   ///
-  /// Python declares 8 for the RNode family—`RNodeInterface.py:110`,
-  /// `RNodeMultiInterface.py:137`—where TCP/UDP/Auto/Backbone/I2P/Weave declare 16. Using the
-  /// global 16 here would drop 100%% of traffic on an IFAC-protected LoRa link to a Python peer
-  /// while reporting the interface Up. See `swift_devel/bugs/025-*.md`.
+  /// Python declares 8 for the RNode family (`RNodeInterface.py:110`,
+  /// `RNodeMultiInterface.py:137`), where TCP, UDP, Auto, Backbone, I2P and Weave declare 16. With
+  /// 16 here, an IFAC-protected LoRa link to a Python peer would report Up and drop every packet.
   public static let defaultIfacSize: Int = 8
 
   /// IFAC token size in bytes.
   @Locked public var ifacSize: Int = RNodeInterface.defaultIfacSize
 
-  // MARK:–Transport
+  // MARK: - Transport
 
   /// Byte transport carrying KISS frames to the device.
   public weak var transport: RNodeTransport?
   private let decoder = KISS.FrameDecoder()
 
-  // MARK:–Configured radio parameters (the requested values)
+  // MARK: - Configured radio parameters (the requested values)
 
   /// Requested center frequency in Hz.
   @Locked public var frequency: UInt32 = 0
@@ -382,7 +378,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Requested long-term airtime limit, as a fraction.
   @Locked public var ltAlock: Double? = nil
 
-  // MARK:–Reported (echoed) radio parameters (what the device says it has)
+  // MARK: - Reported (echoed) radio parameters (what the device says it has)
 
   /// Center frequency in Hz the device reports.
   @Locked public var rFrequency: UInt32? = nil
@@ -403,7 +399,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Long-term airtime limit the device reports.
   @Locked public var rLtAlock: Double? = nil
 
-  // MARK:–Firmware / hardware info
+  // MARK: - Firmware / hardware info
 
   /// Major firmware version the device reports.
   @Locked public var majVersion: UInt8 = 0
@@ -420,7 +416,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Hardware error codes the device has reported.
   @Locked public var hwErrors: [UInt8] = []
 
-  // MARK:–Telemetry
+  // MARK: - Telemetry
 
   /// Received packet count the device reports.
   @Locked public var rStatRx: UInt32? = nil
@@ -483,7 +479,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// way the two can disagree, and `cpu_temp` has no other writer upstream.
   public var cpuTemp: Int? { rTemperature }
 
-  // MARK:–Flow control / TX queue
+  // MARK: - Flow control / TX queue
 
   /// Python starts this `False` (`RNodeInterface.py:297`) and raises it only after a
   /// validated bring-up (`:459`); defaulting it true was half of the missing online gate.
@@ -493,7 +489,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Frames held while flow control is asserted.
   @Locked public var packetQueue: [Data] = []
 
-  // MARK:–Station identification (`id_callsign` / `id_interval`)
+  // MARK: - Station identification (`id_callsign` / `id_interval`)
 
   /// Encoded callsign transmitted for station identification, or nil when not configured.
   ///
@@ -501,8 +497,9 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   @Locked public var idCallsign: Data? = nil
   /// Seconds after the first transmission at which the callsign goes out.
   ///
-  /// Python: `self.id_interval` (`:337`). Set together with `idCallsign` or not at all—the
-  /// reference treats a lone half of the pair as no configuration (`:333`, `:342-343`).
+  /// Python: `self.id_interval` (`:337`). Set together with `idCallsign` or not at all:
+  /// the reference treats a lone half of the pair as no configuration (`:333`,
+  /// `:342-343`).
   @Locked public var idInterval: TimeInterval? = nil
   /// When the first non-ID transmission since the last ID happened; nil right after an ID.
   ///
@@ -513,11 +510,10 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Python's callsign length gate (`RNodeInterface.py:334`, `CALLSIGN_MAX_LEN`).
   public static let callsignMaxLength = 32
 
-  // MARK:–Init
+  // MARK: - Init
 
-  /// Keeps a factory-created transport alive: `transport` is `weak` (an application usually
-  /// owns its BLE controller), but a transport minted by `InterfaceTransportFactories` for a
-  /// config block has no other owner, so the config path parks it here (`bugs/031`).
+  /// Keeps a factory-created transport alive. `transport` is `weak`, because an application usually
+  /// owns its BLE controller, but one from `InterfaceTransportFactories` has no other owner.
   @Locked internal var ownedTransport: AnyObject? = nil
 
   /// Creates an interface driving `transport`.
@@ -528,26 +524,25 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     transport.byteHandler = { [weak self] data in self?.handleIncoming(data) }
   }
 
-  // MARK:–Interface lifecycle
+  // MARK: - Interface lifecycle
 
   /// Bound on the wait for the device's detect response.
   ///
-  /// Python polls 5 s over TCP/BLE
-  /// (`RNodeInterface.py:434-442`) and sleeps a fixed 0.2 s on serial (`:444`); this port's
-  /// reads are event-driven, so one bounded poll serves every transport and exits the moment
-  /// the response lands.
+  /// Python polls 5 s over TCP and BLE (`RNodeInterface.py:434-442`) and sleeps 0.2 s on serial
+  /// (`:444`). Reads here are event-driven, so one bounded poll serves every transport and exits
+  /// when the response lands.
   @Locked public var detectTimeout: TimeInterval = 5.0
 
   /// Bound on the wait for the echoed radio parameters before `validateRadioState()` decides.
   ///
-  /// Python sleeps a fixed 0.25–1.5 s by transport (`:662-664`) and compares once; polling to
-  /// the same largest bound reaches the same decision without the fixed stall.
+  /// Python sleeps a fixed 0.25 to 1.5 s by transport (`:662-664`) and compares once; polling
+  /// to the same largest bound reaches the same decision without the fixed stall.
   @Locked public var validateTimeout: TimeInterval = 1.5
 
   /// Seconds between redial attempts after device loss; overridable for tests.
   ///
   /// Python's
-  /// reconnect loop hardcodes `time.sleep(5)` (`RNodeInterface.py:1178`)—the class
+  /// reconnect loop hardcodes `time.sleep(5)` (`RNodeInterface.py:1178`): the class
   /// `reconnectWait` constant records the reference value, this carries the live one.
   @Locked public var reconnectWaitOverride: TimeInterval = TimeInterval(
     RNodeInterface.reconnectWait)
@@ -564,7 +559,8 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// is always safe.
   private let bringUpQueue = DispatchQueue(label: "ReticulumSwift.RNodeInterface.bringUp")
 
-  /// Signalled when a bring-up reaches a terminal outcome—online, or failed and closed.
+  /// Signalled when a bring-up reaches a terminal outcome: online, or failed and
+  /// closed.
   private let bringUpSettled = DispatchSemaphore(value: 0)
 
   /// Set by ``stop()``, cleared by ``start()``.
@@ -575,17 +571,14 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Opens the device, detects it and brings the radio up.
   public func start() throws {
-    // Python `configure_device` (`RNodeInterface.py:424-467`): reset state, open, detect,
-    // wait bounded; no answer closes the port and redials. On detect: initRadio,
-    // validate the echoed parameters, and only then interface_ready/online. `online` gates
-    // `process_outgoing` (`:708-710`)—reporting it before the modem is configured is a
-    // healthy-looking interface whose radio is off, the exact `bugs/013` shape.
+    // Python `configure_device` (`RNodeInterface.py:424-467`): reset state, open, detect with a
+    // bounded wait, and on no answer close the port and redial. On detect: initRadio, validate the
+    // echoed parameters, and only then go online. `online` gates `process_outgoing` (`:708-710`),
+    // so an interface must not report it while its radio is off.
     //
-    // The reference performs all of that synchronously in `__init__`, and it can: Python's
-    // reads run in their own thread, so the constructor's sleeps never starve them. Here the
-    // sequence is handed to `bringUpQueue` and `start()` returns immediately; a caller that
-    // wants the reference's blocking semantics—and knows it isn't on the transport's
-    // delivery thread—calls ``waitUntilOnline(timeout:)``.
+    // Python does this synchronously in `__init__`, because its reads run in their own thread. Here
+    // `bringUpQueue` runs the sequence and `start()` returns immediately. A caller that isn't on
+    // the transport's delivery thread can block with ``waitUntilOnline(timeout:)``.
     stopped = false
     transport?.onTransportError = { [weak self] error in self?.handleTransportLoss(error) }
     resetRadioState()
@@ -597,8 +590,8 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   /// Block until the bring-up begun by `start()` finishes, returning whether the interface came
   /// online.
   ///
-  /// Must not be called from the transport's byte-delivery thread—see
-  /// ``bringUpQueue``. `rnsd` bringing a config-file interface up is the intended caller.
+  /// Must not be called from the transport's byte-delivery thread; see `bringUpQueue`.
+  /// `rnsd` bringing a config-file interface up is the intended caller.
   @discardableResult
   public func waitUntilOnline(timeout: TimeInterval) -> Bool {
     let deadline = Date().addingTimeInterval(timeout)
@@ -640,9 +633,8 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     isOnline = true
     Reticulum.log("\(displayName) is configured and powered up", level: .info)
 
-    // The reference checks the ID deadline on its ~80 ms read loop (`:1142-1146`); this
-    // port's reads are event-driven, so a coarse timer carries the check. One-second
-    // resolution against intervals measured in minutes.
+    // Python checks the ID deadline on its ~80 ms read loop (`:1142-1146`). Reads here are
+    // event-driven, so a one-second timer does it; the intervals are minutes long.
     if idCallsign != nil, idInterval != nil, idTimer == nil {
       DispatchQueue.main.async { [weak self] in
         guard let self, self.idTimer == nil else { return }
@@ -715,17 +707,17 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   ///
   /// Re-runs the whole `start()` gate: a re-powered RNode lost its radio configuration with
   /// its power, so reopening the port alone would bring back an interface whose modem is
-  /// unconfigured—Python's `reconnect_port` ends in `configure_device` for the same reason
+  /// unconfigured. Python's `reconnect_port` ends in `configure_device` for the same reason
   /// (`RNodeInterface.py:1172-1187`).
   private func beginRedial() {
     guard !stopped else { return }
     reconnector.begin(wait: reconnectWaitOverride) { [weak self] in
       guard let self, !self.stopped else { return true }
       // `start()` returns before the bring-up finishes, so reading `isOnline` on the next
-      // line would report the *previous* attempt's outcome—always false, so the loop
+      // line would report the *previous* attempt's outcome: always false, so the loop
       // would fire a second, spurious bring-up over a radio that had already recovered,
       // wiping its validated parameters mid-flight. Wait for the outcome this attempt
-      // actually produced.
+      // produced.
       do { try self.start() } catch { return false }
       return self.waitUntilOnline(timeout: self.detectTimeout + self.validateTimeout + 1)
     }
@@ -756,7 +748,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     try? transport.write(KISS.frameData(callsign))
   }
 
-  // MARK:–Incoming byte handler
+  // MARK: - Incoming byte handler
 
   private func handleIncoming(_ data: Data) {
     let frames = decoder.feed(data)
@@ -777,7 +769,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Command frame dispatcher (Python: readLoop elif chain)
+  // MARK: - Command frame dispatcher (Python: readLoop elif chain)
 
   private func processCommandFrame(cmd: UInt8, payload: Data) {
     switch cmd {
@@ -905,7 +897,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–SNR quality
+  // MARK: - SNR quality
 
   private func computeSnrQuality(snr: Float) {
     guard let sf = rSf else { return }
@@ -922,7 +914,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     rStatQ = round(quality * 10.0) / 10.0
   }
 
-  // MARK:–Channel timing (CMD_STAT_CHTM, 11 bytes)
+  // MARK: - Channel timing (CMD_STAT_CHTM, 11 bytes)
 
   private func processChannelTiming(_ payload: Data) {
     guard payload.count >= 11 else { return }
@@ -949,7 +941,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–PHY parameters (CMD_STAT_PHYPRM, 12 bytes)
+  // MARK: - PHY parameters (CMD_STAT_PHYPRM, 12 bytes)
 
   private func processPhyParams(_ payload: Data) {
     guard payload.count >= 12 else { return }
@@ -969,7 +961,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     rCsmaDifsMs = dft
   }
 
-  // MARK:–Error handling
+  // MARK: - Error handling
 
   /// Record a hardware error code.
   ///
@@ -986,7 +978,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Bitrate computation (Python: updateBitrate)
+  // MARK: - Bitrate computation (Python: updateBitrate)
 
   /// Recomputes `bitrate` from the current radio parameters.
   public func updateBitrate() {
@@ -1002,11 +994,12 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     bitrate = Int(Double(sf) * (crRat / (sf2 / bwKhz)) * 1000.0)
   }
 
-  // MARK:–Radio configuration commands
+  // MARK: - Radio configuration commands
 
   /// Asks the device for its detect, firmware, platform and MCU responses.
   ///
-  /// Python: detect()—sends 4 KISS frames asking for detect / fw / platform / mcu
+  /// Python: detect(): sends 4 KISS frames asking for detect / fw / platform /
+  /// mcu
   public func detect() throws {
     // Exact byte sequence from Python:
     // [FEND CMD_DETECT DETECT_REQ FEND CMD_FW_VERSION 0x00
@@ -1037,7 +1030,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Sends the configured center frequency to the device.
   ///
-  /// Python: setFrequency()—4-byte big-endian uint32, KISS-escaped
+  /// Python: setFrequency(): 4-byte big-endian uint32, KISS-escaped
   public func setFrequency() throws {
     let data = uint32ToData(frequency)
     try sendCommand(KISS.cmdFrequency, data: data)
@@ -1045,7 +1038,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Sends the configured bandwidth to the device.
   ///
-  /// Python: setBandwidth()—4-byte big-endian uint32, KISS-escaped
+  /// Python: setBandwidth(): 4-byte big-endian uint32, KISS-escaped
   public func setBandwidth() throws {
     let data = uint32ToData(bandwidth)
     try sendCommand(KISS.cmdBandwidth, data: data)
@@ -1053,28 +1046,28 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Sends the configured transmit power to the device.
   ///
-  /// Python: setTXPower()—single byte
+  /// Python: setTXPower(): single byte
   public func setTxPower() throws {
     try sendCommand(KISS.cmdTxpower, data: Data([UInt8(clamping: txPower)]))
   }
 
   /// Sends the configured spreading factor to the device.
   ///
-  /// Python: setSpreadingFactor()—single byte
+  /// Python: setSpreadingFactor(): single byte
   public func setSpreadingFactor() throws {
     try sendCommand(KISS.cmdSf, data: Data([UInt8(clamping: sf)]))
   }
 
   /// Sends the configured coding rate to the device.
   ///
-  /// Python: setCodingRate()—single byte
+  /// Python: setCodingRate(): single byte
   public func setCodingRate() throws {
     try sendCommand(KISS.cmdCr, data: Data([UInt8(clamping: cr)]))
   }
 
   /// Sends the configured short-term airtime limit to the device.
   ///
-  /// Python: setSTALock—2-byte big-endian (int(alock*100))
+  /// Python's setSTALock: 2-byte big-endian (int(alock*100))
   public func setStAlock() throws {
     guard let at = stAlock else { return }
     let v = Int(at * 100)
@@ -1084,7 +1077,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Sends the configured long-term airtime limit to the device.
   ///
-  /// Python: setLTALock—2-byte big-endian (int(alock*100))
+  /// Python's setLTALock: 2-byte big-endian (int(alock*100))
   public func setLtAlock() throws {
     guard let at = ltAlock else { return }
     let v = Int(at * 100)
@@ -1102,7 +1095,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 
   /// Sends the full radio configuration, then turns the radio on.
   ///
-  /// Python: initRadio()—sends all config in order, then radio ON
+  /// Python: initRadio(): sends all config in order, then radio ON
   public func initRadio() throws {
     try setFrequency()
     try setBandwidth()
@@ -1114,7 +1107,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     try setRadioState(KISS.radioStateOn)
   }
 
-  // MARK:–Firmware validation (Python: validate_firmware)
+  // MARK: - Firmware validation (Python: validate_firmware)
 
   /// Checks the reported firmware against the required version.
   public func validateFirmware() {
@@ -1131,14 +1124,14 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     firmwareOk = false
   }
 
-  // MARK:–Radio state validation (Python: validateRadioState)
+  // MARK: - Radio state validation (Python: validateRadioState)
 
   /// Reports whether the device echoed back every requested radio parameter.
   public func validateRadioState() -> Bool {
     // Python None-guards only the frequency comparison (`RNodeInterface.py:671`); the
     // bandwidth, txpower, sf and state comparisons are unconditional (`:674-685`), so a
-    // device that echoed nothing is a mismatch. Guarding every comparison made validation
-    // vacuously true against total silence—an unconfigured modem "validated".
+    // device that echoed nothing is a mismatch. Guarding every comparison would let a
+    // silent device pass, so an unconfigured modem would validate.
     var valid = true
     if let rf = rFrequency, abs(Int(frequency) - Int(rf)) > 100 { valid = false }
     if rBandwidth != bandwidth { valid = false }
@@ -1148,7 +1141,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     return valid
   }
 
-  // MARK:–Radio state reset (Python: reset_radio_state)
+  // MARK: - Radio state reset (Python: reset_radio_state)
 
   /// Clears every reported radio parameter.
   public func resetRadioState() {
@@ -1162,7 +1155,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     detected = false
   }
 
-  // MARK:–TX queue (Python: queue / process_queue)
+  // MARK: - TX queue (Python: queue / process_queue)
 
   /// Holds `data` until flow control clears.
   public func queue(_ data: Data) {
@@ -1179,7 +1172,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Battery accessors (Python: get_battery_state / get_battery_percent)
+  // MARK: - Battery accessors (Python: get_battery_state / get_battery_percent)
 
   /// Returns the battery state the device reports.
   public func getBatteryState() -> UInt8 { rBatteryState }
@@ -1196,7 +1189,7 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
     }
   }
 
-  // MARK:–Private helpers
+  // MARK: - Private helpers
 
   /// Build a KISS command frame: FEND + cmd + escape(data) + FEND.
   private func sendCommand(_ cmd: UInt8, data: Data) throws {
@@ -1233,10 +1226,11 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
 public protocol RNodeTransport: AnyObject {
   var byteHandler: (@Sendable (Data) -> Void)? { get set }
 
-  /// Invoked when the device fails underneath the transport—a read reporting the device
-  /// gone or a failed write. Required (no defaulted no-op): a conformer that can't report
-  /// loss leaves the interface Up over a dead device forever, which is the defect this seam
-  /// closes. Python's equivalent is the read loop raising into `reconnect_port`
+  /// Invoked when the device fails underneath the transport: a read that reports the device gone,
+  /// or a failed write.
+  ///
+  /// Required, with no default, because a conformer that can't report loss leaves its interface Up
+  /// over a dead device. Python's equivalent is the read loop raising into `reconnect_port`
   /// (`RNodeInterface.py:1155-1187`).
   var onTransportError: (@Sendable (Error) -> Void)? { get set }
 

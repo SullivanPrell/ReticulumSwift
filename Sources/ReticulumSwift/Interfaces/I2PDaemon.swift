@@ -37,8 +37,8 @@ public protocol I2PDaemonProtocol: AnyObject {
 
 // MARK: - Process-global i2pd phase
 //
-// Deliberately outside the CI2PD-gated section below so the rule it encodes can
-// be tested on any platform, without a live i2pd.
+// Outside the CI2PD-gated section below so the rule it encodes can be tested on
+// any platform, without a live i2pd.
 
 /// Which state the *process-global* i2pd router is in.
 ///
@@ -47,7 +47,7 @@ public protocol I2PDaemonProtocol: AnyObject {
 /// for the whole process. Two rules follow, and `I2PDaemon` is the only place
 /// that can enforce them:
 ///
-///   1. At most one daemon owns the globals at a time—a second `C_InitI2P`
+///   1. At most one daemon owns the globals at a time: a second `C_InitI2P`
 ///      while one is running would silently reconfigure the running router.
 ///   2. Once `C_TerminateI2P` has run there is no supported way back; i2pd has
 ///      no re-init path, so a second `C_InitI2P` is undefined behaviour.
@@ -89,22 +89,23 @@ import CI2PD
 /// Wraps the lifecycle C calls exposed by `capi.h` / `capi_client.h`.
 ///
 /// Startup sequence:
-///  1. `C_InitI2P`—parse config, set up file-system paths
-///  2. `C_StartI2P`—start NetDB, Transports, Tunnels, RouterContext
-///  3. `C_StartClientServices`—start SAM bridge (port `samPort`), address book
+///  1. `C_InitI2P`: parse config, set up file-system paths
+///  2. `C_StartI2P`: start NetDB, Transports, Tunnels, RouterContext
+///  3. `C_StartClientServices`: start SAM bridge (port `samPort`), address book
 ///
 /// Shutdown sequence:
-///  4. `C_StopClientServices`—stop SAM, clean up tunnels
-///  5. `C_StopI2P`—stop routing
-///  6. `C_TerminateI2P`—release crypto / global state
+///  4. `C_StopClientServices`: stop SAM, clean up tunnels
+///  5. `C_StopI2P`: stop routing
+///  6. `C_TerminateI2P`: release crypto / global state
 ///
 /// The shutdown sequence isn't optional. i2pd runs a dozen threads of its own
 /// (Tunnels, NetDB, Transports, SSU2, NTCP2, …) that live on *dylib-scope C++
 /// singletons*. If the process reaches `exit()` with those threads still
 /// running, the C++ runtime destroys the singletons out from under them and one
-/// of the workers segfaults on freed state—reliably `Tunnels::Run` reading a
-/// half-destroyed `i2p::transport::transports`. `stop()` is what prevents that,
-/// and `atexit` (below) is the net for every path that forgets to call it.
+/// of the workers segfaults on freed state, reliably in `Tunnels::Run`, which
+/// reads a half-destroyed `i2p::transport::transports`. `stop()` is what
+/// prevents that, and `atexit` (below) is the net for every path that forgets
+/// to call it.
 public final class I2PDaemon: I2PDaemonProtocol {
 
   // MARK: - Process-global i2pd state
@@ -123,12 +124,11 @@ public final class I2PDaemon: I2PDaemonProtocol {
 
   /// Stops i2pd during `exit()`, before the C++ runtime destroys its globals.
   ///
-  /// Registered on first `start()` rather than at load time, deliberately:
+  /// Registered on first `start()` rather than at load time:
   /// `atexit`/`__cxa_atexit` handlers run in reverse registration order, and
-  /// i2pd's singletons register their destructors during image
-  /// initialization—so anything registered after `main` is guaranteed to
-  /// run *before* them. Registering earlier would invert that and defeat the
-  /// whole point.
+  /// i2pd's singletons register their destructors during image initialization,
+  /// so anything registered after `main` is guaranteed to run *before* them.
+  /// Registering earlier would invert that.
   ///
   /// This is a backstop, not the shutdown path: it only fires for exits that
   /// never called `stop()`, and it runs on the exiting thread with the rest
@@ -232,10 +232,10 @@ public final class I2PDaemon: I2PDaemonProtocol {
     Self.globalLock.lock()
     defer { Self.globalLock.unlock() }
     // `isRunning` *is* the ownership test: `start()` refuses to run while
-    // another daemon holds the globals, so at most one instance can have it
-    // set while the phase is `.running`. (Identity against `activeDaemon`
-    // would be wrong here—it's weak, and weak loads already read nil by
-    // the time `deinit` calls this.)
+    // another daemon holds the globals, so at most one instance can have it set
+    // while the phase is `.running`. (Identity against `activeDaemon` would be
+    // wrong here. It's weak, and weak loads already read nil by the time
+    // `deinit` calls this.)
     guard isRunning else { return }
     isRunning = false
     guard unsafe Self.globalPhase == .running else { return }
@@ -244,11 +244,11 @@ public final class I2PDaemon: I2PDaemonProtocol {
 
   /// Stops i2pd if this instance still owns it.
   ///
-  /// A last resort—the owner
+  /// A last resort: the owner
   /// (`I2PInterface`) calls `stop()` explicitly and the `atexit` hook covers
-  /// process exit—but dropping the last reference to a running daemon has
-  /// always meant "shut i2pd down", and silently leaking the router threads
-  /// instead would just recreate the exit crash from a different direction.
+  /// process exit, but dropping the last reference to a running daemon has
+  /// always meant "shut i2pd down", and leaking the router threads instead
+  /// would bring the exit crash back.
   deinit { stop() }
 }
 #endif  // os(macOS) || os(iOS)

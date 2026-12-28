@@ -13,19 +13,20 @@ import Foundation
 
 /// The RSG (Reticulum SiGnature) container.
 ///
-/// Python reference: `RNS/Utilities/rnid.py`—`get_rsg_data` (:397), `extract_signed_rsg_data`
-/// (:413), `get_rsg_hash` (:421), `rsg_is_legacy_format` (:431), `validate_rsg` (:436),
-/// `create_rsg` (:488) and `check_release_rsm_structure` (:588).
+/// Python reference: `RNS/Utilities/rnid.py`: `get_rsg_data` (:397),
+/// `extract_signed_rsg_data` (:413), `get_rsg_hash` (:421), `rsg_is_legacy_format` (:431),
+/// `validate_rsg` (:436), `create_rsg` (:488) and `check_release_rsm_structure` (:588).
 ///
 /// Two on-disk layouts exist and the **only** discriminator between them is the file length:
 ///
-/// - **Legacy**—exactly 64 bytes, containing nothing but `Ed25519_sign(entire target file)`.
-///   Produced only by `rnid -s --raw`, and unverifiable without an explicitly supplied Identity.
-/// - **Modern**—`[64-byte Ed25519 signature][msgpack envelope]`. The signature covers the
-///   envelope bytes *exactly as stored*, so cross-implementation validation doesn't require
-///   byte-identical msgpack—but ReticulumSwift's encoder is byte-identical to RNS's vendored
-///   umsgpack for every type an envelope can hold, and ``SignedData/envelope()`` reproduces
-///   Python's dict insertion order.
+/// - **Legacy**: exactly 64 bytes, containing nothing but `Ed25519_sign(entire target file)`.
+///   Produced only by `rnid -s --raw`, and unverifiable without an explicitly supplied
+///   Identity.
+/// - **Modern**, `[64-byte Ed25519 signature][msgpack envelope]`. The signature covers the
+///   envelope bytes *exactly as stored*, so cross-implementation validation doesn't
+///   require byte-identical msgpack, but ReticulumSwift's encoder is byte-identical to
+///   RNS's vendored umsgpack for every type an envelope can hold, and
+///   ``SignedData/envelope()`` reproduces Python's dict insertion order.
 public enum RSG {
 
   /// Python: `siglen = RNS.Identity.SIGLENGTH//8` = 64.
@@ -35,10 +36,10 @@ public enum RSG {
 
   /// The decoded msgpack envelope, with **ordered** entries.
   ///
-  /// Order is load-bearing twice over: `create_rsg` relies on Python dict insertion order
-  /// when merging `-E` metadata, and the `--meta` printer walks the map in that order.
-  /// Never route this through `MsgPack.Value.asDictionary`, which flattens to an unordered
-  /// `[String: Value]`.
+  /// Order matters twice: `create_rsg` relies on Python dict insertion order when merging
+  /// `-E` metadata, and the `--meta` printer walks the map in that order. Never route this
+  /// through `MsgPack.Value.asDictionary`, which flattens to an unordered `[String:
+  /// Value]`.
   public struct SignedData: Equatable {
 
     /// Top-level entries exactly as they appear in the envelope.
@@ -47,8 +48,8 @@ public enum RSG {
     /// Build the envelope `create_rsg` produces (rnid.py:492-506).
     ///
     /// Insertion order: `hashtype`, `hash`, `meta` (itself `signer`, `pubkey`, then any
-    /// extras), and finally `message` when embedding—`message` is assigned after the
-    /// `meta` key already exists, so it always lands last at top level.
+    /// extras), and finally `message` when embedding, because `message` is assigned
+    /// after the `meta` key already exists, so it always lands last at top level.
     public init(hashType: String, hash: Data, meta: [(String, MsgPack.Value)], message: Data?) {
       var entries: [(String, MsgPack.Value)] = [
         ("hashtype", .string(hashType)),
@@ -81,7 +82,7 @@ public enum RSG {
     /// Empty when absent or not a string.
     public var hashType: String { value("hashtype")?.asString ?? "" }
 
-    /// Python: `signed_data["hash"]`—a 32-byte SHA-256 digest.
+    /// Python: `signed_data["hash"]`: a 32-byte SHA-256 digest.
     public var hash: Data { value("hash")?.asData ?? Data() }
 
     /// Python: `signed_data["meta"]`, in insertion order.
@@ -99,13 +100,15 @@ public enum RSG {
       return false
     }
 
-    /// Python: `signed_data["message"]`—present only in `.rsm` files.
+    /// Python: `signed_data["message"]`: present only in `.rsm` files.
     public var message: Data? { value("message")?.asData }
 
-    /// Python: `signed_data["meta"]["signer"]`—the signer's 16-byte identity hash.
+    /// Python: `signed_data["meta"]["signer"]`: the signer's 16-byte identity
+    /// hash.
     public var signer: Data? { metaValue("signer")?.asData }
 
-    /// Python: `signed_data["meta"]["pubkey"]`—the signer's 64-byte public blob.
+    /// Python: `signed_data["meta"]["pubkey"]`: the signer's 64-byte public
+    /// blob.
     public var pubkey: Data? { metaValue("pubkey")?.asData }
 
     /// Returns the metadata value stored under `key`, or `nil` when it is absent.
@@ -199,7 +202,7 @@ public enum RSG {
       }
     }
 
-    /// Python: `if identity:`—used for the `signer_description` suffix.
+    /// Python: `if identity:`: used for the `signer_description` suffix.
     var isTruthy: Bool {
       switch self {
       case .identity: return true
@@ -267,16 +270,17 @@ public enum RSG {
 
   // MARK: - get_rsg_data
 
-  /// Python: `get_rsg_data(rsg)` for `bytes` input—returned as-is.
+  /// Python: `get_rsg_data(rsg)` for `bytes` input: returned as-is.
   public static func data(from rsg: Data) -> Data? { rsg }
 
-  /// Python: `get_rsg_data(rsg)` for `str` input, corrected—see
+  /// Python: `get_rsg_data(rsg)` for `str` input, corrected; see
   /// ``RNIDEncoding/decodeLadder(_:)`` for why this diverges.
   public static func data(fromText rsg: String) -> Data? { RNIDEncoding.decodeLadder(rsg) }
 
   // MARK: - get_rsg_hash
 
-  /// Python: `get_rsg_hash(message)` (rnid.py:421-429)—always a 32-byte SHA-256 digest.
+  /// Python: `get_rsg_hash(message)` (rnid.py:421-429): always a 32-byte SHA-256
+  /// digest.
   ///
   /// The `.file` case streams, matching `hashlib.file_digest`; the digest is identical to
   /// the one-shot form.
@@ -308,8 +312,8 @@ public enum RSG {
     return rsgData.count == signatureLength
   }
 
-  /// Python: the legacy branch of `validate` (rnid.py:660-671)—`identity.validate(signature,
-  /// fh.read())` over the whole target file.
+  /// Python: the legacy branch of `validate` (rnid.py:660-671):
+  /// `identity.validate(signature, fh.read())` over the whole target file.
   public static func validateLegacy(signature: Data, fileData: Data, identity: Identity) -> Bool {
     identity.validate(signature: signature, for: fileData)
   }
@@ -318,11 +322,11 @@ public enum RSG {
 
   /// Python: `extract_signed_rsg_data(rsg)` (rnid.py:413-419).
   ///
-  /// Reads an `.rsm`'s embedded message *before* the signature is validated. Note the slice
+  /// Reads an `.rsm`'s embedded message *before* the signature is validated. The slice
   /// `rsg_data[siglen:]` sits **outside** the `try`, so a `None` from `get_rsg_data`
-  /// propagates a `TypeError` to the caller rather than yielding `None`—modelled here as
-  /// ``RSGError/undecodableInput``, which the operation layer maps to exit code 254.
-  /// A truncated (<64 byte) input yields an empty envelope, which fails to unpack → `nil`.
+  /// propagates a `TypeError` to the caller rather than yielding `None`, modelled here as
+  /// ``RSGError/undecodableInput``, which the operation layer maps to exit code 254. A
+  /// truncated (<64 byte) input yields an empty envelope, which fails to unpack → `nil`.
   public static func extractSignedData(_ rsgData: Data?) throws -> SignedData? {
     guard let rsgData else { throw RSGError.undecodableInput }
     let envelope =
@@ -352,7 +356,8 @@ public enum RSG {
       ("signer", .bytes(signer.hash)),
       ("pubkey", .bytes(signer.getPublicKey())),
     ]
-    // Python: `if meta and type(meta) == dict:`—an empty mapping is silently ignored.
+    // Python: `if meta and type(meta) == dict:`: an empty mapping is silently
+    // ignored.
     if let meta, !meta.isEmpty {
       for (key, value) in meta where !metaEntries.contains(where: { $0.0 == key }) {
         metaEntries.append((key, value))
@@ -466,7 +471,7 @@ public enum RSG {
   /// Python: `check_release_rsm_structure(signed_data)` (rnid.py:588-600).
   ///
   /// Returns `nil` where Python returns `True`, otherwise the human-readable error string.
-  /// Not reachable from the `rnid` CLI—`RNS/Utilities/rngit/server.py:54` imports it.
+  /// Not reachable from the `rnid` CLI: `RNS/Utilities/rngit/server.py:54` imports it.
   public static func checkReleaseRSMStructure(_ signedData: SignedData) -> String? {
     let meta = signedData.meta
     if meta.isEmpty { return "No release metadata in manifest" }

@@ -12,16 +12,10 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `announce_cap` is a **per-interface** fraction of capacity announces may consume: Python
-/// writes it from config (`Reticulum.py:912`, defaulting to `ANNOUNCE_CAP/100`) and consumes it
-/// per interface as `wait_time = tx_time / interface.announce_cap` (`Transport.py:1284`,
-/// `:2893`).
+/// `announce_cap` is a per-interface fraction of the capacity announces may use.
 ///
-/// The port parsed it, validated it, wrote it onto the interface and let spawned clients
-/// inherit it—and then every rate computation read the hardcoded static
-/// `AnnounceQueue.announceCap` (2%). `bugs/025` with the roles swapped: a value that's never
-/// read fails exactly as one that's never written. An operator raising the cap on a fast
-/// backbone, or lowering it on a slow LoRa link, changed nothing.
+/// Python writes it from config (`Reticulum.py:912`, defaulting to `ANNOUNCE_CAP/100`) and reads it
+/// per interface as `wait_time = tx_time / interface.announce_cap` (`Transport.py:1284`, `:2893`).
 final class AnnounceCapConsumerTests: XCTestCase {
 
   override func setUp() {
@@ -77,7 +71,7 @@ final class AnnounceCapConsumerTests: XCTestCase {
         """)
     }
 
-    // And the caps are genuinely distinguishable: what a 50% cap admits, 2% doesn't.
+    // The caps are distinguishable: what a 50% cap admits, 2% doesn't.
     let fastWindow = txTime / 0.5 * 1.1
     XCTAssertTrue(admits(at: fastWindow, cap: 0.5))
     XCTAssertFalse(
@@ -111,8 +105,7 @@ final class AnnounceCapConsumerTests: XCTestCase {
         + "hardcoded 2% divisor as the admission path")
   }
 
-  /// The interface default is Python's `ANNOUNCE_CAP/100`, so an unconfigured interface
-  /// behaves exactly as before this fix.
+  /// The interface default is Python's `ANNOUNCE_CAP/100`.
   func testAnUnconfiguredInterfaceKeepsTheReferenceDefault() {
     let iface = TCPClientInterface(name: "Uplink", host: "127.0.0.1", port: 4965)
     XCTAssertEqual(iface.announceCap, Double(Reticulum.announceCap) / 100.0, accuracy: 1e-9)

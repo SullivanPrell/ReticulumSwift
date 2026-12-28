@@ -12,15 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Parity coverage for the RNS 1.3.8 changes.
+/// Parity tests for the RNS 1.3.8 changes.
 ///
-/// Parity tests for the RNS 1.3.8 changes:
-///  - Packet.unpack rejects hop counts >= PATHFINDER_M (hop-count serialization
-///    hardening, commit a0f0f318).
-///  - Interface.holdAnnounce skips announces at/near the max hop count
-///    (commit a0f0f318).
-///  - Link.expectedHops on the initiator side (commit b7068888; the responder
-///    side is covered in LinkParityTests).
+/// - Packet.unpack rejects hop counts >= PATHFINDER_M.
+/// - Interface.holdAnnounce skips announces at or near the maximum hop count.
+/// - Link.expectedHops on the initiator side. LinkParityTests covers the responder side.
 final class RNS138ParityTests: XCTestCase {
 
   // A no-op interface so `Transport.register`/`send` succeed without real I/O.

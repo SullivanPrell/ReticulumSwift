@@ -12,36 +12,25 @@ import Foundation
 
 /// Formats the `rnid` help output the way Python's `argparse` does.
 ///
-/// Reproduces Python `argparse.HelpFormatter`'s `--help` layout for an ``ArgumentParser``.
+/// The help text is part of the utility's contract. These are the rules of `argparse.HelpFormatter`
+/// that it reproduces:
 ///
-/// The utilities' help text is part of their user-facing contract, and `argparse`'s layout
-/// has several non-obvious rules that a naive "pad to 24 columns" renderer gets wrong. This
-/// implements the ones that matter, verified against the captured output of the installed
-/// `rnid` (`pyref/rnid_help.txt`):
-///
-/// - **Usage wrapping.** The usage line is broken into `[-x]`-style parts and greedily
-///   packed into `width` columns; continuation lines are indented by
-///   `len("usage: ") + len(prog) + 1`.
-/// - **Invocation column.** An option's invocation goes on the same line as its help only
-///   when it fits in `helpPosition - 4` characters (20 by default); otherwise the help starts
-///   on the next line, indented to `helpPosition`.
-/// - **Metavar repetition.** Python ≤ 3.12 renders `-i rid, --identity rid`, repeating the
-///   metavar after every spelling. (Python 3.13 changed this to `-i, --identity rid`; the
-///   reference output was captured from a ≤3.12 interpreter, so the older form is used.)
+/// - **Usage wrapping.** The usage line is broken into `[-x]`-style parts and packed into `width`
+///   columns. Continuation lines are indented by `len("usage: ") + len(prog) + 1`.
+/// - **Invocation column.** An option's invocation shares a line with its help only when it fits in
+///   `helpPosition - 4` characters (20 by default). Otherwise the help starts on the next line,
+///   indented to `helpPosition`.
+/// - **Metavar repetition.** Python 3.12 and earlier print `-i rid, --identity rid`, repeating the
+///   metavar after every spelling, and this does too. Python 3.13 prints `-i, --identity rid`.
 /// - **Help wrapping.** Help text is word-wrapped to `max(width - helpPosition, 11)` columns.
-/// - **Suppressed options.** `help=argparse.SUPPRESS` options appear in neither the usage
-///   line nor the option list.
+/// - **Suppressed options.** `help=argparse.SUPPRESS` options appear in neither the usage line nor
+///   the option list.
 ///
-/// `width` is fixed rather than read from the terminal so the output is deterministic;
-/// `argparse` uses `shutil.get_terminal_size().columns - 2`, which is 78 in an 80-column
-/// terminal—the value the reference output was captured at.
-/// rnid's own argparse help renderer.
+/// `width` is fixed, so the output is deterministic. `argparse` uses the terminal width minus 2,
+/// which is 78 in an 80-column terminal.
 ///
-/// Distinct from ``ArgparseHelp`` (which rnprobe uses): that one models argparse's
-/// `HelpFormatter` around its own `Entry` type, while this one renders from
-/// ``ArgumentParser/OptionSpec``. Both reproduce argparse's layout byte-for-byte for
-/// their own tool, and their own tests cover them. Consolidating them is worthwhile
-/// but is a refactor in its own right, not a merge artefact to rush.
+/// ``ArgparseHelp`` renders from its own `Entry` type for `rnprobe`. This one renders from
+/// ``ArgumentParser/OptionSpec``.
 public enum RNIDArgparseHelp {
 
   /// Python: `HelpFormatter._max_help_position` default.
@@ -162,7 +151,7 @@ public enum RNIDArgparseHelp {
 
   // MARK: - Text wrapping
 
-  /// Python: `textwrap.wrap(text, width)`—greedy, breaking only on whitespace.
+  /// Python: `textwrap.wrap(text, width)`: greedy, breaking only on whitespace.
   static func wrap(_ text: String, to width: Int) -> [String] {
     let words = text.split(separator: " ").map(String.init)
     guard !words.isEmpty else { return [""] }

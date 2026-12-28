@@ -43,10 +43,10 @@ private final class MockMultiTransport: RNodeTransport {
 // MARK: - KISS multi-interface command constants
 
 final class KISSMultiInterfaceConstantsTests: XCTestCase {
-  // CMD_SEL_INT 0x1F—prefix frame that selects the current subinterface
+  // CMD_SEL_INT 0x1F: prefix frame that selects the current subinterface
   func testCmdSelInt() { XCTAssertEqual(KISS.cmdSelInt, 0x1F) }
 
-  // CMD_INTERFACES 0x71—detect response carries interface type list
+  // CMD_INTERFACES 0x71: detect response carries interface type list
   func testCmdInterfaces() { XCTAssertEqual(KISS.cmdInterfaces, 0x71) }
 
   // Incoming data command bytes per channel (CMD_INTn_DATA)
@@ -681,7 +681,7 @@ final class RNodeMultiInterfaceIncomingDispatchTests: XCTestCase {
       }
     }
 
-    // Use CMD_INT1_DATA (0x10) directly—maps to subinterface 1
+    // Use CMD_INT1_DATA (0x10) directly: maps to subinterface 1
     transport.inject([0xC0, KISS.cmdInt1Data, 0xDE, 0xAD, 0xC0])
 
     XCTAssertEqual(receivedBySub1.wrappedValue, Data([0xDE, 0xAD]))
@@ -970,7 +970,7 @@ final class RNodeMultiInterfaceDetectResponseTests: XCTestCase {
       name: "ch0", index: 0, interfaceType: "SX127X",
       frequency: 868_000_000, bandwidth: 125_000, txPower: 14, sf: 7, cr: 5)
     let multi = try RNodeMultiInterface(name: "test", transport: transport, subInterfaces: [sub0])
-    transport.inject([0xC0, KISS.cmdFwVersion, 0x01, 0x30, 0xC0])  // v1.48—too old
+    transport.inject([0xC0, KISS.cmdFwVersion, 0x01, 0x30, 0xC0])  // v1.48: too old
     XCTAssertFalse(multi.firmwareOk)
   }
 
@@ -1143,11 +1143,11 @@ final class RNodeMultiInterfaceEnumerationTests: XCTestCase {
   }
 }
 
-// MARK: - KISS escape in config commands (regression)
+// MARK: - KISS escape in config commands
 
 final class RNodeMultiInterfaceKISSEscapeTests: XCTestCase {
-  // 915_000_000 = 0x3689CAC0—last byte is 0xC0 (FEND), must be escaped
-  // Frame: [FEND CMD_SEL_INT 0 FEND FEND CMD_FREQUENCY 0x36 0x89 0xCA 0xDB 0xDC FEND]
+  // 915_000_000 = 0x3689CAC0: last byte is 0xC0 (FEND), must be escaped Frame: [FEND
+  // CMD_SEL_INT 0 FEND FEND CMD_FREQUENCY 0x36 0x89 0xCA 0xDB 0xDC FEND]
   func testSetFrequency915MHzEscapedInMultiFrame() throws {
     let transport = MockMultiTransport()
     let sub0 = RNodeSubInterface(

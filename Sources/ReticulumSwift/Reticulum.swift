@@ -15,98 +15,28 @@ import Foundation
 /// Owns the Transport, persistent identity storage,
 /// and lifecycle of the registered interfaces.
 public final class Reticulum: @unchecked Sendable {
-  /// This library's own release version—the tag published to
-  /// `github.com/SullivanPrell/ReticulumSwift` and pinned by consumers (RetiOS).
+  /// This package's release version, which matches its Git tag.
   ///
-  /// Bump this on every release. This is the value surfaced in UI ("About")
-  /// and by `rnsd --version`; it's informational only and never travels on
-  /// the wire.
-  ///
-  /// Distinct from ``rnsProtocolVersion``: the two happen to share a lineage
-  /// (releases are cut to mirror the RNS version they reach parity with) but
-  /// advance independently—a patch release fixes the port without changing
-  /// the protocol it targets.
+  /// Bump it on every release. `rnsd --version` and app "About" screens show it, and it never goes
+  /// on the wire. It moves independently of ``rnsProtocolVersion``.
   public static let version = "1.43.0"
 
-  /// The Python RNS release whose wire protocol and behavior this port matches.
+  /// The Python RNS release whose wire protocol and behavior this package matches.
   ///
-  /// Mirrors Python's `RNS.__version__` as a parity reference (Python RNS uses
-  /// a single version string for both its library and its protocol). Bump only
-  /// when parity is verified against a new RNS release. Informational only.
+  /// Mirrors Python's `RNS.__version__`. Change it only when parity is verified against a new RNS
+  /// release. Informational only.
   ///
-  /// `reticulum-interop` verifies the match. Its `make test-utilities` drives Python 1.6.0's
-  /// utilities against this port's daemon, and both directions agree, including the key order
-  /// of `rnstatus -j`. Its `make test-rngit` serves one repository from a Python and a Swift
-  /// `rngit` node, compares every page each browser reads, and clones the repository through
-  /// each `git-remote-rns`.
+  /// These differences are deliberate:
   ///
-  /// This port emits every top-level `rnstatus` key and every per-interface key except six, and
-  /// adds none of its own. The six are deliberate. `channel` and `modulation` are dead upstream:
-  /// no interface sets `r_channel` or `modulation` (`Reticulum.py:1660-1661`).
-  /// `interference_last_ts` and `interference_last_dbm` are dead too, since upstream comments out
-  /// every writer at `RNodeInterface.py:957-966`. `blocked_ips` and `blocked_ip_list` are
-  /// `BackboneInterface` server state, which this client-only Backbone never holds.
-  /// `rnstatus.py` guards all six.
-  ///
-  /// What each release since 1.4.2 brought:
-  ///
-  ///  - **1.5.0**, transport core. `Packet.unpack` now rejects a zero-length data
-  ///    field and validates transport-ID and destination-hash lengths; `Packet.send`
-  ///    refuses `hops >= PATHFINDER_M`; `optimise_mtu`'s ladder boundaries became
-  ///    inclusive; `PATH_REQUEST_GATE_TIMEOUT` fell 120 → 45.
-  ///  - **1.5.1**, ingress control and path timeouts. The announce and path-request
-  ///    burst detectors gained a trailing-edge hold (`ic_burst_sustained`) and a
-  ///    three-evaluation cooldown, `IC_BURST_MIN_SAMPLES` became `EC_BURST_MIN_SAMPLES`
-  ///    and dropped 6 → 2, path requests became ingress-limited, and
-  ///    `Transport.medium_path_timeout()` began flooring every utility's path deadline
-  ///    at one MTU round trip on the slowest link.
-  ///  - **1.5.2**, maintenance. Its `Resource` request-window and `Buffer` MDU fixes
-  ///    were already correct here; `Resource.cancel`'s new membership guards only
-  ///    suppress a Python warning that this port's idempotent removal never emits.
-  ///  - **1.5.3**, `rngit`. Images a page shows convert to WebP (`media.py`), and the
-  ///    node's per-repository `allowed` files and work scopes were reworked; this port
-  ///    serves the whole page layer on `nomadnetwork.node` (``RNGitPageNode``). The
-  ///    `HDLC.frame()` the Backbone and Local client interfaces gained was already here,
-  ///    and its other changes are a log line and a docstring.
-  ///  - **1.5.4**, RNode. A BLE detect timeout forces the link down so the next attempt
-  ///    connects afresh (`RNodeInterface.py:446-450`); this port closes the transport and
-  ///    redials after every failed bring-up (``RNodeTransport/close()``). The rest is BLE
-  ///    bookkeeping, a Windows-only paired-device lookup, and log text.
-  ///  - **1.5.5**, interface management. A running instance attaches, detaches and reloads
-  ///    a configured interface on request, over RPC and through `rnstatus --attach`,
-  ///    `--detach` and `--reload`, where 1.5.4 had `halt_interface` and `resume_interface`
-  ///    (``attachInterface(named:)``). A discovery announce names its implementation and
-  ///    version, auto-connect dials only `RNS` 1.5.2 or later, and `rnstatus -d` hides stale
-  ///    and unnamed entries. `rngit` sends a Markdown file converted to Micron, the serial
-  ///    interfaces redial a port that won't open, and an RNode turns its radio off as it's
-  ///    detached.
-  ///  - **1.5.6 and 1.5.7**, discovery. Auto-connect dials only an endpoint whose announce
-  ///    says `transport` is true, and a non-transport instance with a discoverable interface
-  ///    keeps a static transport identity. 1.5.7's egress-control reset has nothing to reset
-  ///    here, because this port has no `TransmitBuffer`.
-  ///  - **1.6.0**, stamps and filtering. Announces, path requests and link requests carry
-  ///    optional proof-of-work stamps with fractional costs (``Stamps``, ``StampSettings``),
-  ///    set by a `[stamps]` config section. Nothing is enforced by default, and only a link
-  ///    request to a destination that announced a cost is stamped unasked. `[filter]` and
-  ///    ``wantsDestinationType(_:requester:)`` drop announces of unwanted types, discovery
-  ///    announces carry the interface's costs, and `rnstatus` and `rnpath` gained packet
-  ///    counters, path-pool counts and the path table's stamp and usage columns. Known
-  ///    destinations and their ratchets moved to Python's SQLite store
-  ///    (``KnownDestinationsStore``). The rate-blocked announce rework
-  ///    (`Transport.py:2579-2760`) isn't ported.
-  ///
-  /// Inbound packets queue by traffic class for one drain worker, as in Python
-  /// (``Transport/TrafficClass``, ``InboundQueues``). Two areas are deliberately not ported
-  /// because the seam differs: `ifac_handled` marks a Transport-level IFAC seam, where this
-  /// port applies IFAC inside `Interface.send`; and the adaptive dataplane controls
-  /// (`tx_hwm`, `dp_ingress_*`, `TransmitBuffer`, and the data-queue high-water mark that
-  /// throttles them) live in `BackboneInterface`'s epoll reactor, where this port's Backbone
-  /// is client-only.
-  ///
-  /// Interface discovery is ported on both sides: this node announces its own discoverable
-  /// interfaces and dials the ones it hears about (``publishesInterfaceDiscovery``,
-  /// ``autoconnectsDiscoveredInterfaces``), and batches `discovery_path_requests` together
-  /// with the announce replay that answers the requestors it batches.
+  /// - Six `rnstatus` keys are absent, and `rnstatus.py` guards all six. Nothing in Python sets
+  ///   `channel`, `modulation`, `interference_last_ts` or `interference_last_dbm`. `blocked_ips`
+  ///   and `blocked_ip_list` are `BackboneInterface` server state, and Backbone is client-only
+  ///   here.
+  /// - IFAC is applied inside `Interface.send`, so there's no `ifac_handled` marker in Transport.
+  /// - The adaptive dataplane controls (`tx_hwm`, `dp_ingress_*`, `TransmitBuffer` and the
+  ///   data-queue high-water mark) belong to `BackboneInterface`'s server reactor. RNS 1.5.7's
+  ///   egress-control reset has nothing to reset without them.
+  /// - The rework of rate-blocked announces (`Transport.py:2579-2760`) isn't ported.
   public static let rnsProtocolVersion = "1.6.2"
 
   /// Log severity levels, ordered from `none` through `extreme`.
@@ -447,9 +377,8 @@ public final class Reticulum: @unchecked Sendable {
 
   /// A complete example Reticulum configuration file as a string.
   ///
-  /// Python: `rnsd.py:90-583`, `__example_rns_config__`—the blob that
-  /// `rnsd --exampleconfig` prints. The byte-exact transcription lives in
-  /// ``RNSConfigTemplates/exampleConfig``, next to its SHA-256 regression test.
+  /// Python: `rnsd.py:90-583`, `__example_rns_config__`, which `rnsd --exampleconfig` prints. The
+  /// byte-exact copy lives in ``RNSConfigTemplates/exampleConfig``, and a test pins its SHA-256.
   public static let exampleConfig: String = RNSConfigTemplates.exampleConfig
 
   // MARK: - Static API (mirrors Python class-level static methods)
@@ -528,7 +457,7 @@ public final class Reticulum: @unchecked Sendable {
 
   /// Returns the human-readable name string for a log level.
   ///
-  /// Mirrors Python's `RNS.loglevelname(level)`—note Python uses fixed-width
+  /// Mirrors Python's `RNS.loglevelname(level)`: note Python uses fixed-width
   /// padded strings to align log output.
   public static func loglevelname(_ level: LogLevel) -> String {
     switch level {
@@ -547,14 +476,8 @@ public final class Reticulum: @unchecked Sendable {
 
   /// Whether link MTU discovery is enabled globally.
   ///
-  /// Mirrors Python's `Reticulum.link_mtu_discovery()`.
-  /// Default: true (Python `LINK_MTU_DISCOVERY = True`).
-  ///
-  /// Settable because Python reads `link_mtu_discovery` from the `[reticulum]` config section
-  /// (`Reticulum.py:537-539`). It was `private(set)` with no writer anywhere, so the option had
-  /// nowhere to be applied—the same shape as the get-only interface attributes, and the reason
-  /// adding the config parser alone would not have been enough. See `swift_devel/bugs/025-*.md`
-  /// and `bugs/030-*.md`.
+  /// Mirrors Python's `Reticulum.link_mtu_discovery()`, which defaults to true. Settable, because
+  /// the `[reticulum]` config section sets it (`Reticulum.py:537-539`).
   public static var linkMtuDiscoveryEnabled: Bool {
     get { linkMtuDiscoveryEnabledStorage.wrappedValue }
     set { linkMtuDiscoveryEnabledStorage.wrappedValue = newValue }
@@ -796,21 +719,20 @@ public final class Reticulum: @unchecked Sendable {
     storedAutoconnectAnnouncesToInternal
   }
 
-  // MARK: - `[reticulum]` global defaults (`bugs/030`)
+  // MARK: - `[reticulum]` global defaults
   //
-  // Python holds each of these as `Reticulum.__<name> = None` and exposes a `_default_<name>()`
-  // accessor that falls back to the `Interface` class constant (`Reticulum.py:1146-1185`).
-  // `Interface.__init__` reads the accessors (`Interface.py:126-136`), so the `[reticulum]`
-  // section sets the value every interface *starts* from, and a per-interface block overrides
-  // it. Both halves are needed: the parser alone leaves the value inert.
+  // Python holds each of these as `Reticulum.__<name> = None`, with a `_default_<name>()` accessor
+  // that falls back to the `Interface` class constant (`Reticulum.py:1146-1185`).
+  // `Interface.__init__` reads the accessors (`Interface.py:126-136`), so the `[reticulum]` section
+  // sets the value every interface starts from, and a per-interface block overrides it.
   //
-  // The fallbacks below are `??` where Python writes `or`, which differ on zero—see
+  // The fallbacks below are `??` where Python writes `or`, which differ on zero; see
   // `configuredOrDefault(_:_:)`.
 
   /// Python's `or` treats `0` and `0.0` as absent, so a configured zero falls back to the
   /// class constant rather than taking effect.
   ///
-  /// Replicated deliberately: it's observable
+  /// Replicated because it's observable
   /// behaviour of the reference, and an operator copying a working Python config onto a Swift
   /// node must get the same tuning. Recorded here rather than left as a silent `??`.
   @inline(__always)
@@ -845,7 +767,8 @@ public final class Reticulum: @unchecked Sendable {
   /// Returns the configured instance name, or `default` when unset.
   public static func instanceName() -> String { storedInstanceName ?? "default" }
 
-  /// Configured `shared_instance_type`—`"tcp"` or `"unix"` (`Reticulum.py:479-484`).
+  /// Configured `shared_instance_type`: `"tcp"` or `"unix"`
+  /// (`Reticulum.py:479-484`).
   public static var sharedInstanceType: String? {
     get { sharedInstanceTypeStorage.wrappedValue }
     set { sharedInstanceTypeStorage.wrappedValue = newValue }
@@ -862,32 +785,22 @@ public final class Reticulum: @unchecked Sendable {
 
   /// The configured forced shared-instance bitrate, or nil.
   ///
-  /// **Known gap** (`fix-013 §7.8`): the reference also marks the interface `_force_bitrate`
-  /// and uses that flag to simulate the forced link's latency
-  /// (`Reticulum.py:397-401`/`:424-428` → `LocalInterface.py:234`, propagated to spawned
-  /// clients at `:459`/`:475`). This port has neither the flag nor the simulation, so the
-  /// value is readable and honest about being reportable-only.
+  /// Python also uses it to simulate the forced link's latency (`Reticulum.py:397-401`, `:424-428`,
+  /// `LocalInterface.py:234`). Here it's only reported.
   public static func forceSharedInstanceBitrate() -> Int? { storedForceSharedInstanceBitrate }
 
-  /// Whether this port announces its own interfaces as discoverable endpoints—Python's
+  /// Whether this node announces its own interfaces as discoverable endpoints: Python's
   /// `Discovery.InterfaceAnnouncer`.
   ///
-  /// True since 2026-09-04, when the publish side landed
-  /// alongside the seventeen `discovery_*`/`reachable_on`/`discoverable` interface
-  /// attributes it carries.
-  ///
-  /// Announcing also needs a `Configuration.discoveryStampGenerator`, for the same reason
-  /// discovering needs a validator: the proof-of-work lives in LXMF.
+  /// Announcing also needs a `Configuration.discoveryStampGenerator` for the proof of work.
   public static let publishesInterfaceDiscovery = true
 
-  /// Whether this port dials and monitors discovered endpoints—Python's
-  /// `Discovery.InterfaceDiscovery` autoconnect half, which writes `autoconnect_hash`,
-  /// `autoconnect_source` and `autoconnect_down`.
+  /// Whether this node dials and monitors discovered endpoints: the autoconnect half of Python's
+  /// `Discovery.InterfaceDiscovery`, which writes `autoconnect_hash`, `autoconnect_source` and
+  /// `autoconnect_down`.
   ///
-  /// True since 2026-09-04.
-  ///
-  /// Still off unless the operator sets `autoconnect_discovered_interfaces` to a non-zero
-  /// limit: the subsystem exists, and dialling strangers is opt-in.
+  /// It stays off unless the operator sets `autoconnect_discovered_interfaces` to a non-zero limit,
+  /// because dialing strangers is opt-in.
   public static let autoconnectsDiscoveredInterfaces = true
 
   /// Announce-rate defaults for interfaces that don't configure their own.
@@ -1078,10 +991,8 @@ public final class Reticulum: @unchecked Sendable {
 
   /// Copy one parsed `[reticulum]` section onto the global defaults.
   ///
-  /// Split out of `applyConfig` so the one call site can't be the missing thing again—the
-  /// same reason `applyIfacConfiguration` and `applyInterfaceConfiguration` are separate
-  /// (`bugs/015`, `bugs/025`). Every value is applied only when the key was present, so an
-  /// absent option leaves the built-in default rather than zeroing it.
+  /// Each value applies only when its key was present, so an absent option leaves the built-in
+  /// default.
   public static func applyGlobalDefaults(_ section: ReticulumConfig.ReticulumSection) {
     if let v = section.rpcKey { rpcKey = v }
     if let v = section.instanceName { storedInstanceName = v }
@@ -1158,11 +1069,9 @@ public final class Reticulum: @unchecked Sendable {
 
   /// The key utilities must present to reach this daemon's control socket.
   ///
-  /// Configured value first, derived value as fallback—`Reticulum.py:494-499` sets
-  /// `self.rpc_key` from the config and `:508-511` derives one only when it's still `None`
-  /// (task 4.3, design D8). The configured form exists for platforms where two instances
-  /// can't share a config directory, so ignoring it locks the operator out of their own
-  /// daemon on exactly the systems the option was added for.
+  /// The configured value comes first: `Reticulum.py:494-499` sets `self.rpc_key` from the config,
+  /// and `:508-511` derives one only when it's still `None`. The configured form exists for
+  /// platforms where two instances can't share a config directory.
   ///
   /// Returns `nil` when no identity is available and no key is configured.
   public func rpcAuthenticationKey() -> Data? {
@@ -1195,8 +1104,8 @@ public final class Reticulum: @unchecked Sendable {
     case missingIdentity
   }
 
-  // Every persisted path resolves through `StorageInventory`, which is the one place that
-  // names them and cites the Python file:line each name mirrors (bugs/029).
+  // Every persisted path resolves through `StorageInventory`, which cites the Python line each name
+  // mirrors.
   private var identityURL: URL {
     StorageInventory.url(.identity, storage: configuration.storagePath)
   }
@@ -1372,8 +1281,8 @@ public final class Reticulum: @unchecked Sendable {
     // `static_transport_identity` is configured. Mirrors RNS 1.3.7
     // `Transport.start()`.
     transport.internalIdentity = persistentIdentity
-    // A discoverable interface no longer promotes this to static; `applyDiscoveryConfiguration`
-    // turns `discoverable` off instead (upstream `606a1691`).
+    // A discoverable interface doesn't promote this to static; `applyDiscoveryConfiguration` turns
+    // `discoverable` off instead (upstream `606a1691`).
     let transportIdentity: Identity
     if !transport.transportEnabled && !(config?.reticulum.staticTransportIdentity ?? false) {
       transportIdentity = Identity()
@@ -1488,7 +1397,7 @@ public final class Reticulum: @unchecked Sendable {
       do {
         try PathStore.read(from: pathStoreURL).apply(to: transport)
       } catch {
-        // `Transport.py:458-459`—log and start with an empty path table.
+        // `Transport.py:458-459`: log and start with an empty path table.
         Reticulum.log(
           "Could not load destination table from storage, the contained "
             + "exception was: \(error)", level: .error)
@@ -1503,7 +1412,7 @@ public final class Reticulum: @unchecked Sendable {
       do {
         try TunnelStore.read(from: tunnelStoreURL).apply(to: transport)
       } catch {
-        // `Transport.py:507-508`—log and start with an empty tunnel table.
+        // `Transport.py:507-508`: log and start with an empty tunnel table.
         Reticulum.log(
           "Could not load tunnel table from storage, the contained "
             + "exception was: \(error)", level: .error)
@@ -1554,23 +1463,14 @@ public final class Reticulum: @unchecked Sendable {
     // Tear links down before the interfaces stop, while they can still carry the close.
     //
     // Mirrors `Reticulum.py:196-205`, where both signal handlers call
-    // `Transport.detach_interfaces()` before anything else: each established link is closed,
-    // the queue is given 150 ms to drain, then each interface is stopped
-    // (`Transport.py:3171-3183`). A node that exits without it leaves every peer holding the
-    // link ACTIVE until its own keepalive watchdog expires—up to `KEEPALIVE_MAX` = 360 s—with
-    // the LXMF, NomadNet and LXST sessions riding those links hanging rather than
-    // failing (`bugs/028`).
+    // `Transport.detach_interfaces()` first: it closes each established link, gives the queue 150
+    // ms to drain, then stops each interface (`Transport.py:3171-3183`). Without it every peer
+    // holds the link ACTIVE until its own keepalive watchdog expires, up to 360 s, and the sessions
+    // on that link hang.
     //
-    // Here rather than in each caller, deliberately (D9). There are at least three exit paths
-    //—`rnsd`'s signal handlers via `InstanceConnection.stop()`, the shared-instance stop,
-    // and an application's own teardown—and wiring them individually leaves whichever one is
-    // added next broken. That isn't hypothetical for this subsystem: `detachInterfaces()`
-    // itself sat here with no callers, and RetiOS shipped `StackController.tearDown()` with
-    // none until v0.3.9.
-    //
-    // Order matters as much as the call. `transport.stop()` stops every interface, so running
-    // it first would leave the close packets handed to dead interfaces—satisfying "teardown
-    // was called" while emitting nothing, which is the same silence the defect produced.
+    // It's here instead of in each caller, so every exit path gets it. The order matters:
+    // `transport.stop()` stops every interface, and a close packet handed to a stopped interface
+    // goes nowhere.
     transport.detachInterfaces()
     transport.stop()
     try? transport.savePathTable(
@@ -1764,8 +1664,8 @@ public final class Reticulum: @unchecked Sendable {
     transport.getPacketQ(packetHash: packetHash)
   }
 
-  /// Force-checkpoint the path table without stopping the stack—useful
-  /// from `applicationWillResignActive` on iOS.
+  /// Force-checkpoint the path table without stopping the stack, useful from
+  /// `applicationWillResignActive` on iOS.
   public func checkpoint() throws {
     try transport.savePathTable(
       to: StorageInventory.url(.destinationTable, storage: configuration.storagePath))
@@ -1800,35 +1700,24 @@ public final class Reticulum: @unchecked Sendable {
 
   /// Apply everything one interface block configures, then its IFAC keys.
   ///
-  /// The other half of `bugs/025`. §1 of this change made `mode`, the three `announce_rate_*`
-  /// values, `announce_cap`, `bitrate`, `ingress_control`, `egress_control`/`ec_pr_freq` and the
-  /// nine `ic_*` tunables settable, because Python mutates all of them at runtime and this port
-  /// had declared them get-only. That removed the compile-time blocker and left the values with
-  /// nowhere to come *from*: this function didn't exist, and `synthesizeInterfaces` applied
-  /// exactly two attributes—`gravity` and `announces_to_internal`. Which is the same defect one
-  /// step earlier, in the spec's words: "a configuration value with nowhere to be written is
-  /// indistinguishable from a configuration value that's never read, and both are failures of
-  /// this requirement."
-  ///
   /// Mirrors `Reticulum.py:735-857` (extraction) and `:906-953` (application). Python applies the
-  /// first group unconditionally, from resolved defaults, and the `egress_control` / `ic_*`
-  /// group only where the key is present—so an absent key leaves the class default rather than
-  /// overwriting it with a zero.
+  /// first group unconditionally, from resolved defaults. It applies the `egress_control` and
+  /// `ic_*` group only where the key is present, so an absent key leaves the class default.
   ///
-  /// Called before `Transport.register` and `Interface.start`, matching `Reticulum.py:975`.
+  /// Call it before `Transport.register` and `Interface.start`, matching `Reticulum.py:975`.
   public static func applyInterfaceConfiguration(
     to interface: any Interface,
     from block: ReticulumConfig.InterfaceConfig
   ) {
     // `interface_mode` first, then `mode` (`Reticulum.py:736-768`). Case-insensitive, and an
-    // unrecognized value falls through leaving the default—Python's if/elif chain has no
+    // unrecognized value falls through leaving the default. Python's if/elif chain has no
     // else branch, so `interface_mode` stays MODE_FULL.
     //
-    // Divergence worth recording: Python's `interface_mode` branch reads `c["mode"]` for its
-    // `gateway` and `internal` cases (`Reticulum.py:748-751`)—a typo in the reference. With
-    // `interface_mode = gateway` and no `mode` key, configobj raises `KeyError` there. This
-    // port resolves both aliases from whichever key was given, which is what the branch plainly
-    // intends and what the spec table describes.
+    // Python's `interface_mode` branch reads `c["mode"]` for its `gateway` and `internal` cases
+    // (`Reticulum.py:748-751`), a typo in the reference. With `interface_mode = gateway` and no
+    // `mode` key, configobj raises `KeyError` there. This port resolves both aliases from
+    // whichever key was given, which is what the branch intends and what the spec table
+    // describes.
     let modeString = block["interface_mode"] ?? block["mode"]
     if let modeString, let mode = InterfaceMode(configName: modeString) {
       interface.mode = mode
@@ -1861,10 +1750,9 @@ public final class Reticulum: @unchecked Sendable {
     var grace = block.int("announce_rate_grace").flatMap { $0 >= 0 ? $0 : nil }
     var penalty = block.int("announce_rate_penalty").flatMap { $0 >= 0 ? $0 : nil }
 
-    // An unset value falls back to the `[reticulum]` section's `default_ar_*`, but **only
-    // when transport is enabled** (`Reticulum.py:854-857`). Part of `bugs/030`: the
-    // `default_ar_*` keys are global announce-rate policy for a transport node, and without
-    // this they would parse into a value no interface ever reads.
+    // An unset value falls back to the `[reticulum]` section's `default_ar_*`, but only when
+    // transport is enabled (`Reticulum.py:854-857`): those keys are the announce-rate policy of a
+    // transport node.
     if Reticulum.transportEnabled() {
       if target == nil { target = Reticulum.defaultArTarget() }
       if penalty == nil { penalty = Reticulum.defaultArPenalty() }
@@ -1884,7 +1772,7 @@ public final class Reticulum: @unchecked Sendable {
 
     // Immediately after the bitrate, as `Reticulum.py:915` does, and unconditionally: the
     // gate is `autoconfigureMtu`, inside. The class MTU constants never survive Python
-    // startup—a TCP interface runs at 8192, a dialing backbone at 16384—and the value
+    // startup (a TCP interface runs at 8192, a dialing backbone at 16384), and the value
     // is wire-visible in the 3-byte LINKREQUEST MTU signalling.
     interface.optimiseMtu()
 
@@ -1923,9 +1811,9 @@ public final class Reticulum: @unchecked Sendable {
   /// assignments at `:953-967`. Every key inside is read only when `discoverable` is on, so a
   /// half-edited config can't start announcing an endpoint.
   ///
-  /// The interface attributes these land on are the publish side of interface discovery. The
-  /// receive side has been complete since RNS 1.4.0; nothing wrote these, so a Python config
-  /// moved to a Swift node produced a stack that quietly never announced.
+  /// The interface attributes these land on are the publish side of interface discovery.
+  /// Without these, a Python config moved to a Swift node would produce a stack that never
+  /// announces.
   private static func applyDiscoveryConfiguration(
     to interface: any Interface,
     from block: ReticulumConfig.InterfaceConfig
@@ -1952,8 +1840,8 @@ public final class Reticulum: @unchecked Sendable {
       return
     }
 
-    // Latched for the whole process, as Python does—the announcer starts from this flag
-    // after every interface is up (`Reticulum.py:370`).
+    // Latched for the whole process, as Python does: the announcer starts from this
+    // flag after every interface is up (`Reticulum.py:370`).
     Reticulum.storedDiscoveryEnabled = true
     interface.discoverable = true
 
@@ -2013,21 +1901,13 @@ public final class Reticulum: @unchecked Sendable {
 
   /// Read the IFAC keys out of one interface block and install the derived key on the interface.
   ///
-  /// `bugs/015`. `Transport.configureIfac` was correct and thoroughly tested, and **nothing
-  /// called it**. An operator who set `network_name` and `passphrase` got an interface that came
-  /// up, reported Up and passed nothing: every frame it sent went out unflagged and was dropped
-  /// by the peer, every frame it received arrived flagged and was dropped locally. Silent in
-  /// both directions, and invisible from the Python side, which saw a peer that simply never
-  /// spoke.
-  ///
   /// Python does this inline in `__apply_config` (`Reticulum.py:770-788` for the extraction,
-  /// `:955-973` for the derivation). Factored out here so the one call site can't be the thing
-  /// that's missing again, and so `RetiOS`—which builds interfaces without a config file—can
-  /// reach the same code.
+  /// `:955-973` for the derivation). It's separate here so that an app that builds interfaces
+  /// without a config file can call it too.
   ///
-  /// Must be called **before** `Transport.register` and `Interface.start`, matching
-  /// `Reticulum.py:975`: the key has to be installed before the first frame moves, or the
-  /// interface's opening announce goes out unprotected.
+  /// Call it before `Transport.register` and `Interface.start`, matching `Reticulum.py:975`.
+  /// Without the key, the interface comes up and passes nothing: the peer drops every frame it
+  /// sends, and it drops every frame it receives.
   public static func applyIfacConfiguration(
     to interface: any Interface,
     from block: ReticulumConfig.InterfaceConfig
@@ -2053,8 +1933,8 @@ public final class Reticulum: @unchecked Sendable {
     let netkey = configured("passphrase", "passphrase", "pass_phrase")
 
     // `ifac_size` in the config is in **bits** (`Reticulum.py:776`). A value below
-    // `IFAC_MIN_SIZE * 8` is *ignored*—the assignment sits inside the `>=` guard—so the
-    // class default stays in place rather than being clamped to the minimum.
+    // `IFAC_MIN_SIZE * 8` is *ignored* (the assignment sits inside the `>=` guard), so
+    // the class default stays in place rather than being clamped to the minimum.
     var size = interface.ifacSize
     if let bits = block.int("ifac_size"), bits >= Constants.ifacMinSize * 8 {
       size = bits / 8
@@ -2130,16 +2010,13 @@ public final class Reticulum: @unchecked Sendable {
       iface = li
 
     case "BackboneInterface", "BackboneClientInterface":
-      // Python accepts a set of aliases for this interface family before
-      // constructing it (Reticulum.py:988-992): `remote` → `target_host`,
-      // `port` → both `listen_port` and `target_port`. Written configs—including
-      // the one RNS's own discovery emits for a backbone peer—use
-      // `remote`/`port`, so without the aliases the entry parsed to
-      // nothing and the interface was silently skipped.
+      // Python accepts aliases for this interface family before constructing it
+      // (Reticulum.py:988-992): `remote` for `target_host`, and `port` for both `listen_port` and
+      // `target_port`. Config files use them, including the entry RNS's own discovery writes for a
+      // backbone peer.
       //
-      // A `BackboneInterface` block with no target builds the listener, whose constructor
-      // raises on anything but Linux or Android (`Reticulum.py:1128-1130`,
-      // `BackboneInterface.py:127-128`).
+      // A `BackboneInterface` block with no target builds the listener, whose constructor raises on
+      // anything but Linux or Android (`Reticulum.py:1128-1130`, `BackboneInterface.py:127-128`).
       if ifCfg.type == "BackboneInterface", ifCfg["target_host"] ?? ifCfg["remote"] == nil {
         throw InterfaceConstructionError.unsupportedPlatform(
           interface: ifCfg.name,
@@ -2165,8 +2042,8 @@ public final class Reticulum: @unchecked Sendable {
     case "TCPServerInterface":
       let listenPort = ifCfg.int("listen_port") ?? ifCfg.int("port") ?? 4242
       // Python resolves `listen_ip` into `bind_ip` and renders it in `__str__`
-      // (Reticulum.py / TCPInterface.py:518). Ignoring it made every Swift
-      // listener report 0.0.0.0 regardless of configuration. `device` binds the
+      // (Reticulum.py / TCPInterface.py:518). Ignoring it would make every
+      // listener report 0.0.0.0 whatever the configuration. `device` binds the
       // named device's own address instead of the wildcard
       // (`TCPServerInterface.get_address_for_if`, `TCPInterface.py:517,548`).
       let bindIP =
@@ -2225,7 +2102,7 @@ public final class Reticulum: @unchecked Sendable {
     case "RNodeInterface":
       // Python: `RNodeInterface.py:139-360`. A missing or out-of-range radio
       // parameter fails construction (`validcfg` → raise → `RNS.panic()`,
-      // `Reticulum.py:1087-1090`); absent *hardware* doesn't—the port opens at
+      // `Reticulum.py:1087-1090`); absent *hardware* doesn't: the port opens at
       // `start()`, and a failed open leaves the interface registered and offline.
       guard let device = ifCfg["port"] else {
         throw InterfaceConstructionError.missingKey(interface: ifCfg.name, key: "port")
@@ -2417,7 +2294,7 @@ public final class Reticulum: @unchecked Sendable {
           interface: ifCfg.name, key: "subinterfaces")
       }
       // A sub's own `interface_enabled` enables it, as does the parent's literal
-      // `enabled` spelling—not by a parent `interface_enabled`
+      // `enabled` spelling, not by a parent `interface_enabled`
       // (`RNodeMultiInterface.py:178`).
       let enabledSubs = ifCfg.subBlocks.filter {
         $0.bool("interface_enabled") == true || ifCfg.enabledViaEnabledKey
@@ -2517,11 +2394,9 @@ public final class Reticulum: @unchecked Sendable {
         transport: try pipeFactory())
 
     default:
-      // The current reference no longer raises here: an unknown type goes through the
-      // external-interface-module lookup, and a missing module is an ERROR log naming
-      // it (`Reticulum.py:1055-1061`). This port loads no external modules, so the
-      // parallel observable is the same loud log—an operator's typo is named, the
-      // other interfaces still come up.
+      // Python looks an unknown type up as an external interface module, and logs an ERROR that
+      // names it when the module is missing (`Reticulum.py:1055-1061`). This package loads no
+      // external modules, so it always logs that error, and the other interfaces still come up.
       Reticulum.log(
         "Unsupported interface type '\(ifCfg.type)' for interface "
           + "'\(ifCfg.name)' — this interface will not be created",
@@ -2529,14 +2404,10 @@ public final class Reticulum: @unchecked Sendable {
       iface = nil
     }
     if let iface {
-      // Everything the block configures, applied before registration so Transport never
-      // observes an unconfigured interface, and before `start()` so the IFAC key is installed
-      // before the first frame moves—matching `Reticulum.py:975`. Spawned
-      // sub-interfaces pick it all up through `InterfaceState.inherit(from:)`.
-      //
-      // This used to apply `gravity` and `announces_to_internal` and nothing else, which
-      // is what `bugs/025`'s second half is: §1 made the rest settable and no parser
-      // wrote to them.
+      // Apply everything the block configures before registration, so Transport never sees an
+      // unconfigured interface, and before `start()`, so the IFAC key is in place before the first
+      // frame (`Reticulum.py:975`). Spawned sub-interfaces pick it up through
+      // `InterfaceState.inherit(from:)`.
       Reticulum.applyInterfaceConfiguration(to: iface, from: ifCfg)
       transport.register(interface: iface)
       if iface is PipeInterface {
@@ -2552,10 +2423,10 @@ public final class Reticulum: @unchecked Sendable {
         try? iface.start()
       }
       // A radio's bring-up completes off the caller's thread (its detect response may
-      // be delivered on the thread that called `start()`—see
-      // `RNodeInterface.bringUpQueue`). This path is the one caller that genuinely
-      // wants the reference's synchronous `__init__` semantics, and it's safe here:
-      // config synthesis owns this thread and no transport delivers on it.
+      // be delivered on the thread that called `start()`; see
+      // `RNodeInterface.bringUpQueue`). This path is the one caller that needs the
+      // reference's synchronous `__init__` semantics, and it's safe here: config
+      // synthesis owns this thread and no transport delivers on it.
       if let radio = iface as? RNodeInterface {
         radio.waitUntilOnline(timeout: radio.detectTimeout + radio.validateTimeout + 1)
       } else if let multi = iface as? RNodeMultiInterface {
@@ -2595,14 +2466,12 @@ public final class Reticulum: @unchecked Sendable {
     transport.lowestInterfaceBitrate
   }
 
-  /// A reasonable minimum path-request timeout for this node's slowest link, or `0` when no
-  /// bitrate is known.
+  /// A reasonable minimum path-request timeout for this node's slowest link, or `0` when no bitrate
+  /// is known.
   ///
-  /// Mirrors Python `Reticulum.get_medium_path_timeout()`.
-  ///
-  /// Answers from the in-process transport. A utility attached as a *local client* must ask
-  /// the daemon instead—see ``InstanceConnection/mediumPathTimeout()``, which is where this
-  /// port keeps the `is_connected_to_shared_instance` branch Python folds into the accessor.
+  /// Mirrors Python `Reticulum.get_medium_path_timeout()`, but answers only from the in-process
+  /// transport. A utility attached as a local client must ask the daemon through
+  /// ``InstanceConnection/mediumPathTimeout()``.
   public func getMediumPathTimeout() -> TimeInterval {
     transport.mediumPathTimeout()
   }
@@ -2671,9 +2540,9 @@ public final class Reticulum: @unchecked Sendable {
   /// built anyway.
   ///
   /// Two outcomes differ from Python. A block that raises while building makes Python panic
-  /// (`Reticulum.py:1212-1216`), which on this path lets any RPC caller stop the daemon, so
-  /// this logs and returns `false` instead. A block of a type this port doesn't build
-  /// returns `false` where Python reports `True` with nothing attached.
+  /// (`Reticulum.py:1212-1216`), which lets any RPC caller stop the daemon. This logs and returns
+  /// `false` instead. A block of an unsupported type returns `false`, where Python reports `True`
+  /// with nothing attached.
   ///
   /// - Parameters:
   ///   - name: The interface's section name in the config file.
@@ -2821,21 +2690,19 @@ public final class Reticulum: @unchecked Sendable {
     Reticulum.storedAutoconnectUnverifiedImplementations =
       cfg.reticulum.autoconnectUnverifiedImplementations
 
-    // A key in a section this parser owns that no branch matched is a directive the operator
-    // wrote and the daemon won't honour. D8's rationale for `bugs/030` is that an absent
-    // key fails visibly and an ignored one doesn't—so say so, rather than leaving the
-    // operator to discover it from behaviour.
+    // A key in a known section that no branch matched is a directive the daemon won't honor, so
+    // warn the operator about it.
     for key in cfg.unrecognisedKeys {
       Reticulum.log(
         "Unrecognised configuration directive '\(key)' — it will be ignored",
         level: .warning)
     }
 
-    // MARK: `bugs/030`—the rest of the `[reticulum]` section
+    // MARK: The rest of the `[reticulum]` section
     //
-    // Assigned before `synthesizeInterfaces` runs, matching Python's ordering: the whole
-    // section is applied in `__apply_config` and interfaces are constructed afterwards, so
-    // every `Interface.__init__` reads globals that are already final (`Interface.py:126-136`).
+    // Assigned before `synthesizeInterfaces` runs, matching Python: `__apply_config` applies the
+    // whole section first, so every `Interface.__init__` reads final values
+    // (`Interface.py:126-136`).
     Reticulum.applyGlobalDefaults(cfg.reticulum)
 
     // A network identity is loaded from the configured path, or generated and persisted

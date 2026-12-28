@@ -81,8 +81,8 @@ final class BackboneInterfaceReconnectTests: XCTestCase {
     }
   }
 
-  /// The peer hangs up an established connection: the client redials, and the connection
-  /// it dropped is cancelled rather than left in `CLOSE_WAIT` (`bugs/013`).
+  /// The peer hangs up an established connection: the client redials, and cancels the connection it
+  /// dropped so that it doesn't stay in `CLOSE_WAIT`.
   func testTheDroppedConnectionIsCancelledAndReplaced() throws {
     let lock = NSLock()
     let peers = Locked<[any Interface]>(wrappedValue: [])

@@ -1,5 +1,7 @@
 # Interfaces
 
+Choose an interface and configure it.
+
 An *interface* is how a Reticulum node moves packets over a physical or virtual
 medium. ReticulumSwift implements every standard Reticulum interface, each
 wire-compatible with its Python counterpart, so a config that works with Python
@@ -66,7 +68,7 @@ Two paths bring an interface up:
     forward_port = 4242
 ```
 
-Every interface accepts the standard Reticulum knobs where applicable:
+Every interface accepts the standard Reticulum options that apply to it:
 `enabled`, `interface_enabled`, `mode` (`full` / `gateway` / `access_point` /
 `roaming` / `boundary`), `bitrate`, `announce_cap`, and IFAC settings
 (`network_name`, `passphrase`, `ifac_size`). `ifac_size` counts **bits**.
@@ -74,13 +76,12 @@ Every interface accepts the standard Reticulum knobs where applicable:
 ## Platform notes
 
 - I2P runs an embedded i2pd daemon (the `CI2PD` binary in `Resources/`).
-  Outbound peer dialing (b32 / base64) is fully supported. The i2pd runtime
-  initializes on macOS and iOS; see [docs/THIRD-PARTY.md](THIRD-PARTY.md) for the
+  Outbound peer dialing (b32 / base64) works. The i2pd runtime
+  initializes on macOS and iOS; see [THIRD-PARTY.md](https://github.com/SullivanPrell/ReticulumSwift/blob/main/docs/THIRD-PARTY.md) for the
   bundled-binary licensing.
 - RNode interfaces require an `RNodeTransport` adapter that the host app
   supplies (for example, a CoreBluetooth Nordic-UART transport, or a USB serial
-  transport). The radio state machine lives in `RNodeInterface`; I/O is
-  delegated to the transport, so the same interface drives BLE and USB radios.
+  transport). The radio state machine lives in `RNodeInterface`; the
+  transport does the I/O, so the same interface drives BLE and USB radios.
 
-For interface internals and the `Interface` protocol, see
-[docs/ARCHITECTURE.md](ARCHITECTURE.md).
+To add an interface, see <doc:Architecture>.

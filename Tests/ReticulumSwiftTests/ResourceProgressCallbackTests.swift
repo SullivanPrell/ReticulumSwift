@@ -14,13 +14,9 @@ import XCTest
 
 /// `Resource.progress_callback` parity (Python `RNS/Resource.py`).
 ///
-/// Python fires the progress callback in two places: on the receiver for every
-/// newly accepted part (Resource.py:889-893), and on the sender at the tail of
-/// its part-send loop (Resource.py:1075-1081). Swift declared `onProgress` and
-/// wired it through `Link.request(progressCallback:)` and
-/// `RequestReceipt.updateProgress`, but nothing ever called it—so every
-/// progress observer in the stack was silently inert, and a mid-transfer
-/// `responseSize` (the only time it's useful) was never readable.
+/// Python fires the progress callback on the receiver for every newly accepted part
+/// (Resource.py:889-893), and on the sender at the end of its part-send loop
+/// (Resource.py:1075-1081).
 final class ResourceProgressCallbackTests: XCTestCase {
 
   final class LoopIface: Interface, @unchecked Sendable {
@@ -33,8 +29,8 @@ final class ResourceProgressCallbackTests: XCTestCase {
     /// Deliver on a serial queue instead of inside the caller's stack.
     ///
     /// Synchronous delivery makes a resource transfer run to completion inside
-    /// the first `send`, which hides every intermediate state from the sender—its
-    /// own progress emits all land after the last part has gone out. Real
+    /// the first `send`, which hides every intermediate state from the sender.
+    /// Its own progress emits all land after the last part has gone out. Real
     /// interfaces never behave that way. Ordering is still FIFO.
     var asynchronous: Bool = false
     private let queue: DispatchQueue
@@ -62,7 +58,7 @@ final class ResourceProgressCallbackTests: XCTestCase {
 
   private var transports: [Transport] = []
 
-  /// Incompressible, so it stays over the link MDU on the wire and is actually
+  /// Incompressible, so it stays over the link MDU on the wire and is
   /// transferred as a multi-part Resource.
   private func incompressible(_ count: Int) -> Data {
     Data((0..<count).map { _ in UInt8.random(in: 0...255) })
@@ -144,9 +140,6 @@ final class ResourceProgressCallbackTests: XCTestCase {
 
   /// Python's `get_progress` measures *sent* parts for the initiator
   /// (Resource.py:1146-1149).
-  ///
-  /// Swift used the receive counter for both roles, so
-  /// a sender reported 0.0 for the entire transfer and then jumped to 1.0.
   func testSenderProgressAdvancesBeforeCompletion() throws {
     let (aLink, bLink, _) = try establishLink(asynchronous: true)
     bLink.setResourceStrategy(.acceptAll)

@@ -96,11 +96,11 @@ public enum InterfaceStatsPayload {
       func kv(_ k: String, _ v: MsgPack.Value) { pairs.append((.string(k), v)) }
 
       // The key ORDER below is Python's insertion order in `get_interface_stats`
-      // (Reticulum.py:1326-1443), not an arbitrary one. `rnstatus -j` serialises the
-      // dictionary with `json.dumps`, which preserves insertion order, so the order is
-      // part of the `-j` output contract just as the top-level `rss`-goes-last note
-      // further down records. Verified by pointing the real Python `rnstatus -j` at a
-      // Swift `rnsd` and diffing the key sequence against a Python daemon's.
+      // (Reticulum.py:1326-1443). `rnstatus -j` serialises the dictionary with
+      // `json.dumps`, which preserves insertion order, so the order is part of the
+      // `-j` output contract just as the top-level `rss`-goes-last note further down
+      // records. Verified by pointing the real Python `rnstatus -j` at a Swift `rnsd`
+      // and diffing the key sequence against a Python daemon's.
 
       // TCPServerInterface / PosixTCPServer: connected client count.
       if let srv = iface as? TCPServerInterface {
@@ -224,9 +224,9 @@ public enum InterfaceStatsPayload {
       if iface.ifacIdentity != nil {
         // Python: interface.ifac_signature = ifac_identity.sign(full_hash(ifac_key))
         // (Reticulum.py:1306, :1863). This is a signature over the key, not the key
-        // itself—rnstatus prints its last 5 bytes as the network's "Access" fingerprint.
-        // Python's Ed25519 is RFC 8032 deterministic; CryptoKit's is hedged and changes
-        // the fingerprint on every call.
+        // itself: rnstatus prints its last 5 bytes as the network's "Access"
+        // fingerprint. Python's Ed25519 is RFC 8032 deterministic; CryptoKit's is hedged
+        // and changes the fingerprint on every call.
         let signature: MsgPack.Value =
           iface.ifacKey.flatMap(ifacSignature).map { .bytes($0) } ?? .nil
         kv("ifac_signature", signature)
@@ -235,16 +235,14 @@ public enum InterfaceStatsPayload {
         kv("ifac_signature", .nil)
         kv("ifac_size", .nil)
       }
-      // Python: `interface.ifac_netname` (`Reticulum.py:955`). Hardcoded nil until
-      // `bugs/015`, because nothing stored it—so an operator couldn't see which IFAC
-      // segment an interface was on, where a Python daemon reports it.
+      // Python: `interface.ifac_netname` (`Reticulum.py:955`).
       kv("ifac_netname", iface.ifacNetname.map { .string($0) } ?? .nil)
       kv("autoconnect_source", .nil)
 
-      // Python creates `announce_queue` lazily, the first time an announce is actually
-      // queued on an interface (Transport.py:1277, 2827), and emits the key only when
-      // `hasattr` succeeds. rnstatus tests `if "announce_queue" in ifstat`, so emitting
-      // it unconditionally would claim a queue that Python would not have reported.
+      // Python creates `announce_queue` lazily, the first time an announce is queued on
+      // an interface (Transport.py:1277, 2827), and emits the key only when `hasattr`
+      // succeeds. rnstatus tests `if "announce_queue" in ifstat`, so emitting it
+      // unconditionally would claim a queue that Python would not have reported.
       if let qCount = t.announceQueueCount(for: iface) {
         kv("announce_queue", .int(Int64(qCount)))
       }
@@ -275,16 +273,12 @@ public enum InterfaceStatsPayload {
       kv("prxc", .int(Int64(counts.pathRequestRxCount)))
       kv("ptxc", .int(Int64(counts.pathRequestTxCount)))
 
-      // Transmit-drop accounting. `rnstatus` reads `ifstat["txdrp"]` as a bare
-      // subscript (`rnstatus.py:495`)—note the `if "bitrate" in ifstat` guard on the
-      // very next line, which is what marks this one as an upstream oversight rather
-      // than a contract. Omitting the key makes the reference utility raise KeyError
-      // and print nothing for any interface.
+      // Transmit-drop accounting. `rnstatus` reads `ifstat["txdrp"]` without a guard
+      // (`rnstatus.py:495`), so omitting the key makes it raise KeyError and print nothing.
       //
-      // Only `LocalInterface` and `BackboneInterface`'s epoll dataplane ever move
-      // these off their defaults (`LocalInterface.py:223`, `BackboneInterface.py:1036`),
-      // both through the `TransmitBuffer` this port deliberately does not have. For
-      // every other interface a Python daemon reports exactly these values.
+      // Only `LocalInterface` and `BackboneInterface`'s server move these off zero in Python
+      // (`LocalInterface.py:223`, `BackboneInterface.py:1036`), through the `TransmitBuffer` that
+      // this package doesn't have.
       kv("txdrp", .int(0))
       kv("txdrb", .int(0))
       kv("txstalled", .bool(false))
@@ -307,11 +301,9 @@ public enum InterfaceStatsPayload {
       let ingress = t.ingressState(for: iface)
       kv("burst_active", .bool(ingress?.burstActive ?? false))
       kv("burst_activated", .double(ingress?.burstActivated ?? 0))
-      // Python's base `Interface.ic_burst_count` is a property returning None
-      // (`Interface.py:341`); only a `BackboneInterface` *server* overrides it, to count
-      // how many of its spawned interfaces are bursting (`BackboneInterface.py:189`).
-      // This port's Backbone is client-only and spawns nothing, so nil is what a Python
-      // daemon reports for every interface this port can have.
+      // Python's base `Interface.ic_burst_count` returns None (`Interface.py:341`). Only a
+      // `BackboneInterface` server overrides it (`BackboneInterface.py:189`), and Backbone is
+      // client-only here.
       kv("burst_count", .nil)
       kv("pr_burst_active", .bool(ingress?.prBurstActive ?? false))
       kv("pr_burst_activated", .double(ingress?.prBurstActivated ?? 0))
@@ -455,7 +447,7 @@ public enum InterfaceStatsPayload {
     // Python emits `rss` LAST, after the optional transport block
     // (Reticulum.py:1459-1467). `rnstatus -j` preserves dict insertion order, so the
     // position is part of the output contract. Swift has no psutil equivalent, so the
-    // value is always nil—matching Python's `find_spec('psutil') == None` branch.
+    // value is always nil, matching Python's `find_spec('psutil') == None` branch.
     topPairs.append((.string("rss"), .nil))
 
     return .map(topPairs)

@@ -12,7 +12,7 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `Transport.activeLinks`—the links this node holds an endpoint of.
+/// `Transport.activeLinks`: the links this node holds an endpoint of.
 ///
 /// Python keeps the same distinction `getLinkCount()` draws: `Transport.active_links` is the
 /// list of links this node terminates, while `link_table` routes links it relays for others.

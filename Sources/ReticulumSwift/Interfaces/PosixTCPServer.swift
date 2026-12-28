@@ -30,11 +30,7 @@ import Foundation
 /// `@unchecked Sendable`: `lock` guards the listener and the client list, and `@Locked` the
 /// settings.
 public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Interface name as it appears in configuration and status output.
@@ -83,8 +79,8 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   /// IFAC authentication field size in bytes.
   @Locked public var ifacSize: Int = Constants.defaultIfacSize
 
-  /// Lock-guarded—written from every connection's I/O while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from every connection's I/O while the UI and status
+  /// reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -110,11 +106,8 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   private let lock = NSLock()
   private var clients: [LocalServerClientInterface] = []
 
-  /// Descriptors this server has accepted, for tests that assert the socket options actually
-  /// landed.
-  ///
-  /// Unlike the Network.framework paths, a POSIX descriptor has an authoritative
-  /// readback—`getsockopt`—so `bugs/023` is verifiable here rather than only structural.
+  /// Descriptors this server has accepted, for tests that check the socket options with
+  /// `getsockopt`.
   private var acceptedDescriptors: [Int32] = []
   var lastAcceptedDescriptorForTesting: Int32? {
     lock.lock()
@@ -125,19 +118,11 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
   /// Called each time a client's connection reports that it ended.
   @Locked var clientDetachedHandlerForTesting: (@Sendable () -> Void)?
 
-  /// Python `LocalServerInterface.__str__` (`LocalInterface.py:496-498`) returns the literal
-  /// `"Shared Instance["+str(bind_port)+"]"`.
+  /// Python `LocalServerInterface.__str__` (`LocalInterface.py:496-498`) returns `"Shared
+  /// Instance["+str(bind_port)+"]"`.
   ///
-  /// Shown in rnstatus output; distinct from the
-  /// client-side `"LocalInterface[…]"`.
-  ///
-  /// `"Shared Instance"` is hardcoded here, not read from `name`. Python's
-  /// `LocalServerInterface` sets `self.name = "Reticulum"` (`LocalInterface.py:391`) and its
-  /// `__str__` ignores it entirely, so building the string from `name` made this correct only
-  /// while the one caller happened to pass `name: "Shared Instance"`
-  /// (`InstanceConnection.swift:208`)—correct by coincidence at a single call site, which is
-  /// the `bugs/013` shape. Found by the enumerate-every-conformer test in `bugs/022`; not in
-  /// the audit's list of nine.
+  /// `rnstatus` shows it. The prefix is a literal because Python's `__str__` ignores `self.name`,
+  /// which is `"Reticulum"` (`LocalInterface.py:391`). The client side is `"LocalInterface[…]"`.
   public var displayName: String { "Shared Instance[\(socketPath ?? String(port))]" }
 
   /// This class is Python's `LocalServerInterface`; only the Swift name differs.
@@ -351,10 +336,8 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
 
   /// Sends nothing.
   ///
-  /// `LocalServerInterface.process_outgoing` is `pass` (`LocalInterface.py:462-463`): every
-  /// packet for a local client goes out through that client's own connection. This used to
-  /// write to every connection, so every client received what the shared instance sent any
-  /// one of them.
+  /// `LocalServerInterface.process_outgoing` is `pass` (`LocalInterface.py:462-463`): every packet
+  /// for a local client goes out through that client's own connection.
   public func send(_ packet: Packet) throws {}
 
   // MARK: - Accept loop
@@ -383,10 +366,8 @@ public final class PosixTCPServer: Interface, MtuAutoconfiguringInterface, @unch
     guard clientFD >= 0 else { return }
 
     // Python sets `TCP_NODELAY` on every socket its shared-instance server accepts
-    // (`LocalInterface.py:98-100`)—the accepted-socket half of `bugs/023`, in the POSIX
-    // server rather than the Network.framework one. This port set only `SO_NOSIGPIPE`, so
-    // small control frames sat behind Nagle's delayed-ACK timer on every shared-instance
-    // client. Found while building `RNSSocketOptions`; not in `bugs/023` as filed.
+    // (`LocalInterface.py:98-100`). Without it, small control frames wait for Nagle's delayed-ACK
+    // timer.
     RNSSocketOptions.applyLocalOptions(toFileDescriptor: clientFD)
     lock.lock()
     acceptedDescriptors.append(clientFD)

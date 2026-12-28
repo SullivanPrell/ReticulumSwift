@@ -30,10 +30,8 @@ final class AnnounceQueue {
 
   /// Per-interface backlog cap.
   ///
-  /// Matches Python's `Reticulum.MAX_QUEUED_ANNOUNCES
-  /// = 16384`. The previous value of 16 silently dropped forwarded announces on
-  /// any network with more than ~16 destinations announcing within one
-  /// rate-limit window, which manifested as peers "not seeing" announces.
+  /// A low cap drops forwarded announces on a busy network, and their destinations stay
+  /// unreachable. Python: `Reticulum.MAX_QUEUED_ANNOUNCES`.
   static let maxQueued: Int = 16384
   /// Maximum lifetime for a queued announce in seconds.
   ///
@@ -55,11 +53,9 @@ final class AnnounceQueue {
   private static let jitterMultiplierOverrideStorage = Locked<Double?>(wrappedValue: nil)
 
   private(set) var entries: [Entry] = []
-  /// Destination hashes queued, for O(1) duplicate detection.
+  /// Destination hashes queued, for duplicate detection without scanning `entries`.
   ///
-  /// Kept in
-  /// sync with `entries`—required now that `maxQueued` is 16384, where an
-  /// O(n) linear dedup scan per enqueue would be O(n²) to fill the queue.
+  /// Kept in sync with `entries`, which can hold 16384 items.
   private var queuedDests: Set<Data> = []
   var allowedAt: TimeInterval = 0  // wall clock when next announce may go out
 
@@ -67,7 +63,7 @@ final class AnnounceQueue {
   ///
   /// The Transport fetches a
   /// queue object (under its own `queueLock`), releases that lock, then calls
-  /// `shouldTransmit`/`drain` here—so the same queue is mutated concurrently
+  /// `shouldTransmit`/`drain` here, so the same queue is mutated concurrently
   /// by the inbound thread and the jobs-timer thread. Self-contained leaf lock:
   /// the bodies below make no callouts, so it never nests with any other lock.
   private let lock = NSLock()
@@ -82,12 +78,10 @@ final class AnnounceQueue {
   /// Mirrors the core of Python's `Transport.outbound` announce-handling block,
   /// including the random jitter on the fast path:
   ///   `allowed_at = now + tx_time/cap + random() * tx_time/cap`
+  ///
+  /// `announceCap` is the interface's own fraction (`Interface.announceCap`), because Python
+  /// divides by `interface.announce_cap` at every rate computation (`Transport.py:1284`, `:2893`).
   @discardableResult
-  /// `announceCap` is the interface's own fraction (`Interface.announceCap`), not this
-  /// type's static: Python divides by `interface.announce_cap` at every rate computation
-  /// (`Transport.py:1284`, `:2893`), so an operator's per-interface value is what shapes the
-  /// window. Passing it in rather than reading a static is the seam—the static stays only
-  /// as the class default the interface itself is initialized from.
   func shouldTransmit(
     packet: Packet,
     now: TimeInterval,
@@ -112,7 +106,7 @@ final class AnnounceQueue {
       return true
     }
 
-    // Rate-limited—queue if room.
+    // Rate-limited: queue if room.
     enqueue(
       Entry(
         destinationHash: packet.destinationHash,
@@ -129,9 +123,9 @@ final class AnnounceQueue {
   /// Caller must hold `lock` (called only from `shouldTransmit`).
   private func enqueue(_ entry: Entry) {
     if queuedDests.contains(entry.destinationHash) {
-      // Duplicate destination already queued—keep the fresher announce.
-      // Rare path (only when the same destination re-queues), so the linear
-      // scan to find it's acceptable.
+      // Duplicate destination already queued: keep the fresher announce. Rare
+      // path (only when the same destination re-queues), so the linear scan to
+      // find it is acceptable.
       if let idx = entries.firstIndex(where: { $0.destinationHash == entry.destinationHash }),
         entry.emitted > entries[idx].emitted
       {

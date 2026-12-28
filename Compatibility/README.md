@@ -19,7 +19,7 @@ The Swift side calls only the public API.
 
 | Example | Swift client, Python server | Python client, Swift server | Python at both ends, Swift between |
 |---|---|---|---|
-| `Minimal.py` | ✓ | — | — |
+| `Minimal.py` | ✓ | n/a | n/a |
 | `Announce.py` | ✓ | ✓ | ✓ |
 | `Broadcast.py` | ✓ | ✓ | ✓ (shared instance) |
 | `Echo.py` | ✓ | ✓ | ✓ |

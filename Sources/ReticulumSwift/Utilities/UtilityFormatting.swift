@@ -12,10 +12,10 @@ import Foundation
 
 /// Output formatters belonging to the `rn*` command-line utilities.
 ///
-/// These are deliberately *not* the same as the `RNS.prettysize` / `RNS.prettyspeed`
-/// helpers in ``RNSUtilities``. The Python utilities each define their own local
-/// `size_str` / `speed_str` / `pretty_date`, and those differ from the library ones in
-/// ways that are visible in the output:
+/// These aren't the same as the `RNS.prettysize` / `RNS.prettyspeed` helpers in
+/// ``RNSUtilities``. The Python utilities each define their own local `size_str` /
+/// `speed_str` / `pretty_date`, and those differ from the library ones in ways that
+/// are visible in the output:
 ///
 /// - `speed_str` uses a **lowercase `k`** for kilobits (`"1.50 kbps"`) but an uppercase
 ///   `K` for kilobytes, whereas `RNS.prettyspeed` always produces `"1.50 Kbps"`.
@@ -36,7 +36,7 @@ public enum UtilityFormatting {
   /// - Parameters:
   ///   - value: the quantity to format.
   ///   - suffix: `"B"` for bytes (default). Passing `"b"` multiplies by 8 first, so a
-  ///     byte count can be rendered as bits—exactly what the Python helper does.
+  ///     byte count can be rendered as bits, as the Python helper does.
   /// - Returns: The formatted quantity, with its unit prefix and suffix.
   public static func sizeStr(_ value: Double, suffix: String = "B") -> String {
     let units = ["", "K", "M", "G", "T", "P", "E", "Z"]
@@ -52,7 +52,8 @@ public enum UtilityFormatting {
       }
       number /= 1000.0
     }
-    // Python: "%.2f%s%s"—note the missing space, unlike every preceding branch.
+    // Python: "%.2f%s%s": note the missing space, unlike every preceding
+    // branch.
     return unsafe String(format: "%.2fY%@", number, suffix)
   }
 
@@ -82,7 +83,7 @@ public enum UtilityFormatting {
 
     for unit in units {
       if abs(number) < 1000.0 {
-        // Python: "%3.2f %s%s"—two decimals at every magnitude, base included.
+        // Python: "%3.2f %s%s": two decimals at every magnitude, base included.
         return unsafe String(format: "%3.2f %@%@", number, unit, suffix)
       }
       number /= 1000.0
@@ -94,8 +95,8 @@ public enum UtilityFormatting {
 
   /// Coarse "time ago" phrasing, matching `pretty_date` in rnpath.py:528.
   ///
-  /// The Python original returns the bare quantity with no "ago" suffix—callers add
-  /// their own wording—and its thresholds are irregular (two identical `< 10` and
+  /// The Python original returns the bare quantity with no "ago" suffix (callers add
+  /// their own wording), and its thresholds are irregular (two identical `< 10` and
   /// `< 60` branches, a `< 70` special case for "1 minute", minutes up to two hours).
   /// Those quirks are reproduced rather than tidied, so output matches.
   ///

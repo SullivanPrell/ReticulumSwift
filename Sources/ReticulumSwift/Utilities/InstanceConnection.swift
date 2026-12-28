@@ -27,9 +27,9 @@ import Foundation
 /// | ``Role/localClient``   | `is_connected_to_shared_instance = True`            |
 /// | ``Role/standalone``    | `is_standalone_instance = True`                     |
 ///
-/// Note that `Reticulum` itself is deliberately left alone: it doesn't probe or bind
-/// anything on `start()`, because embedders such as RetiOS manage their own interface
-/// set. Attaching is a utility-level concern, so it lives here.
+/// `Reticulum` itself doesn't probe or bind anything on `start()`, because embedders
+/// such as RetiOS manage their own interface set. Attaching is a utility-level
+/// concern, so it lives here.
 public final class InstanceConnection: Sendable {
 
   // MARK: - Role
@@ -61,8 +61,8 @@ public final class InstanceConnection: Sendable {
   /// How this process is attached.
   public let role: Role
 
-  /// Management RPC channel—non-nil only when attached as a ``Role/localClient``,
-  /// because that's the only case where another process owns the state worth asking about.
+  /// Management RPC channel: non-nil only when attached as a ``Role/localClient``, because
+  /// that's the only case where another process owns the state worth asking about.
   public let rpc: RPCClient?
 
   /// Python: `is_connected_to_shared_instance`.
@@ -93,10 +93,10 @@ public final class InstanceConnection: Sendable {
 
   /// Python: `Reticulum.get_medium_path_timeout()` (`Reticulum.py:1766-1784`).
   ///
-  /// The `rn*` utilities floor every path-resolution deadline at this value, so answering
-  /// from the wrong process isn't a cosmetic error: a local client's own transport has a
-  /// single loopback interface, and its bitrate would report the network as fast no matter
-  /// what radio the daemon is actually running.
+  /// The `rn*` utilities floor every path-resolution deadline at this value, so the daemon
+  /// has to answer: a local client's own transport has a single loopback interface, and
+  /// its bitrate would report the network as fast no matter what radio the daemon is
+  /// running.
   public func mediumPathTimeout() -> TimeInterval {
     InstanceConnection.mediumPathTimeout(
       rpc: isConnectedToSharedInstance ? rpc : nil,
@@ -105,11 +105,11 @@ public final class InstanceConnection: Sendable {
 
   /// The routing decision on its own, so both arms are reachable from a test without a live
   /// attachment. `rpc` is non-nil only for a ``Role/localClient``; `transport` may be nil for
-  /// a caller that holds no local stack, and answers `0`—the same "unknown" the accessor
+  /// a caller that holds no local stack, and answers `0`, the same "unknown" the accessor
   /// returns before any bitrate has been computed.
   public static func mediumPathTimeout(rpc: RPCClient?, transport: Transport?) -> TimeInterval {
-    // Python logs and returns `0` on any RPC failure, deliberately *not* falling back to
-    // the local value: a local client's own loopback bitrate would read as a fast network.
+    // Python logs and returns `0` on any RPC failure without falling back to the local
+    // value, because a local client's own loopback bitrate would read as a fast network.
     // `try?` over an optional-returning throwing call flattens both "the call threw" and
     // "the daemon answered nil" into that same answer.
     if let rpc { return (try? rpc.mediumPathTimeout()) ?? 0 }
@@ -137,18 +137,12 @@ public final class InstanceConnection: Sendable {
 
   /// The home directory the config search starts from.
   ///
-  /// Python reaches `~/.reticulum` through `os.path.expanduser("~")`, which returns
-  /// **`$HOME` when it's set** and only falls back to the password database otherwise.
-  /// `NSHomeDirectory()` doesn't: on macOS it always reports the account's real home,
-  /// so a Swift utility launched with `HOME` pointed at a sandbox silently read and wrote
-  /// the developer's actual `~/.reticulum`—and, finding the real daemon's identity
-  /// there, authenticated to the real daemon on 37428 and reported its status. That's
-  /// how `tri-test` came to be running "isolated" Swift utilities against a live node;
-  /// its Python half was correctly sandboxed the whole time.
+  /// Python's `os.path.expanduser("~")` returns `$HOME` when it's set, and uses the password
+  /// database otherwise. `NSHomeDirectory()` ignores `$HOME` on macOS, so a utility relying on it
+  /// in a sandbox would read the account's real `~/.reticulum` and attach to its live daemon.
   ///
-  /// `NSHomeDirectory()` stays as the fallback rather than
-  /// `FileManager.homeDirectoryForCurrentUser`, which is macOS-only—this type lives in
-  /// the library target and has to keep compiling for iOS, tvOS and watchOS.
+  /// `NSHomeDirectory()` is the fallback instead of `FileManager.homeDirectoryForCurrentUser`,
+  /// which is macOS-only.
   static func homeDirectory(environment: [String: String] = ProcessInfo.processInfo.environment)
     -> URL
   {
@@ -158,23 +152,17 @@ public final class InstanceConnection: Sendable {
     return URL(fileURLWithPath: NSHomeDirectory())
   }
 
-  /// `os.path.expanduser`—expand a leading `~` from `$HOME`.
+  /// `os.path.expanduser`: expand a leading `~` from `$HOME`.
   ///
-  /// The counterpart to ``homeDirectory(environment:)`` for the paths a *user* types, and it
-  /// exists for the same reason. `NSString.expandingTildeInPath` ignores `$HOME` on macOS
-  /// exactly as `NSHomeDirectory()` does, so `--config ~/scratch` under a relocated `HOME`
-  /// resolved into the account's real home while the surrounding code believed it was
-  /// sandboxed. Eleven call sites across five utilities used it (`bugs/024`), which is why the
-  /// 1.7.0 fix—one resolver, in one place—didn't hold: it corrected where the *default*
-  /// came from and left every explicit `~` path going somewhere else.
+  /// The counterpart to ``homeDirectory(environment:)`` for paths a user types.
+  /// `NSString.expandingTildeInPath` ignores `$HOME` on macOS, so don't use it.
   ///
-  /// Semantics, matching CPython's `posixpath.expanduser`:
+  /// Semantics match CPython's `posixpath.expanduser`, except for `~user`:
   /// - `"~"` → `$HOME`, `"~/x"` → `$HOME/x`.
   /// - A trailing slash on `$HOME` isn't doubled.
-  /// - `~user` is returned **unchanged**. CPython looks it up in the password database;
-  ///   nothing in RNS passes one, and silently resolving it to `$HOME` would be worse than
-  ///   leaving it for the filesystem to reject.
-  /// - Anything not starting with `~` is returned unchanged.
+  /// - `~user` is returned unchanged. CPython looks it up in the password database, but nothing in
+  ///   RNS passes one.
+  /// - Anything that doesn't start with `~` is returned unchanged.
   static func expandTilde(
     _ path: String,
     environment: [String: String] = ProcessInfo.processInfo.environment
@@ -186,16 +174,15 @@ public final class InstanceConnection: Sendable {
 
   /// ``expandTilde(_:environment:)`` against an explicitly supplied home.
   ///
-  /// The core implementation, separate so `rncp`—whose filesystem abstraction already carries
-  /// an injected home—reaches the same expansion rather than keeping its own copy. It had
-  /// one; the two agreed except on a home with repeated trailing slashes, where CPython's
-  /// `rstrip('/')` is what this does.
+  /// The core implementation, separate so `rncp`, whose filesystem abstraction already
+  /// carries an injected home, reaches the same expansion rather than keeping its own copy. A
+  /// home with repeated trailing slashes follows CPython's `rstrip('/')`.
   static func expandTilde(_ path: String, home: String) -> String {
     guard path.hasPrefix("~") else { return path }
     let rest = String(path.dropFirst())
     if rest.isEmpty { return home }
-    // `~user…`—not this parser's to expand. CPython consults the password database; RNS never does,
-    // and resolving it to `$HOME` would be worse than letting the filesystem reject it.
+    // `~user…`, not this parser's to expand. CPython consults the password database; RNS never
+    // does, and resolving it to `$HOME` would be worse than letting the filesystem reject it.
     guard rest.hasPrefix("/") else { return path }
     // CPython: `userhome.rstrip('/') + path[i:]` (`posixpath.expanduser`).
     var base = home
@@ -262,8 +249,9 @@ public final class InstanceConnection: Sendable {
   ///     a standalone stack (`Reticulum.py:445-453`).
   ///   - logLevel: log verbosity for the stack this call brings up.
   ///   - synthesizeInterfaces: whether to bring up the interfaces named in the config
-  ///     file. A utility attaching as a local client must not, since the shared instance
-  ///     already owns them—this mirrors Python only adding the `LocalClientInterface`.
+  ///     file. A utility attaching as a local client must not, since the shared
+  ///     instance already owns them. This mirrors Python only adding the
+  ///     `LocalClientInterface`.
   ///   - localSocketPath: share the instance over a Unix stream socket at this path instead of
   ///     the TCP `shared_instance_port`, as Python does on Linux (`Reticulum.py:874-885`). An
   ///     iOS app reaches an instance in its network extension this way. Swift-only: no config
@@ -417,9 +405,9 @@ public final class InstanceConnection: Sendable {
       throw error
     }
 
-    // Python constructs the control `Listener` unguarded (`Reticulum.py:366`), so a failed
-    // bind propagates out of `Reticulum.__init__` and the process exits. A shared instance with
-    // no control socket would run on while every `rn*` utility reports it missing (`bugs/040`).
+    // Python constructs the control `Listener` without a guard (`Reticulum.py:366`), so a failed
+    // bind propagates out of `Reticulum.__init__` and the process exits. Without its control
+    // socket, every `rn*` utility would report a running shared instance as missing.
     do {
       try reticulum.startRPC(port: controlPort)
     } catch {

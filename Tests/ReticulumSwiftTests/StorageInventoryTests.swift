@@ -12,13 +12,10 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Guards the claim that there is exactly one place naming the files this stack persists.
+/// `StorageInventory` is the only place that names the files this stack persists.
 ///
-/// `bugs/029`—four persisted files diverged from the reference in name *and* encoding for the
-/// whole life of the port, under 3400 passing tests and a green interop suite. Nothing found them
-/// because nothing could: each name was a string literal at its own call site, and no place in the
-/// code held the claim "this is the set of files this stack persists." A test can compare an inventory
-/// against the reference's; it can't compare scattered literals.
+/// A test can compare one inventory with Python's file names and encodings. It can't compare string
+/// literals spread over the call sites.
 final class StorageInventoryTests: XCTestCase {
 
   /// Components that name *where the config directory is*, not a file inside it. Resolving the
@@ -88,35 +85,29 @@ final class StorageInventoryTests: XCTestCase {
       `StorageInventory` does not declare:
       \(undeclared.joined(separator: "\n"))
       A persisted path composed at its call site cannot be compared against the \
-      reference's, which is how all four files in bugs/029 diverged unnoticed. \
-      Declare it in StorageInventory — with the Python file:line it mirrors, or \
+      reference's. Declare it in StorageInventory — with the Python file:line it mirrors, or \
       an explicit reason if it is port-only — and resolve it from there. A path \
       outside the configuration directory has no entry to be, and belongs in one \
       of the exemption sets above with its reason stated.
       """)
   }
 
-  /// Nothing on disk bears a name the reference doesn't use.
+  /// Nothing on disk has a name Python doesn't use.
   ///
-  /// The preceding guard compares the *sources* against the inventory. This one compares the
-  /// **filesystem** against it: a daemon runs against an empty directory, is exercised and
-  /// stopped, and every path it left behind must be a declared entry—with a Python
-  /// `file:line` behind it unless it's a declared divergence. A path composed somewhere the
-  /// source scan can't see (a computed name, a dependency, a future writer) shows up here and
-  /// nowhere else.
+  /// A daemon runs against an empty directory, is exercised and stopped, and every path it leaves
+  /// behind must be a declared entry. This finds names that the source scan can't see, such as a
+  /// computed one.
   ///
-  /// The live comparison against what a *Python* daemon writes from the same exercise is
-  /// `tri-test/tests/test_state_roundtrip.py` (§4); this is its unit-level counterpart, and the
-  /// two answer different questions—this one is about names this port invents, that one about names
-  /// the reference has and this port lacks.
+  /// `reticulum-interop`'s `test_state_roundtrip.py` compares the same exercise with what a Python
+  /// daemon writes.
   func testNoFileBearsANameTheReferenceDoesNotUse() throws {
     let dir = FileManager.default.temporaryDirectory
       .appendingPathComponent("rns-created-set-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
 
-    // A daemon that learns a path, an identity, a ratchet and a replay entry—so every
-    // table has something to write, not just the directories.
+    // A daemon that learns a path, an identity, a ratchet and a replay entry, so
+    // every table has something to write, not just the directories.
     let rns = Reticulum(configuration: .init(storagePath: dir))
     try rns.start()
     let iface = LoopbackInterface(name: "created0")
@@ -172,20 +163,20 @@ final class StorageInventoryTests: XCTestCase {
       a divergence with its reason.
       """)
 
-    // And specifically none of the names this change retired. They're orphans by decision:
-    // left alone if already present, never created again.
+    // None of the orphan names either: files that already exist are left alone, and nothing creates
+    // new ones.
     for orphan in StorageInventory.preParityOrphans {
       XCTAssertFalse(
         FileManager.default.fileExists(
           atPath: dir.appendingPathComponent(orphan).path),
-        "`\(orphan)` is a pre-parity name; nothing may write it again (bugs/029)")
+        "`\(orphan)` is an orphan name; nothing may write it")
     }
   }
 
   /// A declared divergence has to *be* declared as one.
   ///
   /// A port-only path recorded as if the
-  /// reference backed it's the same undocumented divergence in a costume.
+  /// reference backed it is just as undocumented.
   func testPortOnlyEntriesAreMarkedRatherThanCitedAsReference() {
     let suspicious = StorageInventory.Entry.all.filter {
       guard case .reference(let cite) = $0.authority else { return false }
@@ -209,8 +200,7 @@ final class StorageInventoryTests: XCTestCase {
       "\(uncited.count) inventory entr(ies) carry no authority: "
         + uncited.map(\.relativePath).joined(separator: ", ")
         + ". Cite the Python file:line the name mirrors, or state that it is "
-        + "port-only and why — an undocumented divergence is the one outcome "
-        + "bugs/029 rules out.")
+        + "port-only and why.")
   }
 
   func testNoTwoEntriesResolveToTheSamePath() {
@@ -232,9 +222,9 @@ final class StorageInventoryTests: XCTestCase {
   /// Every path component a literal names in production sources, outside comments.
   ///
   /// Two forms name one: `appendingPathComponent("literal")`, and a `"/literal"` concatenated
-  /// onto a path. The second form is read because a whole subsystem can use it alone—no file
-  /// under `Utilities/RNGit` calls `appendingPathComponent` with a literal at all—and a scan that
-  /// reads only the first reports a clean tree it never looked at.
+  /// onto a path. The second form is read because a whole subsystem can use it alone (no file
+  /// under `Utilities/RNGit` calls `appendingPathComponent` with a literal at all), and a scan
+  /// that reads only the first reports a clean tree it never looked at.
   ///
   /// Interpolated components are skipped: they name per-invocation temporaries (`rnid-<uuid>.tmp`)
   /// rather than a persisted path, and there is nothing stable to declare.

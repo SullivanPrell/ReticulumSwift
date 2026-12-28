@@ -12,13 +12,8 @@ import Foundation
 
 /// Encoders and decoders completing the rnx wire types declared in `RNXProtocol.swift`.
 ///
-/// Python reference: `RNS/Utilities/rnx.py:155-160` (request decode),
-/// `rnx.py:167-252` (result build), `rnx.py:379-385` (request build),
-/// `rnx.py:441-457` (result decode).
-///
-/// Everything here exists because `RNXProtocol.swift` shipped encode-only for the
-/// request and decode-only for the result, which is exactly the half a client needs and
-/// exactly the wrong half for a listener.
+/// Python reference: `RNS/Utilities/rnx.py:155-160` (request decode), `rnx.py:167-252` (result
+/// build), `rnx.py:379-385` (request build), `rnx.py:441-457` (result decode).
 
 // MARK: - RNXRequest
 
@@ -46,7 +41,7 @@ extension RNXRequest {
 
   /// The 5-element msgpack array Python builds at rnx.py:379-385.
   ///
-  /// Pass this to `link.request(path:nativeValue:)`—**never** to
+  /// Pass this to `link.request(path:nativeValue:)`: **never** to
   /// `link.request(path:data:)`, which wraps the bytes as msgpack `.bytes` so a Python
   /// listener's `data[0]` becomes an `int`, `.decode("utf-8")` raises inside the
   /// response generator, and no response is ever sent.
@@ -76,7 +71,7 @@ extension RNXRequest {
     guard case .array(let arr) = value, arr.count == 5 else {
       throw RNXError.malformedRequest
     }
-    // Python: `command = data[0].decode("utf-8")`—a non-bytes element raises.
+    // Python: `command = data[0].decode("utf-8")`: a non-bytes element raises.
     guard case .bytes(let commandBytes) = arr[0],
       let command = String(data: commandBytes, encoding: .utf8)
     else {
@@ -124,10 +119,10 @@ extension RNXResult {
 
   /// The 8-element msgpack array a `NativeRequestHandler` returns.
   ///
-  /// `Link.dispatchRequest` wraps it as `msgpack([request_id, value])`, which is exactly
+  /// `Link.dispatchRequest` wraps it as `msgpack([request_id, value])`, which is
   /// Python's `umsgpack.packb([request_id, response])` (Link.py:848). Returning
-  /// `.bytes(pack())` instead would give a Python client `response[0]` on a bytes object
-  ///—an `int`, truthy for any non-zero first byte, so `executed` would silently read True.
+  /// `.bytes(pack())` instead would give a Python client `response[0]` on a bytes object:
+  /// an `int`, truthy for any non-zero first byte, so `executed` would silently read True.
   ///
   /// Index `[6]` always encodes as float64, matching RNS's vendored umsgpack, whose
   /// `_float_precision` auto-detects "double" on any 64-bit build.

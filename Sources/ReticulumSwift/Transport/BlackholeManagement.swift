@@ -58,7 +58,7 @@ extension Transport {
     reason: String? = nil
   ) -> Bool? {
     // Insert under blackholeLock, RELEASE it, then removeBlackholedPaths()
-    // (which re-acquires blackholeLock via its own check)—the leaf lock is
+    // (which re-acquires blackholeLock via its own check). The leaf lock is
     // non-recursive, so it must not be held across that call.
     blackholeLock.lock()
     guard !blackholedIdentities.keys.contains(identityHash) else {
@@ -110,8 +110,8 @@ extension Transport {
       }
     }
     // Snapshot (destHash → identityHash) under `lock`, decide which are
-    // blackholed under blackholeLock, then remove under `lock`—the two
-    // locks are never held simultaneously.
+    // blackholed under blackholeLock, then remove under `lock`. The two locks
+    // are never held simultaneously.
     lock.lock()
     let candidates: [(dest: Data, identity: Data)] = paths.keys.compactMap { destHash in
       guard let identity = knownIdentities[destHash] else { return nil }
@@ -177,7 +177,7 @@ extension Transport {
   /// writes `umsgpack.packb({identity_hash: entry})` for entries whose source is the
   /// local transport identity.
   ///
-  /// The encoding is **msgpack, keyed by the raw 16-byte identity hash**—not JSON and
+  /// The encoding is **msgpack, keyed by the raw 16-byte identity hash**, not JSON and
   /// not hex strings. These files are a shared, cross-implementation format: an instance
   /// publishes its `local` list for others to consume as a blackhole source, and
   /// `reload_blackhole` on the other side feeds whatever it finds straight into
@@ -213,9 +213,9 @@ extension Transport {
 
   /// Load blackhole entries from a directory, matching Python's multi-source logic.
   ///
-  /// - `<directory>/local`—own entries (source = transportIdentity.hash)
-  /// - `<directory>/<identity-hash-hex>`—external source files;
-  ///   only loaded when the source identity hash is in `allowedSources`.
+  /// - `<directory>/local`: own entries (source = transportIdentity.hash)
+  /// - `<directory>/<identity-hash-hex>`: external source files; only loaded
+  ///   when the source identity hash is in `allowedSources`.
   ///
   /// Entries whose `until` timestamp is in the past are skipped.
   /// Existing own-sourced entries aren't overwritten by external sources.

@@ -33,9 +33,6 @@ final class HashVectorTests: XCTestCase {
     XCTAssertEqual(result, expected)
   }
 
-  // Note: 1 million 'a's test would be too slow for unit tests
-  // func testSHA2561MillionA() { ... }
-
   // MARK: - Truncated hash
 
   func testTruncatedHashIs16Bytes() {

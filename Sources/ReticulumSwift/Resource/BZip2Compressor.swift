@@ -25,7 +25,7 @@ import Foundation
 ///
 /// Wire format: identical to Python's `bz2.compress(data, compresslevel=9)`.
 public struct BZip2Compressor: DataCompressor {
-  /// bz2 block size (1–9). 9 matches Python's `bz2.compress` default.
+  /// bz2 block size (1 to 9). 9 matches Python's `bz2.compress` default.
   public let blockSize: Int32
   /// verbosity passed to BZ2_bzBuffToBuffCompress (0 = silent).
   public let verbosity: Int32

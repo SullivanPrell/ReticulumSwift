@@ -14,8 +14,8 @@ import XCTest
 
 /// Tests for LINKREQUEST relay through a transport node.
 ///
-/// Python reference: `Transport.py` lines 1559–1633—when the relay receives a
-/// HEADER_2 LINKREQUEST addressed to it, it must:
+/// Python reference: `Transport.py` lines 1559 to 1633, when the relay receives
+/// a HEADER_2 LINKREQUEST addressed to it, it must:
 ///   - If `remaining_hops == 1` (Swift: `path.hops == 0`): strip transport header
 ///     and forward as HEADER_1 so the final destination can accept it.
 ///   - If `remaining_hops > 1`  (Swift: `path.hops > 0`): update transport_id to
@@ -64,7 +64,7 @@ final class LinkRequestRelayTests: XCTestCase {
     let rT = Transport.unenforced()
     let aT = Transport.unenforced()
 
-    // rT is the relay—must have transport enabled.
+    // rT is the relay: must have transport enabled.
     rT.transportEnabled = true
 
     // A registers a link-accepting destination.
@@ -154,10 +154,9 @@ final class LinkRequestRelayTests: XCTestCase {
       "Forwarded LINKREQUEST must have no transport_id (HEADER_1)")
   }
 
-  /// End-to-end: B initiates link via relay R to destination A.
-  /// After the fix, A receives HEADER_1 and answers.
+  /// End-to-end: B initiates a link through relay R to destination A.
   ///
-  /// The link is established.
+  /// A receives HEADER_1 and answers, and the link is established.
   func testRelayedLinkEstablishes() throws {
     // NB: rT must be held alive or the relay's inboundHandler becomes nil.
     let (bT, rT, aT, aDest, _, _) = try makeTopology()

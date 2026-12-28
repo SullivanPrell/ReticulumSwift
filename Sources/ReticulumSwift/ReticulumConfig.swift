@@ -47,17 +47,11 @@ public struct ReticulumConfig: Sendable {
   /// (`None`) (`Reticulum.py:781-795`), and `rnstatus` prints a different message for each.
   public var hasInterfacesSection = false
 
-  /// `"<section>.<key>"` for every key in a recognized top-level section that no branch
-  /// matched—that is, every key this parser silently discarded.
+  /// `"<section>.<key>"` for every key in a recognized top-level section that the parser didn't
+  /// match.
   ///
-  /// `bugs/030`. The parser's `default: break` is invisible from the outside: a key it does
-  /// not know is indistinguishable from a key it read and applied, which is how the port
-  /// shipped an example config advertising four controls it ignores. Recording them makes
-  /// "the parser reads this key" an assertable fact rather than an assumption, and gives a
-  /// daemon something to warn about when an operator misspells a directive.
-  ///
-  /// Interface subsections aren't included: they keep every key verbatim in
-  /// ``InterfaceConfig/parameters``, so nothing is discarded at parse time there.
+  /// The daemon warns about them, so a misspelled directive isn't ignored without notice. Interface
+  /// subsections aren't included, because ``InterfaceConfig/parameters`` keeps every key.
   public private(set) var unrecognisedKeys: [String] = []
 
   // MARK: - [reticulum] section
@@ -168,12 +162,10 @@ public struct ReticulumConfig: Sendable {
     /// Mirrors Python's `autoconnect_unverified_implementations` (RNS 1.5.5).
     public var autoconnectUnverifiedImplementations = false
 
-    // MARK: - `bugs/030`—the rest of the section
+    // MARK: - The rest of the section
     //
-    // Everything below was emitted by this port's own config templates, or read by the
-    // reference, and parsed by nothing. Each is `nil` when the key is absent, so an
-    // unconfigured option keeps the built-in default rather than overwriting it with a zero
-    //—which is how Python's `if option ==` chain behaves.
+    // Each is `nil` when the key is absent, so an unconfigured option keeps the built-in default.
+    // Python's `if option ==` chain does the same.
 
     /// Shared-instance RPC authentication key, as raw bytes.
     ///
@@ -347,14 +339,10 @@ public struct ReticulumConfig: Sendable {
     /// parameters like `target_host`, `target_port`, and so on).
     public var parameters: [String: String]
 
-    /// Explicit rather than relying on the memberwise initializer, which a `public struct`
-    /// only exposes internally.
+    /// Creates a block from its name, type, and parameters.
     ///
-    /// A caller outside this module needs to build one: `Reticulum
-    /// .applyInterfaceConfiguration(to:from:)` and `applyIfacConfiguration(to:from:)` take a
-    /// block, and the interfaces RetiOS constructs in code have no config file to come from—so
-    /// without this they couldn't reach the parser at all, which is the shape of
-    /// `bugs/015` (the API exists; nothing outside can call it).
+    /// An app that builds interfaces without a config file needs a block to pass to
+    /// `Reticulum.applyInterfaceConfiguration(to:from:)` and `applyIfacConfiguration(to:from:)`.
     public init(name: String, type: String, enabled: Bool, parameters: [String: String]) {
       self.name = name
       self.type = type
@@ -374,7 +362,7 @@ public struct ReticulumConfig: Sendable {
     /// Python reads as floats (`Reticulum.py:791-813`).
     public func double(_ key: String) -> Double? { parameters[key].flatMap(Double.init) }
 
-    /// Nested `[[[sub]]]` blocks—configobj's third section level, which
+    /// Nested `[[[sub]]]` blocks: configobj's third section level, which
     /// `RNodeMultiInterface` reads as its per-radio rows (`RNodeMultiInterface.py:169-218`).
     ///
     /// Before these existed, a `[[[sub]]]` line satisfied the parser's `[[` / `]]` checks
@@ -477,7 +465,7 @@ public struct ReticulumConfig: Sendable {
         .trimmingCharacters(in: .whitespaces)
       guard !line.isEmpty else { continue }
 
-      // [[[Sub-block]]]—must be tested before `[[`, which its brackets also satisfy;
+      // [[[Sub-block]]]: must be tested before `[[`, which its brackets also satisfy;
       // that precedence inversion is what leaked RNodeMulti radio rows out as top-level
       // interfaces named `[sub]`.
       if line.hasPrefix("[[[") && line.hasSuffix("]]]") {
@@ -536,9 +524,8 @@ public struct ReticulumConfig: Sendable {
           }
         case "panic_on_interface_error":
           cfg.reticulum.panicOnInterfaceError = parseBool(value) ?? false
-        // Python's spelling is `respond_to_probes` (Reticulum.py:550-552), which is
-        // also the key documented in the example config; `allow_probes` is this
-        // port's older name. Both are accepted.
+        // `respond_to_probes` is Python's key (Reticulum.py:550-552). `allow_probes` is an alias
+        // that existing config files may use.
         case "allow_probes", "respond_to_probes":
           cfg.reticulum.allowProbes = parseBool(value) ?? false
         case "enable_remote_management":
@@ -626,7 +613,7 @@ public struct ReticulumConfig: Sendable {
         case "autoconnect_unverified_implementations":
           if let b = parseBool(value) { cfg.reticulum.autoconnectUnverifiedImplementations = b }
 
-        // MARK: `bugs/030`—keys the templates advertised and nothing read
+        // MARK: Keys the config templates advertise
 
         case "rpc_key":
           // Python logs and falls back to the derived key on a malformed value
@@ -651,11 +638,11 @@ public struct ReticulumConfig: Sendable {
           // `LINK_MTU_DISCOVERY = True` (`:105`), so `link_mtu_discovery = no` can't
           // disable anything there. Every neighbouring option in the same chain
           // (`use_implicit_proof`, `discover_interfaces`, `publish_blackhole`) assigns
-          // both directions, so this reads as a slip rather than a decision—and the
+          // both directions, so this reads as a slip rather than a decision, and the
           // `interface-configuration` spec requires the key to be able to disable
-          // discovery. Honoured both ways here. Purely local policy: declining to raise
-          // a link's MTU is a case the negotiation already handles, so no peer can tell
-          // this apart from a node that simply didn't offer a larger MTU.
+          // discovery. Honoured both ways here. Local policy: declining to raise a
+          // link's MTU is a case the negotiation already handles, so no peer can tell
+          // this apart from a node that didn't offer a larger MTU.
           if let b = parseBool(value) { cfg.reticulum.linkMtuDiscovery = b }
         case "force_shared_instance_bitrate":
           if let n = Int(value) { cfg.reticulum.forceSharedInstanceBitrate = n }
@@ -758,11 +745,9 @@ public struct ReticulumConfig: Sendable {
 
   /// The default configuration file content, written when no config exists.
   ///
-  /// Python: `RNS/Reticulum.py:1818+`, `__default_rns_config__`—written by
-  /// `__create_default_config()` on a first run. The byte-exact transcription lives in
-  /// ``RNSConfigTemplates/defaultConfig``, next to its SHA-256 regression test.
-  /// Previously this was a 17-line abridgement, so a config directory created by
-  /// ReticulumSwift looked nothing like one created by Python RNS.
+  /// Python: `RNS/Reticulum.py:1818+`, `__default_rns_config__`, which `__create_default_config()`
+  /// writes on a first run. The byte-exact copy lives in ``RNSConfigTemplates/defaultConfig``, and
+  /// a test pins its SHA-256.
   public static let defaultConfigText = RNSConfigTemplates.defaultConfig
 }
 

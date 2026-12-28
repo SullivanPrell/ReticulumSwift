@@ -50,6 +50,10 @@ jobs:
           kill "$watchdog" 2>/dev/null || true
           exit $status
 
+      # A broken link in the wiki fails this step.
+      - name: Build the wiki
+        run: make docs
+
   compatibility:
     name: Reference examples (Python RNS)
     runs-on: macos-15

@@ -95,7 +95,7 @@ LATIN = {r'\be\.g\.,?': 'for example,', r'\bi\.e\.,?': 'that is,', r'\betc\.': '
 
 def apply_transforms(t, rules):
     if 'emdash' in rules:
-        # Google.EmDash: '\s[—–]\s' — close the spaces around an em or en dash.
+        # Google.EmDash: '\s[—–]\s'. Close the spaces around an em or en dash.
         t = re.sub(r'[ \t]+([—–])[ \t]+', r'\1', t)
     if 'spacing' in rules:
         # Google.Spacing: one space between sentences.

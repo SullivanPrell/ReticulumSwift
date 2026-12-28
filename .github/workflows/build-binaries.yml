@@ -5,7 +5,7 @@ name: Build binaries
 # from pinned source, builds the macOS slice natively (Homebrew OpenSSL/Boost),
 # publishes the xcframework as a Release asset, then opens a PR pointing
 # Package.swift at the release URL (checksummed) and removing the committed
-# binary. NOT scheduled — bumping i2pd is deliberate.
+# binary. It has no schedule, so i2pd moves only when someone runs it.
 
 on:
   workflow_dispatch:

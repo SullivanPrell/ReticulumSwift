@@ -71,12 +71,12 @@ public final class ChannelPacketHandle {
   public enum State { case sent, delivered, failed }
 
   /// Written from whichever thread the outlet confirms delivery on (a link
-  /// proof callback, a timeout work item) and read from another—`Channel`
-  /// polls it via `ChannelOutlet.getPacketState`, and `Link` filters its
-  /// proof waiters on it.
+  /// proof callback, a timeout work item) and read from another: `Channel`
+  /// polls it via `ChannelOutlet.getPacketState`, and `Link` filters its proof
+  /// waiters on it.
   ///
-  /// The writes below were already under `lock`, but
-  /// while this was a stored property every *read* still raced them.
+  /// `lock` guards only the writes below, so with a plain stored property every
+  /// *read* would race them.
   ///
   /// `lock` is a plain `NSLock` and is therefore NOT recursive: the mutators
   /// below must go through `unsafeState` directly, never this accessor, or they
@@ -97,10 +97,8 @@ public final class ChannelPacketHandle {
 
   /// Replaces the pending timeout work item, cancelling any previous one.
   ///
-  /// Outlets used to reach in and assign `handle.timeoutWork` directly, which
-  /// raced `markDelivered`/`markFailed` clearing the same field under `lock`
-  /// from the delivery thread. Going through the handle keeps every access on
-  /// one side of the lock.
+  /// Outlets must go through this method, because `markDelivered` clears the same
+  /// field under `lock` from the delivery thread.
   func setTimeoutWork(_ work: DispatchWorkItem?) {
     lock.lock()
     timeoutWork?.cancel()
@@ -108,7 +106,7 @@ public final class ChannelPacketHandle {
     lock.unlock()
   }
 
-  /// See `setTimeoutWork`—same reasoning.
+  /// See `setTimeoutWork` for why.
   func setDeliveredCallback(_ callback: (@Sendable (ChannelPacketHandle) -> Void)?) {
     lock.lock()
     deliveredCallback = callback
@@ -128,15 +126,6 @@ public final class ChannelPacketHandle {
     deliveredCallback = nil
     lock.unlock()
     cb?(self)
-  }
-
-  func markFailed() {
-    lock.lock()
-    unsafeState = .failed
-    timeoutWork?.cancel()
-    timeoutWork = nil
-    deliveredCallback = nil
-    lock.unlock()
   }
 }
 
@@ -208,7 +197,7 @@ final class Envelope {
     guard let raw, raw.count >= 6 else { throw ChannelError.invalidMsgType }
     let msgtype = UInt16(raw[0]) << 8 | UInt16(raw[1])
     sequence = UInt16(raw[2]) << 8 | UInt16(raw[3])
-    // bytes 4-5 are length (unused—body is remainder)
+    // bytes 4-5 are length (unused: body is remainder)
     let body = raw.dropFirst(6)
     guard let ctor = messageFactories[msgtype] else {
       throw ChannelError.notRegistered(msgtype)
@@ -298,7 +287,7 @@ public final class Channel: @unchecked Sendable {
   public static let seqModulus: UInt32 = 0x10000
   /// Bytes consumed by the channel envelope header (msgtype + sequence + length).
   ///
-  /// Python: `Channel.MDU_OVERHEAD = 4 + 2` (actually 6).
+  /// Python: `Channel.MDU_OVERHEAD = 4 + 2` (6).
   public static let mduOverhead: Int = 6
 
   private let outlet: ChannelOutlet
@@ -444,7 +433,7 @@ public final class Channel: @unchecked Sendable {
     sendLock.lock()
     defer { sendLock.unlock() }
 
-    // --- Phase 1: reserve sequence, pack, and size-check (under main lock) ---
+    // Reserve the sequence number, pack and check the size, under the lock.
     let reservedSequence: UInt16
     let envelope: Envelope
     let raw: Data
@@ -469,7 +458,7 @@ public final class Channel: @unchecked Sendable {
     nextSequence = UInt16((UInt32(reservedSequence) + 1) % Channel.seqModulus)
     lock.unlock()
 
-    // --- Phase 2: transmit (outside main lock to avoid re-entrancy) ---
+    // Transmit outside the lock, because the outlet can call back into this channel.
     let pkt = outlet.send(raw)
 
     // If the outlet couldn't transmit (link dropped), rewind sequence.
@@ -482,7 +471,7 @@ public final class Channel: @unchecked Sendable {
       throw ChannelError.linkNotReady
     }
 
-    // --- Phase 3: register envelope and callbacks (back under main lock) ---
+    // Register the envelope and its callbacks, under the lock again.
     var alreadyDelivered = false
     lock.lock()
     envelope.packet = pkt
@@ -514,14 +503,9 @@ public final class Channel: @unchecked Sendable {
     do {
       let envelope = Envelope(outlet: outlet, raw: raw)
 
-      // Unpack BEFORE taking the lock. `unpack` is fallible (unknown msgtype,
-      // short frame, decompression failure—all remotely triggerable) and
-      // reads only a snapshot of `messageFactories` while mutating the
-      // envelope's own local state. Decoding outside the lock guarantees a
-      // malformed or unknown frame can NEVER unwind to the catch with the
-      // Channel's non-recursive lock still held—previously that leaked the
-      // lock permanently, deadlocking every subsequent send/receive/shutdown
-      // (a single unknown-msgtype packet from a peer was enough).
+      // Unpack before taking the lock. A peer can make `unpack` throw (unknown message type, short
+      // frame, failed decompression), and the lock isn't recursive, so a throw while holding it
+      // would deadlock the channel.
       lock.lock()
       let factories = messageFactories
       lock.unlock()
@@ -563,7 +547,7 @@ public final class Channel: @unchecked Sendable {
       for m in toDeliver { runCallbacks(m) }
 
     } catch {
-      // Unknown message type or decode failure—drop silently.
+      // Unknown message type or decode failure: drop silently.
     }
   }
 
@@ -596,23 +580,23 @@ public final class Channel: @unchecked Sendable {
   ///
   /// Two cases:
   ///
-  /// * **Below `nextRxSequence`**—normally stale (already delivered), and
+  /// * **Below `nextRxSequence`**: normally stale (already delivered), and
   ///   dropped. The exception is a sequence that has *wrapped*: when
   ///   `nextRxSequence + windowMaxLimit` overflows the 16-bit sequence space,
   ///   sequence numbers from 0 up to that overflow point are legitimately
   ///   **future** frames and must be accepted, not dropped.
-  /// * **Above `nextRxSequence + windowMaxLimit`**—too far in the future to be
+  /// * **Above `nextRxSequence + windowMaxLimit`**: too far in the future to be
   ///   real, so dropped (RNS 1.4.1, commit a29a0871). This bounds how much a
   ///   peer can force buffering by sending a wild sequence number.
   ///
   /// Both the window bound and the future guard use the class-level
-  /// `windowMaxLimit` (48), not the adaptive per-instance `windowMax`—Python
-  /// reads `self.WINDOW_MAX`, which resolves to the class attribute because
-  /// the adaptive value lives under the distinct lowercase name `window_max`.
-  /// The future comparison is deliberately non-modular, matching Python: near
-  /// the top of the sequence space `nextRxSequence + windowMaxLimit` exceeds any
-  /// representable sequence, so the guard simply stops firing there rather
-  /// than wrapping around and rejecting valid frames.
+  /// `windowMaxLimit` (48), not the adaptive per-instance `windowMax`. Python
+  /// reads `self.WINDOW_MAX`, which resolves to the class attribute because the
+  /// adaptive value lives under the distinct lowercase name `window_max`. The
+  /// future comparison is non-modular, matching Python: near the top of the
+  /// sequence space `nextRxSequence + windowMaxLimit` exceeds any representable
+  /// sequence, so the guard stops firing there rather than wrapping around and
+  /// rejecting valid frames.
   private func isStaleSequence(_ seq: UInt16) -> Bool {
     let nrx = UInt32(nextRxSequence)
     let s = UInt32(seq)
@@ -811,11 +795,9 @@ public final class LinkChannelOutlet: ChannelOutlet {
   /// Sends `raw` as a single link packet.
   public func send(_ raw: Data) -> ChannelPacketHandle {
     let handle = ChannelPacketHandle(raw: raw)
-    // Send via the Link's channel path so the sent packet's hash is learned and
-    // can match the returning delivery proof (see Link.channelProofWaiters).
-    // Without this the handle would never transition to .delivered, the
-    // Channel send window (defaultWindow = 2) would never drain, and the third
-    // send would throw linkNotReady. See swift_devel bug 005.
+    // Send through the Link's channel path, which learns the packet hash and matches the returning
+    // delivery proof (see Link.channelProofWaiters). Without that match the send window never
+    // drains and the third send throws linkNotReady.
     if let hash = link?.sendChannelData(raw) {
       link?.trackChannelProof(hash: hash, handle: handle)
     }
@@ -833,11 +815,7 @@ public final class LinkChannelOutlet: ChannelOutlet {
 
   /// The link's negotiated MDU, not the base constant.
   ///
-  /// Python reads `self.link.mdu` here (`Link.py:569`), which tracks the negotiated MTU. Part
-  /// of the same seam as `bugs/016`: fixing only the Resource splitter would leave channel and
-  /// buffer chunking sized for a 500-byte link on a link that negotiated far more—the
-  /// "corrected at the call sites the failing test touched" mistake that brought three of
-  /// `bugs/013`'s sub-defects back.
+  /// Python reads `self.link.mdu` here (`Link.py:569`), which tracks the negotiated MTU.
   public var mdu: Int { link?.mdu ?? Constants.linkMdu }
 
   /// Round-trip time of the underlying link in seconds.

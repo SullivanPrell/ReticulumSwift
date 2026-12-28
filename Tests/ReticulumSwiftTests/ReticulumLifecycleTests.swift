@@ -34,7 +34,7 @@ final class ReticulumLifecycleTests: XCTestCase {
 
   func testSharedIsNilBeforeStart() {
     // Reticulum.shared is nil until start() is called
-    // (unless another test started it—just test it's accessible)
+    // (unless another test started it, so this only tests that it's accessible)
     _ = Reticulum.shared  // shouldn't crash
   }
 
@@ -60,12 +60,13 @@ final class ReticulumLifecycleTests: XCTestCase {
     do {
       let rns = Reticulum(configuration: config)
       try rns.start()
-      // Registered on both runs: a persisted path stores its interface's hash and is
-      // dropped on load if nothing matches (`bugs/027`, D6).
+      // Registered on both runs: a persisted path stores its interface's hash, and is dropped on
+      // load if nothing matches.
       let iface = LoopbackInterface(name: "test")
       rns.transport.register(interface: iface)
-      // A real destination with its announce cached—the reference's entry names an
-      // announce and an entry naming none restores nothing (`Transport.py:334-345`).
+      // A real destination with its announce cached, because the reference's entry
+      // names an announce and an entry naming none restores nothing
+      // (`Transport.py:334-345`).
       destHash = try installPersistablePath(
         on: rns.transport, through: iface,
         hops: 2, aspect: "lifecycle"

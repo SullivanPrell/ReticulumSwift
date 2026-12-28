@@ -12,15 +12,15 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Proves Reticulum rides over IPv6—the transport a Yggdrasil node provides.
+/// Proves Reticulum rides over IPv6: the transport a Yggdrasil node provides.
 ///
-/// Reticulum-over-Yggdrasil (both Python and Swift) is simply TCP/Backbone over
-/// the node's IPv6 address: Python config uses `device = tun0` /
-/// `target_host = 201:…`. The Yggdrasil address space is `0200::/7`. This suite
-/// exercises IPv6 loopback (`::1`), which is the same code path—`NWEndpoint.Host`
-/// parses a bare IPv6 literal into an `.ipv6` host and `NWListener` binds on IPv6
-/// too—so a green test here means the existing TCP/Backbone interfaces already
-/// work over a Yggdrasil address once the tunnel is up.
+/// Reticulum-over-Yggdrasil (both Python and Swift) is TCP/Backbone over the
+/// node's IPv6 address: Python config uses `device = tun0` / `target_host =
+/// 201:…`. The Yggdrasil address space is `0200::/7`. This suite exercises IPv6
+/// loopback (`::1`), which is the same code path (`NWEndpoint.Host` parses a bare
+/// IPv6 literal into an `.ipv6` host and `NWListener` binds on IPv6 too), so a
+/// green test here means the existing TCP/Backbone interfaces already work over a
+/// Yggdrasil address once the tunnel is up.
 final class IPv6TransportTests: XCTestCase {
 
   func testPacketExchangeOverIPv6Loopback() throws {

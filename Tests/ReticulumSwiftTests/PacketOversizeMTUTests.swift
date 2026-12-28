@@ -12,16 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Regression tests for bug 010—Swift Transport silently dropped every inbound
-/// link packet larger than the base MTU (500 B) because `Packet.hashablePart()`
-/// went through the MTU-guarded `pack()`, so the packet hash threw and
-/// `Transport.filterAndRecord()` treated the nil hash as a drop.
+/// An inbound link packet larger than the base MTU (500 B) must be hashed, filtered and counted.
 ///
-/// Reticulum links negotiate their MTU upward (a TCP link commonly reaches 8192),
-/// so a peer legitimately sends single link packets far larger than 500 B—for example,
-/// a Python NomadNet node serving any real page. Packet identity (hash / dedup)
-/// and byte accounting must be independent of the transmit MTU, matching Python
-/// where `get_hashable_part()` slices the already-packed bytes and only `pack()`
+/// Links negotiate their MTU upward (a TCP link commonly reaches 8192), so a peer can send large
+/// single link packets, such as a NomadNet page. Packet identity and byte accounting don't depend
+/// on the transmit MTU: Python's `get_hashable_part()` slices the packed bytes, and only `pack()`
 /// enforces `self.MTU`.
 final class PacketOversizeMTUTests: XCTestCase {
 
@@ -50,7 +45,6 @@ final class PacketOversizeMTUTests: XCTestCase {
 
   func testHashablePartDoesNotThrowForOversizePacket() throws {
     let pkt = oversizeLinkPacket()
-    // Before the fix these threw PackError.exceedsMTU via pack().
     XCTAssertNoThrow(try pkt.hashablePart())
     XCTAssertNoThrow(try pkt.packetHash())
     XCTAssertNoThrow(try pkt.truncatedPacketHash())
@@ -84,7 +78,6 @@ final class PacketOversizeMTUTests: XCTestCase {
   func testOversizeLinkPacketSurvivesFilterAndRecord() {
     let transport = Transport()
     let pkt = oversizeLinkPacket(byte: 0x22)
-    // Before the fix this returned false (nil hash → treated as a drop).
     XCTAssertTrue(
       transport.filterAndRecord(packet: pkt),
       "an oversize inbound link packet must pass the dedup filter, not be silently dropped")

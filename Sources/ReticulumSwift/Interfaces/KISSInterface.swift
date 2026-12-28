@@ -31,11 +31,7 @@ public enum KISSInterfaceError: Error {
 ///
 /// `@unchecked Sendable`: `@Locked` guards the settings, and `lock` the flow-control queue.
 public final class KISSInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Class constants
@@ -68,8 +64,8 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     set { onlineFlag.value = newValue }
   }
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -125,7 +121,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   ///
   /// Python default: `20`.
   @Locked public var txtail: Int = 20
-  /// Persistence (0–255).
+  /// Persistence (0 to 255).
   ///
   /// Python default: `64`.
   @Locked public var persistence: Int = 64
@@ -318,7 +314,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
 
   /// Sets the transmit delay ahead of each frame, in units of 10 ms.
   ///
-  /// Python: `setPreamble(preamble)`—`FEND CMD_TXDELAY value FEND`
+  /// Python: `setPreamble(preamble)`: `FEND CMD_TXDELAY value FEND`
   public func setPreamble(_ preamble: Int) {
     var value = preamble / 10
     value = max(0, min(255, value))
@@ -328,7 +324,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
 
   /// Sets the transmit tail after each frame, in units of 10 ms.
   ///
-  /// Python: `setTxTail(txtail)`—`FEND CMD_TXTAIL value FEND`
+  /// Python: `setTxTail(txtail)`: `FEND CMD_TXTAIL value FEND`
   public func setTxTail(_ txtail: Int) {
     var value = txtail / 10
     value = max(0, min(255, value))
@@ -338,7 +334,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
 
   /// Sets the CSMA persistence parameter.
   ///
-  /// Python: `setPersistence(persistence)`—`FEND CMD_P value FEND`
+  /// Python: `setPersistence(persistence)`: `FEND CMD_P value FEND`
   public func setPersistence(_ persistence: Int) {
     let value = UInt8(max(0, min(255, persistence)))
     let cmd = Data([KISS.fend, KISS.cmdP, value, KISS.fend])
@@ -347,7 +343,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
 
   /// Sets the CSMA slot time, in units of 10 ms.
   ///
-  /// Python: `setSlotTime(slottime)`—`FEND CMD_SLOTTIME value FEND`
+  /// Python: `setSlotTime(slottime)`: `FEND CMD_SLOTTIME value FEND`
   public func setSlotTime(_ slottime: Int) {
     var value = slottime / 10
     value = max(0, min(255, value))
@@ -357,7 +353,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
 
   /// Enables or disables hardware flow control on the TNC.
   ///
-  /// Python: `setFlowControl(_)`—`FEND CMD_READY 0x01 FEND`
+  /// Python: `setFlowControl(_)`: `FEND CMD_READY 0x01 FEND`
   public func setFlowControl(_ enabled: Bool) {
     let cmd = Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend])
     _ = try? transport.write(cmd)
@@ -397,8 +393,8 @@ public final class KISSInterface: Interface, @unchecked Sendable {
       }
       lock.unlock()
       let framed = KISS.frame(data)
-      // Counted only on success—a failed write isn't traffic (the failure reaches
-      // `handleTransportLoss` through the transport's error callback).
+      // Counted only on success: a failed write isn't traffic (the failure
+      // reaches `handleTransportLoss` through the transport's error callback).
       guard (try? transport.write(framed)) != nil else { return }
       counters.addTx(bytes: data.count)  // Python counts original (unframed) bytes
     } else {

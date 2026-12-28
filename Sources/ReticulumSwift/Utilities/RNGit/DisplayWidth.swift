@@ -14,7 +14,7 @@ import Foundation
 ///
 /// `MarkdownToMicron` measures every table cell and wrapped line with this, so a column that
 /// holds CJK or emoji lines up wherever the page is served. This ports `wcwidth` 0.8.2's
-/// `wcwidth` and `wcswidth` against the tables in ``WidthTables``.
+/// `wcwidth` and `wcswidth` against the tables in `WidthTables`.
 ///
 /// The `ambiguous_width` parameter is not carried, so East Asian Ambiguous code points are
 /// always one cell, and neither is `wcstwidth`, the per-terminal variant.

@@ -189,7 +189,8 @@ final class BufferTests: XCTestCase {
     // Raise window so all chunks can go out.
     let writer = Buffer.createWriter(streamID: 0, channel: channel)
 
-    // Write 50 bytes—needs 3 chunks at 22 bytes each (22+22+6=50). Each write sends one chunk.
+    // Write 50 bytes: needs 3 chunks at 22 bytes each (22+22+6=50). Each write sends one
+    // chunk.
     let data = Data(repeating: 0xCC, count: 50)
     var written: [Int] = []
     while written.reduce(0, +) < data.count {

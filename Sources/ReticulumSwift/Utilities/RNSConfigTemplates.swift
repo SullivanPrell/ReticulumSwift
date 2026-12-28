@@ -14,21 +14,18 @@ import Foundation
 /// and the file Python writes from the second.
 ///
 /// Python reference:
-/// - ``exampleConfig``: `RNS/Utilities/rnsd.py` lines 90-692, `__example_rns_config__`—what
-///   `rnsd --exampleconfig` prints.
+/// - ``exampleConfig``: `RNS/Utilities/rnsd.py` lines 90-692, `__example_rns_config__`,
+///   what `rnsd --exampleconfig` prints.
 /// - ``defaultConfig``: `RNS/Reticulum.py` line 2425+, `__default_rns_config__`, which
 ///   `Reticulum.__create_default_config()` passes through ConfigObj and writes on a first run
 ///   as ``defaultConfigFile``.
 ///
-/// These are two *different* blobs in Python and were previously conflated (and heavily
-/// abridged) in the Swift port. They're reproduced here exactly so that a config directory
-/// created by ReticulumSwift is indistinguishable from one created by Python RNS, and so
-/// that `rnsd --exampleconfig` is byte-identical to Python's.
+/// They're different templates. Both are byte-identical to Python's, so a config directory created
+/// here matches one created by Python RNS, and so does `rnsd --exampleconfig`.
 ///
-/// The templates contain no backslashes and no `"""`, so they paste into a Swift `"""`
-/// literal, with each trailing space spelled `\u{20}` so no editor or formatter can strip it.
-/// `RNSConfigTemplatesTests` pins all three SHA-256 digests; if you edit any of the strings
-/// those tests must fail.
+/// The templates contain no backslashes and no `"""`, so they paste into a Swift `"""` literal,
+/// with each trailing space spelled `\u{20}` so no editor or formatter can strip it.
+/// `RNSConfigTemplatesTests` pins all three SHA-256 digests.
 public enum RNSConfigTemplates {
 
   /// Python: `rnsd.py:90-692`, `__example_rns_config__` (RNS 1.6.0). 18342 bytes, 602 newlines,

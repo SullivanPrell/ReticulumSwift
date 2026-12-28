@@ -23,13 +23,10 @@ import XCTest
 /// | `rnpkg` | no        | yes               |
 /// | `rnir`  | no        | no                |
 ///
-/// A single `allowServiceFlags: Bool` could only express one axis, so `rnir` inherited
-/// `rnpkg`'s `--exampleconfig` and drifted from `rnir.py:54-58`, which declares four
-/// arguments and no more. One extra option rewraps the usage line, and every `tri-test`
-/// abbreviation, help and error assertion for `rnir` compares that line.
+/// `rnir.py:54-58` declares four arguments and no more. One extra option rewraps the usage line,
+/// which `reticulum-interop` compares.
 ///
-/// The golden strings here come from the real utilities in `tri-test/.venv`
-/// (RNS 1.5.2, Python 3.14.5), captured rather than written.
+/// The golden strings were captured from the Python utilities (RNS 1.5.2, Python 3.14.5).
 final class RNSDAppVariantTests: XCTestCase {
 
   // MARK: - The option set per tool

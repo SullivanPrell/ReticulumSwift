@@ -16,16 +16,12 @@ import XCTest
 /// `atxs`, `arxf`, `atxf`, `prxb`, `ptxb`, `prxs`, `ptxs`, `prxf`, `ptxf`, `rxpps` and
 /// `txpps` (`Reticulum.py:1578-1597`).
 ///
-/// Python derives every one of them in a single pass of `count_traffic_loop`
-/// (`Transport.py:600-671`), from the same per-interface counters this port already keeps.
-/// They are sums across interfaces, not a second set of measurements—so the thing worth
-/// pinning is that each aggregate reads its own per-interface counter and spans every
+/// Python derives each one in a single pass of `count_traffic_loop` (`Transport.py:600-671`) as a
+/// sum of per-interface counters. So each aggregate must read its own counter and cover every
 /// registered interface.
 ///
-/// `rnstatus` indexes `stats["rxpps"]` and the announce/path-request totals **without a
-/// presence guard** (`rnstatus.py:740`, `:748`), so a daemon that omits them makes the
-/// peer's own tool raise `KeyError` and print nothing at all—the same failure mode the
-/// missing `txdrp` key produced.
+/// `rnstatus` reads `stats["rxpps"]` and the announce and path-request totals without a guard
+/// (`rnstatus.py:740`, `:748`), so omitting one makes it raise `KeyError` and print nothing.
 final class TransportTrafficAggregateTests: XCTestCase {
 
   private func makeTransport(_ names: [String]) -> (Transport, [UDPInterface]) {
@@ -234,8 +230,8 @@ final class TransportTrafficAggregateTests: XCTestCase {
     defer { t.deregister(interface: iface) }
     t.startTime = 7_000
 
-    // Distinct payloads: identical frames are duplicates, and the counter deliberately
-    // sits behind the duplicate filter (see the test below).
+    // Distinct payloads: identical frames are duplicates, and the counter sits behind
+    // the duplicate filter (see the test below).
     for i in 0..<20 { t.handleIncoming(packet: Self.plainPacket(byte: UInt8(i)), from: iface) }
     t.sampleInterfaceSpeeds(now: 7_010)
 
@@ -340,12 +336,12 @@ final class TransportTrafficAggregateTests: XCTestCase {
 
   /// `Transport.swift` may hand a frame to an interface in exactly one place.
   ///
-  /// This is a structural check, deliberately. `txPackets` is only as accurate as the
-  /// number of send sites that remember to increment it, and Python avoids that problem by
-  /// funnelling everything through `Transport.transmit` (`Transport.py:1325-1330`). A
-  /// behavioural test can only cover the paths someone thought to write a fixture for, so
-  /// it can never notice the nineteenth site that calls `interface.send` directly—which is
-  /// how eighteen sites came to exist without a counter in the first place.
+  /// This is a structural check. `txPackets` is only as accurate as the number of send
+  /// sites that remember to increment it, and Python avoids that problem by funnelling
+  /// everything through `Transport.transmit` (`Transport.py:1325-1330`). A behavioural
+  /// test can only cover the paths someone thought to write a fixture for, so it can never
+  /// notice the nineteenth site that calls `interface.send` directly, which is how
+  /// eighteen sites came to exist without a counter in the first place.
   func testEverySendGoesThroughTheTransmitSeam() throws {
     let source = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // ReticulumSwiftTests

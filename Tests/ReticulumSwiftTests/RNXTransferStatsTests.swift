@@ -34,7 +34,7 @@ final class RNXTransferStatsTests: XCTestCase {
   }
 
   func testZeroSpanYieldsZeroSpeed() {
-    // Python: `if span == 0: speed = 0`—the first sample always hits this.
+    // Python: `if span == 0: speed = 0`: the first sample always hits this.
     var stats = RNXTransferStats()
     stats.record(progress: 0.5, transferSize: 1000, at: 100)
     XCTAssertEqual(stats.speed, 0)

@@ -12,12 +12,10 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// The counters behind the interface-stats keys must actually move.
+/// The counters behind the interface-stats keys must move.
 ///
-/// Emitting a key is half the contract. A key that's always zero reads as "this interface
-/// has seen no violations" rather than "this port never counts them", and the two are
-/// indistinguishable to an operator running `rnstatus` against a Swift daemon. These tests
-/// drive real frames through the inbound funnel and assert the published numbers change.
+/// A key that's always zero tells an operator that the interface has seen no violations. These
+/// tests drive real frames through the inbound path and check that the published numbers change.
 final class InterfaceStatsCounterTests: XCTestCase {
 
   private static let dstLen = Constants.truncatedHashLength
@@ -151,9 +149,8 @@ final class InterfaceStatsCounterTests: XCTestCase {
 
   func testADuplicatePacketCountsAsAPacketFilterHit() throws {
     // `if not Transport.packet_filter(packet): return interface.packet_filter_hit()`
-    // (`Transport.py:1795`). The live filter in this port is `filterAndRecord`, so the
-    // counter has to sit on its inbound `guard`—`packetFilter` is a partial duplicate
-    // that no production path calls, and counting there would leave the key at 0 forever.
+    // (`Transport.py:1795`). The inbound path calls `filterAndRecord`, so the counter belongs on
+    // its guard.
     let t = Transport()
     let iface = UDPInterface(name: "Filter Hits", listenPort: 4266, forwardPort: 4267)
     t.register(interface: iface)

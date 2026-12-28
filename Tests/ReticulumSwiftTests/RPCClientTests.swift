@@ -14,7 +14,7 @@ import XCTest
 
 /// Round-trip tests for ``RPCClient`` against the in-process ``RPCServer``.
 ///
-/// Python reference: `RNS/Reticulum.py`—`get_rpc_client()` plus every accessor
+/// Python reference: `RNS/Reticulum.py`: `get_rpc_client()` plus every accessor
 /// guarded by `if self.is_connected_to_shared_instance:`.
 ///
 /// These bind loopback sockets only, in the same way `LocalInterfaceTests` and
@@ -38,7 +38,7 @@ final class RPCClientTests: XCTestCase {
     let transport = Transport()
     self.transport = transport
 
-    // Retry a few ports—the suite runs in parallel with other socket tests.
+    // Retry a few ports: the suite runs in parallel with other socket tests.
     var lastError: Error?
     for _ in 0..<20 {
       let candidate = try freeLoopbackPort()
@@ -67,8 +67,8 @@ final class RPCClientTests: XCTestCase {
   /// `medium_path_timeout` and `lowest_interface_bitrate` (`Reticulum.py:1292-1293`), added
   /// in RNS 1.5.x.
   ///
-  /// These exist precisely so a local client doesn't answer from its own
-  /// loopback interface, so the round trip is the behaviour, not an implementation detail.
+  /// These exist so a local client doesn't answer from its own loopback interface, so the
+  /// round trip is the behaviour, not an implementation detail.
   func testMediumPathTimeout_roundTrip() throws {
     let client = try startServer()
     // Nothing prioritised yet: Python's `lowest_interface_bitrate` is still None.
@@ -186,8 +186,8 @@ final class RPCClientTests: XCTestCase {
     let entry = try XCTUnwrap(try client.blackholedIdentities()[identityHash])
     XCTAssertEqual(entry.reason, "spamming announces")
     XCTAssertEqual(try XCTUnwrap(entry.until), until, accuracy: 0.001)
-    // Python: entry["source"] = Transport.identity.hash—rnpath compares this against
-    // its own identity to decide whether to print " by <hash>".
+    // Python: entry["source"] = Transport.identity.hash: rnpath compares this
+    // against its own identity to decide whether to print " by <hash>".
     XCTAssertEqual(entry.source, owner.hash)
   }
 

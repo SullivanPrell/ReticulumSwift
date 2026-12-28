@@ -41,11 +41,12 @@ public enum SerialParity: Equatable {
 public protocol SerialPortTransport: AnyObject {
   var isOpen: Bool { get }
 
-  /// Invoked when the device fails underneath the port—a read reporting the device gone
-  /// (EOF or an errno) or a failed write. Required, with no defaulted no-op: a conformer
-  /// that can't report loss leaves its interface Up over a dead descriptor forever, which
-  /// is the defect this seam closes. Python's equivalent is the blocking read loop raising
-  /// into `reconnect_port` (`SerialInterface.py:196-221`).
+  /// Invoked when the device fails underneath the port: a read that reports the device gone (EOF or
+  /// an errno), or a failed write.
+  ///
+  /// Required, with no default, because a conformer that can't report loss leaves its interface Up
+  /// over a dead descriptor. Python's equivalent is the blocking read loop raising into
+  /// `reconnect_port` (`SerialInterface.py:196-221`).
   var onTransportError: (@Sendable (Error) -> Void)? { get set }
 
   /// Open the port with the given parameters.
@@ -59,7 +60,7 @@ public protocol SerialPortTransport: AnyObject {
   /// Close the port.
   func close()
 
-  /// Write data; returns number of bytes actually written.
+  /// Write data; returns number of bytes written.
   @discardableResult
   func write(_ data: Data) throws -> Int
 
@@ -72,8 +73,8 @@ public protocol SerialPortTransport: AnyObject {
 /// Python's `reconnect_port` loop, shared by every serial-family interface: on device loss the
 /// interface goes offline and redials every `wait` seconds until an attempt succeeds or the
 /// interface is stopped (`SerialInterface.py:203-221`, `KISSInterface.py:371-380`,
-/// `AX25KISSInterface.py:384-393`, `RNodeInterface.py:1167-1187`—all `while True:
-/// sleep(5); try open`).
+/// `AX25KISSInterface.py:384-393`, `RNodeInterface.py:1167-1187`: all `while True: sleep(5);
+/// try open`).
 ///
 /// One implementation so five interfaces can't drift.
 ///

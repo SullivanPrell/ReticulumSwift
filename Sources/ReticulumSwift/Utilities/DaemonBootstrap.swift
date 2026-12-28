@@ -14,7 +14,7 @@ import Foundation
 /// exists: work out which directory the configuration lives in, lay out the storage tree,
 /// and turn `-v`/`-q` into an actual log level.
 ///
-/// Python reference: `RNS/Reticulum.py`, `Reticulum.__init__`—specifically the
+/// Python reference: `RNS/Reticulum.py`, `Reticulum.__init__`: specifically the
 /// config-directory search at lines 229-236, the `makedirs` block at 316-322, the
 /// default-config creation at 329-333, and the `[logging] loglevel` arithmetic inside
 /// `__apply_config` at 452-460.
@@ -47,21 +47,20 @@ public enum DaemonBootstrap {
     public let identities: URL
     /// `<configdir>/storage/blackhole`.
     public let blackhole: URL
-    /// `<configdir>/interfaces`—where Python looks for external interface modules.
+    /// `<configdir>/interfaces`, where Python looks for external interface
+    /// modules.
     public let interfaces: URL
     /// `<configdir>/logfile`.
     ///
     /// Python: `RNS.logfile = Reticulum.configdir+"/logfile"`.
     public let logFile: URL
-    /// `<configdir>/logfile.1`—the single rotated generation Python keeps.
+    /// `<configdir>/logfile.1`: the single rotated generation Python keeps.
     public let rotatedLogFile: URL
 
     /// Derives every daemon path from `configDir`.
     public init(configDir: URL) {
       self.configDir = configDir
-      // Every path resolves through `StorageInventory`—the one place that names the
-      // files this stack persists. `rnsd` bootstraps here rather than through `Reticulum`, so a
-      // second set of literals in this file is a second place for bugs/029 to happen.
+      // Every path resolves through `StorageInventory`, which names the files this stack persists.
       self.configFile = StorageInventory.url(.config, in: configDir)
       let storage = StorageInventory.url(.storage, in: configDir)
       self.storage = storage
@@ -84,14 +83,13 @@ public enum DaemonBootstrap {
   /// rather than re-deriving the order, so the two can never drift.
   /// Python: `Reticulum.py:229-236`.
   /// The home directory `~` expands to, honouring `$HOME` the way Python's
-  /// `os.path.expanduser` does. See ``InstanceConnection/homeDirectory(environment:)``.
+  /// `os.path.expanduser` does. See `InstanceConnection/homeDirectory(environment:)`.
   public static func homeDirectory() -> URL { InstanceConnection.homeDirectory() }
 
   /// Expand a leading `~` from `$HOME`, as `os.path.expanduser` does.
   ///
-  /// Every utility takes its `~`-containing paths through this rather than
-  /// `NSString.expandingTildeInPath`, which ignores `$HOME` on macOS. See
-  /// ``InstanceConnection/expandTilde(_:environment:)`` and `bugs/024`.
+  /// Every utility uses this, because `NSString.expandingTildeInPath` ignores `$HOME` on macOS. See
+  /// `InstanceConnection/expandTilde(_:environment:)`.
   public static func expandTilde(_ path: String) -> String {
     InstanceConnection.expandTilde(path)
   }
@@ -108,8 +106,8 @@ public enum DaemonBootstrap {
     systemConfigDir: URL = URL(fileURLWithPath: "/etc/reticulum"),
     fileManager: FileManager = .default
   ) -> URL {
-    // Python: `if args.config: configarg = args.config else: configarg = None`—an
-    // empty string is falsy, so `--config ''` falls back to the search order.
+    // Python: `if args.config: configarg = args.config else: configarg = None`:
+    // an empty string is falsy, so `--config ''` falls back to the search order.
     let explicitURL = explicit.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
     return InstanceConnection.resolveConfigDirectory(
       explicitURL,
@@ -120,11 +118,11 @@ public enum DaemonBootstrap {
 
   /// Create the seven directories Python's constructor creates, in Python's order.
   ///
-  /// Python: `Reticulum.py:316-322`—`storage`, `storage/cache`, `storage/resources`,
+  /// Python: `Reticulum.py:316-322`: `storage`, `storage/cache`, `storage/resources`,
   /// `storage/identities`, `storage/blackhole`, `interfaces`, `storage/cache/announces`.
   /// Idempotent, exactly like `os.makedirs` behind an `isdir` guard.
   public static func createStorageTree(_ paths: Paths, fileManager: FileManager = .default) throws {
-    // Python: the order below is literal. `interfaces` genuinely comes between
+    // Python: the order below is literal. `interfaces` comes between
     // `storage/blackhole` and `storage/cache/announces`.
     let ordered = [
       paths.storage,
@@ -146,12 +144,13 @@ public enum DaemonBootstrap {
   /// delta into the level Python would end up with.
   ///
   /// Python, in two places:
-  /// - `Reticulum.py:298-305`—an explicit `loglevel=` argument is clamped high-first
-  ///   then low into `LOG_CRITICAL...LOG_EXTREME` (0...8) and suppresses the config value.
-  /// - `Reticulum.py:452-460`—otherwise `RNS.loglevel = int(value)`, then
-  ///   `+= requested_verbosity` when a verbosity was requested, then clamped to `0...7`.
+  /// - `Reticulum.py:298-305`: an explicit `loglevel=` argument is clamped high-first
+  ///   then low into `LOG_CRITICAL...LOG_EXTREME` (0...8) and suppresses the config
+  ///   value.
+  /// - `Reticulum.py:452-460`: otherwise `RNS.loglevel = int(value)`, then `+=
+  ///   requested_verbosity` when a verbosity was requested, then clamped to `0...7`.
   ///
-  /// Two Python quirks are reproduced deliberately:
+  /// Two Python quirks are reproduced:
   /// 1. The config path's ceiling is **7**, not 8, so `LOG_EXTREME` is unreachable via the
   ///    config file or `-v`. The explicit-level path's ceiling really is 8.
   /// 2. When the config file has no `loglevel` key the whole block never runs, so
@@ -197,7 +196,7 @@ public enum DaemonBootstrap {
   ///
   /// Mirrors ConfigObj's view of the file: `#` starts a comment, section headers are
   /// `[name]`, and `[[name]]` opens a *sub*section (so `[[Default Interface]]` doesn't end
-  /// the `[logging]` section—but no `[[...]]` block ever appears inside it in practice).
+  /// the `[logging]` section, but no `[[...]]` block ever appears inside it in practice).
   public static func configuredLogLevel(inConfigText text: String) -> Int? {
     var inLoggingSection = false
     for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
@@ -226,7 +225,8 @@ public enum DaemonBootstrap {
 
   /// What ``bootstrap(paths:verbosity:fileManager:)`` worked out before a stack exists.
   public struct Bootstrapped {
-    /// The configuration file's contents—the default template when one was just written.
+    /// The configuration file's contents: the default template when one was just
+    /// written.
     public let configText: String
     /// The parsed configuration.
     public let config: ReticulumConfig
@@ -295,7 +295,7 @@ public enum DaemonBootstrap {
     let storage = reticulum.configuration.storagePath
     try? reticulum.transport
       .savePathTable(to: StorageInventory.url(.destinationTable, storage: storage))
-    // Python persists all three tables together—`Transport.persist_data`
+    // Python persists all three tables together: `Transport.persist_data`
     // (`Transport.py:3962-3967`).
     try? reticulum.transport
       .saveTunnelTable(to: StorageInventory.url(.tunnels, storage: storage))

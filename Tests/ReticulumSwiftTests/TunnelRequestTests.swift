@@ -12,16 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tunnel synthesis is what restores a client's paths across a reconnect: the client asks for
-/// a tunnel on every successful connect (`wants_tunnel = True` at `TCPInterface.py:179` and
-/// `BackboneInterface.py:653`), the transport emits the `rnstransport.tunnel.synthesize`
-/// packet, and the remote side rebuilds the paths it held for that tunnel ID.
+/// Tunnel synthesis restores a client's paths across a reconnect.
 ///
-/// The port had the machinery and neither writer: `TCPClientInterface` and `BackboneInterface`
-/// set `isOnline = true` on connect and nothing else, so a Swift client never requested a
-/// tunnel and its paths died with each reconnect. Compounding it, the only synthesis trigger
-/// was registration time—and `register` runs before `start()`, so a write in the async
-/// connect callback would still have been missed.
+/// The client asks for a tunnel on every successful connect (`wants_tunnel = True` at
+/// `TCPInterface.py:179` and `BackboneInterface.py:653`), the transport emits the
+/// `rnstransport.tunnel.synthesize` packet, and the remote side rebuilds the paths it held for that
+/// tunnel ID. `register` runs before `start()`, so synthesis can't depend on registration alone.
 final class TunnelRequestTests: XCTestCase {
 
   /// The one thing `synthesizeTunnel` puts on the wire, so a test can watch for it.

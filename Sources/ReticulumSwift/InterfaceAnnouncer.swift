@@ -14,13 +14,9 @@ import Foundation
 
 /// Finds the proof-of-work stamp a discovery announce carries.
 ///
-/// The publish-side counterpart to `DiscoveryStampValidator`, and injected for the same
-/// reason: Python's announcer imports `LXMF.LXStamper` (`Discovery.py:52`), while in this port
-/// LXMFSwift depends on ReticulumSwift rather than the other way round. Wrap `LXStamper` to
-/// conform in production; in tests, return a fixed stamp so a suite never pays for the work.
-///
-/// Kept separate from the validator so each side declares only what it needs—a node that only
-/// discovers never generates, and a test double for one isn't forced to implement the other.
+/// The publish-side counterpart to `DiscoveryStampValidator`. Tests inject a fixed stamp, so they
+/// don't pay for the work. Each side declares only what it needs: a node that only discovers never
+/// generates.
 public protocol DiscoveryStampGenerator {
   /// Search for a stamp over `material` meeting `targetCost`, against a work block expanded
   /// over `expandRounds` HKDF rounds.
@@ -34,25 +30,21 @@ public protocol DiscoveryStampGenerator {
 /// Announces this node's own interfaces as discoverable endpoints.
 ///
 /// The publish half of interface discovery, mirroring Python's `Discovery.InterfaceAnnouncer`.
-/// The receive half—`InterfaceAnnounceHandler` and `InterfaceDiscovery`—has been complete since
-/// RNS 1.4.0, so this port could find other people's endpoints and never offer its own.
+/// `InterfaceAnnounceHandler` and `InterfaceDiscovery` are the receive half.
 ///
-/// One interface announces per pass, the one that's been waiting longest, so a node with
-/// several discoverable interfaces spreads its announces across intervals rather than emitting
-/// them in a burst (`Discovery.py:82-90`).
+/// Each pass announces one interface, the one that's been waiting longest, so a node with several
+/// spreads its announces out (`Discovery.py:82-90`).
 ///
-/// **Two of upstream's seven discoverable types can't reach the wire.** `KISSInterface` is in
-/// `DISCOVERABLE_INTERFACE_TYPES` but no `KISSInterface` sets `supports_discovery`, and Weave's
-/// only assignment lands on the WDCL serial transport object rather than the interface
-/// (`WeaveInterface.py:102`, inside `class WDCL`). Their branches are ported because
-/// `announceData(for:)` is reachable directly, but the job never selects either, which is what
-/// a Python node does too.
+/// Two of the seven discoverable types never reach the wire, in Python either. No `KISSInterface`
+/// sets `supports_discovery`, and Weave sets it on its serial transport object
+/// (`WeaveInterface.py:102`). Their branches exist because `announceData(for:)` is reachable
+/// directly.
 public final class InterfaceAnnouncer {
 
   // MARK: - Constants
 
-  /// Python: `InterfaceAnnouncer.JOB_INTERVAL`—how often the job wakes, not how often an
-  /// interface announces.
+  /// Python: `InterfaceAnnouncer.JOB_INTERVAL`: how often the job wakes, not how often
+  /// an interface announces.
   public static let jobInterval: TimeInterval = 60
 
   /// Python: `InterfaceAnnouncer.DEFAULT_STAMP_VALUE`, moved 14 → 16 in RNS 1.5.0.
@@ -180,7 +172,7 @@ public final class InterfaceAnnouncer {
   // MARK: - Announce data
 
   /// Build one interface's announce payload: a flags byte, the msgpack-packed info, and the
-  /// stamp—encrypted to the network identity when the interface asks for it.
+  /// stamp, encrypted to the network identity when the interface asks for it.
   ///
   /// Mirrors `Discovery.get_interface_announce_data` (`Discovery.py:106-228`). Returns `nil`
   /// wherever Python aborts the announce, which it does rather than publishing an endpoint
@@ -235,10 +227,8 @@ public final class InterfaceAnnouncer {
       info.append((.uint(DiscoveryFieldKey.operatorAddress.rawValue), .bytes(address)))
     }
 
-    // A TCP client is only discoverable as a KISS-over-TCP endpoint, and this port has no
-    // KISS framing on `TCPClientInterface`, so the guard always fires here
-    // (`Discovery.py:149-151`). Ported rather than dropped: the day framing lands, the
-    // branch below is already waiting for it.
+    // A TCP client is discoverable only as a KISS-over-TCP endpoint (`Discovery.py:149-151`), and
+    // `TCPClientInterface` has no KISS framing here, so this guard always fires.
     if interfaceType == "TCPClientInterface" {
       Reticulum.log(
         "Invalid interface discovery configuration for \(interface.displayName), "
@@ -331,10 +321,10 @@ public final class InterfaceAnnouncer {
           Self.optionalInt(interface.discoveryBandwidth)
         ))
       // Python passes the modulation through `sanitize()` here (`Discovery.py:201`),
-      // which raises on the int its own config parser produced—so upstream's KISS branch
-      // only survives an *unset* modulation. A decimal string is what `sanitize` would
-      // have yielded, reads correctly on both receive sides, and renders into the config
-      // entry a discovering node builds.
+      // which raises on the int its own config parser produced, so upstream's KISS
+      // branch only survives an *unset* modulation. A decimal string is what `sanitize`
+      // would have yielded, reads correctly on both receive sides, and renders into the
+      // config entry a discovering node builds.
       info.append(
         (
           .uint(DiscoveryFieldKey.modulation.rawValue),
@@ -400,7 +390,8 @@ public final class InterfaceAnnouncer {
 
   // MARK: - Sanitize
 
-  /// Python: `InterfaceAnnouncer.sanitize` (`Discovery.py:99-104`)—newlines out, then trim.
+  /// Python: `InterfaceAnnouncer.sanitize` (`Discovery.py:99-104`): newlines out, then
+  /// trim.
   ///
   /// Every published string goes through it, so a stray newline in a config value can't split
   /// the config entry a discovering node renders.
@@ -499,13 +490,12 @@ public final class InterfaceAnnouncer {
   /// Python gates the whole mechanism on `not is_windows()` (`Discovery.py:111`, `:157`).
   /// The equivalent gate here is `os(macOS)`: `Foundation.Process` doesn't exist on iOS,
   /// tvOS or watchOS, which is the same reason `PipeInterface` is macOS only. On those
-  /// platforms a configured value is always taken literally—and a config that points at a
-  /// script there couldn't have worked anyway.
+  /// platforms a configured value is always taken literally, and a config that points at
+  /// a script there couldn't have worked anyway.
   static func runIfExecutable(_ path: String) -> ScriptResult {
     #if os(macOS)
-    // `$HOME`, not the account's real home. Python resolves both of these paths through
-    // `os.path.expanduser` (`Discovery.py:115`, `:159`), and a sandboxed run that ignores
-    // `$HOME` reaches outside its sandbox (`bugs/024`).
+    // `$HOME`, not the account's real home. Python resolves both paths through `os.path.expanduser`
+    // (`Discovery.py:115`, `:159`), and a sandboxed run must stay in its sandbox.
     let expanded = DaemonBootstrap.expandTilde(path)
     var isDirectory: ObjCBool = false
     guard unsafe FileManager.default.fileExists(atPath: expanded, isDirectory: &isDirectory),

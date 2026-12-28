@@ -31,11 +31,7 @@ public enum SerialInterfaceError: Error {
 ///
 /// `@unchecked Sendable`: `@Locked` guards the settings.
 public final class SerialInterface: Interface, @unchecked Sendable {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   // MARK: - Class constants
@@ -68,8 +64,8 @@ public final class SerialInterface: Interface, @unchecked Sendable {
     set { onlineFlag.value = newValue }
   }
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -267,7 +263,8 @@ public final class SerialInterface: Interface, @unchecked Sendable {
 
   /// HDLC-frame `data` and write to the serial port.
   ///
-  /// Python: `process_outgoing(data)`—wraps in FLAG delimiters, writes to serial.
+  /// Python: `process_outgoing(data)`: wraps in FLAG delimiters, writes to
+  /// serial.
   public func processOutgoing(_ data: Data) {
     guard isOnline else { return }
     let framed = HDLC.frame(data)

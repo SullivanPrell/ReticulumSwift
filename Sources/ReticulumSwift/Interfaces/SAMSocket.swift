@@ -27,9 +27,9 @@ public enum SAMSocketError: Error, Equatable {
 /// One TCP connection to the SAM bridge of a running i2pd daemon.
 ///
 /// SAM connections have two phases:
-///  1. **Handshake**—line-oriented request/reply (`HELLO`, `SESSION CREATE`,
+///  1. **Handshake**: line-oriented request/reply (`HELLO`, `SESSION CREATE`,
 ///     `NAMING LOOKUP`, `STREAM CONNECT`), driven by `write` + `readLine`.
-///  2. **Data**—after `STREAM CONNECT` succeeds the same TCP connection
+///  2. **Data**: after `STREAM CONNECT` succeeds the same TCP connection
 ///     becomes the raw byte pipe to the remote I2P destination; entered with
 ///     `startStreaming`.
 ///
@@ -47,10 +47,10 @@ public protocol SAMSocket: AnyObject, Sendable {
   /// calling thread up to `timeout`.
   func readLine(timeout: TimeInterval) throws -> String
 
-  /// Switch to the data phase: every received byte from now on—including
-  /// any bytes that arrived after the last reply line—is passed to
-  /// `handler`. `onClose` fires once when the connection dies remotely or
-  /// errors (not on local `close()`).
+  /// Switch to the data phase: every received byte from now on, including any
+  /// bytes that arrived after the last reply line, is passed to `handler`.
+  /// `onClose` fires once when the connection dies remotely or errors (not on
+  /// local `close()`).
   func startStreaming(
     _ handler: @escaping @Sendable (Data) -> Void,
     onClose: @escaping @Sendable () -> Void)
@@ -65,8 +65,8 @@ public protocol SAMSocket: AnyObject, Sendable {
 /// (`127.0.0.1:<samPort>`).
 ///
 /// The blocking handshake calls are intended to run
-/// on a peer's dedicated dial queue—mirroring Python's thread-per-peer
-/// `tunnel_job` model—while NWConnection callbacks run on an internal queue.
+/// on a peer's dedicated dial queue, mirroring Python's thread-per-peer
+/// `tunnel_job` model, while NWConnection callbacks run on an internal queue.
 ///
 /// `@unchecked Sendable`: `cond` guards the connection and stream state.
 public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
@@ -87,7 +87,7 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
   private var closeHandler: (@Sendable () -> Void)?
 
   /// The exact `NWProtocolTCP.Options` instance the last connect handed to Network.framework,
-  /// recorded because it's the only thing assertable—see ``RNSSocketOptions``.
+  /// recorded because it's the only thing assertable; see ``RNSSocketOptions``.
   @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   /// Creates a socket addressed at the SAM bridge.
@@ -102,14 +102,11 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
     guard let nwPort = NWEndpoint.Port(rawValue: port) else {
       throw SAMSocketError.connectFailed("invalid SAM port \(port)")
     }
-    // This carries I2P-tunneled traffic, so it takes Python's I2P timing set rather than the
-    // direct-TCP one: `I2PInterfacePeer` and `I2PInterface` both set `i2p_tunneled = True`
-    // (`I2PInterface.py:356`, `:742`), which selects `I2P_USER_TIMEOUT`/`I2P_PROBE_*` in
-    // `TCPClientInterface.set_timeouts_*` (`TCPInterface.py:190-194`, `:204-207`). I2P
-    // round-trips are long enough that the direct-TCP timers would tear down a healthy
-    // tunnel. This line passed `.tcp`—framework defaults, keepalive off—so a SAM bridge
-    // that stopped answering left the peer online forever. Found by the construction-site
-    // guard; not in `bugs/023` as filed.
+    // This carries I2P-tunneled traffic, so it takes Python's I2P timing set: `I2PInterfacePeer`
+    // and `I2PInterface` both set `i2p_tunneled = True` (`I2PInterface.py:356`, `:742`), which
+    // selects `I2P_USER_TIMEOUT` and `I2P_PROBE_*` in `TCPClientInterface.set_timeouts_*`
+    // (`TCPInterface.py:190-194`, `:204-207`). The direct-TCP timers would tear down a healthy
+    // tunnel, because I2P round trips are long.
     let socketOptions = RNSSocketOptions.i2pParameters()
     handedOverTCPOptionsForTesting = socketOptions.options
     let connection = NWConnection(

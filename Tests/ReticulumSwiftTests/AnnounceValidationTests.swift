@@ -12,7 +12,7 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Tests for Announce wire format validation—with and without ratchets.
+/// Tests for Announce wire format validation, with and without ratchets.
 final class AnnounceValidationTests: XCTestCase {
 
   func testValidateSimpleAnnounce() throws {
@@ -99,8 +99,8 @@ final class AnnounceValidationTests: XCTestCase {
       appName: "test", aspects: ["phash"])
     let packet = try Announce.make(for: dest)
     let decoded = try Announce.validate(packet, stamps: .unenforced)
-    // packetHash = truncatedHash(hashablePart)[:4]? Actually in Swift it's the 16-byte truncated hash
-    // Python's announce_packet_hash is getTruncatedHash() = 16 bytes
+    // packetHash is the 16-byte truncated hash: Python's announce_packet_hash is getTruncatedHash()
+    // = 16 bytes
     XCTAssertEqual(decoded.packetHash.count, Constants.truncatedHashLength)
   }
 

@@ -12,17 +12,13 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Python recomputes `HW_MTU` from the bitrate on every autoconfiguring interface—`optimise_mtu()`
-/// (`Interface.py:205-217`), called unconditionally after the configured
-/// bitrate lands (`Reticulum.py:914-915`) and on each spawned server-side client
-/// (`TCPInterface.py:612-613`).
+/// Python recomputes `HW_MTU` from the bitrate on every autoconfiguring interface.
 ///
-/// The class attributes (262144 for TCP, 1048576 for Backbone)
-/// never survive Python startup: a TCP interface runs at 8192 (bitrate guess 10e6) and a
-/// dialing backbone at 16384 (guess 100e6). The port kept the class constants as `let`s—the
-/// audit's structural class of a runtime-mutated Python attribute frozen at `{ get }`—so
-/// Swift's LINKREQUEST MTU signalling advertised 262144/1048576 where Python advertises
-/// 8192/16384 in the identical topology.
+/// `optimise_mtu()` (`Interface.py:205-217`) runs after the configured bitrate is set
+/// (`Reticulum.py:914-915`) and on each spawned server-side client (`TCPInterface.py:612-613`). So
+/// the class attributes (262144 for TCP, 1048576 for Backbone) never survive startup: a TCP
+/// interface runs at 8192 (bitrate guess 10e6) and a dialing backbone at 16384 (guess 100e6). The
+/// MTU in a LINKREQUEST must match those.
 final class OptimiseMtuTests: XCTestCase {
 
   private var tempDir: URL!
@@ -74,9 +70,9 @@ final class OptimiseMtuTests: XCTestCase {
   /// Every rung, both boundary sides, exactly `Interface.py:207-217`.
   ///
   /// RNS 1.5.1 made every
-  /// rung inclusive—through 1.4.2 only the top one was `>=` and the other nine were `>`,
-  /// so each boundary bitrate fell one rung lower than it does now. Everything strictly
-  /// below 62 500 bit/s still has no hardware MTU at all.
+  /// rung inclusive: through 1.4.2 only the top one was `>=` and the other nine were
+  /// `>`, so each boundary bitrate fell one rung lower than it does now. Everything
+  /// strictly below 62 500 bit/s still has no hardware MTU at all.
   func testTheLadderMatchesThePythonRungs() {
     let expectations: [(bitrate: Int, mtu: Int?)] = [
       (1_000_000_000, 524_288),  // >= 1e9
@@ -85,8 +81,8 @@ final class OptimiseMtuTests: XCTestCase {
       (750_000_000, 262_144),  // boundary: was 131_072 under 1.4.2's `>`
       (400_000_000, 131_072),  // boundary: was 65_536
       (200_000_000, 65_536),  // boundary: was 32_768
-      (100_000_000, 32_768),  // boundary: was 16_384—the dialing-backbone guess
-      (10_000_000, 16_384),  // boundary: was 8_192—the TCP guess
+      (100_000_000, 32_768),  // boundary, the dialing-backbone guess
+      (10_000_000, 16_384),  // boundary, the TCP guess
       (5_000_000, 8_192),  // boundary: was 4_096
       (2_000_000, 4_096),  // boundary: was 2_048
       (1_000_000, 2_048),  // boundary: was 1_024
@@ -187,12 +183,13 @@ final class OptimiseMtuTests: XCTestCase {
 
   // MARK: - Structural guard
 
-  /// `autoconfigureMtu == true` promises the MTU follows the bitrate; a type that says so
-  /// without a settable `hwMtu` makes `optimiseMtu()` a silent no-op—the exact `{ get }`-only
-  /// freeze this fix removes.
+  /// `autoconfigureMtu == true` promises that the MTU follows the bitrate, so the type needs a
+  /// settable `hwMtu`.
   ///
-  /// Constructed through the same config machinery the daemon uses,
-  /// so a new interface type joins this list by being constructible, not by being remembered.
+  /// Without one, `optimiseMtu()` does nothing.
+  ///
+  /// The interfaces come from the daemon's config path, so a new constructible type is checked
+  /// automatically.
   func testEveryAutoconfiguringTypeHasASettableMtu() throws {
     let stack = makeStack()
     try stack.synthesizeInterfaces(

@@ -12,29 +12,17 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Pins the runtime-writable interface attributes named in `fix-013 §7.8/§7.9`.
+/// Pins the interface attributes that Python writes at runtime.
 ///
-/// The reference mutates interface attributes at runtime—`Reticulum`
-/// writes config, `Transport` writes routing and rate state, the interfaces write their own
-/// connection state. The audit's structural finding was that many of those were ported as
-/// `{ get }`-only, which makes the write *impossible to express*: no amount of parser work can
-/// fix `iface.mode = …` when `mode` has no setter.
-///
-/// This suite re-derives the check instead of hardcoding a pass-list: for every attribute the
-/// sweep found the reference assigning, it asserts here that a Swift interface can actually be
-/// written and read back. A future `{ get }`-only regression fails a test rather than passing
-/// silently, and the deliberate omissions carry their reason in one place.
+/// `Reticulum` writes config, `Transport` writes routing and rate state, and the interfaces write
+/// their own connection state. For each attribute, a Swift interface must be able to be written and
+/// read back. The deliberate omissions carry their reason in one place.
 final class RuntimeAttributeParityTests: XCTestCase {
 
-  /// Every attribute the §7.8 sweep classified as parity must round-trip through a live
-  /// interface—**written through the protocol, read back off the concrete type**.
+  /// Every attribute with a counterpart here must round-trip through a live interface.
   ///
-  /// That asymmetry is the whole point, and this suite got it wrong once: writing *and*
-  /// reading through `any Interface` only ever exercises the protocol's `InterfaceState`
-  /// storage, so a concrete type that shadows an attribute with a get-only property still
-  /// passes—the write lands in the box and the read comes from the box, while every real
-  /// consumer holding the concrete type reads the class's constant. Deliberately falsified by
-  /// making `TCPClientInterface.gravity` get-only: the original form passed, this one fails.
+  /// Write through the protocol and read back from the concrete type. Reading back through the
+  /// protocol would miss a concrete type that shadows an attribute with a get-only property.
   func testEveryRuntimeWrittenAttributeIsWritable() throws {
     let concrete = TCPClientInterface(name: "probe", host: "127.0.0.1", port: 4965)
     let iface: any Interface = concrete  // what `Reticulum.applyInterfaceConfiguration` holds
@@ -115,20 +103,16 @@ final class RuntimeAttributeParityTests: XCTestCase {
     XCTAssertEqual(concrete.hwMtu, 4_096)
   }
 
-  /// The attributes the reference writes that this port has **no counterpart for**, each
-  /// tied to a subsystem that isn't implemented rather than to a missing setter.
+  /// The attributes Python writes that have no counterpart here, each tied to a subsystem that
+  /// isn't implemented.
   ///
-  /// Kept as a test so the inventory can't drift into folklore: when a subsystem lands, its
-  /// entry here fails to describe reality and has to be updated deliberately. The gaps are
-  /// recorded in `swift_devel/bugs/`—this is the index, not the analysis.
+  /// When a subsystem is implemented, its entry here fails and must be updated.
   func testTheKnownGapsAreStillTheKnownGaps() {
-    // Interface discovery, publish side: landed 2026-09-04. The inventory entry it used to
-    // hold is now real assertions—see `DiscoveryPublishAttributeTests` for the attributes
-    // and `InterfaceAnnouncerTests` for the announce itself.
+    // Interface discovery, publish side: see `DiscoveryPublishAttributeTests` for the attributes
+    // and `InterfaceAnnouncerTests` for the announce.
     XCTAssertTrue(Reticulum.publishesInterfaceDiscovery)
 
-    // Autoconnect: landed 2026-09-04, alongside the publish side. Its three attributes and
-    // the policy keys that drive them are asserted in `DiscoveryAutoconnectTests`.
+    // Autoconnect: `DiscoveryAutoconnectTests` covers its three attributes and the policy keys.
     XCTAssertTrue(Reticulum.autoconnectsDiscoveredInterfaces)
     XCTAssertFalse(
       Reticulum.shouldAutoconnectDiscoveredInterfaces(),
@@ -137,8 +121,7 @@ final class RuntimeAttributeParityTests: XCTestCase {
     // `_force_bitrate`: Python's shared-instance startup applies
     // `force_shared_instance_bitrate` to the local interface and marks it forced
     // (`Reticulum.py:397-401`, `:424-428`), which `LocalInterface.py:234` then uses to
-    // simulate latency. This port parses the config value into a static that nothing
-    // reads. Tracked separately; the config key is honest about doing nothing today.
+    // simulate latency. Here the value is only reported.
     XCTAssertNil(
       Reticulum.forceSharedInstanceBitrate(),
       "an unconfigured stack must report no forced bitrate")

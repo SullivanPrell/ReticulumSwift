@@ -37,7 +37,8 @@ extension RNCopyApp {
   /// Equals `4ce505754cbdc8c2c8775a3006a712f0`.
   public static var fetchRequestPathHash: Data { Hashes.truncatedHash(Data(fetchRequestPath.utf8)) }
 
-  /// Single aspect of the rncp destination—full name `rncp.receive.<identity hash>`.
+  /// Single aspect of the rncp destination: full name `rncp.receive.<identity
+  /// hash>`.
   ///
   /// Python: `RNS.Destination(identity, IN, SINGLE, APP_NAME, "receive")` (rncp.py:112).
   public static let receiveAspect: String = "receive"
@@ -75,7 +76,7 @@ extension RNCopyApp {
   /// Single space appended by `print(end=es)` in the progress loops.
   ///
   /// Python: `es = " "` (rncp.py:72). NOTE `send`'s inner `progress_update`
-  /// deliberately shadows this with a two-space local (rncp.py:754).
+  /// shadows this with a two-space local (rncp.py:754).
   public static let endSpace: String = " "
 
   /// Ordered candidate locations of the allow-list file; first hit wins.
@@ -91,8 +92,8 @@ extension RNCopyApp {
 
   /// Process exit codes used by rncp.
   ///
-  /// Python calls `RNS.exit(n)` / `sys.exit(n)` with these values. Note that every
-  /// *failed fetch request* outcome deliberately exits 0 (rncp.py:547,553,559,565).
+  /// Python calls `RNS.exit(n)` / `sys.exit(n)` with these values. Every *failed
+  /// fetch request* outcome exits 0 (rncp.py:547,553,559,565).
   public enum Result: UInt8, Equatable, CaseIterable {
     /// File copied / fetched, identity printed, help printed, SIGINT.
     case ok = 0
@@ -120,9 +121,9 @@ extension RNCopyApp {
   /// Python: rncp.py:887-904.
   ///
   /// Identical to the `size_str` in rnstatus.py and rnx.py, and therefore already
-  /// implemented byte-for-byte by ``UtilityFormatting/sizeStr(_:suffix:)``—including
+  /// implemented byte-for-byte by `UtilityFormatting/sizeStr(_:suffix:)`, including
   /// the quirk that the terminal yotta branch omits the space (`"1.00YB"`) while every
-  /// other branch keeps it. Deliberately *not* `RNSUtilities.prettysize`.
+  /// other branch keeps it. *Not* `RNSUtilities.prettysize`.
   public static func sizeStr(_ num: Double, suffix: String = "B") -> String {
     UtilityFormatting.sizeStr(num, suffix: suffix)
   }
@@ -134,7 +135,7 @@ extension RNCopyApp {
 
   /// Returns a transfer rate rendered the way `rncp` composes it.
   ///
-  /// A transfer rate, rendered exactly as rncp composes it: the *byte* rate is
+  /// A transfer rate, rendered as rncp composes it: the *byte* rate is
   /// converted to bits by `size_str`'s `'b'` branch and the literal `"ps"` is
   /// appended by the f-string. Python: rncp.py:582,589,757.
   public static func speedStr(_ bytesPerSecond: Double) -> String {
@@ -147,8 +148,8 @@ extension RNCopyApp {
   /// Python: rncp.py:583 / 590 (fetch) and rncp.py:758 (send). `elapsed` is non-nil
   /// only for the fetch-mode "Transfer complete" line, which inserts the elapsed time
   /// and shows the *average* rate. `phySpeed` is non-nil only under `-P/--phy-rates`
-  /// (send additionally suppresses it once the transfer is done—that gate belongs to
-  /// the caller, which simply passes `nil`).
+  /// (send additionally suppresses it once the transfer is done; that gate belongs to
+  /// the caller, which passes `nil`).
   public static func transferStat(
     progress: Double,
     totalSize: Int,
@@ -157,7 +158,7 @@ extension RNCopyApp {
     elapsed: TimeInterval? = nil
   ) -> String {
     // Python: percent = round(prg * 100.0, 1), then f-string interpolation of the
-    // float—"0.0" / "33.3" / "100.0". %.1f matches for every practical value.
+    // float: "0.0" / "33.3" / "100.0". %.1f matches for every practical value.
     let percent = unsafe String(format: "%.1f", progress * 100.0)
     let current = sizeStr(Double(Int(progress * Double(totalSize))))
     let total = sizeStr(Double(totalSize))
@@ -177,30 +178,26 @@ extension RNCopyApp {
 
   /// `os.path.basename` for POSIX: `p[p.rfind('/')+1:]`.
   ///
-  /// Splits on `/` only—a backslash is an ordinary character—and yields `""` for
-  /// both `"a/b/"` and `""`. Reproducing the exact rule is what collapses a hostile
-  /// `"../../etc/passwd"` to `"passwd"`. Python: rncp.py:287,496,640,200.
+  /// Splits on `/` only (a backslash is an ordinary character), and yields `""` for
+  /// both `"a/b/"` and `""`. This rule collapses a hostile `"../../etc/passwd"` to
+  /// `"passwd"`. Python: rncp.py:287,496,640,200.
   public static func basename(_ path: String) -> String {
     guard let slash = path.lastIndex(of: "/") else { return path }
     return String(path[path.index(after: slash)...])
   }
 
-  /// Expands a leading tilde in `path` against `home`.
+  /// Expands a leading tilde in `path` against `home`, as `os.path.expanduser` does.
   ///
-  /// `os.path.expanduser` against `rncp`'s injected home.
-  ///
-  /// Delegates to the one implementation every utility uses, rather than keeping a second copy
-  /// of the same rules—`bugs/024` is what happens when path resolution exists in more than
-  /// one place. See ``InstanceConnection/expandTilde(_:home:)``.
+  /// See `InstanceConnection/expandTilde(_:home:)`.
   public static func expandUser(_ path: String, home: String) -> String {
     InstanceConnection.expandTilde(path, home: home)
   }
 
-  /// `os.path.abspath`—join against `cwd` when relative, then `normpath`.
+  /// `os.path.abspath`: join against `cwd` when relative, then `normpath`.
   ///
-  /// This is **lexical**: it doesn't resolve symlinks, exactly like Python. Both the
-  /// fetch jail and the save-path containment check rely on that, so a symlink inside
-  /// a jail that points outside it defeats the jail—in Python and here alike. Don't
+  /// This is **lexical**: it doesn't resolve symlinks, like Python. Both the fetch
+  /// jail and the save-path containment check rely on that, so a symlink inside a
+  /// jail that points outside it defeats the jail, in Python and here alike. Don't
   /// "harden" this with `resolvingSymlinksInPath`; it would diverge from the Python
   /// listener. Python: rncp.py:93,97,180,185,290,499.
   public static func absolutePath(_ path: String, cwd: String) -> String {
@@ -323,8 +320,9 @@ extension RNCopyApp {
   public struct AllowedIdentitiesLoad: Equatable {
     /// The `-a` entries merged with the file entries, in Python's order.
     public let merged: [String]
-    /// How many entries the FILE contributed—this, not the merged count, is what the
-    /// log line reports.
+    /// How many entries the FILE contributed.
+    ///
+    /// The log line reports this, not the merged count.
     public let fileEntryCount: Int
     /// The file that was read, or nil when none of the three candidates existed.
     public let sourcePath: String?
@@ -352,7 +350,7 @@ extension RNCopyApp {
   /// The file entries REPLACE the `-a` list when it's empty, and are appended otherwise
   /// (`allowed.extend(ali)`). Only the first existing candidate is read.
   ///
-  /// This is skipped entirely by `-n/--no-auth`, which is why no file is read in that mode.
+  /// This is skipped entirely by `-n/--no-auth`, so no file is read in that mode.
   public static func loadAllowedIdentities(
     commandLineEntries: [String],
     fileSystem: RNCopyFileSystem
@@ -387,9 +385,9 @@ extension RNCopyApp {
 
   /// Validate the `destination` positional shared by fetch and send.
   ///
-  /// Identical rules to ``decodeAllowedIdentity(_:)``—Python literally repeats the
-  /// block (rncp.py:377-387, 622-632)—and the raised message is printed with a plain
-  /// `print()` before `exit(1)`.
+  /// Identical rules to ``decodeAllowedIdentity(_:)`` (Python literally repeats the
+  /// block (rncp.py:377-387, 622-632)), and the raised message is printed with a
+  /// plain `print()` before `exit(1)`.
   public static func decodeDestinationArgument(_ hex: String) throws -> Data {
     try decodeAllowedIdentity(hex)
   }
@@ -441,9 +439,9 @@ extension RNCopyApp {
 public protocol RNCopyFileSystem: AnyObject {
   /// `os.path.expanduser("~")`.
   var homeDirectoryPath: String { get }
-  /// `os.getcwd()`—the base for `os.path.abspath` on a relative path.
+  /// `os.getcwd()`: the base for `os.path.abspath` on a relative path.
   var currentDirectoryPath: String { get }
-  /// `os.path.isfile`—true only for an existing *regular* file.
+  /// `os.path.isfile`: true only for an existing *regular* file.
   func fileExists(atPath path: String) -> Bool
   /// `os.path.isdir`.
   func isDirectory(atPath path: String) -> Bool
@@ -474,14 +472,10 @@ public final class RNCopyDiskFileSystem: RNCopyFileSystem, Sendable {
     self.environment = environment
   }
 
-  /// Home directory the identity store and allowed-identity list hang off.
+  /// Home directory that holds the `rncp` identity store and the `~/.rncp` allow-list.
   ///
-  /// `rncp`'s identity store and its `~/.rncp` allow-list hang off this.
-  ///
-  /// Resolved through the shared `$HOME`-aware resolver, not `NSHomeDirectory()`, which reports
-  /// the account's real home regardless of `$HOME`. Applying the wrong allow-list silently
-  /// accepts identities the operator never authorised for that environment—or refuses the
-  /// ones they did—behind a normal-looking banner (`bugs/024`).
+  /// Resolved with the `$HOME`-aware resolver. `NSHomeDirectory()` ignores `$HOME`, and the wrong
+  /// allow-list accepts identities the operator never authorized for that environment.
   public var homeDirectoryPath: String {
     InstanceConnection.homeDirectory(environment: environment).path
   }
@@ -556,7 +550,7 @@ extension RNCopyApp {
   /// Python: `fetch_request` (rncp.py:172-209).
   ///
   /// With a jail: if the request already starts with `<jail>/`, Python strips it with
-  /// `data.replace(fetch_jail+"/", "")`—a replace-**ALL**, not a prefix drop, so every
+  /// `data.replace(fetch_jail+"/", "")`, a replace-**ALL**, not a prefix drop, so every
   /// occurrence anywhere in the string disappears. The remainder is re-joined under the
   /// jail and lexically absolutised; a result that doesn't start with `<jail>/` is
   /// rejected. Without a jail the client may request any absolute path the listener
@@ -593,7 +587,7 @@ extension RNCopyApp {
 public enum RNCopySaveResolution: Equatable {
   /// The name escaped `--save`; Python logs "Invalid save path <path>, ignoring" and drops it.
   case rejected(path: String)
-  /// Write here. `unlinkFirst` names the file that `-O/--overwrite` actually removed.
+  /// Write here. `unlinkFirst` names the file that `-O/--overwrite` removed.
   case write(path: String, unlinkFirst: String?)
 }
 
@@ -602,11 +596,12 @@ extension RNCopyApp {
   /// Resolve the on-disk target for a received file.
   ///
   /// Python: rncp.py:287-306 (listen)
-  /// and rncp.py:496-515 (fetch)—the two blocks are identical apart from log vs print.
+  /// and rncp.py:496-515 (fetch): the two blocks are identical apart from log vs
+  /// print.
   ///
   /// - With `--save`, the target is `abspath(expanduser(save + "/" + filename))` and must
   ///   start with `save + "/"`. Without it the target is the bare filename, that is, a
-  ///   **relative** path—the file lands in the process working directory.
+  ///   **relative** path: the file lands in the process working directory.
   /// - With `-O` the existing file is unlinked first; if the unlink throws, Python logs
   ///   "…renaming instead" and falls through.
   /// - Unconditionally afterwards, collisions become `name.1`, `name.2`, …
@@ -717,8 +712,9 @@ public struct RNCopyProgressMeter {
   /// - `phyGot` is `get_segment_progress() * get_transfer_size()`.
   ///
   /// A zero span zeroes BOTH rates. Otherwise `speed` is the window delta, while
-  /// `phySpeed` is only updated when the physical delta is strictly positive—Python's
-  /// `if phy_diff > 0:` leaves the previous value in place rather than zeroing it.
+  /// `phySpeed` is only updated when the physical delta is strictly positive.
+  /// Python's `if phy_diff > 0:` leaves the previous value in place rather than
+  /// zeroing it.
   public mutating func update(now: TimeInterval, got: Double, phyGot: Double) {
     samples.append((now, got, phyGot))
     while samples.count > RNCopyApp.statsMax { samples.removeFirst() }
@@ -734,7 +730,7 @@ public struct RNCopyProgressMeter {
     if phyDiff > 0 { phySpeed = phyDiff / span }
   }
 
-  /// Number of retained samples—exposed for tests asserting the 32-entry cap.
+  /// Number of retained samples: exposed for tests asserting the 32-entry cap.
   public var sampleCount: Int { samples.count }
 }
 
@@ -760,7 +756,8 @@ extension RNCopyApp {
     public var description: String { message }
   }
 
-  /// `<storagePath>/identities/rncp`—Python's `RNS.Reticulum.identitypath + "/" + APP_NAME`.
+  /// `<storagePath>/identities/rncp`: Python's `RNS.Reticulum.identitypath + "/" +
+  /// APP_NAME`.
   ///
   /// `Reticulum.start()` creates `storage/` but NOT the `identities/` subdirectory, so
   /// ``prepareIdentity(at:)`` creates it with intermediates before writing.
@@ -774,7 +771,7 @@ extension RNCopyApp {
   /// Python: `prepare_identity` (rncp.py:54-68).
   ///
   /// - Throws: ``IdentityError/corruptIdentityFile(_:)`` when the file is present but
-  ///   unreadable—the CLI maps that to exit code 2.
+  ///   unreadable: the CLI maps that to exit code 2.
   public static func prepareIdentity(at url: URL) throws -> Identity {
     if FileManager.default.fileExists(atPath: url.path) {
       guard let loaded = Identity.fromFile(url) else {
@@ -856,8 +853,8 @@ extension RNCopyApp {
   ///
   /// The declared argument surface, mirroring `main()`'s parser (rncp.py:796-818).
   ///
-  /// `--limit` is deliberately absent: it's commented out upstream in both the parser and
-  /// the `listen()` call (rncp.py:817). `-a` is `action="append"` in argparse; the shared
+  /// `--limit` is absent because it's commented out upstream in both the parser and the
+  /// `listen()` call (rncp.py:817). `-a` is `action="append"` in argparse; the shared
   /// ``ArgumentParser`` has no append action, so it's declared here as an ordinary option
   /// (which makes it consume its value correctly and keeps the positionals right) and the
   /// executable collects every occurrence itself.
@@ -929,7 +926,7 @@ extension RNCopyApp {
   ///
   /// 3 is `RNS.LOG_NOTICE`. `Reticulum.Configuration.logLevel` is stored but never
   /// applied by `start()`, so callers must also assign `Reticulum.globalLogLevel`
-  /// (exactly as `Sources/rnsd/main.swift` does). Python: rncp.py:89,361,619.
+  /// (as `Sources/rnsd/main.swift` does). Python: rncp.py:89,361,619.
   public static func logLevel(verbosity: Int, quietness: Int) -> Reticulum.LogLevel {
     let raw = max(-1, min(8, 3 + verbosity - quietness))
     return Reticulum.LogLevel(rawValue: raw) ?? .notice

@@ -17,7 +17,7 @@ import Network
 /// Wire-compatible with `RNS.Interfaces.TCPServerInterface` (Python).
 ///
 /// Each accepted connection spawns a `TCPServerClientInterface` which is
-/// registered with Transport as a distinct routing endpoint—matching Python's
+/// registered with Transport as a distinct routing endpoint, matching Python's
 /// per-connection `TCPServerInterfaceClient` model. The server itself isn't a
 /// routing endpoint (`isRoutingEndpoint == false`); only the spawned clients are.
 ///
@@ -26,11 +26,7 @@ import Network
 public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   @unchecked Sendable
 {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Python marks this type discoverable (`TCPInterface.py:528`).
@@ -66,7 +62,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// Whether the MTU is negotiated with each peer.
   public let autoconfigureMtu: Bool = true
 
-  // Not a routing endpoint—spawned clients are registered separately.
+  // Not a routing endpoint: spawned clients are registered separately.
   /// Whether traffic may be routed to this interface directly.
   public var isRoutingEndpoint: Bool { false }
 
@@ -93,8 +89,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// Transport deregisters the sub-interface.
   @Locked public var onClientDisconnected: (@Sendable (any Interface) -> Void)?
 
-  /// Lock-guarded—written from this interface's I/O queue while the UI
-  /// and status reporting read from another thread.
+  /// Lock-guarded: written from this interface's I/O queue while the UI and
+  /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -107,9 +103,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// `"TCPServerInterface["+self.name+"/"+ip_str+":"+str(self.bind_port)+"]"`, with an
   /// IPv6 literal bracketed.
   ///
-  /// The old `"TCPInterface[Server on …]"` form matched no
-  /// Python string at all, which put a different `Interface.hash`—it's
-  /// `fullHash(displayName)`—on the wire than the Python listener beside it.
+  /// Any other form would put a different `Interface.hash` (it's
+  /// `fullHash(displayName)`) on the wire than the Python listener beside it.
   public var displayName: String {
     let ipString = bindIP.contains(":") ? "[\(bindIP)]" : bindIP
     return "TCPServerInterface[\(name)/\(ipString):\(port)]"
@@ -152,10 +147,10 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// Binds `bindIP:port` and starts accepting clients.
   ///
   /// Python binds in the constructor and raises when the bind fails (`TCPInterface.py:567-573`).
-  /// A BSD socket binds the one address: `NWListener` refuses a port any local address holds
-  /// (`bugs/040`).
+  /// This uses a BSD socket, because `NWListener` refuses a port that any other local address
+  /// holds.
   ///
-  /// - Throws: ``RNSSocketOptions/ListenError`` naming the address and port it couldn't bind.
+  /// - Throws: `RNSSocketOptions.ListenError` naming the address and port it couldn't bind.
   public func start() throws {
     lock.lock()
     defer { lock.unlock() }
@@ -219,8 +214,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
       }
     }
     guard fd >= 0 else { return }
-    // Python configures an accepted socket as it does a dialled one (`TCPInterface.py:241`,
-    // `:259-261`, reached from `:591`, `bugs/023`).
+    // Python configures an accepted socket as it does a dialed one (`TCPInterface.py:241`,
+    // `:259-261`, reached from `:591`).
     RNSSocketOptions.applyTCPOptions(toFileDescriptor: fd)
     acceptedDescriptorHandlerForTesting?(fd)
     accept(fd, peer: Self.peerAddress(of: address))
@@ -234,7 +229,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
 
     // Python: `{"name": "Client on "+self.name, …}` (TCPInterface.py:590). Every
     // spawned client on one server shares this name; they're told apart by the peer
-    // address in `displayName`, exactly as in Python.
+    // address in `displayName`, as in Python.
     let clientName = "Client on \(name)"
     Reticulum.log("Accepted TCP connection \(clientIndex) on \(name)", level: .verbose)
 
@@ -323,11 +318,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
 public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterface,
   SpawnedInterface, @unchecked Sendable
 {
-  /// Per-interface mutable configuration (mode, announce rate control, ingress/egress
-  /// control, the `ic_*` tunables).
-  ///
-  /// One stored property satisfies the whole settable set;
-  /// see `InterfaceState` and `swift_devel/bugs/025-*.md`.
+  /// Mode, announce rate control and the other settable configuration; see ``InterfaceState``.
   public let interfaceState = InterfaceState()
 
   /// Python marks this type discoverable (`TCPInterface.py:134, the class a listener spawns per accepted connection`).
@@ -367,9 +358,9 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   /// IFAC token size in bytes.
   @Locked public var ifacSize: Int
 
-  /// Lock-guarded—inbound frames are counted from the parent server's
-  /// delivery queue while `send` runs on the caller's thread and the UI
-  /// reads from a third.
+  /// Lock-guarded: inbound frames are counted from the parent server's delivery
+  /// queue while `send` runs on the caller's thread and the UI reads from a
+  /// third.
   ///
   /// See `InterfaceCounters`.
   private let counters = InterfaceCounters()
@@ -389,9 +380,9 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
   public let peerPort: UInt16
 
   /// A spawned client shares the `TCPClientInterface.__str__` format, but its `name` is
-  /// `"Client on "+servername` (`TCPInterface.py:590`)—which is exactly the prefix
-  /// `rnstatus` hides (`rnstatus.py:397`), because these are per-connection
-  /// sub-interfaces rather than anything an operator configured.
+  /// `"Client on "+servername` (`TCPInterface.py:590`), which is the prefix `rnstatus`
+  /// hides (`rnstatus.py:397`), because these are per-connection sub-interfaces rather
+  /// than anything an operator configured.
   ///
   /// Python distinguishes
   /// concurrent clients by the peer address in the tail, not by the name.
@@ -420,21 +411,13 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
     self.parentServer = parentServer
 
     // Inherit the parent's configuration. Python copies nineteen attributes onto each accepted
-    // client (`TCPInterface.py:594-641`); a spawned client is the real routing endpoint on a
-    // server-side interface, so anything that doesn't reach it's inert for every peer that
-    // dials in. See `swift_devel/bugs/025-*.md`.
-    //
-    // `inherit(from:)` covers everything held in `InterfaceState`—mode, announce cap and
-    // rate control, ingress/egress control, all nine `ic_*` tunables, gravity, and the
-    // `recursive_prs` / `announces_*_internal` pair RNS 1.5.5 added (`TCPInterface.py:639-642`)—
-    // and it's a copy, so reconfiguring the parent later doesn't retune connected clients.
+    // client (`TCPInterface.py:594-642`), because a spawned client is the real routing endpoint.
+    // It's a copy, so reconfiguring the parent later doesn't retune connected clients.
     self.interfaceState.inherit(from: parentServer.interfaceState)
 
-    // Attributes stored on the conformer rather than in the state box need their own copy.
-    // `bitrate` because interfaces that derive one (RNode, from spreading factor/bandwidth/
-    // coding rate) must keep that derivation as their starting value—Python copies it
-    // explicitly too (`TCPInterface.py:611`). Previously this was a fresh hardcoded
-    // 10_000_000, so a configured server bitrate never reached any client.
+    // Attributes stored on the conformer rather than in the state box need their own copy. An
+    // interface that derives its bitrate, such as RNode, keeps that as its starting value. Python
+    // copies it too (`TCPInterface.py:611`).
     self.bitrate = parentServer.bitrate
 
     // IFAC (`TCPInterface.py:615-617`).
@@ -465,12 +448,6 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
     if !raw.isEmpty { counters.addTx(bytes: raw.count) }
     client.send(framed)
   }
-}
-
-// MARK: - Error
-
-private enum InterfaceError: Error {
-  case invalidConfiguration(String)
 }
 
 // MARK: - SpawnedClient (shared between server and client interface)

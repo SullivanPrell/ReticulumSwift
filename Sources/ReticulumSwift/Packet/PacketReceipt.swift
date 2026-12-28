@@ -56,8 +56,8 @@ public final class PacketReceipt: @unchecked Sendable {
   /// Mirrors Python's `PacketReceipt.proof_packet` (Packet.py:411), which is likewise
   /// only populated by `validate_proof_packet` → `validate_proof(proof, proof_packet)`
   /// (Packet.py:427-431) and legitimately stays `None` otherwise. Its value to callers
-  /// is the physical-layer metadata the receiving interface stamped on it—`rssi`,
-  /// `snr`, `quality`—which `rnprobe` reports for a delivered probe.
+  /// is the physical-layer metadata the receiving interface stamped on it (`rssi`,
+  /// `snr`, `quality`) which `rnprobe` reports for a delivered probe.
   public var proofPacket: Packet? { stateLock.withLock { unsafeProofPacket } }
 
   /// Timeout interval in seconds.
@@ -229,10 +229,8 @@ public final class PacketReceipt: @unchecked Sendable {
 
   /// Conclude a receipt whose proof the owning `Link` has already validated.
   ///
-  /// A link data packet's proof is signed with the link's ephemeral signing key, not with the
-  /// destination identity, so `peerIdentity` can't verify it and only the `Link` holds
-  /// `peerSigPub`. `Link.receive` checks the signature and calls this; the check isn't
-  /// skipped, it happens one layer up (`bugs/014`).
+  /// A link data packet's proof is signed with the link's ephemeral signing key, so `peerIdentity`
+  /// can't verify it. `Link.receive` checks the signature against `peerSigPub` and then calls this.
   @discardableResult
   func markDeliveredByLinkProof(_ packet: Packet? = nil) -> Bool {
     markDelivered(packet)

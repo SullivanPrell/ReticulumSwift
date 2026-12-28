@@ -52,21 +52,21 @@ security review and doesn't replace the reference implementation. The Python
 implementation is the authority on how Reticulum behaves. Where this port
 differs from it, the port is wrong.
 
-| Layer | State |
-|-------|-------|
-| Cryptography (Curve25519, Token, HKDF, HMAC, ratchets) | ✅ |
-| Identity / Destination / Packet / Announce | ✅ wire-compatible |
-| Transport (routing, paths, relay, dedup, blackholing, rate-limit) | ✅ |
-| Link (handshake, keepalive, MTU, request/response) | ✅ |
-| Resource (segmented transfer + windowed retransmit) | ✅ |
-| Channel / Buffer | ✅ |
-| IFAC (deterministic Ed25519) | ✅ wire-compatible |
-| `rnsd` daemon + RPC + shared instance | ✅ configuration-compatible |
+These layers are implemented:
+
+- Cryptography: Curve25519, Token, HKDF, HMAC, and ratchets
+- Identity, Destination, Packet, and Announce, wire-compatible with Python
+- Transport: routing, paths, relay, deduplication, blackholing, and rate limits
+- Link: handshake, keepalive, MTU, and request/response
+- Resource: segmented transfer with windowed retransmission
+- Channel and Buffer
+- IFAC with deterministic Ed25519, wire-compatible with Python
+- The `rnsd` daemon, RPC, and shared instance, which read Python's configuration
 
 An XCTest suite covers about 78% of lines, and a live interoperability suite
 tests wire compatibility against Python RNS. See
-[docs/INTEROP.md](docs/INTEROP.md). The tests show interoperation in the cases
-they cover, not parity in every case.
+[Interoperability](Sources/ReticulumSwift/ReticulumSwift.docc/Interoperability.md).
+Behavior the tests don't cover can still differ from Python.
 
 ### Interfaces
 
@@ -79,7 +79,7 @@ Weave is disabled because its wire protocol is still changing upstream. A
 platforms, Backbone runs as a client only. `PipeInterface` runs on macOS only,
 because iOS, tvOS, and watchOS can't start a child process.
 
-See [docs/INTERFACES.md](docs/INTERFACES.md) to configure each interface.
+See [Interfaces](Sources/ReticulumSwift/ReticulumSwift.docc/Interfaces.md) to configure each one.
 
 ## Requirements
 
@@ -154,18 +154,21 @@ swift run rnsd -v         # info logging
 swift run rnsd --help
 ```
 
-[docs/RUNNING-LOCALLY.md](docs/RUNNING-LOCALLY.md) covers a full local network:
+[Running locally](Sources/ReticulumSwift/ReticulumSwift.docc/RunningLocally.md) covers a full local network:
 toolchain setup, configuration, connecting to the public testnet, and pairing
 with a Python node.
 
 ## Documentation
 
+The code wiki is a DocC catalog. Read it on GitHub, or run `make docs` and open
+`.build/docs/ReticulumSwift.doccarchive` in Xcode to browse it with the API reference.
+
 | Document | Contents |
 |-----|----------|
-| [docs/RUNNING-LOCALLY.md](docs/RUNNING-LOCALLY.md) | Build, test, run `rnsd`, connect to a network |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module map and how it mirrors Python RNS |
-| [docs/INTERFACES.md](docs/INTERFACES.md) | Every interface and how to configure it |
-| [docs/INTEROP.md](docs/INTEROP.md) | Wire compatibility and testing against Python |
+| [Running locally](Sources/ReticulumSwift/ReticulumSwift.docc/RunningLocally.md) | Build, test, run `rnsd`, connect to a network |
+| [Architecture](Sources/ReticulumSwift/ReticulumSwift.docc/Architecture.md) | Source map, locks, and where to make a change |
+| [Interfaces](Sources/ReticulumSwift/ReticulumSwift.docc/Interfaces.md) | Every interface and how to configure it |
+| [Interoperability](Sources/ReticulumSwift/ReticulumSwift.docc/Interoperability.md) | Wire compatibility and testing against Python |
 | [Compatibility](Compatibility/README.md) | The reference examples, run against this package |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Development workflow, conventions, rebuilding CI2PD |
 

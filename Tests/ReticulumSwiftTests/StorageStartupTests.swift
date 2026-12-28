@@ -12,14 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// What a daemon does when the state it finds isn't state it can use.
+/// What a daemon does when it can't use the state it finds.
 ///
-/// The reference's answer is always the same: start with that structure empty, log it, continue
-/// (`Identity.py:238-240`, `Transport.py:243`, `:357-359`). `bugs/029` adopts it verbatim,
-/// including for the port's *own* earlier formats—a reader for those would be
-/// implementation-specific code on the exact seam this capability exists to make
-/// implementation-independent, and the reference has no counterpart to it. The old files are
-/// orphans: not read, not deleted, documented as safe to remove.
+/// Python starts with that structure empty, logs it and continues (`Identity.py:238-240`,
+/// `Transport.py:243`, `:357-359`), and so does this package. It doesn't read or delete a file with
+/// a name Python doesn't use.
 final class StorageStartupTests: XCTestCase {
 
   private var root: URL!
@@ -48,11 +45,10 @@ final class StorageStartupTests: XCTestCase {
   /// as it found them.
   ///
   /// Two halves, and both matter. Starting empty is the reference's behaviour on a file it does
-  /// not find. Leaving the bytes alone is the decision: a converting reader would be a
-  /// divergence of its own, and silently deleting an operator's file to tidy up is worse than
-  /// either.
+  /// not find. The bytes are left alone: a converting reader would differ from Python, and
+  /// deleting an operator's file would be worse.
   func testPreParityFilesAreLeftUntouched() throws {
-    // The shapes the port actually wrote before this change.
+    // JSON files with names that Python doesn't use.
     let legacy: [String: Data] = [
       "paths.json": Data(
         """
@@ -84,9 +80,7 @@ final class StorageStartupTests: XCTestCase {
       rns.transport.paths.isEmpty,
       """
       the path table starts empty: `paths.json` is not one of the reference's \
-      files, so nothing looks for it. Reading it would be Swift-only code on the \
-      seam this change exists to make implementation-independent (bugs/029, \
-      proposal).
+      files, so nothing looks for it.
       """)
     XCTAssertNil(
       rns.transport.recall(identity: Data(hex: "aabbccddeeff00112233445566778899")!),
@@ -130,7 +124,7 @@ final class StorageStartupTests: XCTestCase {
   // MARK: - Damaged files
 
   /// `except Exception … "Could not load destination table from storage"` and continue
-  /// (`Transport.py:357-359`)—a truncated table costs the path table, not the daemon.
+  /// (`Transport.py:357-359`): a truncated table costs the path table, not the daemon.
   func testTruncatedTableDoesNotPreventStart() throws {
     // A well-formed table, then cut mid-entry.
     let seed = Reticulum(configuration: .init(storagePath: dir))

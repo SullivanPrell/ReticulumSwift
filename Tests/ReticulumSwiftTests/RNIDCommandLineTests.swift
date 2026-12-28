@@ -17,7 +17,7 @@ import XCTest
 /// Tests for `rnid`'s command-line surface: flag spellings, `nargs` semantics,
 /// `validate_args` and the generated help text.
 ///
-/// Python reference: RNS/Utilities/rnid.py—the `argparse` block (:106-153) and
+/// Python reference: RNS/Utilities/rnid.py: the `argparse` block (:106-153) and
 /// `validate_args` (:86-102).
 final class RNIDCommandLineTests: XCTestCase {
 
@@ -114,7 +114,7 @@ final class RNIDCommandLineTests: XCTestCase {
 
   // MARK: - op_requires_identity
 
-  /// `args.hash` and `args.validate` are deliberately ABSENT from Python's
+  /// `args.hash` and `args.validate` are absent from Python's
   /// `op_requires_identity`, which is why they're dispatched with `identity or
   /// args.identity` and must work with an unresolved bare hex string.
   func testHashAndValidateDoNotRequireAnIdentity() throws {
@@ -190,8 +190,7 @@ final class RNIDCommandLineTests: XCTestCase {
     XCTAssertEqual(RNIDApp.splitAspects("a..b"), ["a", "", "b"])
   }
 
-  /// The existing library helper is explicitly the WRONG tool here—asserted so nobody
-  /// refactors `-a`/`-H` back onto it.
+  /// The library helper collapses empty components, so `-a` and `-H` can't use it.
   func testDestinationAppAndAspectsCollapsesEmptyComponents() {
     let collapsed = Destination.appAndAspects(fromFullName: "rns.")
     XCTAssertEqual(collapsed.appName, "rns")

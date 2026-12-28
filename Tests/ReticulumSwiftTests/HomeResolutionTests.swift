@@ -12,22 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `bugs/024`—`$HOME` must determine every home-relative path, as `os.path.expanduser("~")`
-/// does for the reference (`Reticulum.py:165`, `:234`, `:236`).
+/// `$HOME` must determine every home-relative path, as `os.path.expanduser("~")` does in Python
+/// (`Reticulum.py:165`, `:234`, `:236`).
 ///
-/// The 1.7.0 release fixed this and announced "all resolution". It fixed *one* resolver. Two
-/// utilities still called `homeDirectoryForCurrentUser`, `rncp`'s allow-list still called
-/// `NSHomeDirectory()`, and eleven `expandingTildeInPath` sites across five utilities still
-/// resolved every user-supplied `~` against the account's real home. All of them are macOS APIs
-/// that ignore `$HOME` by design.
-///
-/// The consequence wasn't theoretical: a Swift utility launched with `HOME` pointing at a
-/// scratch directory read the developer's real `~/.reticulum`, found the live daemon's identity,
-/// and authenticated to the live daemon on 37428—while the harness believed it was sandboxed.
-///
-/// The structural test below is the one that would have caught it, and it's a coverage admission
-/// rather than a behavioural check (design D7). Every behavioural home test in this package
-/// injects the home it wants, so none can observe what a real invocation resolves.
+/// The macOS home-directory APIs ignore `$HOME`, so a utility that uses one in a sandbox reads the
+/// account's real `~/.reticulum`. Other home tests inject the home they want, so the structural
+/// test below checks the source text instead.
 final class HomeResolutionTests: XCTestCase {
 
   // MARK: - The shared resolver
@@ -42,7 +32,7 @@ final class HomeResolutionTests: XCTestCase {
   /// The one sanctioned exception, which must keep working (`InstanceConnection.swift:116`).
   func testUnsetHOMEFallsBackToThePlatformHome() {
     XCTAssertEqual(InstanceConnection.homeDirectory(environment: [:]).path, NSHomeDirectory())
-    // An empty HOME is falsy in Python too—`os.path.expanduser` ignores it.
+    // An empty HOME is falsy in Python too: `os.path.expanduser` ignores it.
     XCTAssertEqual(
       InstanceConnection.homeDirectory(environment: ["HOME": ""]).path,
       NSHomeDirectory())
@@ -78,15 +68,14 @@ final class HomeResolutionTests: XCTestCase {
       InstanceConnection.expandTilde("relative/path", environment: env),
       "relative/path")
     XCTAssertEqual(InstanceConnection.expandTilde("", environment: env), "")
-    // `~user` is CPython's pwd-database lookup, which RNS never uses—left alone rather
-    // than silently resolved to $HOME.
+    // `~user` is CPython's pwd-database lookup, which RNS never uses, so it's left
+    // alone rather than resolved to $HOME.
     XCTAssertEqual(InstanceConnection.expandTilde("~root/x", environment: env), "~root/x")
     // A tilde that isn't leading isn't special.
     XCTAssertEqual(InstanceConnection.expandTilde("/a/~/b", environment: env), "/a/~/b")
   }
 
-  /// The whole point, stated against the API it replaces: `expandingTildeInPath` disagrees with
-  /// `$HOME`, and that disagreement is the defect.
+  /// `expandingTildeInPath` disagrees with `$HOME`, so nothing here uses it.
   func testExpandTildeDisagreesWithThePlatformExpansionUnderARelocatedHOME() {
     let relocated = "/tmp/rns-home-probe"
     let ours = InstanceConnection.expandTilde(
@@ -100,7 +89,7 @@ final class HomeResolutionTests: XCTestCase {
         + "HOME must differ from the account's real home")
   }
 
-  // MARK: - `rncp`'s allow-list (task 2.7)
+  // MARK: - `rncp`'s allow-list
 
   /// `rncp` reads its identity store and its `~/.rncp` allow-list from the home directory.
   ///
@@ -112,9 +101,8 @@ final class HomeResolutionTests: XCTestCase {
     XCTAssertEqual(
       fs.homeDirectoryPath, relocated,
       """
-      RNCopyDiskFileSystem resolved the account's real home. It called \
-      NSHomeDirectory() (RNCopySupport.swift:419), which ignores $HOME, so \
-      rncp's allow-list came from the wrong environment (bugs/024).
+      RNCopyDiskFileSystem resolved the account's real home instead of $HOME, \
+      so rncp's allow-list came from the wrong environment.
       """)
   }
 
@@ -124,15 +112,10 @@ final class HomeResolutionTests: XCTestCase {
       NSHomeDirectory())
   }
 
-  // MARK: - The structural guard (task 2.9)
+  // MARK: - The structural guard
 
-  /// Fails on any platform home-directory API or non-`$HOME`-aware tilde expansion in
-  /// `Sources/`, outside the single sanctioned fallback.
-  ///
-  /// Unusual, and deliberately so (D7). This is the only form of check that would have caught
-  /// this defect: every behavioural home test injects the home it wants, so none can observe
-  /// what a real invocation resolves—which is exactly how a release claiming to have fixed
-  /// "all resolution" shipped with fourteen sites still wrong.
+  /// Fails on any platform home-directory API or tilde expansion that ignores `$HOME` in
+  /// `Sources/`, outside the one allowed fallback.
   func testNoSourceFileReachesAPlatformHomeAPI() throws {
     let sourcesDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // ReticulumSwiftTests
@@ -153,8 +136,8 @@ final class HomeResolutionTests: XCTestCase {
     ]
 
     /// The documented fallback for `HOME` unset, and the only exception. It must keep
-    /// working: `homeDirectoryForCurrentUser` was deliberately *not* used there because it's
-    /// macOS-only and this type ships in the library for iOS, tvOS and watchOS too.
+    /// working: `homeDirectoryForCurrentUser` isn't used there because it's macOS-only and
+    /// this type ships in the library for iOS, tvOS and watchOS too.
     let sanctionedFile = "InstanceConnection.swift"
 
     var offences: [String] = []

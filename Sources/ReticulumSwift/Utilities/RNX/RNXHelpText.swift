@@ -17,9 +17,9 @@ import Foundation
 ///
 /// ``ArgumentParser`` (the shared in-library argparse subset) drives *parsing*, but its
 /// `usage` property emits a simplified `usage: rnx [options] …` line and pads the flag
-/// column to 26 rather than argparse's 24. Reproducing the real layout here—rather than
-/// rewriting the shared formatter that every sibling utility also renders through—keeps
-/// `rnx --help` diff-clean against the installed Python utility.
+/// column to 26 rather than argparse's 24. Reproducing the real layout here, rather
+/// than rewriting the shared formatter that every sibling utility also renders through,
+/// keeps `rnx --help` diff-clean against the installed Python utility.
 ///
 /// The layout rules implemented below are argparse's own:
 /// - terminal width 78 (`shutil.get_terminal_size().columns - 2`, 80 when not a tty);
@@ -50,7 +50,7 @@ public enum RNXHelpText {
   /// Order matches `add_argument` calls, which is the order argparse prints.
   static let positionals: [Entry] = [
     Entry(invocation: "destination", help: "hexadecimal hash of the listener"),
-    // Python's help string really does read "command to be execute"—reproduced verbatim.
+    // Python's help string reads "command to be execute", reproduced verbatim.
     Entry(invocation: "command", help: "command to be execute"),
   ]
 
@@ -98,7 +98,7 @@ public enum RNXHelpText {
     return prefix + lines.joined(separator: "\n")
   }
 
-  /// The complete `--help` output, ending in exactly one newline—what
+  /// The complete `--help` output, ending in exactly one newline, which is what
   /// `parser.print_help()` writes.
   public static var help: String {
     var lines: [String] = []

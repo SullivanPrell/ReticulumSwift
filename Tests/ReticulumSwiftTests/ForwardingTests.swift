@@ -14,14 +14,10 @@ import XCTest
 
 final class ForwardingTests: XCTestCase {
 
-  /// Filler payload for the tests below, none of which care what the packet carries—they
-  /// assert on hop counts, drops and delivery.
+  /// Filler payload for tests that check hop counts, drops and delivery.
   ///
-  /// It has to be non-empty: RNS 1.5.0 made a
-  /// zero-length data field a protocol violation (`Packet.py:274`), so `Data()` no longer
-  /// describes a frame that can exist on the wire and `Packet.unpack` rejects it. The relay
-  /// double round-trips every packet through `pack()`/`unpack()`, so these fixtures must be
-  /// frames a real peer would accept.
+  /// It can't be empty, because a zero-length data field is a protocol violation (`Packet.py:274`)
+  /// that `Packet.unpack` rejects.
   private static let filler = Data("payload".utf8)
 
   /// `packet` in transport to `relay`, as a sender with a path through it addresses it.

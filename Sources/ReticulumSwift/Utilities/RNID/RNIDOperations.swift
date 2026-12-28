@@ -17,7 +17,7 @@ import Foundation
 ///
 /// Python reference: `RNS/Utilities/rnid.py`.
 ///
-/// ### Path expansion is deliberately inconsistent
+/// ### Path expansion is inconsistent, as in Python
 ///
 /// Python applies `os.path.expanduser` at ten sites and skips it at two, and the two skips
 /// are **not** symmetric between encrypt and decrypt. A uniform "expand everything" helper
@@ -38,7 +38,7 @@ import Foundation
 /// | `-d`'s `-w` output | 907 | yes |
 /// | `-w` (write_identity) | 948 | yes |
 ///
-/// ### Extension matching is deliberately inconsistent too
+/// ### Extension matching is inconsistent too
 ///
 /// `-V` lowercases before testing `.rsm`/`.rsg`; `-d` tests `.rfe` **case-sensitively**;
 /// `-S`'s `.rsm` suffix test is **case-sensitive**; `write_identity`'s `.pub` test is
@@ -118,8 +118,9 @@ public final class RNIDOperations {
   @discardableResult
   public func exportPublicIdentity() -> RNIDApp.Result {
     guard let identity else { return .noIdentity }
-    // Python's `if not k: … exit(R_NO_PUBKEY)` is unreachable in Swift—Identity's
-    // publicKeyBytes is non-optional, so every Identity holds a public key.
+    // Python's `if not k: … exit(R_NO_PUBKEY)` is unreachable in Swift:
+    // Identity's publicKeyBytes is non-optional, so every Identity holds a public
+    // key.
     output.line("Public Identity Keys  : " + encodeKeyBlob(identity.getPublicKey()))
     return .ok
   }
@@ -209,8 +210,8 @@ public final class RNIDOperations {
   /// Python: `announce` (rnid.py:377-390).
   ///
   /// The aspect gate is `len(aspects) > 1`, so a single bare token like `"rns"` is rejected
-  /// while `"rns."`—which Python's `str.split` turns into `['rns','']`—is accepted.
-  /// See ``RNIDApp/splitAspects(_:)``.
+  /// while `"rns."`, which Python's `str.split` turns into `['rns','']`, is accepted. See
+  /// ``RNIDApp/splitAspects(_:)``.
   @discardableResult
   public func announce(aspects dottedName: String) -> RNIDApp.Result {
     let components = RNIDApp.splitAspects(dottedName)
@@ -262,7 +263,7 @@ public final class RNIDOperations {
     for path in paths {
       let code = validateSingle(path: path)
       // Python's per-path failures call exit(), which raises SystemExit and unwinds
-      // straight past the caller's `if code != 0` check—so the sequence-error branch
+      // straight past the caller's `if code != 0` check, so the sequence-error branch
       // below is unreachable in practice. Reproduce the exit, not the sequence error.
       guard code == .ok else { return code }
       validated += 1
@@ -305,9 +306,9 @@ public final class RNIDOperations {
       return .noFile
     }
 
-    // Python opens the signature file TWICE—once for format detection and once to read
-    // the content—and each open has its own error message. Reproduced so an I/O failure
-    // reports the same string Python would.
+    // Python opens the signature file TWICE (once for format detection and once to read
+    // the content), and each open has its own error message. Reproduced so an I/O
+    // failure reports the same string Python would.
     let detection: Data
     do {
       detection = try fileSystem.readData(atPath: signaturePath)
@@ -363,8 +364,8 @@ public final class RNIDOperations {
 
   /// Python: the legacy branch of `validate` (rnid.py:660-671).
   ///
-  /// A bare hex hash isn't sufficient here—a legacy rsg has no embedded pubkey, so an
-  /// explicit Identity is required.
+  /// A bare hex hash isn't sufficient here, because a legacy rsg has no embedded
+  /// pubkey, so an explicit Identity is required.
   private func validateLegacy(signaturePath: String, filePath: String) -> RNIDApp.Result {
     guard let identity else {
       output.line("Cannot validate legacy rsg signatures without an explicit required identity")
@@ -471,8 +472,8 @@ public final class RNIDOperations {
   /// Python: the nested `recurse(entry, key, level)` inside `validate_message`.
   ///
   /// Type tags: `s` str, `b` bytes, `l` list, `d` dict, `i` int, `f` float, `N` None,
-  /// `u` anything else—and **bool lands on `u`**, because `type(True) == int` is `False`
-  /// in Python.
+  /// `u` anything else, and **bool lands on `u`**, because `type(True) == int` is
+  /// `False` in Python.
   private func renderMetaEntry(_ entry: MsgPack.Value, key: String, level: Int) {
     let indent = String(repeating: "  ", count: level)
 
@@ -497,7 +498,7 @@ public final class RNIDOperations {
     case .bool, .ext: typeTag = "u"  // Python: bool isn't `type(entry) == int`
     }
 
-    // Python: `if key == "note" and entry == None: return`—checked AFTER etype
+    // Python: `if key == "note" and entry == None: return`: checked AFTER etype
     // selection. Marked "TODO: Remove this check in 1.3.3" upstream.
     if key == "note", entry.isNil { return }
 
@@ -589,7 +590,7 @@ public final class RNIDOperations {
     for path in paths {
       let code = signSingle(path: path)
       // Python's per-path failures call exit(), which raises SystemExit and unwinds
-      // straight past the caller's `if code != 0` check—so the sequence-error branch
+      // straight past the caller's `if code != 0` check, so the sequence-error branch
       // below is unreachable in practice. Reproduce the exit, not the sequence error.
       guard code == .ok else { return code }
       signed += 1
@@ -619,7 +620,7 @@ public final class RNIDOperations {
     }
     // QUIRK: the overwrite guard is gated on `output == "bin"`, so `-s file --raw -b`
     // still overwrites the .rsg without asking, because --raw always writes binary
-    // regardless of the encoding flag. Preserved deliberately.
+    // regardless of the encoding flag. This port does the same.
     if format == .bin, fileSystem.fileExists(atPath: rsgPath), !options.force {
       output.line("The signature file \"\(rsgPath)\" already exists, not overwriting")
       return .fileExists
@@ -729,7 +730,8 @@ public final class RNIDOperations {
         output.line("Metadata file \(metaPath) does not exist")
         return .noFile
       }
-      // A missing spec is silently nulled—including an explicitly supplied one.
+      // A missing spec is silently nulled, including an explicitly supplied
+      // one.
       if let candidate = metaSpecPath, !fileSystem.fileExists(atPath: candidate) {
         metaSpecPath = nil
       }
@@ -764,7 +766,7 @@ public final class RNIDOperations {
         return .ok
       case .text(let text):
         output.line("\n\(RSGArmour.wrap(text))\n")
-        // Python FALLS THROUGH to the shorter line here—no "saved to".
+        // Python FALLS THROUGH to the shorter line here, with no "saved to".
         output.line("Message signed with \(RNIDRender.identity(identity))")
         return .ok
       }
@@ -783,7 +785,7 @@ public final class RNIDOperations {
     for path in paths {
       let code = encryptSingle(path: path)
       // Python's per-path failures call exit(), which raises SystemExit and unwinds
-      // straight past the caller's `if code != 0` check—so the sequence-error branch
+      // straight past the caller's `if code != 0` check, so the sequence-error branch
       // below is unreachable in practice. Reproduce the exit, not the sequence error.
       guard code == .ok else { return code }
       encrypted += 1
@@ -798,15 +800,16 @@ public final class RNIDOperations {
   private func encryptSingle(path: String) -> RNIDApp.Result {
     let encExt = ".\(RNIDApp.encryptExt)"
     let encryptPath = fileSystem.expandTilde(path)
-    // `args.write` is used RAW here—unlike decrypt, which expands it (rnid.py:862 vs :907).
+    // `args.write` is used RAW here: unlike decrypt, which expands it (rnid.py:862 vs
+    // :907).
     let rfePath = options.write ?? (encryptPath + encExt)
 
     guard let identity else {
       output.line("Cannot encrypt \"\(encryptPath)\", no identity specified")
       return .noIdentity
     }
-    // Python's R_NO_PUBKEY branch is unreachable in Swift—Identity always holds a
-    // public key.
+    // Python's R_NO_PUBKEY branch is unreachable in Swift: Identity always holds
+    // a public key.
     guard fileSystem.fileExists(atPath: encryptPath) else {
       output.line("The file \"\(encryptPath)\" does not exist")
       return .noFile
@@ -821,7 +824,7 @@ public final class RNIDOperations {
       reader = try fileSystem.makeReader(atPath: encryptPath)
     } catch {
       // Python's OUTER try only wraps opening the input, so this is the one failure
-      // reported as a read error—and it still exits R_WRITE_ERROR.
+      // reported as a read error, and it still exits R_WRITE_ERROR.
       output.line("\nError reading \(encryptPath) for encryption: \(error)")
       return .writeError
     }
@@ -851,7 +854,7 @@ public final class RNIDOperations {
     for path in paths {
       let code = decryptSingle(path: path)
       // Python's per-path failures call exit(), which raises SystemExit and unwinds
-      // straight past the caller's `if code != 0` check—so the sequence-error branch
+      // straight past the caller's `if code != 0` check, so the sequence-error branch
       // below is unreachable in practice. Reproduce the exit, not the sequence error.
       guard code == .ok else { return code }
       decrypted += 1

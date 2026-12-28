@@ -14,16 +14,10 @@ import XCTest
 
 /// The shared-instance server keeps a local client attached for as long as its socket is open.
 ///
-/// Python's `LocalClientInterface.read_loop` (`LocalInterface.py:276-295`) reads up to 4096
-/// bytes at a time and gives up on the client only when `recv` returns nothing. Each
-/// `PosixTCPServer` client asked `DispatchIO` for 4096 bytes and treated the read's
-/// completion as the socket closing. A stream read also completes once it has delivered the
-/// length it asked for, so the server dropped every client after its first 4 KB.
-///
-/// Requests, path lookups and announces fit in 4 KB, so short-lived utilities never noticed.
-/// A client sending a file stalled: `rncp` behind a Swift `rnsd` got its first two windows
-/// of resource parts through, then the server discarded every request the receiver sent
-/// back, and the transfer timed out at 20%.
+/// Python's `LocalClientInterface.read_loop` (`LocalInterface.py:276-295`) reads up to 4096 bytes
+/// at a time and gives up on the client only when `recv` returns nothing. A `DispatchIO` stream
+/// read also completes once it has delivered the length it asked for, which must not look like the
+/// socket closing. Any client that sends more than 4 KB, such as `rncp`, reaches this case.
 final class SharedInstanceClientReadTests: XCTestCase {
 
   private var server: PosixTCPServer?
@@ -115,7 +109,7 @@ final class SharedInstanceClientReadTests: XCTestCase {
       "\(arrived) of 25 frames arrived; the server stopped reading the client after 4 KB")
   }
 
-  /// The half that stalled the transfer: what the server sends back after that point.
+  /// The other direction: what the server sends back after that point.
   func testTheServerStillReachesAClientThatHasSentMoreThanFourKilobytes() throws {
     let server = try startServer()
     let count = 20

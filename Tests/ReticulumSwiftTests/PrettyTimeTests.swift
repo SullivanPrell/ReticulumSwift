@@ -12,15 +12,12 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `prettytime` pins match Python reference output. `prettyshorttime` pins marked
-/// "DIVERGES from Python 1.4.2" pin a **deliberate divergence**: Python keeps microseconds as a
-/// float (`RNS/__init__.py:296`, `:305`) and emits `.0`-suffixed and artifact strings; this port
-/// pre-rounds to integer microseconds (see the doc comment on `prettyshorttime`).
+/// `prettytime` pins match Python's output.
 ///
-/// Each divergent
-/// pin records the string live Python 1.4.2 produces for the same input, so the next parity
-/// sweep doesn't re-derive the difference. This header previously claimed the whole file
-/// matched Python reference output, which five of these pins never did.
+/// `prettyshorttime` pins marked "DIVERGES" differ on purpose: Python keeps microseconds as a float
+/// (`RNS/__init__.py:296`, `:305`) and prints `.0` suffixes and rounding artifacts, and this
+/// package rounds to whole microseconds first. Each one records the string that Python 1.4.2 prints
+/// for the same input.
 final class PrettyTimeTests: XCTestCase {
 
   // MARK: - prettytime basic cases
@@ -165,9 +162,8 @@ final class PrettyTimeTests: XCTestCase {
   }
 
   func testShortTimeOneSecondOneMs() {
-    // DIVERGES from Python 1.4.2, which emits "1s and 1000.0µs"—1.001*1e6 is
-    // 1000999.9999999999, so its float math yields a 1000.0µs component instead of 1 ms.
-    // The artifact string is exactly what this port declines to reproduce.
+    // DIVERGES from Python 1.4.2, which prints "1s and 1000.0µs": 1.001*1e6 is 1000999.9999999999,
+    // so its float math yields 1000.0µs instead of 1 ms.
     XCTAssertEqual(RNSUtilities.prettyshorttime(1.001), "1s and 1ms")
   }
 

@@ -12,7 +12,8 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// `rnstatus -j`—order-preserving `json.dumps` output and the two bytes→hex passes.
+/// `rnstatus -j`: order-preserving `json.dumps` output and the two bytes→hex
+/// passes.
 ///
 /// Python reference: `RNS/Utilities/rnstatus.py:343-359` (stats) and `rnstatus.py:187-193`
 /// (discovered interfaces).
@@ -55,7 +56,7 @@ final class RNStatusJSONTests: XCTestCase {
 
   func testKeyOrderIsPreservedWithRssLast() {
     // Python emits `rss` LAST, after the optional transport block (Reticulum.py:1467),
-    // and json.dumps preserves dict insertion order—so the position is contractual.
+    // and json.dumps preserves dict insertion order, so the position is contractual.
     let value = MsgPack.Value.map([
       (.string("interfaces"), .array([])),
       (.string("rxb"), .int(1)),
@@ -144,7 +145,8 @@ final class RNStatusJSONTests: XCTestCase {
       .map([
         (.string("stamp"), .bytes(Data(repeating: 0x11, count: 4))),
         (.string("discovery_hash"), .bytes(Data(repeating: 0x22, count: 4))),
-        // Already hex STRINGS on disk (Discovery.py:323-324)—must stay strings.
+        // Already hex STRINGS on disk (Discovery.py:323-324), so they must stay
+        // strings.
         (.string("transport_id"), .string("aabb")),
         (.string("network_id"), .string("ccdd")),
       ])

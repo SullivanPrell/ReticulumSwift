@@ -25,18 +25,18 @@ extension NetworkProbe {
     public enum Action: Equatable {
       /// Run a probe.
       case run(NetworkProbe.Options)
-      /// Python: argparse's `-h`/`--help` action—`print_help()`, exit 0.
+      /// Python: argparse's `-h`/`--help` action: `print_help()`, exit 0.
       case help
-      /// Python: rnprobe.py:231-234—a blank line, `print_help()`, another blank
-      /// line, then main() falls off the end (exit 0). Reached when
+      /// Python: rnprobe.py:231-234: a blank line, `print_help()`, another
+      /// blank line, then main() falls off the end (exit 0). Reached when
       /// `destination_hash` is falsy, which includes "no arguments at all" and
       /// "one positional only", because both positionals are `nargs='?'`.
       ///
       /// Split out from ``help`` because the two print different bytes.
       case missingDestination
-      /// Python: `--version`—`"rnprobe <version>"` on stdout, exit 0.
+      /// Python: `--version`: `"rnprobe <version>"` on stdout, exit 0.
       case version
-      /// Python: `parser.error(msg)`—the usage block then
+      /// Python: `parser.error(msg)`: the usage block then
       /// `rnprobe: error: <detail>` on stderr, exit 2.
       case usageError(String)
     }
@@ -48,7 +48,7 @@ extension NetworkProbe {
 
     /// Python: the option strings in declaration order (rnprobe.py:213-222). `-h` is
     /// argparse's implicit first action; `-v` is declared last, after the positionals,
-    /// which is why it sorts last in the option table.
+    /// so it sorts last in the option table.
     static let usageOptionals = [
       "[-h]", "[--config CONFIG]", "[-s SIZE]", "[-n PROBES]",
       "[-t seconds]", "[-w seconds]", "[--version]", "[-v]",
@@ -70,8 +70,8 @@ extension NetworkProbe {
       .init(invocation: "-t seconds, --timeout seconds", help: "timeout before giving up"),
       .init(invocation: "-w seconds, --wait seconds", help: "time between each probe"),
       .init(invocation: "--version", help: "show program's version number and exit"),
-      // Python declares -v/--verbose with no help string, which is why argparse
-      // prints its invocation on a bare line.
+      // Python declares -v/--verbose with no help string, so argparse prints
+      // its invocation on a bare line.
       .init(invocation: "-v, --verbose", help: ""),
     ]
 
@@ -151,8 +151,8 @@ extension NetworkProbe {
       for token in tokens {
         if token == "--" { break }
         // Honour `allow_abbrev` in the pre-scan too, so `--hel` reaches the help
-        // action and `--vers` the version action, exactly as argparse expands them.
-        // A bare `-h` (help is implicit, never spelled long here) still counts.
+        // action and `--vers` the version action, as argparse expands them. A bare
+        // `-h` (help is implicit, never spelled long here) still counts.
         let expanded = parser.expandedLongOption(token)
         if token == "-h" || expanded == "--help" { return .help }
         if expanded == "--version" { return .version }
@@ -178,8 +178,9 @@ extension NetworkProbe {
       options.fullName = parsed.positionals.count > 0 ? parsed.positionals[0] : nil
       options.destinationHexhash = parsed.positionals.count > 1 ? parsed.positionals[1] : nil
 
-      // Python: `configarg = args.config if args.config else None`—a truthiness
-      // test, so `--config ""` collapses to the default config directory.
+      // Python: `configarg = args.config if args.config else None`: a
+      // truthiness test, so `--config ""` collapses to the default config
+      // directory.
       if let config = parsed.value("--config"), !config.isEmpty {
         options.configDir = URL(fileURLWithPath: config)
       }
@@ -228,8 +229,8 @@ extension NetworkProbe {
 
       options.verbosity = parsed.count("--verbose")
 
-      // Python: `if not args.destination_hash:`—a FALSINESS test, so an explicitly
-      // empty second positional takes the help path too.
+      // Python: `if not args.destination_hash:`: a FALSINESS test, so an
+      // explicitly empty second positional takes the help path too.
       guard let hash = options.destinationHexhash, !hash.isEmpty else {
         return .missingDestination
       }

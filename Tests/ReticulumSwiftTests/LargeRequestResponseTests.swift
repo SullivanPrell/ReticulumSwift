@@ -12,23 +12,11 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// A request response larger than the link MDU must arrive—`bugs/033`.
+/// A request response larger than the link MDU must arrive.
 ///
-/// Found by the rebuilt `tri-test` large-page cell: a Swift NomadNet host accepts the link,
-/// logs the request, and sends nothing for any page needing more than one resource part. The
-/// fetcher waits out its timeout. A small page over the same link, in the same session, is
-/// served correctly, so the break is size-dependent.
-///
-/// NomadNet page serving is an ordinary link request whose response is resourced when it
-/// exceeds the MDU (`LinkRequest.swift:515-521`, mirroring `Link.py:848-852`), so the defect
-/// is reproduced here at the layer it actually lives in rather than through three processes
-/// and a 64 KB Micron page.
-///
-/// **Why nothing caught it.** Every existing request/response test fits its response in one
-/// packet, and the resource tests drive `ResourceTransfer` directly rather than through
-/// `handleRequest`'s over-MDU branch. That branch calls `try? rt.send(...)`, so anything it
-/// throws is discarded silently—which is exactly what "logs the request and sends nothing"
-/// looks like from outside.
+/// A response that exceeds the MDU travels as a Resource (`Link.py:848-852`), which is how NomadNet
+/// serves a large page. `handleRequest` sends it with `try?`, so a failure there looks like a
+/// request that's logged and never answered.
 final class LargeRequestResponseTests: XCTestCase {
 
   private final class LoopbackPairInterface: Interface, @unchecked Sendable {
@@ -41,22 +29,16 @@ final class LargeRequestResponseTests: XCTestCase {
     func start() throws { isOnline = true }
     func stop() { isOnline = false }
     func send(_ packet: Packet) throws {
-      // `pack()`, deliberately—because that's what every real interface does
-      // (`TCPClientInterface.swift:129`, `TCPServerInterface.swift:163`, and eleven
-      // others). Using `packedBytes()` here would make the stub more permissive than any
-      // medium the port actually ships, and would hide `bugs/033` exactly the way the
-      // absence of this test hid it.
+      // `pack()`, because every real interface uses it. `packedBytes()` skips the MTU check, so the
+      // stub would accept packets that no shipped interface can send.
       let raw = try packet.pack()
       let copy = try Packet.unpack(raw)
       paired?.inboundHandler?(copy, paired!)
     }
   }
 
-  /// Returns deterministic bytes the compressor cannot shrink.
-  ///
-  /// Deterministic incompressible bytes, so the compressor can't defeat a size assertion through
-  /// compressor—the mechanism that made `tri-test`'s large-page cell unfalsifiable for the
-  /// whole life of `bugs/016`.
+  /// Returns deterministic bytes that the compressor can't shrink, so compression can't defeat a
+  /// size assertion.
   private func incompressible(_ count: Int) -> Data {
     var out = Data()
     var block = Data("bugs-033".utf8)
@@ -106,7 +88,7 @@ final class LargeRequestResponseTests: XCTestCase {
     // Comfortably over the base MDU, and over one resource part, so the response has to
     // travel as a multi-part resource.
     let page = incompressible(64 * 1024)
-    // `allow: .all`—the default is `.none`, which refuses every request.
+    // `allow: .all`: the default is `.none`, which refuses every request.
     bDest.registerRequestHandler(path: "/page/large.mu", allow: .all) { _, _, _, _, _ in page }
 
     let got = expectation(description: "response received")
@@ -128,19 +110,15 @@ final class LargeRequestResponseTests: XCTestCase {
       "the response arrived but its bytes differ from what was served")
   }
 
-  /// The same thing over a link whose MTU was raised, which is the case the interop suite
-  /// actually runs.
+  /// The same over a link whose MTU was raised.
   ///
-  /// `bugs/016` sized resource parts from the negotiated per-link MTU on both sides, so a
-  /// response over an upgraded link is segmented completely differently from one over a base
-  /// link: 5 parts at an 8120-byte sdu rather than ~142 at 464. The test above exercises only
-  /// the base-MTU path—which passes—so it can't see a defect that needs the upgraded one.
+  /// Resource parts are sized from the negotiated per-link MTU, so the response splits differently:
+  /// 5 parts at an 8120-byte sdu instead of about 142 at 464.
   func testAResponseLargerThanTheMDUIsDeliveredOverAnUpgradedLink() throws {
     let (link, bDest, aT, bT) = try establishedPair(aspect: "large-response-high-mtu")
     defer { withExtendedLifetime((aT, bT)) {} }
 
-    // Both ends, together: a link MTU is a property of the link, and moving one side alone
-    // *is* the bug/016 defect rather than a way to test around it.
+    // Raise the MTU on both ends, because it's a property of the link.
     let responderLink = try XCTUnwrap(bT.links[link.linkID!])
     link.establishedMtu = 8192
     responderLink.establishedMtu = 8192
@@ -165,10 +143,9 @@ final class LargeRequestResponseTests: XCTestCase {
     XCTAssertEqual(received.wrappedValue, page)
   }
 
-  /// The control: the same path, a response that fits in one packet.
+  /// The control: the same path with a response that fits in one packet.
   ///
-  /// If this fails too, the
-  /// defect isn't size-dependent and the preceding test is measuring something else.
+  /// If this fails too, the problem isn't the size.
   func testASmallResponseIsDelivered() throws {
     let (link, bDest, aT, bT) = try establishedPair(aspect: "small-response")
     defer { withExtendedLifetime((aT, bT)) {} }

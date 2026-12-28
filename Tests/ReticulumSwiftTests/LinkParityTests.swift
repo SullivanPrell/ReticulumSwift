@@ -12,24 +12,18 @@ import XCTest
 
 @testable import ReticulumSwift
 
-/// Parity tests for Link lifecycle fixes vs Python reference (Link.py).
+/// Link lifecycle parity with Python's Link.py.
 ///
-/// Covers five gaps found in the 2026-06-03 review:
-///
-///   1. Initiator establishment timeout must include firstHopTimeout
-///      Python: `self.establishment_timeout = get_first_hop_timeout(dst) + ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, hops)`
-///
-///   2. Responder requestTime must be set in answer()
-///      Python: `link.request_time = time.time()`
-///
-///   3. Responder establishmentTimeout = perHop * max(1, hops) + KEEPALIVE
-///      Python: `link.establishment_timeout = ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, packet.hops) + KEEPALIVE`
-///
-///   4. Responder receiveRTT uses max(measured_rtt, reported_rtt)
-///      Python: `self.rtt = max(time.time() - self.request_time, umsgpack.unpackb(plaintext))`
-///
-///   5. LinkRoute stores destinationHash so relay LRPROOF handling can call markDestinationUsed
-///      Python: `Transport.link_table[link_id][IDX_LT_DSTHASH]` → `RNS.Identity._used_destination_data(...)`
+/// 1. The initiator's establishment timeout includes firstHopTimeout: `self.establishment_timeout =
+///    get_first_hop_timeout(dst) + ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, hops)`
+/// 2. The responder sets requestTime in answer(): `link.request_time = time.time()`
+/// 3. The responder's establishmentTimeout: `link.establishment_timeout =
+///    ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, packet.hops) + KEEPALIVE`
+/// 4. The responder's receiveRTT takes the larger value: `self.rtt = max(time.time() -
+///    self.request_time, umsgpack.unpackb(plaintext))`
+/// 5. LinkRoute stores destinationHash, so relaying an LRPROOF can call markDestinationUsed:
+///    `Transport.link_table[link_id][IDX_LT_DSTHASH]`, then
+///    `RNS.Identity._used_destination_data(...)`
 final class LinkParityTests: XCTestCase {
 
   // MARK: - Helpers
@@ -64,7 +58,7 @@ final class LinkParityTests: XCTestCase {
     }
   }
 
-  /// Spy interface—delivers AND records sent packets.
+  /// Spy interface: delivers AND records sent packets.
   final class SpyInterface: Interface, @unchecked Sendable {
     var name: String
     var bitrate = 0
@@ -164,12 +158,8 @@ final class LinkParityTests: XCTestCase {
 
   /// Asserts the initiator's establishment timeout includes the first-hop timeout.
   ///
-  /// Before the fix: `establishmentTimeout = perHop * max(1, hops) = 6`
-  /// After  the fix: `establishmentTimeout = firstHopTimeout + perHop * max(1, hops) = 6 + 6 = 12`
-  ///
-  /// Python reference: Link.__init__, lines 283–284:
-  ///   `self.establishment_timeout  = RNS.Reticulum.get_instance().get_first_hop_timeout(destination.hash)`
-  ///   `self.establishment_timeout += Link.ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, RNS.Transport.hops_to(...))`
+  /// `establishmentTimeout = firstHopTimeout + perHop * max(1, hops) = 6 + 6 = 12`, as in Python's
+  /// Link.__init__ (lines 283-284).
   func testInitiatorEstablishmentTimeoutIncludesFirstHopTimeout() throws {
     let transport = Transport.unenforced()
     transport.register(interface: SinkInterface())
@@ -230,9 +220,10 @@ final class LinkParityTests: XCTestCase {
 
   // MARK: - 4. receiveRTT uses max(measured_rtt, reported_rtt)
 
-  /// After the fix, the responder's rtt = max(measured, reported).
+  /// The responder's rtt is max(measured, reported).
   ///
-  /// Since measured ≈ reported in a synchronous loopback, this test only checks that rtt is set and positive.
+  /// In a synchronous loopback the two are almost equal, so this checks only that rtt is set and
+  /// positive.
   func testReceiveRTTSetsRTTOnResponder() throws {
     let (_, bLink, aT, bT) = try establishLink()
     _ = (aT, bT)
@@ -262,10 +253,8 @@ final class LinkParityTests: XCTestCase {
     guard let rt = bLink.requestTime, let rtt = bLink.rtt else {
       return XCTFail("requestTime or rtt nil")
     }
-    // After the fix: rtt ≥ max(measured, reported) ≥ measured.
-    // The measured_rtt is Date()-requestTime at the time receiveRTT was called.
-    // The link is active now, so measured was approximately Date()-rt before.
-    // Due to timing, this only asserts rtt >= 0 and the requestTime was set before activation.
+    // rtt is at least the measured value, but the clock moves between the two readings, so assert
+    // only that rtt >= 0 and that requestTime was set before activation.
     let measured = bLink.establishedAt.map { $0.timeIntervalSince(rt) } ?? 0
     XCTAssertGreaterThanOrEqual(
       rtt, measured - 0.01,
@@ -274,8 +263,8 @@ final class LinkParityTests: XCTestCase {
 
   // MARK: - 5. LinkRoute stores destinationHash
 
-  /// Python: `link_entry[IDX_LT_DSTHASH]`—the relay stores the destination hash
-  /// so it can call `_used_destination_data` after forwarding LRPROOF.
+  /// Python: `link_entry[IDX_LT_DSTHASH]`: the relay stores the destination
+  /// hash so it can call `_used_destination_data` after forwarding LRPROOF.
   func testLinkRouteStoresDestinationHash() throws {
     let (bT, rT, aT, aDest, _) = try makeRelayTopology()
     _ = aT

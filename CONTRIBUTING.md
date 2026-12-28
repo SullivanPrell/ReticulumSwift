@@ -52,7 +52,7 @@ swift test --filter WireGoldenBytesTests
 
 Unit tests assert against captured Python wire bytes. For end-to-end interop, run
 a Python `rnsd` and a Swift `rnsd` on the same network. See
-[docs/INTEROP.md](docs/INTEROP.md).
+[Interoperability](Sources/ReticulumSwift/ReticulumSwift.docc/Interoperability.md).
 
 ## The CI2PD (i2pd) binary
 

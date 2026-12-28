@@ -67,7 +67,7 @@ final class EndToEndFlowTests: XCTestCase {
     rT.register(interface: rToB)
     bT.register(interface: bFromR)
 
-    // B announces—R should cache the announce and know the path to B
+    // B announces: R should cache the announce and know the path to B
     let rAnnounceReceived = expectation(description: "R receives B's announce")
     rT.onAnnounceReceived = { _, _ in rAnnounceReceived.fulfill() }
     try bT.announce(destination: bDest)
@@ -76,10 +76,9 @@ final class EndToEndFlowTests: XCTestCase {
     // R should now have a path to B
     XCTAssertTrue(rT.hasPath(to: bDest.hash), "R should have a path to B after announce")
 
-    // A should also receive the announce (R forwards it)
-    // (Already fulfilled if aT received it—also check A's path)
-    // Actually A might not have a path immediately since B's announce was sent on R-B link.
-    // A would need to receive the forwarded announce from R.
+    // A should also receive the announce (R forwards it). A might not have a path
+    // immediately since B's announce was sent on R-B link. A would need to receive the
+    // forwarded announce from R.
     _ = (aT, rT, bT)
   }
 
@@ -110,7 +109,7 @@ final class EndToEndFlowTests: XCTestCase {
     rT.register(interface: rToB)
     bT.register(interface: bFromR)
 
-    // B announces—R learns the path
+    // B announces: R learns the path
     let rHeard = expectation(description: "R hears B")
     rT.onAnnounceReceived = { _, _ in rHeard.fulfill() }
     try bT.announce(destination: bDest)

@@ -104,25 +104,20 @@ func kernelAssignedLoopbackPort() -> UInt16? {
   return UInt16(bigEndian: assigned.sin_port)
 }
 
-/// Returns a loopback port that a connect attempt is provably refused on.
+/// Returns a loopback port that refuses a connection.
 ///
-/// A test that asserts "connecting here fails" has to know the port is free rather than
-/// assume it. Picking one at random out of a range and hoping means the assertion measures
-/// the machine the suite runs on: when the pick collides with any listener the connect
-/// succeeds and the test reports a failure that has nothing to do with what it covers.
-///
-/// Each candidate is checked with ``loopbackPortState(_:timeout:)`` and discarded unless the
-/// answer is a reset. A port the kernel hands back and then refuses can still be taken by an
-/// outbound connection in the moment between the check and the caller's use, so a caller that
-/// binds the port keeps its own retry for the bind.
+/// A port picked at random could belong to a listener, and then a test that expects a refusal would
+/// fail. Each candidate is checked with ``loopbackPortState(_:timeout:)`` and discarded unless the
+/// answer is a reset. An outbound connection can still take the port before the caller uses it, so
+/// a caller that binds it keeps its own retry.
 ///
 /// - Parameters:
 ///   - attempts: How many candidates to check before giving up.
 ///   - nextCandidate: Source of candidate ports. Tests override it to feed a known port.
-///   - file: File the caller sits in, reported if no port can be proven free.
-///   - line: Line the caller sits on, reported if no port can be proven free.
-/// - Returns: A loopback port that refused a connect a moment ago.
-/// - Throws: `XCTSkip` once `attempts` candidates have each turned out to be unusable.
+///   - file: File reported when no port is free.
+///   - line: Line reported when no port is free.
+/// - Returns: A loopback port that refused a connection a moment ago.
+/// - Throws: `XCTSkip` when all `attempts` candidates are unusable.
 func freeLoopbackPort(
   attempts: Int = 8,
   nextCandidate: () -> UInt16? = kernelAssignedLoopbackPort,

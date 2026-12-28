@@ -42,7 +42,6 @@ private func makePayload(
 }
 
 private let fakeTransportID = Data(repeating: 0x11, count: 16)
-private let fakeNetworkIDData = Data(repeating: 0x22, count: 16)
 
 private func backboneInfo(
   name: String = "TEST SERVER", reachableOn: String = "192.168.1.100", port: Int = 4965
@@ -141,16 +140,13 @@ final class InterfaceDiscoveryUtilTests: XCTestCase {
     XCTAssertEqual(InterfaceAnnounceHandler.sanitizeName("SERVER1"), "SERVER1")
   }
 
-  /// Lowercase is in `san_map` (`Discovery.py:901`), so an ordinary mixed-case name passes
-  /// through untouched.
-  ///
-  /// This asserted `"S"` until 2026-09-04, pinning a transcription slip
-  /// that truncated most real names to their first character.
+  /// Lowercase is in `san_map` (`Discovery.py:901`), so an ordinary mixed-case name passes through
+  /// unchanged.
   func testSanitizeNameKeepsMixedCase() {
     XCTAssertEqual(InterfaceAnnounceHandler.sanitizeName("myServer"), "myServer")
   }
 
-  /// The leading and trailing strips still fire—on characters that really are outside
+  /// The leading and trailing strips still fire, on characters that are outside
   /// `san_map`.
   func testSanitizeNameStripsNonAlphanumericEnds() {
     XCTAssertEqual(
@@ -322,8 +318,8 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
   /// `interface_discovery_sources` is an allowlist of announcing identities.
   ///
   /// Python applies it at the top of `received_announce` (Discovery.py:248-251);
-  /// applying it only when pruning stored records left an unauthorised peer
-  /// discoverable—and dialable—until the next prune.
+  /// applying it only when pruning stored records would leave an unauthorised
+  /// peer discoverable, and dialable, until the next prune.
   func testAnnounceFromUnauthorizedIdentityIsIgnored() {
     let previous = Reticulum.storedInterfaceDiscoverySources
     defer { Reticulum.storedInterfaceDiscoverySources = previous }
@@ -414,7 +410,7 @@ final class InterfaceAnnounceHandlerTests: XCTestCase {
       callback: { _ in
         called.wrappedValue = true
       })
-    // Only 3 bytes—shorter than flags(1) + stamp(32)
+    // Only 3 bytes: shorter than flags(1) + stamp(32)
     let shortPayload = Data([0x00, 0x01, 0x02])
     handler.receivedAnnounce(
       destinationHash: Data(repeating: 0, count: 16),
@@ -718,7 +714,7 @@ final class InterfaceDiscoveryPersistenceTests: XCTestCase {
 
   func testListDiscoveredInterfacesRemovesVeryOld() {
     let disc = InterfaceDiscovery(storagePath: tempDir.path)
-    // 8 days ago—beyond THRESHOLD_REMOVE
+    // 8 days ago: beyond THRESHOLD_REMOVE
     let veryOld = Date().timeIntervalSince1970 - 8 * 24 * 3600
     let info = makeInfo(lastHeard: veryOld)
     disc.interfaceDiscovered(info)
