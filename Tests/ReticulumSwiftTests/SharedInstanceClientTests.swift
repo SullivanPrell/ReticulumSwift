@@ -230,10 +230,14 @@ final class SharedInstanceClientTests: XCTestCase {
     try client.transport.requestPath(for: destination.hash)
     let announce = try Announce.make(for: destination)
     radio.inboundHandler?(announce, radio)
+    // The instance ignores a use of a destination it doesn't know yet.
+    waitUntil("the instance never learned the announce") {
+      instance.transport.hasPath(to: destination.hash)
+    }
     loopback.inboundHandler?(announce, loopback)
-    client.transport.runJobs()
     waitUntil("the instance never learned of the use") {
-      instance.transport.knownDestinationRows()[destination.hash]?.used ?? 0 > 0
+      client.transport.runJobs()
+      return instance.transport.knownDestinationRows()[destination.hash]?.used ?? 0 > 0
     }
   }
 
