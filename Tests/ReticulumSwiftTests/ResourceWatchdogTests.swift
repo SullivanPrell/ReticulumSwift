@@ -127,17 +127,18 @@ final class ResourceWatchdogTests: XCTestCase {
   /// `rtt * traffic_timeout_factor + RESPONSE_MAX_GRACE_TIME * 1.125` unless the caller set one
   /// (`Link.py:577-578`, `:593`), which replaces `rtt * traffic_timeout_factor` (`Resource.py:386`).
   func testARequestSentAsAResourceWaitsTheRequestTimeoutForItsAdvertisement() throws {
-    let env = try establishLink()
-    env.aI.drops = { $0.context == .resourceAdvertisement }
-    env.aLink.testSetRtt(0.5)
-    let body = Data(repeating: 0x42, count: env.aLink.mdu * 2)
+    for (requested, expected) in [(nil, 0.5 * 6 + 10 * 1.125), (40, 40)] as [(TimeInterval?, _)] {
+      let env = try establishLink()
+      env.aI.drops = { $0.context == .resourceAdvertisement }
+      env.aLink.testSetRtt(0.5)
+      let body = Data(repeating: 0x42, count: env.aLink.mdu * 2)
 
-    _ = try env.aLink.request(path: "/big", data: body)
-    _ = try env.aLink.request(path: "/big", data: body, timeout: 40)
+      _ = try env.aLink.request(path: "/big", data: body, timeout: requested)
 
-    let resources = env.aLink.outgoingResources
-    for resource in resources { resource.stopWatchdog() }
-    XCTAssertEqual(resources.map(\.timeout), [0.5 * 6 + 10 * 1.125, 40])
+      let resource = try XCTUnwrap(env.aLink.outgoingResources.first)
+      resource.stopWatchdog()
+      XCTAssertEqual(resource.timeout, expected)
+    }
   }
 
   /// Python's watchdog loop exits on a stale job id and never touches a newer loop

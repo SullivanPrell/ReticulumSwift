@@ -36,8 +36,10 @@ final class LinkResourceManagementTests: XCTestCase {
   func testReadyForNewResourceFalseWhenOutgoing() throws {
     let link = try makeLink()
     let rt = ResourceTransfer(link: link)
-    link.registerOutgoingResource(rt)
+    XCTAssertTrue(link.claimOutgoingSlot(for: rt) {})
     XCTAssertFalse(link.readyForNewResource())
+    link.unregisterOutgoingResource(rt)
+    XCTAssertTrue(link.readyForNewResource())
   }
 
   // MARK: - hasIncomingResource
@@ -61,38 +63,6 @@ final class LinkResourceManagementTests: XCTestCase {
     link.registerIncomingResource(rt)
     link.unregisterIncomingResource(rt)
     XCTAssertFalse(link.hasIncomingResource(rt))
-  }
-
-  // MARK: - cancelOutgoingResource / cancelIncomingResource
-
-  func testCancelOutgoingResource() throws {
-    let link = try makeLink()
-    let rt = ResourceTransfer(link: link)
-    link.registerOutgoingResource(rt)
-    XCTAssertFalse(link.readyForNewResource())
-    link.cancelOutgoingResource(rt)
-    XCTAssertTrue(link.readyForNewResource())
-  }
-
-  func testCancelIncomingResource() throws {
-    let link = try makeLink()
-    let rt = ResourceTransfer(link: link)
-    link.registerIncomingResource(rt)
-    XCTAssertTrue(link.hasIncomingResource(rt))
-    link.cancelIncomingResource(rt)
-    XCTAssertFalse(link.hasIncomingResource(rt))
-  }
-
-  func testCancelOutgoingResourceLeavesOtherResourcesIntact() throws {
-    let link = try makeLink()
-    let rt1 = ResourceTransfer(link: link)
-    let rt2 = ResourceTransfer(link: link)
-    link.registerOutgoingResource(rt1)
-    link.registerOutgoingResource(rt2)
-    link.cancelOutgoingResource(rt1)
-    XCTAssertFalse(link.readyForNewResource(), "rt2 still pending")
-    link.cancelOutgoingResource(rt2)
-    XCTAssertTrue(link.readyForNewResource())
   }
 
   // MARK: - getLastResourceWindow / getLastResourceEifr

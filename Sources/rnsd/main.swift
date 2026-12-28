@@ -167,15 +167,15 @@ if options.interactive {
 
 // MARK: - Periodic persistence
 
-// Python: `Reticulum.__jobs` checkpoints paths, known destinations and the hashlist on a
-// timer (`Reticulum.py:369-386`). ReticulumSwift otherwise persists only from `stop()`, so a
-// daemon that's killed loses everything learned since process start.
+// Python also saves when a local client disconnects, at most every five minutes
+// (`LocalInterface.py:334`, `Reticulum.py:1530-1534`). The daemon saves on that interval instead,
+// so one that is killed loses at most five minutes of what it learned.
 let persistTimer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
 persistTimer.schedule(
   deadline: .now() + Reticulum.graciousPersistInterval,
   repeating: Reticulum.graciousPersistInterval)
 persistTimer.setEventHandler { @Sendable in
-  DaemonBootstrap.persistState(of: connection.reticulum)
+  connection.reticulum.checkpoint()
 }
 persistTimer.resume()
 

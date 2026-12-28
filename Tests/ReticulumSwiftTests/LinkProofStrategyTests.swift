@@ -119,4 +119,17 @@ final class LinkProofStrategyTests: XCTestCase {
 
     XCTAssertEqual(receipt.status, .sent)
   }
+
+  /// `Packet.py:437-438`: a link packet's receipt times out on the link's own round-trip time.
+  func testALinkPacketReceiptTimesOutOnTheLinksRoundTripTime() throws {
+    let (initiator, _) = try establishLink { $0.setProofStrategy(.proveNone) }
+    let rtt = try XCTUnwrap(initiator.rtt)
+
+    let receipt = try XCTUnwrap(try initiator.send(Data("unproven".utf8)))
+
+    XCTAssertEqual(
+      receipt.timeout,
+      max(rtt * Link.trafficTimeoutFactor, Double(Link.trafficTimeoutMinMs) / 1000),
+      accuracy: 0.001)
+  }
 }

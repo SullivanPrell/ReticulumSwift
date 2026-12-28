@@ -1040,6 +1040,9 @@ public final class Reticulum: @unchecked Sendable {
   /// stack can re-save its ratchets at checkpoint/stop time without
   /// keeping it alive past the host's own lifetime.
   private weak var trackedIdentity: Identity?
+  /// Keeps the timer's save and the one in ``stop()`` from writing the same files at once.
+  private let checkpointLock = NSLock()
+  @Locked private var persistTimer: (any DispatchSourceTimer)?
 
   /// Creates a stack with the given configuration and a fresh `Transport`.
   public init(configuration: Configuration) {
@@ -1376,6 +1379,8 @@ public final class Reticulum: @unchecked Sendable {
         }
       }
 
+      startPersistTimer()
+
       // Start blackhole-list updater when sources are configured.
       // Mirrors Python: if Reticulum.__blackhole_sources: RNS.Transport.enable_blackhole_updater()
       if let parsedCfg = config, !parsedCfg.reticulum.blackholeSources.isEmpty {
@@ -1451,6 +1456,9 @@ public final class Reticulum: @unchecked Sendable {
     // while the control socket is still reachable.
     unwantsAllDestinationTypes()
 
+    persistTimer?.cancel()
+    persistTimer = nil
+
     // Close the control socket before anything else, so a `manage` call can't attach an
     // interface to a transport that is stopping, and the port is free when `stop()` returns.
     //
@@ -1473,23 +1481,7 @@ public final class Reticulum: @unchecked Sendable {
     // goes nowhere.
     transport.detachInterfaces()
     transport.stop()
-    try? transport.savePathTable(
-      to: StorageInventory.url(.destinationTable, storage: configuration.storagePath))
-    try? transport.saveTunnelTable(
-      to: StorageInventory.url(.tunnels, storage: configuration.storagePath))
-    try? trackedIdentity?.writeRatchets(toFile: ratchetsURL)
-    // Persist known destinations (mirrors Python's Identity.save_known_destinations).
-    try? transport.saveKnownDestinations(to: knownDestinationsURL)
-    // Persist packet hashlist for replay prevention across restarts.
-    let hashlistURL = StorageInventory.url(
-      .packetHashlist,
-      storage: configuration.storagePath)
-    try? transport.savePacketHashlist(to: hashlistURL)
-    try? transport.saveAnnounceRateTable(
-      to: StorageInventory.url(.announceRateTable, storage: configuration.storagePath))
-    // Persist blackhole list (own entries only, mirrors Python's Transport.persist_blackhole()).
-    let blackholePath = StorageInventory.url(.blackhole, storage: configuration.storagePath)
-    try? transport.persistBlacklist(toDirectory: blackholePath)
+    checkpoint()
   }
 
   // MARK: - Management API (mirrors Python Reticulum instance methods)
@@ -1664,14 +1656,73 @@ public final class Reticulum: @unchecked Sendable {
     transport.getPacketQ(packetHash: packetHash)
   }
 
-  /// Force-checkpoint the path table without stopping the stack, useful from
-  /// `applicationWillResignActive` on iOS.
-  public func checkpoint() throws {
-    try transport.savePathTable(
-      to: StorageInventory.url(.destinationTable, storage: configuration.storagePath))
-    try transport.saveTunnelTable(
-      to: StorageInventory.url(.tunnels, storage: configuration.storagePath))
-    try trackedIdentity?.writeRatchets(toFile: ratchetsURL)
+  /// Saves everything ``stop()`` saves, without stopping the stack.
+  ///
+  /// The stack does this every ``persistInterval`` and when it stops (`Reticulum.py:435-436`,
+  /// `:1537-1542`). Call it when an iOS app moves to the background, because the system can end a
+  /// suspended app without notice. A failed save is logged, and the remaining ones still run. A
+  /// local client writes only its identity's ratchets, because the rest belongs to the shared
+  /// instance.
+  public func checkpoint() {
+    checkpointLock.lock()
+    defer { checkpointLock.unlock() }
+    let storage = configuration.storagePath
+    let saves: [(name: String, save: () throws -> Void)] = [
+      (
+        "path table",
+        {
+          try self.transport.savePathTable(
+            to: StorageInventory.url(.destinationTable, storage: storage))
+        }
+      ),
+      (
+        "tunnel table",
+        { try self.transport.saveTunnelTable(to: StorageInventory.url(.tunnels, storage: storage)) }
+      ),
+      ("ratchets", { try self.trackedIdentity?.writeRatchets(toFile: self.ratchetsURL) }),
+      (
+        "known destinations",
+        { try self.transport.saveKnownDestinations(to: self.knownDestinationsURL) }
+      ),
+      (
+        "packet hashlist",
+        {
+          try self.transport.savePacketHashlist(
+            to: StorageInventory.url(.packetHashlist, storage: storage))
+        }
+      ),
+      (
+        "announce rate table",
+        {
+          try self.transport.saveAnnounceRateTable(
+            to: StorageInventory.url(.announceRateTable, storage: storage))
+        }
+      ),
+      (
+        "blackhole list",
+        {
+          try self.transport.persistBlacklist(
+            toDirectory: StorageInventory.url(.blackhole, storage: storage))
+        }
+      ),
+    ]
+    for (name, save) in saves {
+      do {
+        try save()
+      } catch {
+        Reticulum.log("Could not save the \(name) to storage: \(error)", level: .error)
+      }
+    }
+  }
+
+  /// Starts saving the stack's state every `interval` seconds.
+  func startPersistTimer(interval: TimeInterval = Reticulum.persistInterval) {
+    persistTimer?.cancel()
+    let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+    timer.schedule(deadline: .now() + interval, repeating: interval)
+    timer.setEventHandler { [weak self] in self?.checkpoint() }
+    timer.resume()
+    persistTimer = timer
   }
 
   /// Load a persistent identity from disk, creating it if it doesn't

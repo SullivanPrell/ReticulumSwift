@@ -56,6 +56,11 @@ public final class Transport: @unchecked Sendable {
   /// jobs loop runs every 5 seconds for more responsive sweeps.
   public static let cleanInterval: TimeInterval = 900  // Python: 15*60
 
+  /// Interval between cleanings of the announce cache in seconds.
+  ///
+  /// Mirrors Python's `Transport.cache_clean_interval = 5*60`.
+  public static let announceCacheCleanInterval: TimeInterval = 300
+
   /// Interval between persistent data saves in seconds.
   ///
   /// Mirrors Python's `Reticulum.PERSIST_INTERVAL = 60*60*12`.
@@ -1306,6 +1311,11 @@ public final class Transport: @unchecked Sendable {
   ///
   /// Python's `last_cache_clean` starts at 0.
   private var lastPacketCacheClean: Date = .distantPast
+  /// When the jobs loop last cleaned the announce cache.
+  ///
+  /// It starts at creation, so the first pass comes after restored paths have found their
+  /// interfaces (``pendingRestoreWindow``) and name their announces again.
+  var lastAnnounceCacheClean = Date()
 
   /// A packet waiting for the drain worker, with the class it queued under.
   struct InboundPacket {
@@ -4428,6 +4438,13 @@ public final class Transport: @unchecked Sendable {
       cleanPacketCache(now: now)
       lastPacketCacheClean = now
     }
+    // Off the jobs queue, as Python gives it a thread of its own (`Transport.py:1420-1423`).
+    if !isConnectedToSharedInstance,
+      now.timeIntervalSince(lastAnnounceCacheClean) > Transport.announceCacheCleanInterval
+    {
+      lastAnnounceCacheClean = now
+      DispatchQueue.global(qos: .utility).async { [weak self] in try? self?.cleanAnnounceCache() }
+    }
   }
 
   /// Runs the per-interface step of the interface-jobs pass (`Transport.py:1150-1158`).
@@ -5142,7 +5159,11 @@ public final class Transport: @unchecked Sendable {
           knownIdentities[packet.destinationHash]
           ?? registeredDestinations[packet.destinationHash]?.identity
         lock.unlock()
-        let timeout = defaultTimeout(for: packet.destinationHash)
+        // `Packet.py:437-441`: a link's receipt waits on the link's own round-trip time.
+        let timeout =
+          link?.rtt.map {
+            max($0 * Link.trafficTimeoutFactor, Double(Link.trafficTimeoutMinMs) / 1000)
+          } ?? defaultTimeout(for: packet.destinationHash)
         let r = PacketReceipt(packetHash: hash, peerIdentity: peerIdentity, timeout: timeout)
         trackReceipt(r)
         receipt = r

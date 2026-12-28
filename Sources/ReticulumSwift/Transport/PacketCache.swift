@@ -121,8 +121,9 @@ extension Transport {
     guard let dir = announcesDirectory else { return }
     guard FileManager.default.fileExists(atPath: dir.path) else { return }
 
-    // Snapshot the routing tables under `lock`, then compute the referenced
-    // set and do the (slow) directory scan outside the lock.
+    // List the files before the tables: an accepted announce enters the path table before its
+    // file is written, so every listed file still in use is named in the snapshot.
+    let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
     lock.lock()
     let pathsSnapshot = paths
     let tunnelsSnapshot = tunnels
@@ -134,7 +135,6 @@ extension Transport {
         .compactMap { $0.cachedAnnounceHash?.hexString })
     let referenced = activeHashes.union(tunnelHashes)
 
-    let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
     for name in files where !referenced.contains(name) {
       try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
     }

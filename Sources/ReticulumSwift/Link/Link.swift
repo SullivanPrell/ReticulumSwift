@@ -844,6 +844,9 @@ public final class Link: @unchecked Sendable {
 
   // Resource transfer state: managed by ResourceTransfer.
   var outgoingResources: [ResourceTransfer] = []
+  /// Transfers waiting for the outgoing slot, in the order they were sent.
+  private var waitingResources: [(transfer: ResourceTransfer, advertise: @Sendable () -> Void)] =
+    []
   var incomingResources: [ResourceTransfer] = []
 
   /// Called by ResourceTransfer when a transfer concludes.
@@ -861,15 +864,39 @@ public final class Link: @unchecked Sendable {
     expectedRate = rate
   }
 
-  func registerOutgoingResource(_ rt: ResourceTransfer) {
+  /// Gives `rt` the link's one outgoing slot, or queues it behind the transfers ahead of it.
+  ///
+  /// Python polls `ready_for_new_resource()` until the link is free (`Resource.py:543-545`). Here
+  /// `advertise` runs once the slot is `rt`'s, off the caller's thread.
+  ///
+  /// - Returns: Whether `rt` has the slot now, in which case `advertise` isn't called.
+  func claimOutgoingSlot(
+    for rt: ResourceTransfer, whenFree advertise: @escaping @Sendable () -> Void
+  ) -> Bool {
     stateLock.lock()
+    defer { stateLock.unlock() }
+    if outgoingResources.contains(where: { $0 === rt }) { return true }
+    guard outgoingResources.isEmpty else {
+      waitingResources.append((rt, advertise))
+      return false
+    }
     outgoingResources.append(rt)
-    stateLock.unlock()
+    return true
   }
+
+  /// Takes `rt` off the link, and hands its slot to the next waiting transfer.
   func unregisterOutgoingResource(_ rt: ResourceTransfer) {
     stateLock.lock()
     outgoingResources.removeAll { $0 === rt }
+    waitingResources.removeAll { $0.transfer === rt }
+    var next: (@Sendable () -> Void)?
+    if outgoingResources.isEmpty, !waitingResources.isEmpty {
+      let waiting = waitingResources.removeFirst()
+      outgoingResources.append(waiting.transfer)
+      next = waiting.advertise
+    }
     stateLock.unlock()
+    if let next { DispatchQueue.global(qos: .utility).async(execute: next) }
   }
   func registerIncomingResource(_ rt: ResourceTransfer) {
     stateLock.lock()
@@ -910,24 +937,6 @@ public final class Link: @unchecked Sendable {
     stateLock.lock()
     defer { stateLock.unlock() }
     return lastResourceEifr
-  }
-
-  /// Removes the resource from the outgoing queue.
-  ///
-  /// Mirrors Python `Link.cancel_outgoing_resource()`.
-  public func cancelOutgoingResource(_ rt: ResourceTransfer) {
-    stateLock.lock()
-    outgoingResources.removeAll { $0 === rt }
-    stateLock.unlock()
-  }
-
-  /// Removes the resource from the incoming queue.
-  ///
-  /// Mirrors Python `Link.cancel_incoming_resource()`.
-  public func cancelIncomingResource(_ rt: ResourceTransfer) {
-    stateLock.lock()
-    incomingResources.removeAll { $0 === rt }
-    stateLock.unlock()
   }
 
   /// Returns true if there are no outgoing resources pending.
@@ -1684,9 +1693,14 @@ public final class Link: @unchecked Sendable {
     token = nil
     unsafeDerivedKey = nil
     channelProofWaiters.removeAll()
+    let transfers = incomingResources + outgoingResources + waitingResources.map(\.transfer)
+    let channel = channel
     stateLock.unlock()
 
     stopWatchdog()
+    // `Link.link_closed` (`Link.py:798-801`): the link's transfers and channel end with it.
+    for transfer in transfers { transfer.cancel(reason: "link closed") }
+    channel?.shutdown()
     onClosed?(self)
   }
 

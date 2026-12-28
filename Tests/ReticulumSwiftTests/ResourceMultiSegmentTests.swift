@@ -475,8 +475,9 @@ final class ResourceMultiSegmentTests: XCTestCase {
     XCTAssertEqual(parked.advertisement?.segmentIndex, 1)
     let parkedHash = parked.resourceHash
 
-    // A different resource is advertised on the same link while it's parked.
-    let foreign = ResourceTransfer(link: aLink)
+    // A different resource is advertised on the same link while it's parked. The far end sends it,
+    // because the parked transfer still holds the near end's one outgoing slot.
+    let foreign = ResourceTransfer(link: bLink)
     gate.dropAll = true  // don't let the foreign transfer run
     try? foreign.send(payload: Data(repeating: 0x5E, count: 64), autoCompress: false)
     let foreignAdv = try XCTUnwrap(foreign.advertisement)
