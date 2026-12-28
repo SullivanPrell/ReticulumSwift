@@ -41,7 +41,7 @@ To run a node, start with <doc:RunningLocally>. To change the package, start wit
 - ``ResourceTransfer``
 - ``Channel``
 
-### Interfaces
+### Interface types
 
 - ``Interface``
 - ``AutoInterface``
