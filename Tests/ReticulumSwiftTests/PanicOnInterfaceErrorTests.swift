@@ -54,12 +54,12 @@ final class PanicOnInterfaceErrorTests: XCTestCase {
     try iface.start()
     defer { iface.stop() }
 
-    port.onTransportError?(SerialInterfaceError.portOpenFailed("/dev/x"))
+    port.onTransportError?(MockSerialError())
     XCTAssertEqual(panicCount, 0, "the flag is off")
 
     try iface.start()
     Reticulum.panicOnInterfaceError = true
-    port.onTransportError?(SerialInterfaceError.portOpenFailed("/dev/x"))
+    port.onTransportError?(MockSerialError())
     XCTAssertEqual(panicCount, 1)
   }
 }

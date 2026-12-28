@@ -10,15 +10,6 @@
 
 import Foundation
 
-// MARK: - Errors
-
-/// Errors raised by the serial interface.
-public enum SerialInterfaceError: Error {
-  case portNotFound(String)
-  case portOpenFailed(String)
-  case writeError(written: Int, expected: Int)
-}
-
 // MARK: - SerialInterface
 
 /// HDLC-framed serial interface.

@@ -18,6 +18,9 @@ import XCTest
 ///
 /// Tracks all writes; read callbacks
 /// come from `simulateReceive`.
+/// The failure a mock serial port reports.
+struct MockSerialError: Error {}
+
 final class MockSerialPort: SerialPortTransport {
   var onTransportError: (@Sendable (Error) -> Void)?
   var isOpen = false
@@ -25,6 +28,7 @@ final class MockSerialPort: SerialPortTransport {
   var closeCallCount = 0
   var writtenData: [Data] = []
   var shouldThrowOnOpen = false
+  var shouldThrowOnWrite = false
   private var readCallback: ((Data) -> Void)?
 
   func open(
@@ -32,7 +36,7 @@ final class MockSerialPort: SerialPortTransport {
     parity: SerialParity, stopBits: Int
   ) throws {
     if shouldThrowOnOpen {
-      throw SerialInterfaceError.portOpenFailed(port)
+      throw MockSerialError()
     }
     isOpen = true
     openCallCount += 1
@@ -45,6 +49,7 @@ final class MockSerialPort: SerialPortTransport {
 
   @discardableResult
   func write(_ data: Data) throws -> Int {
+    if shouldThrowOnWrite { throw MockSerialError() }
     writtenData.append(data)
     return data.count
   }

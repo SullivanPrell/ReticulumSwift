@@ -132,3 +132,17 @@ final class TransportReconnector: @unchecked Sendable {
     }
   }
 }
+
+// MARK: - Deadline timer
+
+/// Runs `check` once a second until the returned timer is canceled.
+///
+/// Python checks the station ID and flow-control deadlines whenever a serial read loop is idle
+/// (`KISSInterface.py:334-360`). Reads here are event-driven, so a timer does it.
+func makeDeadlineTimer(_ check: @escaping @Sendable () -> Void) -> any DispatchSourceTimer {
+  let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+  timer.schedule(deadline: .now() + 1, repeating: 1)
+  timer.setEventHandler(handler: check)
+  timer.resume()
+  return timer
+}

@@ -10,15 +10,6 @@
 
 import Foundation
 
-// MARK: - Errors
-
-/// Errors raised by the KISS TNC interface.
-public enum KISSInterfaceError: Error {
-  case portNotFound(String)
-  case portOpenFailed(String)
-  case configWriteError(String)
-}
-
 // MARK: - KISSInterface
 
 /// KISS TNC interface over a serial port.
@@ -50,6 +41,16 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   ///
   /// Python: `self.HW_MTU = 564`
   public static let hwMtuConstant: Int = 564
+
+  /// Seconds the TNC has to ask for the next frame before one is sent anyway.
+  ///
+  /// Python: `self.flow_control_timeout = 5`
+  public static let flowControlTimeout: TimeInterval = 5
+
+  /// Shortest station ID frame in bytes; a shorter ``beaconData`` is padded with zeros.
+  ///
+  /// Python: `while len(frame) < 15`
+  static let beaconMinimumLength = 15
 
   // MARK: - Interface protocol properties
 
@@ -149,6 +150,10 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   // MARK: - Packet queue (used when flowControl=true and TNC is busy)
 
   private var packetQueue: [Data] = []
+  /// When flow control last cleared `interfaceReady`.
+  private var flowControlLocked = Date()
+  /// When the first transmission since the last station ID went out.
+  private var firstTx: Date?
 
   // MARK: - Private
 
@@ -229,6 +234,7 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   /// `time.sleep(5)` (`KISSInterface.py:373`).
   @Locked public var reconnectWait: TimeInterval = 5.0
   private let reconnector = TransportReconnector()
+  @Locked private var deadlineTimer: (any DispatchSourceTimer)?
 
   /// Open the serial port, configure the KISS TNC, and bring the interface online.
   ///
@@ -256,18 +262,25 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     transport.setReadCallback { [weak self] data in
       self?.feedBytes(data)
     }
+    do {
+      try sendKISSConfig()
+    } catch {
+      transport.close()
+      throw error
+    }
     lock.lock()
     isOnline = true
-    lock.unlock()
-    sendKISSConfig()
-    lock.lock()
     interfaceReady = true
     lock.unlock()
+    deadlineTimer?.cancel()
+    deadlineTimer = makeDeadlineTimer { [weak self] in self?.checkDeadlines() }
   }
 
   /// Take the interface offline and close the serial port.
   public func stop() {
     reconnector.cancel()
+    deadlineTimer?.cancel()
+    deadlineTimer = nil
     transport.onTransportError = nil
     lock.lock()
     isOnline = false
@@ -304,59 +317,59 @@ public final class KISSInterface: Interface, @unchecked Sendable {
   // MARK: - KISS TNC configuration commands
 
   /// Send all KISS configuration commands to the TNC.
-  private func sendKISSConfig() {
-    setPreamble(preamble)
-    setTxTail(txtail)
-    setPersistence(persistence)
-    setSlotTime(slottime)
-    setFlowControl(flowControl)
+  private func sendKISSConfig() throws {
+    try setPreamble(preamble)
+    try setTxTail(txtail)
+    try setPersistence(persistence)
+    try setSlotTime(slottime)
+    try setFlowControl(flowControl)
   }
 
   /// Sets the transmit delay ahead of each frame, in units of 10 ms.
   ///
   /// Python: `setPreamble(preamble)`: `FEND CMD_TXDELAY value FEND`
-  public func setPreamble(_ preamble: Int) {
+  public func setPreamble(_ preamble: Int) throws {
     var value = preamble / 10
     value = max(0, min(255, value))
     let cmd = Data([KISS.fend, KISS.cmdTxDelay, UInt8(value), KISS.fend])
-    _ = try? transport.write(cmd)
+    try transport.write(cmd)
   }
 
   /// Sets the transmit tail after each frame, in units of 10 ms.
   ///
   /// Python: `setTxTail(txtail)`: `FEND CMD_TXTAIL value FEND`
-  public func setTxTail(_ txtail: Int) {
+  public func setTxTail(_ txtail: Int) throws {
     var value = txtail / 10
     value = max(0, min(255, value))
     let cmd = Data([KISS.fend, KISS.cmdTxTail, UInt8(value), KISS.fend])
-    _ = try? transport.write(cmd)
+    try transport.write(cmd)
   }
 
   /// Sets the CSMA persistence parameter.
   ///
   /// Python: `setPersistence(persistence)`: `FEND CMD_P value FEND`
-  public func setPersistence(_ persistence: Int) {
+  public func setPersistence(_ persistence: Int) throws {
     let value = UInt8(max(0, min(255, persistence)))
     let cmd = Data([KISS.fend, KISS.cmdP, value, KISS.fend])
-    _ = try? transport.write(cmd)
+    try transport.write(cmd)
   }
 
   /// Sets the CSMA slot time, in units of 10 ms.
   ///
   /// Python: `setSlotTime(slottime)`: `FEND CMD_SLOTTIME value FEND`
-  public func setSlotTime(_ slottime: Int) {
+  public func setSlotTime(_ slottime: Int) throws {
     var value = slottime / 10
     value = max(0, min(255, value))
     let cmd = Data([KISS.fend, KISS.cmdSlotTime, UInt8(value), KISS.fend])
-    _ = try? transport.write(cmd)
+    try transport.write(cmd)
   }
 
   /// Enables or disables hardware flow control on the TNC.
   ///
   /// Python: `setFlowControl(_)`: `FEND CMD_READY 0x01 FEND`
-  public func setFlowControl(_ enabled: Bool) {
+  public func setFlowControl(_ enabled: Bool) throws {
     let cmd = Data([KISS.fend, KISS.cmdReady, 0x01, KISS.fend])
-    _ = try? transport.write(cmd)
+    try transport.write(cmd)
   }
 
   // MARK: - Outgoing
@@ -390,6 +403,14 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     if interfaceReady {
       if flowControl {
         interfaceReady = false
+        flowControlLocked = Date()
+      }
+      // A padded station ID differs from `beaconData`, so it arms the next one, as in Python
+      // (`KISSInterface.py:270-274`).
+      if data == beaconData {
+        firstTx = nil
+      } else if firstTx == nil {
+        firstTx = Date()
       }
       lock.unlock()
       let framed = KISS.frame(data)
@@ -417,6 +438,42 @@ public final class KISSInterface: Interface, @unchecked Sendable {
     interfaceReady = true
     lock.unlock()
     processOutgoing(next)
+  }
+
+  /// Sends the station ID once it's due, and stops waiting for a ready signal that never came.
+  ///
+  /// A TNC that hasn't asked for the next frame within ``flowControlTimeout`` gets it anyway. The
+  /// station ID goes out `beaconInterval` after the first transmission since the last one
+  /// (`KISSInterface.py:341-360`).
+  func checkDeadlines(now: Date = Date()) {
+    lock.lock()
+    guard isOnline else {
+      lock.unlock()
+      return
+    }
+    let unlocks =
+      flowControl && !interfaceReady
+      && now.timeIntervalSince(flowControlLocked) > Self.flowControlTimeout
+    var identifies = false
+    if let beaconInterval, let firstTx, now.timeIntervalSince(firstTx) > beaconInterval {
+      identifies = true
+      self.firstTx = nil
+    }
+    lock.unlock()
+
+    if unlocks {
+      Reticulum.log(
+        "\(displayName) is unlocking flow control due to time-out. This should not happen. Your "
+          + "hardware might have missed a flow-control READY command, or maybe it does not support "
+          + "flow-control.", level: .warning)
+      processQueue()
+    }
+    if identifies {
+      Reticulum.log(
+        "\(displayName) is transmitting beacon data: \(String(decoding: beaconData, as: UTF8.self))",
+        level: .debug)
+      processOutgoing(beaconData + Data(count: max(0, Self.beaconMinimumLength - beaconData.count)))
+    }
   }
 
   // MARK: - Incoming
