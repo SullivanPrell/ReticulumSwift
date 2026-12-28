@@ -244,7 +244,6 @@ final class SharedInstanceClientTests: XCTestCase {
   func testALinkGetsItsSignalReadingsFromTheInstance() throws {
     let peer = Transport.unenforced()
     let destination = try makeDestination()
-    peer.ownerIdentity = destination.identity
     peer.register(destination: destination)
     let remote = TestInterface(name: "remote", bitrate: 0)
     peer.register(interface: remote)

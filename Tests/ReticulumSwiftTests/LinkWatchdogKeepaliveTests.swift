@@ -53,7 +53,6 @@ final class LinkWatchdogKeepaliveTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["watchdog"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = DelayedLoopbackInterface(name: "A", delay: 0.25)
     let bI = DelayedLoopbackInterface(name: "B", delay: 0.25)

@@ -126,7 +126,6 @@ final class ResourceMTUSegmentationTests: XCTestCase {
     let destination = try Destination(
       identity: responderIdentity, direction: .in, kind: .single,
       appName: "test", aspects: ["resource"])
-    responderTransport.ownerIdentity = responderIdentity
     responderTransport.register(destination: destination)
 
     let a = MTULoopbackIface(name: "a")

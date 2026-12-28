@@ -55,7 +55,6 @@ private final class RNCopyFixture {
     serverInterface.paired = clientInterface
     clientTransport.register(interface: clientInterface)
     serverTransport.register(interface: serverInterface)
-    serverTransport.ownerIdentity = serverIdentity
   }
 
   /// Announce `destination` from the server so the client learns both the path and the

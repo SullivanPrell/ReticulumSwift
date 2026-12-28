@@ -48,7 +48,6 @@ final class ResourceTransferTests: XCTestCase {
     let bDestination = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"
     )
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDestination)
 
     let aIface = LoopbackInterface(name: "A→B")

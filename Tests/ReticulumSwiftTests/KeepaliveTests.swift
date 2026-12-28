@@ -41,7 +41,6 @@ final class KeepaliveTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "x"
     )
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDest)
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")

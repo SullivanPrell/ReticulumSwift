@@ -30,7 +30,6 @@ final class LinkRequestCallbackTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "cbtest", aspects: ["req"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "CBInitiator-\(Int.random(in: 0...10000))")
     let bI = LoopbackInterface(name: "CBResponder-\(Int.random(in: 0...10000))")

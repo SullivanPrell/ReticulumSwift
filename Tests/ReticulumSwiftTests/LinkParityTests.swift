@@ -85,7 +85,6 @@ final class LinkParityTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["parity"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aIface = Loopback(name: "A")
@@ -120,7 +119,6 @@ final class LinkParityTests: XCTestCase {
     let aDest = try Destination(
       identity: aIdentity, direction: .in, kind: .single,
       appName: "test", aspects: ["relay"])
-    aT.ownerIdentity = aIdentity
     aT.register(destination: aDest)
 
     let bIface = SpyInterface(name: "B→R")

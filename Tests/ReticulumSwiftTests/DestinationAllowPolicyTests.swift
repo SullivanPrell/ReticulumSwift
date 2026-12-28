@@ -52,7 +52,6 @@ final class DestinationAllowPolicyTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["allow"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     final class LoopbackInterface: Interface, @unchecked Sendable {

@@ -55,7 +55,6 @@ final class ProofForwardingTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["relay"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     bDest.proofStrategy = .proveAll
 

@@ -93,7 +93,6 @@ final class UnknownPacketContextTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["context"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LinkCallbackAPITests.LoopbackInterface(name: "A")
     let bI = LinkCallbackAPITests.LoopbackInterface(name: "B")

@@ -436,6 +436,12 @@ public final class RNodeInterface: Interface, @unchecked Sendable {
   @Locked public var rStatSnr: Float? = nil
   /// Link quality for the last received packet, as a percentage.
   @Locked public var rStatQ: Double? = nil
+  /// ``rStatRssi`` as ``Transport`` and ``Link`` read it.
+  public var rssi: Float? { rStatRssi.map { Float($0) } }
+  /// ``rStatSnr`` as ``Transport`` and ``Link`` read it.
+  public var snr: Float? { rStatSnr }
+  /// ``rStatQ`` as ``Transport`` and ``Link`` read it.
+  public var quality: Float? { rStatQ.map { Float($0) } }
   /// Random byte the device last supplied.
   @Locked public var rRandom: UInt8? = nil
 

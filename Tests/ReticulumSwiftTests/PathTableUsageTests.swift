@@ -210,7 +210,6 @@ final class PathTableUsageTests: XCTestCase {
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "test", aspects: ["used"])
-    b.ownerIdentity = identity
     b.register(destination: destination)
     let aI = Hop(name: "A")
     let bI = Hop(name: "B")

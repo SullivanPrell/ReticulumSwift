@@ -56,7 +56,6 @@ final class LargeRequestResponseTests: XCTestCase {
     let bDest = try Destination(
       identity: bID, direction: .in, kind: .single,
       appName: "test", aspects: [aspect])
-    bT.ownerIdentity = bID
     bT.register(destination: bDest)
 
     let aI = LoopbackPairInterface(name: "A")

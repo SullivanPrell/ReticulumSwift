@@ -93,7 +93,6 @@ final class ShutdownTeardownTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single,
       appName: "test", aspects: ["shutdown"])
-    rnsB.transport.ownerIdentity = bIdentity
     rnsB.transport.register(destination: bDest)
 
     let established = expectation(description: "responder side sees the link")
@@ -147,7 +146,6 @@ final class ShutdownTeardownTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single,
       appName: "test", aspects: ["shutdown-order"])
-    rnsB.transport.ownerIdentity = bIdentity
     rnsB.transport.register(destination: bDest)
 
     let established = expectation(description: "responder side sees the link")

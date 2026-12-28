@@ -45,7 +45,6 @@ final class ResourceMetadataSegmentationTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "meta")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let a = LoopbackInterface(name: "a")
     let b = LoopbackInterface(name: "b")

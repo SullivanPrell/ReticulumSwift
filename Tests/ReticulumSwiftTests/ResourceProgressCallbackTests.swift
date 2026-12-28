@@ -74,7 +74,6 @@ final class ResourceProgressCallbackTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["progress"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     if let requestPayload {
       bDest.registerRequestHandler(path: "/big", allow: .all) { _, _, _, _, _ in requestPayload }

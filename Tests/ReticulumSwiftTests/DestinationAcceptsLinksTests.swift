@@ -48,7 +48,6 @@ final class DestinationAcceptsLinksTests: XCTestCase {
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["accept"])
     bDest.acceptsLinks = true
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aI = LoopbackInterface(name: "A")
@@ -72,7 +71,6 @@ final class DestinationAcceptsLinksTests: XCTestCase {
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["reject"])
     bDest.acceptsLinks = false  // reject incoming link requests
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aI = LoopbackInterface(name: "A")

@@ -303,7 +303,6 @@ final class PathTableHopCountTests: XCTestCase {
     let identity = Identity()
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "pathhops", aspects: ["link"])
-    b.ownerIdentity = identity
     b.register(destination: dest)
     let ai = LoopIface(name: "A")
     let bi = LoopIface(name: "B")

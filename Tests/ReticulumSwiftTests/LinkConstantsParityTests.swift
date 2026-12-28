@@ -104,7 +104,6 @@ final class LinkConstantsParityTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["keylen"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LinkConstLoopback(name: "A")
     let bI = LinkConstLoopback(name: "B")
@@ -137,7 +136,6 @@ final class LinkConstantsParityTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["aes256"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LinkConstLoopback(name: "C")
     let bI = LinkConstLoopback(name: "D")
@@ -171,7 +169,6 @@ final class LinkConstantsParityTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["aes256bidir"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LinkConstLoopback(name: "E")
     let bI = LinkConstLoopback(name: "F")

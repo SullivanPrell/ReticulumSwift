@@ -52,7 +52,6 @@ final class LinkMTUNegotiationTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single,
       appName: "test", aspects: ["mtu"])
-    bTransport.ownerIdentity = bIdentity
     bTransport.register(destination: bDest)
 
     let aIface = MTULoopback(name: "A", hwMtu: hwMtu, fixedMtu: hwMtu != nil)

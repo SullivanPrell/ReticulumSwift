@@ -667,12 +667,6 @@ public final class Transport: @unchecked Sendable {
   /// traffic sampler can be driven at fixed timestamps without running a jobs loop.
   @Locked public internal(set) var startTime: TimeInterval = 0
 
-  /// An identity the host can attach to its transport.
-  ///
-  /// Transport reads nothing from it: Python's blackhole source and tunnel signer are
-  /// `Transport.identity` (`Transport.py:2767`, `:3995`), ported as `transportIdentity`.
-  public var ownerIdentity: Identity?
-
   /// Optional network identity, used for remote management and interface discovery.
   ///
   /// Once set, nothing can change it (mirrors Python's Transport.network_identity,
@@ -5502,10 +5496,11 @@ public final class Transport: @unchecked Sendable {
   func inbound(_ packet: Packet, from interface: Interface, trafficClass: TrafficClass = .data)
     -> Bool
   {
+    var packet = packet
     var batched = false
     guard
       let trafficClass = preprocessInbound(
-        packet, from: interface, trafficClass: trafficClass, batched: &batched)
+        &packet, from: interface, trafficClass: trafficClass, batched: &batched)
     else { return batched }
     let item = InboundPacket(packet: packet, interface: interface, trafficClass: trafficClass)
     guard let queues = currentInboundQueues() else {
@@ -5521,10 +5516,11 @@ public final class Transport: @unchecked Sendable {
 
   /// Runs the whole inbound path on the calling thread, bypassing the queues.
   func handleIncoming(packet: Packet, from interface: Interface) {
+    var packet = packet
     var batched = false
     guard
       let trafficClass = preprocessInbound(
-        packet, from: interface, trafficClass: .data, batched: &batched)
+        &packet, from: interface, trafficClass: .data, batched: &batched)
     else { return }
     processInbound(InboundPacket(packet: packet, interface: interface, trafficClass: trafficClass))
   }
@@ -5602,8 +5598,14 @@ public final class Transport: @unchecked Sendable {
   /// for a path request joined to one in flight, which Python counts as accepted
   /// (`Transport.py:2258`).
   private func preprocessInbound(
-    _ packet: Packet, from interface: Interface, trafficClass: TrafficClass, batched: inout Bool
+    _ packet: inout Packet, from interface: Interface, trafficClass: TrafficClass,
+    batched: inout Bool
   ) -> TrafficClass? {
+    // Taken now, because the interface's next packet overwrites them (`Transport.py:2296-2314`).
+    if let rssi = interface.rssi { packet.rssi = rssi }
+    if let snr = interface.snr { packet.snr = snr }
+    if let quality = interface.quality { packet.quality = quality }
+
     // Cache packet PHY stats under `metricsLock`: Python's local_client_rssi/snr/q caches
     // (LOCAL_CLIENT_CACHE_MAXSIZE = 512). Preprocessing runs concurrently across interfaces,
     // so the hash is computed outside the lock.

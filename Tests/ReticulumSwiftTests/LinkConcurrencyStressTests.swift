@@ -55,7 +55,6 @@ final class LinkConcurrencyStressTests: XCTestCase {
     bDest.registerRequestHandler(path: "/echo", allow: .all) { _, data, _, _, _ in
       data ?? Data([0x01])
     }
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     self.bDest = bDest
     let aI = LoopbackInterface(name: "A")

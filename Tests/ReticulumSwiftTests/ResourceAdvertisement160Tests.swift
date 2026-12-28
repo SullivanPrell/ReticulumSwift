@@ -76,7 +76,6 @@ final class ResourceAdvertisement160Tests: XCTestCase {
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "test", aspects: ["rs160"])
-    b.ownerIdentity = identity
     b.register(destination: destination)
     let aI = Loopback(name: "A")
     let bI = Loopback(name: "B")

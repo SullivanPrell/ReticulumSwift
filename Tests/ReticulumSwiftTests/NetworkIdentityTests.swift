@@ -39,15 +39,4 @@ final class NetworkIdentityTests: XCTestCase {
     t.setNetworkIdentity(id2)  // should be ignored (already set)
     XCTAssertEqual(t.networkIdentity, id1, "network identity can only be set once")
   }
-
-  func testNetworkIdentityIsDistinctFromOwnerIdentity() {
-    let t = Transport()
-    let ownerID = Identity()
-    let networkID = Identity()
-    t.ownerIdentity = ownerID
-    t.setNetworkIdentity(networkID)
-    XCTAssertEqual(t.ownerIdentity, ownerID)
-    XCTAssertEqual(t.networkIdentity, networkID)
-    XCTAssertNotEqual(t.ownerIdentity?.hash, t.networkIdentity?.hash)
-  }
 }

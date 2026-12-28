@@ -27,7 +27,6 @@ final class ProofGenerationTests: XCTestCase {
 
     let (tA, tB, _, _) = makePaired()
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     // Send a DATA packet from A to B.
     let srcIdentity = Identity()
@@ -69,7 +68,6 @@ final class ProofGenerationTests: XCTestCase {
 
     let (tA, tB, _, _) = makePaired()
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
     tA.restore(identity: dstIdentity, forDestination: dst.hash)
 
     let packet = Packet(
@@ -103,7 +101,6 @@ final class ProofGenerationTests: XCTestCase {
 
     let (tA, tB, _, _) = makePaired()
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
     tA.restore(identity: dstIdentity, forDestination: dst.hash)
 
     let packet = Packet(

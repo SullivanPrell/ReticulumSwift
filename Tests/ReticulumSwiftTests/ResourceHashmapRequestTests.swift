@@ -48,7 +48,6 @@ final class ResourceHashmapRequestTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["hmu"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = GatedInterface(name: "A")
     let bI = GatedInterface(name: "B")

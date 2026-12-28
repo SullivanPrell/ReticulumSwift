@@ -475,7 +475,6 @@ final class RNS141ParityTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "rebalance", aspects: ["off"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopInterface(name: "A")
     let bI = LoopInterface(name: "B")
@@ -505,7 +504,6 @@ final class RNS141ParityTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "rebalance", aspects: ["on"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopInterface(name: "A")
     let bI = LoopInterface(name: "B")

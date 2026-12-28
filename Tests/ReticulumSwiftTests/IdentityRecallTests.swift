@@ -40,7 +40,6 @@ final class IdentityRecallTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["recall"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aIface = LoopbackInterface(name: "A")
@@ -73,7 +72,6 @@ final class IdentityRecallTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["appdata"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let appData = Data("hello reticulum".utf8)

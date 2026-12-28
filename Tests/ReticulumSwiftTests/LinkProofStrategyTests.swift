@@ -43,7 +43,6 @@ final class LinkProofStrategyTests: XCTestCase {
     let inbound = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "spec", aspects: ["proof"])
     configure(inbound)
-    responderTransport.ownerIdentity = identity
     responderTransport.register(destination: inbound)
     let outbound = try Destination(
       identity: try Identity(publicKeyBytes: identity.publicKeyBytes), direction: .out,

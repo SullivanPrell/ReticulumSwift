@@ -145,7 +145,6 @@ final class CacheRequestTests: XCTestCase {
     let dest = try Destination(
       identity: identity, direction: .in, kind: .single,
       appName: "creq", aspects: ["inbound"])
-    t.ownerIdentity = identity
     t.register(destination: dest)
 
     final class TestIface: Interface, @unchecked Sendable {

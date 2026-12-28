@@ -65,7 +65,6 @@ final class LinkSafeguardsTests: XCTestCase {
     tA.register(interface: iA)
     tB.register(interface: iB)
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     let responderLink = Locked<Link?>(wrappedValue: nil)
     dst.onLinkEstablished = { l in responderLink.wrappedValue = l }
@@ -94,7 +93,6 @@ final class LinkSafeguardsTests: XCTestCase {
     tA.register(interface: iA)
     tB.register(interface: iB)
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     let responderLink = Locked<Link?>(wrappedValue: nil)
     let identifyCount = Locked(wrappedValue: 0)

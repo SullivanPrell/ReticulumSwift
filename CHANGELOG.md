@@ -34,6 +34,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - An `RNodeMultiInterface` waits for each radio to confirm its settings before the radio goes
   online.
 - A relay forgets a proof it waited three minutes for (`Transport.py:1082-1089`).
+- Packets carry the signal readings of the radio they arrived on (`Transport.py:2296-2314`), so
+  `Link.rssi`, `rnprobe` and a client of a shared instance see them. No interface supplied them.
 - A git command that writes more than 64 KiB to standard error no longer hangs `rngit`.
 - `RequestReceipt.onProgress` reports 1.0 before the response callback (`Link.py:1574-1580`).
 - Log and `rnpath` timestamps use the 24-hour clock and the Gregorian calendar whatever the host's
@@ -71,7 +73,7 @@ LXSTSwift, NomadNetSwift or RetiOS, except where a replacement is named.
 - `Transport`: `halt(interfaceName:)`, `resume(interfaceName:)`, `voidQueues()`,
   `markPathUnknownState(for:)`, `nextHopPerByteLatency(for:)`, `send(_:exceptInterface:)`,
   `saveBlacklist(to:)`, `loadBlacklist(from:)`, `pathRequestGrace`, `pathRequestRG`, `readyWait`,
-  and the copies of constants that `Reticulum` has. `BlackholeEntry` isn't `Codable`.
+  `ownerIdentity`, which nothing read (drop the assignment), and the copies of constants that `Reticulum` has. `BlackholeEntry` isn't `Codable`.
 - `Link`: `cancelOutgoingResource(_:)`, `cancelIncomingResource(_:)` (use
   `ResourceTransfer.cancel()`), `getSalt()`, `getContext()`, and `send(_:packetType:context:)`.
 - `Identity`: `ratchetSize`, `hashLength`, `aes128BlockSize`, `derivedKeyLength`,

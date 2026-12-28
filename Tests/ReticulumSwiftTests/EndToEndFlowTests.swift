@@ -50,7 +50,6 @@ final class EndToEndFlowTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "e2e", aspects: ["flow"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aToR = LoopbackInterface(name: "A→R")
@@ -92,7 +91,6 @@ final class EndToEndFlowTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "e2e", aspects: ["pathreq"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aToR = LoopbackInterface(name: "A→R")
@@ -141,7 +139,6 @@ final class EndToEndFlowTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "e2e", aspects: ["link"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aToR = LoopbackInterface(name: "A→R")

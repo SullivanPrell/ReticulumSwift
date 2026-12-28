@@ -368,7 +368,6 @@ final class LinkHopCountTests: XCTestCase {
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "linkhops", aspects: ["tap"])
-    b.ownerIdentity = identity
     b.register(destination: destination)
     let ai = LoopHop(name: "A")
     let bi = TapLoop(name: "B")
@@ -425,7 +424,6 @@ final class LinkHopCountTests: XCTestCase {
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "linkhops", aspects: ["chain"])
-    b.ownerIdentity = identity
     b.register(destination: destination)
 
     let ar = LoopHop(name: "A→R")
@@ -522,7 +520,6 @@ final class LinkHopCountTests: XCTestCase {
     let identity = Identity()
     let destination = try Destination(
       identity: identity, direction: .in, kind: .single, appName: "linkhops", aspects: ["pair"])
-    b.ownerIdentity = identity
     b.register(destination: destination)
     let ai = LoopHop(name: "A")
     let bi: LoopHop = serving ? ServingLoop(name: "LocalInterface[37428]") : LoopHop(name: "B")

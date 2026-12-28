@@ -75,7 +75,6 @@ final class PacketProveResendTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["prove"])
-    tB.ownerIdentity = bId
     tB.register(destination: bDest)
 
     let ifA = RecordingInterface(name: "A")
@@ -117,7 +116,6 @@ final class PacketProveResendTests: XCTestCase {
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["prove-app"])
     bDest.proofStrategy = .proveApp
-    tB.ownerIdentity = bId
     tB.register(destination: bDest)
 
     let ifA = RecordingInterface(name: "A")
@@ -158,7 +156,6 @@ final class PacketProveResendTests: XCTestCase {
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["dest-prove"])
     bDest.proofStrategy = .proveApp
-    tB.ownerIdentity = bId
     tB.register(destination: bDest)
 
     let ifA = RecordingInterface(name: "A")
@@ -219,7 +216,6 @@ final class PacketProveResendTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["resend"])
-    transport.ownerIdentity = id
     transport.restore(identity: id, forDestination: dest.hash)
 
     let iface = RecordingInterface(name: "out")
@@ -247,7 +243,6 @@ final class PacketProveResendTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["resend2"])
-    transport.ownerIdentity = id
     transport.restore(identity: id, forDestination: dest.hash)
 
     let iface = RecordingInterface(name: "r")

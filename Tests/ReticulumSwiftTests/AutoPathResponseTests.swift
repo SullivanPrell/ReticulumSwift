@@ -39,7 +39,6 @@ final class AutoPathResponseTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["autopr"])
-    t.ownerIdentity = id
     t.register(destination: dest)
 
     let iface = RecordingInterface(name: "req")

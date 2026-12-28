@@ -53,7 +53,6 @@ final class ResourceWatchdogTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "test", aspects: ["watchdog"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = Loopback(name: "A")
     let bI = Loopback(name: "B")

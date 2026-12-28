@@ -215,6 +215,7 @@ final class RNodeRadioTests: XCTestCase {
     device.reply(KISS.cmdData, Data([9, 9]))
     XCTAssertEqual(received.wrappedValue, ["vport 3"])
     XCTAssertEqual(radios.map(\.rStatRssi), [nil, -57])
+    XCTAssertEqual(radios.map(\.rssi), [nil, -57], "Transport reads the reading by this name")
     XCTAssertEqual(radios[1].rSymbolTimeMs, 1.024)
     XCTAssertEqual(radios[1].rSymbolRate, 122)
     XCTAssertEqual(radios[1].rPreambleSymbols, 18)

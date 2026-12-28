@@ -109,7 +109,6 @@ final class ResourceCompressionTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["compress"])
-    bt.ownerIdentity = bId
     bt.register(destination: bDest)
     let aI = LoopbackInterface(name: "A")
     let bI = LoopbackInterface(name: "B")

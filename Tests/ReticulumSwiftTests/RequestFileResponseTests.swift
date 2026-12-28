@@ -79,7 +79,6 @@ final class RequestFileResponseTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "fr")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let queue = DispatchQueue(label: "file-response-loopback")
     let a = AsyncLoopbackInterface(name: "a", queue: queue)

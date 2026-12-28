@@ -156,7 +156,6 @@ final class TransportManagementTests: XCTestCase {
     let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "lc")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let a = LinkCountLoopback(name: "a")

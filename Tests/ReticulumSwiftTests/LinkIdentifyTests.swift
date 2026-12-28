@@ -34,7 +34,6 @@ final class LinkIdentifyTests: XCTestCase {
     tA.register(interface: iA)
     tB.register(interface: iB)
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     let linkEstablished = expectation(description: "link established")
     let identified = expectation(description: "remote identified")
@@ -78,7 +77,6 @@ final class LinkIdentifyTests: XCTestCase {
     tA.register(interface: iA)
     tB.register(interface: iB)
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     let responderLink = Locked<Link?>(wrappedValue: nil)
     dst.onLinkEstablished = { l in responderLink.wrappedValue = l }
@@ -116,7 +114,6 @@ final class LinkIdentifyTests: XCTestCase {
     tA.register(interface: iA)
     tB.register(interface: iB)
     tB.register(destination: dst)
-    tB.ownerIdentity = dstIdentity
 
     let responderLink = Locked<Link?>(wrappedValue: nil)
     dst.onLinkEstablished = { l in responderLink.wrappedValue = l }

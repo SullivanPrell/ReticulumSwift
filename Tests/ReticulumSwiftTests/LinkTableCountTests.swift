@@ -51,7 +51,6 @@ final class LinkTableCountTests: XCTestCase {
     let bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "lc")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let a = HopInterface(name: "a")
@@ -87,7 +86,6 @@ final class LinkTableCountTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aToR = HopInterface(name: "A→R")

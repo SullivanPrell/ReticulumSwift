@@ -51,7 +51,6 @@ final class ResourceSafeguardsTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["safeguards"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     aI = RecordingLoopback(name: "A")
     bI = RecordingLoopback(name: "B")

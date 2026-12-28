@@ -72,7 +72,6 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "ms")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let q = DispatchQueue(label: "ms.asyncloopback")
     let a = AsyncLoopbackInterface(name: "a", queue: q)
@@ -96,7 +95,6 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "ms")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let a = LoopbackInterface(name: "a")
     let b = LoopbackInterface(name: "b")
@@ -506,7 +504,6 @@ final class ResourceMultiSegmentTests: XCTestCase {
     bT = Transport.unenforced()
     let bId = Identity()
     let bDest = try Destination(identity: bId, direction: .in, kind: .single, appName: "msgate")
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let a = GatedLoopbackInterface(name: "a", gate: gate, gatesOutbound: false)
     let b = GatedLoopbackInterface(name: "b", gate: gate, gatesOutbound: true)

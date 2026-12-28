@@ -117,6 +117,12 @@ public final class RNodeSubInterface: Interface, SpawnedInterface, @unchecked Se
   @Locked public var rStatSnr: Float? = nil
   /// Link quality for the last packet received on this radio, as a percentage.
   @Locked public var rStatQ: Double? = nil
+  /// ``rStatRssi`` as ``Transport`` and ``Link`` read it.
+  public var rssi: Float? { rStatRssi.map { Float($0) } }
+  /// ``rStatSnr`` as ``Transport`` and ``Link`` read it.
+  public var snr: Float? { rStatSnr }
+  /// ``rStatQ`` as ``Transport`` and ``Link`` read it.
+  public var quality: Float? { rStatQ.map { Float($0) } }
   /// Random byte the device last supplied for this radio.
   @Locked public var rRandom: UInt8? = nil
 

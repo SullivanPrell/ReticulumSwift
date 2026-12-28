@@ -35,7 +35,6 @@ final class PathRequestResponderTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "lxmf", aspects: ["delivery"])
-    t.ownerIdentity = id
     t.register(destination: dest)
 
     let iface = CapturingInterface(name: "in")
@@ -130,7 +129,6 @@ final class PathRequestResponderTests: XCTestCase {
     let dest = try Destination(
       identity: id, direction: .in, kind: .single,
       appName: "test", aspects: ["once"])
-    t.ownerIdentity = id
     t.register(destination: dest)
 
     let iface = CapturingInterface(name: "in")

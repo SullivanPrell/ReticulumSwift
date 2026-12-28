@@ -79,7 +79,6 @@ final class LinkMTUSignallingTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"
     )
-    responderTransport.ownerIdentity = bIdentity
     responderTransport.register(destination: bDest)
 
     let iface = LoopbackInterface(name: "in")
@@ -137,7 +136,6 @@ final class LinkMTUSignallingTests: XCTestCase {
       let identity = Identity()
       let dest = try Destination(
         identity: identity, direction: .in, kind: .single, appName: "clamp")
-      transport.ownerIdentity = identity
       transport.register(destination: dest)
       let iface = MtuInterface(hwMtu: hwMtu)
       transport.register(interface: iface)
@@ -168,7 +166,6 @@ final class LinkMTUSignallingTests: XCTestCase {
     let bDest = try Destination(
       identity: bIdentity, direction: .in, kind: .single, appName: "test"
     )
-    bT.ownerIdentity = bIdentity
     bT.register(destination: bDest)
 
     let aIface = LoopbackInterface(name: "A→B")

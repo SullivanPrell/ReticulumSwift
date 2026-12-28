@@ -34,7 +34,6 @@ final class RequestReceiptStatusTests: XCTestCase {
     let bId = Identity()
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single, appName: "rrstatus", aspects: ["req"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
     let aI = LoopbackInterface(name: "RRInitiator-\(Int.random(in: 0...10000))")
     let bI = LoopbackInterface(name: "RRResponder-\(Int.random(in: 0...10000))")

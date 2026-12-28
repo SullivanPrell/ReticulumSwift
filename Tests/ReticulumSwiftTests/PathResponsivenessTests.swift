@@ -42,7 +42,6 @@ final class PathResponsivenessTests: XCTestCase {
     let bDest = try Destination(
       identity: bId, direction: .in, kind: .single,
       appName: "test", aspects: ["resp"])
-    bT.ownerIdentity = bId
     bT.register(destination: bDest)
 
     let aI = LoopbackInterface(name: "A")
