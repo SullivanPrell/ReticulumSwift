@@ -645,8 +645,8 @@ public final class Link: @unchecked Sendable {
 
   /// Enable PHY stats tracking.
   ///
-  /// When true, RSSI/SNR/quality are pulled from
-  /// the receiving interface on each inbound packet.
+  /// When true, RSSI/SNR/quality are pulled from the receiving interface, or from the shared
+  /// instance on a client of one, on each inbound packet.
   @Locked public var trackPhyStats: Bool = false
   /// Last received signal strength indicator (dBm).
   ///
@@ -661,6 +661,8 @@ public final class Link: @unchecked Sendable {
   ///
   /// Mirrors Python `Link.q`.
   @Locked public private(set) var quality: Float?
+  /// Whether a signal query to the shared instance is running.
+  @Locked private var isQueryingPhyStats = false
 
   /// Enable or disable physical layer statistics tracking.
   ///
@@ -2067,7 +2069,7 @@ public final class Link: @unchecked Sendable {
     let curStatus = unsafeStatus
     stateLock.unlock()
     guard curStatus == .active else { throw LinkError.notActive }
-    updatePhyStats(from: receivingInterface)
+    updatePhyStats(for: packet, from: receivingInterface)
 
     // Explicit link-data PROOF (context .none): proof_data is
     // `[full hash][signature]` and isn't link-encrypted (like RESOURCE_PRF). Sent
@@ -2494,11 +2496,40 @@ public final class Link: @unchecked Sendable {
     stateLock.unlock()
   }
 
-  private func updatePhyStats(from interface: (any Interface)?) {
-    guard trackPhyStats, let interface else { return }
-    let r = interface.rssi
-    let s = interface.snr
-    let q = interface.quality
+  /// `Link.__update_phy_stats` (`Link.py:896-906`).
+  ///
+  /// On a shared-instance client the readings are with the instance, keyed by packet hash. Python
+  /// waits for them. This asks from another queue, one packet at a time, so that a burst doesn't
+  /// hold up the receive path for three round trips a packet.
+  private func updatePhyStats(for packet: Packet, from interface: (any Interface)?) {
+    guard trackPhyStats else { return }
+    if let instance = transport?.sharedInstance {
+      guard let hash = try? packet.packetHash(),
+        $isQueryingPhyStats.withLock({ querying in
+          defer { querying = true }
+          return !querying
+        })
+      else { return }
+      DispatchQueue.global(qos: .utility).async { [weak self] in
+        defer { self?.isQueryingPhyStats = false }
+        do {
+          let rssi = try instance.packetRSSI(packetHash: hash)
+          let snr = try instance.packetSNR(packetHash: hash)
+          let quality = try instance.packetQ(packetHash: hash)
+          self?.setPhyStats(
+            rssi: rssi.map { Float($0) }, snr: snr.map { Float($0) },
+            quality: quality.map { Float($0) })
+        } catch {
+          // `RPCClient` logged it. An unreachable instance costs one timeout here and not three.
+        }
+      }
+      return
+    }
+    guard let interface else { return }
+    setPhyStats(rssi: interface.rssi, snr: interface.snr, quality: interface.quality)
+  }
+
+  private func setPhyStats(rssi r: Float?, snr s: Float?, quality q: Float?) {
     stateLock.lock()
     if let r { rssi = r }
     if let s { snr = s }

@@ -263,28 +263,14 @@ public final class RNIDIdentityResolver {
   /// Python: `RNS.Identity.recall(h) or RNS.Identity.recall(h, from_identity_hash=True)`
   /// (RNS/Identity.py:115-158).
   ///
-  /// The destination-hash form has two lookups: `known_destinations`, then a scan of
-  /// `Transport.destinations` for a locally registered destination whose hash matches.
-  /// Both branches also call `_used_destination_data`, so `Transport.markDestinationUsed`
-  /// is invoked here.
+  /// The identity-hash form also counts as a use of the destination it finds.
   private func recallEitherWay(_ hash: Data) -> Identity? {
     guard let transport else { return nil }
 
-    // (a) Known destination.
-    if let identity = transport.recall(identity: hash) {
-      transport.markDestinationUsed(hash)
-      return identity
-    }
-    // (b) Locally registered destination with that hash.
-    if let destination = transport.registeredDestinations[hash], let identity = destination.identity
-    {
-      transport.markDestinationUsed(hash)
-      return identity
-    }
-    // (c) from_identity_hash=True: scan for an identity whose own hash matches.
-    for (destinationHash, identity) in transport.knownIdentities where identity.hash == hash {
-      transport.markDestinationUsed(destinationHash)
-      return identity
+    if let identity = transport.recall(identity: hash) { return identity }
+    // from_identity_hash=True: scan for an identity whose own hash matches.
+    if let known = transport.knownIdentities.first(where: { $0.value.hash == hash }) {
+      return transport.recall(identity: known.key)
     }
     for (_, destination) in transport.registeredDestinations {
       if let identity = destination.identity, identity.hash == hash { return identity }

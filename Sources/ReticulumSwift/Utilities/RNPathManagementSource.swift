@@ -156,10 +156,6 @@ public final class LocalManagementSource: RNPathManagementSource {
 ///
 /// Required when ``InstanceConnection/Role/localClient``. Python reaches the same place
 /// through `Reticulum`'s `is_connected_to_shared_instance` branches.
-///
-/// `blackhole_identity` and `unblackhole_identity` are issued as raw calls rather than
-/// through ``RPCClient``'s typed helpers, because those return `Void` and would discard the
-/// `true` / `nil` / `false` tri-state the two `-B` / `-U` messages branch on.
 public final class RPCManagementSource: RNPathManagementSource {
 
   private let client: RPCClient
@@ -214,24 +210,12 @@ public final class RPCManagementSource: RNPathManagementSource {
   public func blackholeIdentity(_ identityHash: Data, until: TimeInterval?, reason: String?) throws
     -> Bool?
   {
-    // Python: {"blackhole_identity": bin16, "until": float|nil, "reason": str|nil}
-    //         → true | nil | false, returned verbatim by the daemon's rpc_loop.
-    let reply = try client.call(
-      .map([
-        (.string("blackhole_identity"), .bytes(identityHash)),
-        (.string("until"), until.map { .double($0) } ?? .nil),
-        (.string("reason"), reason.map { .string($0) } ?? .nil),
-      ]))
-    return RPCManagementSource.triState(reply)
+    try client.blackholeIdentity(identityHash, until: until, reason: reason)
   }
 
   /// Removes an identity from the blackhole list.
   public func unblackholeIdentity(_ identityHash: Data) throws -> Bool? {
-    let reply = try client.call(
-      .map([
-        (.string("unblackhole_identity"), .bytes(identityHash))
-      ]))
-    return RPCManagementSource.triState(reply)
+    try client.unblackholeIdentity(identityHash)
   }
 
   /// Returns the next hop toward a destination, or `nil` when no path is known.
@@ -242,13 +226,6 @@ public final class RPCManagementSource: RNPathManagementSource {
   /// Returns the interface the next hop toward a destination is reached on.
   public func nextHopInterfaceName(for destinationHash: Data) throws -> String? {
     try client.nextHopInterfaceName(destinationHash: destinationHash)
-  }
-
-  /// `.bool(true)` → true, `.nil` → nil (Python's `None`), anything else → false.
-  static func triState(_ value: MsgPack.Value) -> Bool? {
-    if case .bool(let flag) = value { return flag }
-    if case .nil = value { return nil }
-    return false
   }
 }
 

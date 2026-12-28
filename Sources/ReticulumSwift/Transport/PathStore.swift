@@ -310,7 +310,8 @@ public struct PathStore {
       }
       // `if path_identity and path_identity.hash in Transport.blackholed_identities`
       // (`Transport.py:583-586`). Final, like a malformed hash.
-      if let identityHash = transport.recall(identity: entry.destinationHash)?.hash,
+      if let identityHash = transport.recall(identity: entry.destinationHash, markingUsed: false)?
+        .hash,
         transport.isBlackholed(identityHash)
       {
         installed.insert(entry.destinationHash)
@@ -364,7 +365,8 @@ public struct PathStore {
       // which is why `Reticulum.start` loads that file before this one, mirroring
       // `Reticulum.py:344` preceding `:346`. An entry for a destination with no known key
       // still routes; it just can't be displayed with an identity hash, same as Python.
-      let identityHash = transport.recall(identity: entry.destinationHash)?.hash ?? Data()
+      let identityHash =
+        transport.recall(identity: entry.destinationHash, markingUsed: false)?.hash ?? Data()
       let path = entry.pathEntry(interface: interface, identityHash: identityHash, in: transport)
 
       // Skip entries that are already expired. Counted as installed so they aren't held

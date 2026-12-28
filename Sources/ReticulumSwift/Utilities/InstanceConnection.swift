@@ -374,13 +374,10 @@ public final class InstanceConnection: Sendable {
 
     if let localInterface {
       reticulum.transport.register(interface: localInterface)
-      let rpc = reticulum.rpcAuthenticationKey().map {
-        RPCClient(port: controlPort, authkey: $0, socketPath: configuration.controlSocketPath)
-      }
       return InstanceConnection(
         reticulum: reticulum, config: config,
         configDirectory: configDirectory, role: .localClient,
-        rpc: rpc, sharedInstanceServer: nil,
+        rpc: reticulum.transport.sharedInstance, sharedInstanceServer: nil,
         localInterface: localInterface)
     }
 

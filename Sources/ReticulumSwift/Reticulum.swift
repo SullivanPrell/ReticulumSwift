@@ -393,11 +393,12 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python's `RNS.Reticulum.get_transport_instance()`.
   public static func getTransportInstance() -> Transport? { shared?.transport }
 
-  /// Returns whether this process is connected to a shared Reticulum instance
-  /// (that is, whether `Reticulum.shared` has been initialized).
+  /// Returns whether the running stack is a client of a shared instance in another process.
   ///
-  /// Mirrors Python's `Reticulum.is_connected_to_shared_instance()`.
-  public static func isConnectedToSharedInstance() -> Bool { shared != nil }
+  /// Mirrors Python's `Reticulum.is_connected_to_shared_instance`.
+  public static func isConnectedToSharedInstance() -> Bool {
+    shared?.transport.isConnectedToSharedInstance ?? false
+  }
 
   /// Whether proofs sent are implicit (signature only, 64 bytes) or explicit
   /// (full hash + Ed25519 signature, 96 bytes).
@@ -1157,13 +1158,7 @@ public final class Reticulum: @unchecked Sendable {
           "Could not load known destinations from shared instance database: \(error)",
           level: .debug)
         // `get_known_destinations()` logs a failed call and answers `{}` (`Reticulum.py:2077-2085`).
-        let rows =
-          rpcAuthenticationKey().flatMap { authkey in
-            try? RPCClient(
-              port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
-              authkey: authkey, socketPath: configuration.controlSocketPath
-            ).knownDestinations()
-          } ?? [:]
+        let rows = (try? transport.sharedInstance?.knownDestinations()) ?? [:]
         transport.restore(knownDestinations: rows)
         Self.log("Loaded \(rows.count) known destinations from shared instance", level: .verbose)
       }
@@ -1294,6 +1289,12 @@ public final class Reticulum: @unchecked Sendable {
     }
     transport.transportIdentity = transportIdentity
     transport.transportInstanceID = transportIdentity.hash
+
+    if transport.isConnectedToSharedInstance, let authkey = rpcAuthenticationKey() {
+      transport.sharedInstance = RPCClient(
+        port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
+        authkey: authkey, socketPath: configuration.controlSocketPath)
+    }
 
     // When local hop-count obfuscation is enabled, pick a random per-session
     // delta in 2...7. Mirrors Python: `if RNS.Reticulum.local_hops_delta():
@@ -1500,6 +1501,9 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.drop_announce_queues()` → `Transport.drop_announce_queues()`.
   @discardableResult
   public func dropAnnounceQueues() -> Bool {
+    if let instance = transport.sharedInstance {
+      return (try? instance.dropAnnounceQueues()) != nil
+    }
     transport.dropAnnounceQueues()
     return true
   }
@@ -1507,21 +1511,42 @@ public final class Reticulum: @unchecked Sendable {
   /// Returns the current number of active links.
   ///
   /// Mirrors Python's `Reticulum.get_link_count()`.
-  public func getLinkCount() -> Int { transport.getLinkCount() }
+  public func getLinkCount() -> Int {
+    if let instance = transport.sharedInstance {
+      return (try? instance.linkCount()) ?? 0
+    }
+    return transport.getLinkCount()
+  }
 
   /// Mirrors Python's `Reticulum.get_active_link_count()`.
-  public func getActiveLinkCount() -> Int { transport.getActiveLinkCount() }
+  public func getActiveLinkCount() -> Int {
+    if let instance = transport.sharedInstance {
+      return (try? instance.activeLinkCount()) ?? 0
+    }
+    return transport.getActiveLinkCount()
+  }
 
   /// Returns statistics for all registered interfaces.
   ///
+  /// The shared instance doesn't report packet counts per interface, so they're 0 on a client.
   /// Mirrors Python's `Reticulum.get_interface_stats()`.
-  public func getInterfaceStats() -> [Transport.InterfaceStats] { transport.getInterfaceStats() }
+  public func getInterfaceStats() -> [Transport.InterfaceStats] {
+    if let instance = transport.sharedInstance {
+      let stats = (try? instance.interfaceStats()).flatMap(RNStatusStats.init)
+      return stats?.interfaces.map(Transport.InterfaceStats.init) ?? []
+    }
+    return transport.getInterfaceStats()
+  }
 
   /// Returns a snapshot of the path table, optionally filtered by max hops.
   ///
   /// Mirrors Python's `Reticulum.get_path_table(max_hops=None)`.
   public func getPathTable(maxHops: UInt8? = nil) -> [Transport.PathTableEntry] {
-    transport.getPathTable(maxHops: maxHops)
+    if let instance = transport.sharedInstance {
+      let table = (try? instance.pathTable(maxHops: maxHops)).flatMap(RNPathTableEntry.decodeTable)
+      return table?.map(Transport.PathTableEntry.init) ?? []
+    }
+    return transport.getPathTable(maxHops: maxHops)
   }
 
   /// Drop all path table entries that route via a specific transport instance.
@@ -1530,7 +1555,10 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python's `Reticulum.drop_all_via(transport_hash)`.
   @discardableResult
   public func dropAllVia(transportHash: Data) -> Int {
-    transport.dropAllPaths(via: transportHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.dropAllVia(transportHash: transportHash)) ?? 0
+    }
+    return transport.dropAllPaths(via: transportHash)
   }
 
   // MARK: - Destination-type filter (RNS 1.6.0)
@@ -1584,15 +1612,13 @@ public final class Reticulum: @unchecked Sendable {
   private func sharedInstanceFilterCall(_ key: String, _ value: MsgPack.Value, _ requester: Data)
     -> Bool
   {
-    guard let authkey = rpcAuthenticationKey() else { return false }
-    let client = RPCClient(
-      port: config?.reticulum.instanceControlPort ?? RPCClient.defaultControlPort,
-      authkey: authkey, socketPath: configuration.controlSocketPath)
     let request = MsgPack.Value.map([
       (.string(key), value), (.string("requester"), .bytes(requester)),
       (.string("signature"), .nil),
     ])
-    guard case .bool(let answer)? = try? client.call(request) else { return false }
+    guard case .bool(let answer)? = try? transport.sharedInstance?.call(request) else {
+      return false
+    }
     return answer
   }
 
@@ -1605,6 +1631,14 @@ public final class Reticulum: @unchecked Sendable {
     -> Bool?
   {
     guard identityHash.count == Constants.truncatedHashLength else { return false }
+    if let instance = transport.sharedInstance {
+      do {
+        return try instance.blackholeIdentity(
+          identityHash, until: until?.timeIntervalSince1970, reason: reason)
+      } catch {
+        return false
+      }
+    }
     return transport.blackholeIdentity(
       identityHash, until: until?.timeIntervalSince1970, reason: reason)
   }
@@ -1616,6 +1650,9 @@ public final class Reticulum: @unchecked Sendable {
   @discardableResult
   public func unblackholeIdentity(_ identityHash: Data) -> Bool? {
     guard identityHash.count == Constants.truncatedHashLength else { return false }
+    if let instance = transport.sharedInstance {
+      do { return try instance.unblackholeIdentity(identityHash) } catch { return false }
+    }
     return transport.unblackholeIdentity(identityHash)
   }
 
@@ -1623,6 +1660,9 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python's `Reticulum.get_blackholed_identities()`.
   public func getBlackholedIdentities() -> [Data: Transport.BlackholeEntry] {
+    if let instance = transport.sharedInstance {
+      return (try? instance.blackholedIdentities()) ?? [:]
+    }
     transport.blackholeLock.lock()
     defer { transport.blackholeLock.unlock() }
     return transport.blackholedIdentities
@@ -1632,28 +1672,41 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python's `Reticulum.get_rate_table()`.
   public func getRateTable() -> [Transport.RateTableEntry] {
-    transport.getRateTable()
+    if let instance = transport.sharedInstance {
+      let table = (try? instance.rateTable()).flatMap(RNPathRateEntry.decodeTable)
+      return table?.map(Transport.RateTableEntry.init) ?? []
+    }
+    return transport.getRateTable()
   }
 
   /// Returns the cached RSSI for a received packet, or nil if not cached.
   ///
   /// Mirrors Python's `Reticulum.get_packet_rssi(packet_hash)`.
   public func getPacketRssi(packetHash: Data) -> Float? {
-    transport.getPacketRssi(packetHash: packetHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.packetRSSI(packetHash: packetHash)).map(Float.init)
+    }
+    return transport.getPacketRssi(packetHash: packetHash)
   }
 
   /// Returns the cached SNR for a received packet, or nil if not cached.
   ///
   /// Mirrors Python's `Reticulum.get_packet_snr(packet_hash)`.
   public func getPacketSnr(packetHash: Data) -> Float? {
-    transport.getPacketSnr(packetHash: packetHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.packetSNR(packetHash: packetHash)).map(Float.init)
+    }
+    return transport.getPacketSnr(packetHash: packetHash)
   }
 
   /// Returns the cached signal quality for a received packet, or nil if not cached.
   ///
   /// Mirrors Python's `Reticulum.get_packet_q(packet_hash)`.
   public func getPacketQ(packetHash: Data) -> Float? {
-    transport.getPacketQ(packetHash: packetHash)
+    if let instance = transport.sharedInstance {
+      return (try? instance.packetQ(packetHash: packetHash)).map(Float.init)
+    }
+    return transport.getPacketQ(packetHash: packetHash)
   }
 
   /// Saves everything ``stop()`` saves, without stopping the stack.
@@ -2509,14 +2562,22 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python `Reticulum.get_next_hop(destination)`.
   public func getNextHop(for destinationHash: Data) -> Data? {
-    transport.nextHop(to: destinationHash)
+    if let instance = transport.sharedInstance {
+      return try? instance.nextHop(destinationHash: destinationHash)
+    }
+    return transport.nextHop(to: destinationHash)
   }
 
   /// Returns the name of the interface toward the next hop.
   ///
   /// Mirrors Python `Reticulum.get_next_hop_if_name(destination)`.
   public func getNextHopIfName(for destinationHash: Data) -> String? {
-    transport.nextHopInterfaceName(for: destinationHash)
+    if let instance = transport.sharedInstance {
+      // Python answers `str(None)` for a destination without a path (`Reticulum.py:2145`).
+      let name = try? instance.nextHopInterfaceName(destinationHash: destinationHash)
+      return name == "None" ? nil : name
+    }
+    return transport.nextHopInterfaceName(for: destinationHash)
   }
 
   /// Returns the per-hop timeout for a destination.
@@ -2530,15 +2591,16 @@ public final class Reticulum: @unchecked Sendable {
   ///
   /// Mirrors Python `Reticulum.get_lowest_interface_bitrate()`.
   public func getLowestInterfaceBitrate() -> Int? {
-    transport.lowestInterfaceBitrate
+    if let instance = transport.sharedInstance {
+      return try? instance.lowestInterfaceBitrate()
+    }
+    return transport.lowestInterfaceBitrate
   }
 
   /// A reasonable minimum path-request timeout for this node's slowest link, or `0` when no bitrate
   /// is known.
   ///
-  /// Mirrors Python `Reticulum.get_medium_path_timeout()`, but answers only from the in-process
-  /// transport. A utility attached as a local client must ask the daemon through
-  /// ``InstanceConnection/mediumPathTimeout()``.
+  /// Mirrors Python `Reticulum.get_medium_path_timeout()`.
   public func getMediumPathTimeout() -> TimeInterval {
     transport.mediumPathTimeout()
   }
@@ -2550,8 +2612,10 @@ public final class Reticulum: @unchecked Sendable {
   /// Mirrors Python `Reticulum._used_destination_data(destination_hash)`.
   @discardableResult
   public func usedDestinationData(_ destinationHash: Data) -> Bool {
-    transport.markDestinationUsed(destinationHash)
-    return transport.recall(identity: destinationHash) != nil
+    if let instance = transport.sharedInstance {
+      return (try? instance.destinationData("used", destinationHash: destinationHash)) ?? false
+    }
+    return transport.markDestinationUsed(destinationHash)
   }
 
   /// Pin a destination so `cleanKnownDestinations` never removes it.
@@ -2600,7 +2664,19 @@ public final class Reticulum: @unchecked Sendable {
   )
   public func resumeInterface(_ interface: any Interface) {}
 
+  /// The shared instance's answer to an interface call, or `false` when it can't be reached.
+  private func manage(_ call: () throws -> Bool?) -> Bool? {
+    do {
+      return try call()
+    } catch {
+      Reticulum.log("Shared instance RPC failed while managing interfaces: \(error)", level: .error)
+      return false
+    }
+  }
+
   /// Build the named interface from the config file and attach it.
+  ///
+  /// These three calls go to the shared instance when this stack is a client of one.
   ///
   /// Mirrors `Reticulum._attach_interface` (RNS 1.5.5, `Reticulum.py:771-797`). The file is
   /// read again, so the entry as it stands now is what gets built, and a disabled entry is
@@ -2620,6 +2696,9 @@ public final class Reticulum: @unchecked Sendable {
   ///   `nil` when the file can't be read or has no entry by that name.
   @discardableResult
   public func attachInterface(named name: String, internalForced: Bool = false) -> Bool? {
+    if let instance = transport.sharedInstance {
+      return manage { try instance.attachInterface(named: name) }
+    }
     guard internalForced || Reticulum.storedInterfaceManagementEnabled else { return false }
     if transport.interfaces.contains(where: { $0.name == name }) {
       Reticulum.log("Attempt to attach existing interface \"\(name)\"", level: .warning)
@@ -2660,6 +2739,9 @@ public final class Reticulum: @unchecked Sendable {
   ///   that name.
   @discardableResult
   public func detachInterface(named name: String, internalForced: Bool = false) -> Bool? {
+    if let instance = transport.sharedInstance {
+      return manage { try instance.detachInterface(named: name) }
+    }
     guard internalForced || Reticulum.storedInterfaceManagementEnabled else { return false }
     // Python looks the name up in a dict built from the interface list, so of several
     // interfaces sharing a name, the last one is the one it finds.
@@ -2689,6 +2771,9 @@ public final class Reticulum: @unchecked Sendable {
   ///   when no interface has that name.
   @discardableResult
   public func reloadInterface(named name: String, internalForced: Bool = false) -> Bool? {
+    if let instance = transport.sharedInstance {
+      return manage { try instance.reloadInterface(named: name) }
+    }
     guard internalForced || Reticulum.storedInterfaceManagementEnabled else { return false }
     guard transport.interfaces.contains(where: { $0.name == name }) else {
       Reticulum.log("Attempt to reload non-existing interface \"\(name)\"", level: .warning)
