@@ -115,6 +115,23 @@ final class AnnounceQueueDrainTests: XCTestCase {
     XCTAssertEqual(output.sent.count, 4)
   }
 
+  /// A timer for each queued announce would leave thousands of them on a full queue.
+  func testAQueueHasOneTimerAtATime() throws {
+    let queue = AnnounceQueue()
+    XCTAssertNil(queue.claimDrainTimer(now: 0))
+    for index in 0..<2 {
+      let announce = try Announce.make(
+        for: Destination(
+          identity: Identity(), direction: .in, kind: .single, appName: "drain",
+          aspects: ["\(index)"]))
+      queue.shouldTransmit(packet: announce, now: 0, bitrate: 1000, announceCap: 0.02, emitted: 0)
+    }
+    XCTAssertEqual(queue.claimDrainTimer(now: 0), queue.allowedAt)
+    XCTAssertNil(queue.claimDrainTimer(now: 0))
+    queue.releaseDrainTimer()
+    XCTAssertEqual(queue.claimDrainTimer(now: 0), queue.allowedAt)
+  }
+
   /// The RPC server drops the queues while other threads relay announces.
   func testDroppingQueuesWhileOthersAreAdded() {
     let transport = Transport.unenforced()
