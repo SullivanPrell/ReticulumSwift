@@ -6828,10 +6828,9 @@ public final class Transport: @unchecked Sendable {
   ///   - onInterface: Limit the request to a single interface, or nil to broadcast on all.
   ///   - tag: Optional 16-byte dedup tag. A random tag is generated when nil.
   ///     Mirrors Python's `Transport.request_path(tag=None)`.
-  ///   - recursive: When true the request is also forwarded by transport nodes.
-  ///     Mirrors Python's `Transport.request_path(recursive=False)`.
-  ///     Reserved for future use (Python's recursive handling is
-  ///     performed by the receiving transport, not the sender).
+  ///   - recursive: Whether this node forwards the request for another node. Such a request shares
+  ///     the announce cap of `onInterface`, and isn't sent while announces wait there or its window
+  ///     is closed.
   ///   - extPayload: A stamp extension to carry, as a relay forwards it. Without one,
   ///     `stamps.stampPRs` grinds a stamp first and sends once it's ready.
   /// - Throws: An error raised by the interface the request is sent on.
@@ -6846,7 +6845,6 @@ public final class Transport: @unchecked Sendable {
     let tag = Data(
       (tag ?? SecureRandom.bytes(Constants.truncatedHashLength)).prefix(
         Constants.truncatedHashLength))
-    _ = recursive  // the receiving transport node handles forwarded recursion
     // "From version 1.6.0, path requests always carry transport ID" (`Transport.py:3700-3703`).
     var body = destinationHash + transportInstanceID + tag
     if let extPayload {
@@ -6870,6 +6868,14 @@ public final class Transport: @unchecked Sendable {
         return
       }
       body += Data([Identity.extPayloadMarker, 0x00]) + cached
+    }
+
+    if recursive, let iface = onInterface,
+      !announceQueue(for: iface).claimWindow(
+        size: Constants.headerMinSize + body.count, now: Date().timeIntervalSince1970,
+        bitrate: iface.bitrate, announceCap: iface.announceCap)
+    {
+      return
     }
 
     // Pre-seed the local dedup entry so this node never re-processes its own
@@ -7631,10 +7637,7 @@ public final class Transport: @unchecked Sendable {
         nextHopAnnouncesToInternal: nextHop?.announcesToInternal
       )
     else { return }
-    queueLock.lock()
-    let queue = announceQueues[iface.name, default: AnnounceQueue()]
-    announceQueues[iface.name] = queue
-    queueLock.unlock()
+    let queue = announceQueue(for: iface)
     let canSend = queue.shouldTransmit(
       packet: packet,
       now: now,
@@ -7649,6 +7652,15 @@ public final class Transport: @unchecked Sendable {
     } else {
       scheduleDrain(of: queue, forInterfaceNamed: iface.name)
     }
+  }
+
+  /// The announce queue of `iface`, created on first use.
+  private func announceQueue(for iface: any Interface) -> AnnounceQueue {
+    queueLock.lock()
+    defer { queueLock.unlock() }
+    let queue = announceQueues[iface.name, default: AnnounceQueue()]
+    announceQueues[iface.name] = queue
+    return queue
   }
 
   /// Extract the emission timestamp from an announce's random hash

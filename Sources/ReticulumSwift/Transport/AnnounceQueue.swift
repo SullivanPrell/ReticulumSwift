@@ -63,6 +63,20 @@ final class AnnounceQueue: @unchecked Sendable {
 
   init() {}
 
+  /// Claims the window for a packet of `size` bytes, and closes it for that packet's share of the cap.
+  ///
+  /// Returns false when announces are queued or the window is closed. A forwarded path request that
+  /// finds it so isn't sent (`Transport.py:3944-3957`).
+  func claimWindow(size: Int, now: TimeInterval, bitrate: Int, announceCap: Double) -> Bool {
+    // Zero/unknown bitrate: transmit immediately without rate limiting.
+    guard bitrate > 0 else { return true }
+    lock.lock()
+    defer { lock.unlock() }
+    guard entries.isEmpty, now >= allowedAt else { return false }
+    allowedAt = now + Double(size) * 8.0 / Double(bitrate) / announceCap
+    return true
+  }
+
   /// Attempt to transmit `packet` now.
   ///
   /// If the interface is rate-limited,
@@ -81,20 +95,15 @@ final class AnnounceQueue: @unchecked Sendable {
     announceCap: Double,
     emitted: TimeInterval
   ) -> Bool {
-    // Zero/unknown bitrate: transmit immediately without rate limiting.
-    guard bitrate > 0 else { return true }
-    lock.lock()
-    defer { lock.unlock() }
-
-    let hasQueued = !entries.isEmpty
-    if !hasQueued && now >= allowedAt {
-      // Fast path: no backlog, and the rate-limit window has passed.
-      let txTime = Double(packet.rawByteCount) * 8.0 / Double(bitrate)
-      allowedAt = now + txTime / announceCap
+    if claimWindow(
+      size: packet.rawByteCount, now: now, bitrate: bitrate, announceCap: announceCap)
+    {
       return true
     }
 
     // Rate-limited: queue if room.
+    lock.lock()
+    defer { lock.unlock() }
     enqueue(
       Entry(
         destinationHash: packet.destinationHash,
