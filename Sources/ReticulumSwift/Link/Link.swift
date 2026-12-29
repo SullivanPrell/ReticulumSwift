@@ -1581,6 +1581,7 @@ public final class Link: @unchecked Sendable {
     self.attachedInterface = packet.receivingInterface  // `Link.py:506`
     self.unsafeStatus = .active
     self.establishedAt = Date()
+    self.lastData = establishedAt  // `Link.py:486`, `:550`
     self.establishmentCost += packet.rawByteCount  // `Link.py:497`
     if let r = self.rtt, r > 0 { self.establishmentRate = Double(establishmentCost) / r }
     let rttValue = self.rtt ?? 0
@@ -1630,6 +1631,7 @@ public final class Link: @unchecked Sendable {
     }
     self.unsafeStatus = .active
     self.establishedAt = Date()
+    self.lastData = establishedAt  // `Link.py:486`, `:550`
     // Record the hop count of the RTT packet so the responder also knows the
     // link's hop distance. Python (RNS 1.3.8): self.expected_hops = packet.hops
     self.unsafeExpectedHops = Int(packet.hops)

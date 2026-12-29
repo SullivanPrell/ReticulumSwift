@@ -113,13 +113,14 @@ final class LinkTimingTests: XCTestCase {
 
   // MARK: - noDataFor
 
-  func testNoDataForIsLargeBeforeAnyDataSent() throws {
+  /// The link proof and the RTT packet count as data (`Link.py:486`, `:550`), so a new link isn't
+  /// idle on either end.
+  func testNoDataForIsSmallOnANewLink() throws {
     let (aT, bT) = makeTransports()
-    let (aLink, _) = try establishLink(aTransport: aT, bTransport: bT)
+    let (aLink, bLink) = try establishLink(aTransport: aT, bTransport: bT)
     defer { _ = (aT, bT) }
-    // Before any data, noDataFor should return a large value (not recent).
-    let nd = aLink.noDataFor()
-    XCTAssertGreaterThanOrEqual(nd, 0)
+    XCTAssertLessThan(aLink.noDataFor(), 5)
+    XCTAssertLessThan(bLink.noDataFor(), 5)
   }
 
   func testNoDataForResetWhenDataReceived() throws {

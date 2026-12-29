@@ -54,6 +54,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 - A server's row and the node's totals include the bytes its clients send.
 - An `I2PInterface` keeps its totals when a peer leaves. They count what accepted peers send and
   what every peer receives (`I2PInterface.py:842`).
+- A new link counts as used from the moment it comes up (`Link.py:486`, `:550`). `noDataFor()`
+  reported decades, so a cleanup that closes idle links could close it before its first message.
 - The announce rate table drops entries that are quiet for an hour (`Transport.py:1057-1060`). It
   grew for as long as the node ran.
 
