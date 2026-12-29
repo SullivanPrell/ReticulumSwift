@@ -54,6 +54,31 @@ final class AnnounceRateTableTests: XCTestCase {
       "MAX_RATE_TIMESTAMPS must be 16")
   }
 
+  // MARK: - Culling
+
+  /// An entry goes once it's quiet for an hour, or for the longest announce rate target if that's
+  /// longer, and not blocked (`Transport.py:716-720`, `:1057-1060`, `Storage.py:121`).
+  func testTheJobsLoopDropsStaleEntries() throws {
+    let t = Transport.unenforced()
+    let now = Date().timeIntervalSince1970
+    let blocked = Data(repeating: 1, count: 16)
+    let quiet = Data(repeating: 2, count: 16)
+    let recent = Data(repeating: 3, count: 16)
+    t.announceRateTable[blocked] = .init(
+      last: now - 9000, violations: 4, blockedUntil: now + 60, timestamps: [now - 9000])
+    t.testInjectRateEntry(for: quiet, last: now - 3700)
+    t.testInjectRateEntry(for: recent, last: now - 3500)
+
+    let slow = RateLimitedInterface(name: "slow", rateTarget: 7200)
+    t.register(interface: slow)
+    t.runJobs()
+    XCTAssertEqual(Set(t.announceRateTable.keys), [blocked, quiet, recent])
+
+    slow.announceRateTarget = nil
+    t.runJobs()
+    XCTAssertEqual(Set(t.announceRateTable.keys), [blocked, recent])
+  }
+
   // MARK: - Rate limiting disabled by default
 
   func testNoRateLimitWhenTargetIsNil() throws {

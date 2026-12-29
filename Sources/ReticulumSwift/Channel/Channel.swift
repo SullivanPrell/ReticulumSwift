@@ -88,6 +88,8 @@ public final class ChannelPacketHandle {
   private var unsafeState: State = .sent
 
   let raw: Data
+  /// When the packet last went out, which its timeout counts from (`Packet.py:556`).
+  @Locked fileprivate(set) var sentAt = DispatchTime.now()
   private var deliveredCallback: (@Sendable (ChannelPacketHandle) -> Void)?
   private var timeoutWork: DispatchWorkItem?
   private let lock = NSLock()
@@ -160,6 +162,8 @@ final class Envelope {
   var packet: ChannelPacketHandle?
   var sequence: UInt16
   var tries: Int = 0
+  /// Seconds after its last transmission at which the envelope is resent.
+  var timeout: TimeInterval = 0
   var tracked: Bool = false
   var unpacked: Bool = false
 
@@ -284,6 +288,11 @@ public final class Channel: @unchecked Sendable {
   ///
   /// Python: `Channel.MDU_OVERHEAD = 4 + 2` (6).
   public static let mduOverhead: Int = 6
+  /// Shortest time between two transmissions of one packet.
+  ///
+  /// Python looks for timed-out receipts this often (`Transport.receipts_check_interval`). Without
+  /// it, five tries on a fast link are over in less than a second, and the link is torn down.
+  static let minimumRetryInterval: TimeInterval = 1
 
   private let outlet: ChannelOutlet
   private let lock = NSLock()
@@ -477,11 +486,7 @@ public final class Channel: @unchecked Sendable {
       callback: { [weak self] p in
         self?.packetDelivered(p)
       })
-    outlet.setPacketTimeoutCallback(
-      pkt, timeout: getPacketTimeout(tries: envelope.tries),
-      callback: { [weak self] p in
-        self?.packetTimeout(p)
-      })
+    setTimeout(getPacketTimeout(tries: envelope.tries), for: envelope)
     updatePacketTimeouts()
     // Proof may have arrived between outlet.send() and installing the callback.
     alreadyDelivered = (outlet.getPacketState(pkt) == .delivered)
@@ -660,14 +665,16 @@ public final class Channel: @unchecked Sendable {
 
   private func updatePacketTimeouts() {
     for env in txRing {
-      guard let pkt = env.packet else { continue }
       let updated = getPacketTimeout(tries: env.tries)
-      outlet.setPacketTimeoutCallback(
-        pkt, timeout: updated,
-        callback: { [weak self] p in
-          self?.packetTimeout(p)
-        })
+      if updated > env.timeout { setTimeout(updated, for: env) }
     }
+  }
+
+  private func setTimeout(_ timeout: TimeInterval, for envelope: Envelope) {
+    guard let packet = envelope.packet else { return }
+    envelope.timeout = timeout
+    outlet.setPacketTimeoutCallback(
+      packet, timeout: timeout, callback: { [weak self] in self?.packetTimeout($0) })
   }
 
   private func packetDelivered(_ packet: ChannelPacketHandle) {
@@ -757,9 +764,8 @@ public final class Channel: @unchecked Sendable {
       lock.lock()
       outlet.setPacketDeliveredCallback(
         pkt, callback: { [weak self] p in self?.packetDelivered(p) })
-      outlet.setPacketTimeoutCallback(
-        pkt, timeout: getPacketTimeout(tries: env.tries),
-        callback: { [weak self] p in self?.packetTimeout(p) })
+      setTimeout(
+        max(getPacketTimeout(tries: env.tries), Channel.minimumRetryInterval), for: env)
       updatePacketTimeouts()
       alreadyDelivered = (outlet.getPacketState(pkt) == .delivered)
       lock.unlock()
@@ -790,22 +796,14 @@ public final class LinkChannelOutlet: ChannelOutlet {
   /// Sends `raw` as a single link packet.
   public func send(_ raw: Data) -> ChannelPacketHandle {
     let handle = ChannelPacketHandle(raw: raw)
-    // Send through the Link's channel path, which learns the packet hash and matches the returning
-    // delivery proof (see Link.channelProofWaiters). Without that match the send window never
-    // drains and the third send throws linkNotReady.
-    if let hash = link?.sendChannelData(raw) {
-      link?.trackChannelProof(hash: hash, handle: handle)
-    }
+    link?.sendChannelPacket(handle)
     return handle
   }
 
   /// Resends the packet `handle` tracks.
   public func resend(_ handle: ChannelPacketHandle) {
-    // Retransmission re-encrypts to a fresh ciphertext (random IV) and hence a
-    // fresh packet hash, so re-register the new hash for proof matching.
-    if let hash = link?.sendChannelData(handle.raw) {
-      link?.trackChannelProof(hash: hash, handle: handle)
-    }
+    handle.sentAt = .now()
+    link?.sendChannelPacket(handle)
   }
 
   /// The link's negotiated MDU, not the base constant.
@@ -831,7 +829,8 @@ public final class LinkChannelOutlet: ChannelOutlet {
   /// Tears the underlying link down after a channel timeout.
   public func timedOut() { try? link?.teardown() }
 
-  /// Schedules `callback` to run if the packet is unacknowledged after `timeout`.
+  /// Schedules `callback` to run if the packet is unacknowledged `timeout` seconds after it was
+  /// last sent.
   public func setPacketTimeoutCallback(
     _ handle: ChannelPacketHandle,
     timeout: TimeInterval?,
@@ -846,7 +845,7 @@ public final class LinkChannelOutlet: ChannelOutlet {
       callback(handle)
     }
     handle.setTimeoutWork(work)
-    queue.asyncAfter(deadline: .now() + timeout, execute: work)
+    queue.asyncAfter(deadline: handle.sentAt + timeout, execute: work)
   }
 
   /// Schedules `callback` to run when the packet is acknowledged.

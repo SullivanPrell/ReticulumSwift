@@ -35,8 +35,8 @@ final class LoopbackPortFixtureTests: XCTestCase {
   ///
   /// Binding to port 0 sidesteps the very problem under test: the caller never has to name a
   /// port it hopes is free.
-  private func openSocket(listening: Bool) throws -> UInt16 {
-    let fd = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+  private func openSocket(listening: Bool, type: Int32 = SOCK_STREAM) throws -> UInt16 {
+    let fd = Darwin.socket(AF_INET, type, 0)
     try XCTSkipUnless(fd >= 0, "could not open a loopback socket")
     sockets.append(fd)
 
@@ -63,6 +63,23 @@ final class LoopbackPortFixtureTests: XCTestCase {
     }
     try XCTSkipUnless(named == 0, "could not read back the bound port")
     return UInt16(bigEndian: assigned.sin_port)
+  }
+
+  /// A UDP suite binds the port, and an `AutoInterface` the next one too.
+  func testPortsThatAUDPSocketHoldsAreSkipped() throws {
+    let held = try openSocket(listening: false, type: SOCK_DGRAM)
+    let free = try freeLoopbackPorts(1)[0]
+    var candidates = [held, held - 1, free]
+    let ports = try freeLoopbackPorts(1) { candidates.isEmpty ? nil : candidates.removeFirst() }
+    XCTAssertEqual(ports, [free])
+  }
+
+  /// macOS hands ports out in order, and an `AutoInterface` binds the one after its discovery port.
+  func testNeighboringPortsAreSkipped() throws {
+    let ports = try freeLoopbackPorts(2)
+    var candidates = [ports[0], ports[0] + 1, ports[1]]
+    XCTAssertEqual(
+      try freeLoopbackPorts(2) { candidates.isEmpty ? nil : candidates.removeFirst() }, ports)
   }
 
   // MARK: - The probe

@@ -142,7 +142,9 @@ final class LocalClientHopCountTests: XCTestCase {
     var announce = try Announce.make(for: dest)
     announce.hops = 2
     inbound.inboundHandler?(announce, inbound)
-    t.processAnnounceRetries(now: Date().timeIntervalSince1970 + 60)
+    let now = Date().timeIntervalSince1970
+    t.processAnnounceRetries(now: now + 60)
+    t.processAnnounceRetries(now: now + 120)
 
     XCTAssertEqual(
       announces(outbound.sent, for: dest.hash).map(\.hops), [3, 3],

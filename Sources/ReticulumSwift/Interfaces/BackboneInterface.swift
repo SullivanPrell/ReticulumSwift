@@ -237,7 +237,7 @@ public final class BackboneInterface: Interface, MtuAutoconfiguringInterface, @u
     guard let conn, isOnline else { return }
     let raw = try packet.pack()
     let framed = framePacketBytes(raw)
-    counters.addTx(bytes: raw.count)
+    counters.addTx(bytes: framed.count)
     conn.send(content: framed, completion: .contentProcessed { _ in })
   }
 

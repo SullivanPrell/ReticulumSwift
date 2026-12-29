@@ -189,7 +189,7 @@ public final class UDPInterface: Interface, @unchecked Sendable {
       }
     }
     // Python counts only what it transmitted (`UDPInterface.py:123`).
-    if sent >= 0 { counters.addTx(bytes: raw.count) }
+    if sent >= 0 { counters.addTx(bytes: frame.count) }
   }
 
   /// Replaces a socket the system reclaimed, which the read source would fire on forever.

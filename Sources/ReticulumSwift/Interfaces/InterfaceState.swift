@@ -72,6 +72,7 @@ import Foundation
 
     var gravity: Int = InterfaceMode.defaultGravity
     var hopLimiter: Int?
+    var outgoing: Bool = true
     var bootstrapOnly: Bool = false
     var recursivePrs: Bool = false
     var announcesFromInternal: Bool = true
@@ -286,6 +287,15 @@ import Foundation
   public var hopLimiter: Int? {
     get { read(\.hopLimiter) }
     set { write(\.hopLimiter, newValue) }
+  }
+
+  /// Whether packets without a known path go out here (`interface.OUT`).
+  ///
+  /// Python: `outgoing`, `Reticulum.py:1242-1243`. Packets routed or relayed over a known path
+  /// go out either way.
+  public var outgoing: Bool {
+    get { read(\.outgoing) }
+    set { write(\.outgoing, newValue) }
   }
 
   /// Python: `interface.bootstrap_only`.

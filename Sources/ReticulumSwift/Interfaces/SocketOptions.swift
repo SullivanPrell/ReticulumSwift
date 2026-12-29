@@ -115,10 +115,10 @@ enum RNSSocketOptions {
   /// back; see the type comment. A caller keeps `options` so a test can assert on the exact
   /// instance the framework was handed. A client passes `connectTimeout`, the socket timeout
   /// Python sets on every dial (`TCPInterface.py:241`, `BackboneInterface.py:976`).
-  static func tcpParameters(connectTimeout: TimeInterval? = nil)
+  static func tcpParameters(connectTimeout: TimeInterval? = nil, i2pTunneled: Bool = false)
     -> (parameters: NWParameters, options: NWProtocolTCP.Options)
   {
-    let options = tcpOptions()
+    let options = i2pTunneled ? i2pOptions() : tcpOptions()
     if let connectTimeout { options.connectionTimeout = Int(connectTimeout) }
     return (NWParameters(tls: nil, tcp: options), options)
   }
@@ -178,16 +178,17 @@ enum RNSSocketOptions {
   ///
   /// Keepalive with Python's three timers, the user and persist timeouts and `TCP_NODELAY`
   /// (`TCPInterface.py:241`, `:259-261`).
-  static func applyTCPOptions(toFileDescriptor fd: Int32) {
+  static func applyTCPOptions(toFileDescriptor fd: Int32, i2pTunneled: Bool = false) {
     func set(_ level: Int32, _ name: Int32, _ value: Int) {
       var value = Int32(value)
       unsafe setsockopt(fd, level, name, &value, socklen_t(MemoryLayout<Int32>.size))
     }
     set(SOL_SOCKET, SO_NOSIGPIPE, 1)
     set(SOL_SOCKET, SO_KEEPALIVE, 1)
-    set(Int32(IPPROTO_TCP), TCP_KEEPALIVE, probeAfter)
-    set(Int32(IPPROTO_TCP), TCP_KEEPINTVL, probeInterval)
-    set(Int32(IPPROTO_TCP), TCP_KEEPCNT, probes)
+    set(Int32(IPPROTO_TCP), TCP_KEEPALIVE, i2pTunneled ? i2pProbeAfter : probeAfter)
+    set(Int32(IPPROTO_TCP), TCP_KEEPINTVL, i2pTunneled ? i2pProbeInterval : probeInterval)
+    set(Int32(IPPROTO_TCP), TCP_KEEPCNT, i2pTunneled ? i2pProbes : probes)
+    let userTimeout = i2pTunneled ? i2pUserTimeout : userTimeout
     set(Int32(IPPROTO_TCP), TCP_RXT_CONNDROPTIME, userTimeout)
     set(Int32(IPPROTO_TCP), PERSIST_TIMEOUT, userTimeout)  // as `tcpOptions()`'s persistTimeout
     set(Int32(IPPROTO_TCP), TCP_NODELAY, 1)
@@ -206,9 +207,11 @@ enum RNSSocketOptions {
   /// A listening socket on `port` of `bindIP`, with `SO_REUSEADDR` as Python's
   /// `ThreadingTCPServer` sets it (`TCPInterface.py:518`).
   ///
-  /// The address family is the resolved address's, IPv4 first where a name has both
-  /// (`TCPInterface.py:490-497`), so `0.0.0.0` binds IPv4 only, as in Python.
-  static func listeningSocket(bindIP: String, port: UInt16) throws -> Int32 {
+  /// The address family is the resolved address's, IPv4 first where a name has both unless
+  /// `preferIPv6` is set (`TCPInterface.py:490-497`), so `0.0.0.0` binds IPv4 only, as in Python.
+  static func listeningSocket(bindIP: String, port: UInt16, preferIPv6: Bool = false) throws
+    -> Int32
+  {
     var hints = unsafe addrinfo()
     unsafe hints.ai_socktype = SOCK_STREAM
     unsafe hints.ai_flags = AI_PASSIVE
@@ -220,7 +223,7 @@ enum RNSSocketOptions {
     defer { unsafe freeaddrinfo(info) }
     let entry =
       unsafe sequence(first: first) { unsafe $0.pointee.ai_next }.first {
-        unsafe $0.pointee.ai_family == AF_INET
+        unsafe $0.pointee.ai_family == (preferIPv6 ? AF_INET6 : AF_INET)
       }
       ?? first
     let fd = unsafe socket(entry.pointee.ai_family, SOCK_STREAM, 0)

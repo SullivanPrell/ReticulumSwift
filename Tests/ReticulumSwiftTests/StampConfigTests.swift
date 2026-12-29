@@ -44,11 +44,14 @@ final class StampConfigTests: XCTestCase {
         lr_cost = 55
         lr_stamp_timeout = 0.001
         pr_stamp_timeout = 9
+        max_workers = 0
       """)
     XCTAssertEqual(cfg.unrecognisedKeys, [])
 
     var stamps = StampSettings()
+    defer { Stamps.maxWorkers = nil }
     cfg.stamps.apply(to: &stamps)
+    XCTAssertEqual(Stamps.maxWorkers, 1)
 
     XCTAssertTrue(stamps.enforced)
     XCTAssertTrue(stamps.lrEnforced)

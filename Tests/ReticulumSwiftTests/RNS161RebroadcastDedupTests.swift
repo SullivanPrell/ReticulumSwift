@@ -48,6 +48,7 @@ final class RNS161RebroadcastDedupTests: XCTestCase {
     first.inboundHandler?(announce, first)
     echo.inboundHandler?(announce, echo)
     radio.inboundHandler?(announce, radio)
+    t.processAnnounceRetries(now: Date().timeIntervalSince1970 + Transport.pathfinderRW)
     let before = [echo, radio, quiet].map(\.sent.count)
     t.processAnnounceRetries(now: Date().timeIntervalSince1970 + 60)
 

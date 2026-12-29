@@ -727,7 +727,7 @@ public final class Link: @unchecked Sendable {
 
   /// Full packet-hash → the `ChannelPacketHandle` awaiting a delivery proof.
   ///
-  /// Populated by `sendChannelData` (via `trackChannelProof`), matched by an
+  /// Populated by `sendChannelPacket` (via `trackChannelProof`), matched by an
   /// inbound explicit link-data PROOF in `handleChannelProof`, and pruned on
   /// delivery / teardown. This is the Link-layer analog of Python's
   /// `packet.receipt` for CHANNEL packets: Transport only creates receipts for
@@ -1351,17 +1351,14 @@ public final class Link: @unchecked Sendable {
 
   // MARK: - Channel packet delivery proofs (sender side)
 
-  /// Encrypt and send a CHANNEL-context data packet, returning the full packet
-  /// hash so the caller (`LinkChannelOutlet`) can match the returning delivery
-  /// proof to its `ChannelPacketHandle`.
+  /// Encrypts and sends the packet `handle` tracks in the channel context.
   ///
-  /// Mirrors Python's
-  /// `LinkChannelOutlet.send` → `packet.send()` (which creates a receipt), but
-  /// the delivery proof is matched at the Link layer (see `channelProofWaiters`)
-  /// because Transport receipts are only created for SINGLE-destination packets.
-  func sendChannelData(_ plaintext: Data) -> Data? {
-    guard status == .active, let linkID, let transport else { return nil }
-    guard let ciphertext = try? encrypt(plaintext) else { return nil }
+  /// The delivery proof is matched here, through `channelProofWaiters`, because Transport creates
+  /// receipts only for single destinations. The hash is registered before the packet goes out, so an
+  /// immediate proof finds it. A resent packet is encrypted again and has a new hash.
+  func sendChannelPacket(_ handle: ChannelPacketHandle) {
+    guard status == .active, let linkID, let transport else { return }
+    guard let ciphertext = try? encrypt(handle.raw) else { return }
     let packet = Packet(
       destinationType: .link,
       packetType: .data,
@@ -1369,11 +1366,10 @@ public final class Link: @unchecked Sendable {
       context: .channel,
       data: ciphertext
     )
-    let hash = try? packet.packetHash()
+    if let hash = try? packet.packetHash() { trackChannelProof(hash: hash, handle: handle) }
     _ = try? transport.send(packet, generateReceipt: false)
     recordOutbound(
       bytes: ciphertext.count, countPacket: true, isData: true, rawCount: packet.rawByteCount)
-    return hash
   }
 
   /// Register a channel packet's full hash so an inbound explicit PROOF can
@@ -1382,7 +1378,7 @@ public final class Link: @unchecked Sendable {
   /// Prunes entries whose handle has
   /// already concluded (bounds stale hashes left by retransmissions, which
   /// re-encrypt to a fresh hash each time).
-  func trackChannelProof(hash: Data, handle: ChannelPacketHandle) {
+  private func trackChannelProof(hash: Data, handle: ChannelPacketHandle) {
     stateLock.lock()
     channelProofWaiters = channelProofWaiters.filter { $0.value.state == .sent }
     channelProofWaiters[hash] = handle
@@ -1585,6 +1581,7 @@ public final class Link: @unchecked Sendable {
     self.attachedInterface = packet.receivingInterface  // `Link.py:506`
     self.unsafeStatus = .active
     self.establishedAt = Date()
+    self.lastData = establishedAt  // `Link.py:486`, `:550`
     self.establishmentCost += packet.rawByteCount  // `Link.py:497`
     if let r = self.rtt, r > 0 { self.establishmentRate = Double(establishmentCost) / r }
     let rttValue = self.rtt ?? 0
@@ -1634,6 +1631,7 @@ public final class Link: @unchecked Sendable {
     }
     self.unsafeStatus = .active
     self.establishedAt = Date()
+    self.lastData = establishedAt  // `Link.py:486`, `:550`
     // Record the hop count of the RTT packet so the responder also knows the
     // link's hop distance. Python (RNS 1.3.8): self.expected_hops = packet.hops
     self.unsafeExpectedHops = Int(packet.hops)
@@ -2115,13 +2113,17 @@ public final class Link: @unchecked Sendable {
 
     switch packet.context {
     case .channel:
-      // Prove the channel packet, so the sender's Channel can advance its send window. Mirrors the
-      // CHANNEL branch of Python's Link.receive (`packet.prove()`).
-      if let h = try? packet.packetHash() { proveLinkPacket(h) }
       stateLock.lock()
       let ch = channel
       stateLock.unlock()
-      ch?.receive(plaintext)
+      // A packet that arrives before this side opens its channel goes unproved, so the sender
+      // sends it again (`Link.py:1270-1273`).
+      guard let ch else {
+        Reticulum.log("Channel data received without open channel", level: .debug)
+        return
+      }
+      if let h = try? packet.packetHash() { proveLinkPacket(h) }
+      ch.receive(plaintext)
     case .linkIdentify:
       handleRemoteIdentify(plaintext)
     case .resourceAdvertisement:

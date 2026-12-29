@@ -47,8 +47,8 @@ public enum InterfaceTransportFactories {
   >(
     wrappedValue: defaultSerialFactory)
 
-  /// `RNodeInterface`: `/dev/tty…` resolves through the serial factory; `ble://…` needs a
-  /// BLE-backed factory the application registers (CoreBluetooth is an app-side concern).
+  /// `RNodeInterface`: `/dev/tty…` resolves through the serial factory and `tcp://…` over Wi-Fi;
+  /// `ble://…` needs a BLE-backed factory the application registers (CoreBluetooth is an app-side concern).
   public static var rnode: (@Sendable (_ device: String) throws -> RNodeTransport)? {
     get { rnodeStorage.wrappedValue }
     set { rnodeStorage.wrappedValue = newValue }
@@ -119,11 +119,16 @@ public enum InterfaceTransportFactories {
   }
 
   /// `/dev/…` → the serial factory wrapped in the KISS-framing adapter an RNode speaks.
+  ///
+  /// `tcp://<host>` → ``TCPRNodeTransport`` (`RNodeInterface.py:188-193`).
   /// `ble://…` is refused with the registration hint, on every platform: BLE lives in
   /// the application layer.
   static var defaultRNodeFactory: (@Sendable (String) throws -> RNodeTransport)? {
     { device in
-      if device.hasPrefix("ble://") {
+      if device.lowercased().hasPrefix("tcp://") {
+        return TCPRNodeTransport(host: String(device.dropFirst("tcp://".count)))
+      }
+      if device.lowercased().hasPrefix("ble://") {
         throw FactoryError.unavailable(
           family: "RNode BLE", device: device,
           hint: "register a BLE-backed factory on "
@@ -147,17 +152,22 @@ public enum InterfaceTransportFactories {
 /// (`UDPInterface.get_broadcast_for_if`, `TCPServerInterface.get_address_for_if`).
 enum NetworkDeviceAddress {
 
-  /// The device's IPv4 address, or nil if the device has none.
-  static func address(for device: String) -> String? {
-    firstIPv4(for: device, wantBroadcast: false)
+  /// The device's first IPv4 address, or its first IPv6 one where it has no other or
+  /// `preferIPv6` is set (`TCPServerInterface.get_address_for_if`, `TCPInterface.py:472-489`).
+  static func address(for device: String, preferIPv6: Bool = false) -> String? {
+    let ipv4 = { first(AF_INET, for: device, wantBroadcast: false) }
+    let ipv6 = { first(AF_INET6, for: device, wantBroadcast: false) }
+    return preferIPv6 ? ipv6() ?? ipv4() : ipv4() ?? ipv6()
   }
 
   /// The device's IPv4 broadcast address, or nil.
   static func broadcast(for device: String) -> String? {
-    firstIPv4(for: device, wantBroadcast: true)
+    first(AF_INET, for: device, wantBroadcast: true)
   }
 
-  private static func firstIPv4(for device: String, wantBroadcast: Bool) -> String? {
+  private static func first(
+    _ family: Int32, for device: String, wantBroadcast: Bool
+  ) -> String? {
     var list: UnsafeMutablePointer<ifaddrs>? = nil
     guard unsafe getifaddrs(&list) == 0, let first = unsafe list else { return nil }
     defer { unsafe freeifaddrs(list) }
@@ -168,12 +178,14 @@ enum NetworkDeviceAddress {
       guard unsafe String(cString: entry.pointee.ifa_name) == device else { continue }
       let target = unsafe wantBroadcast ? entry.pointee.ifa_dstaddr : entry.pointee.ifa_addr
       guard let sockaddrPtr = unsafe target,
-        unsafe sockaddrPtr.pointee.sa_family == sa_family_t(AF_INET)
+        unsafe sockaddrPtr.pointee.sa_family == sa_family_t(family)
       else { continue }
-      var addr = sockaddr_in()
-      unsafe memcpy(&addr, sockaddrPtr, MemoryLayout<sockaddr_in>.size)
-      var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
-      guard unsafe inet_ntop(AF_INET, &addr.sin_addr, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil
+      // Names a link-local address with its scope, "fe80::1%lo0", as Python does.
+      var buffer = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+      guard
+        unsafe getnameinfo(
+          sockaddrPtr, socklen_t(sockaddrPtr.pointee.sa_len), &buffer, socklen_t(buffer.count),
+          nil, 0, NI_NUMERICHOST) == 0
       else { continue }
       return String(cChars: buffer)
     }
@@ -250,6 +262,72 @@ public final class SerialRNodeTransport: RNodeTransport, @unchecked Sendable {
 
   /// Writes `data` to the serial port.
   public func write(_ data: Data) throws { try serial.write(data) }
+}
+
+/// Drives an RNode over Wi-Fi (`TCPConnection` in `RNodeInterface.py`).
+///
+/// `@unchecked Sendable`: every mutable property is `@Locked`.
+public final class TCPRNodeTransport: RNodeTransport, @unchecked Sendable {
+  /// TCP port the RNode firmware listens on (`TARGET_PORT`).
+  public static let devicePort: UInt16 = 7633
+  static let connectTimeout: TimeInterval = 5
+  /// The device drops a connection that's quiet for 6 seconds, so this end speaks before then
+  /// (`ACTIVITY_KEEPALIVE`).
+  static let keepaliveInterval: TimeInterval = 3.5
+
+  /// Host name or address of the RNode.
+  public let host: String
+  private let port: UInt16
+  /// Called with each batch of bytes read from the device.
+  @Locked public var byteHandler: (@Sendable (Data) -> Void)?
+  /// Called when the device closes the connection or it fails.
+  @Locked public var onTransportError: (@Sendable (Error) -> Void)?
+  @Locked private var socket: NWSAMSocket?
+  @Locked private var lastWrite = Date()
+  @Locked private var keepaliveTimer: (any DispatchSourceTimer)?
+
+  /// Creates a transport driving the RNode at `host`.
+  public init(host: String, port: UInt16 = TCPRNodeTransport.devicePort) {
+    self.host = host
+    self.port = port
+  }
+
+  deinit { close() }
+
+  /// Connects to the device, waiting up to 5 seconds.
+  public func open() throws {
+    close()
+    let socket = NWSAMSocket(host: host, port: port, i2pTunneled: false)
+    try socket.connect(timeout: Self.connectTimeout)
+    self.socket = socket
+    lastWrite = Date()
+    socket.startStreaming(
+      { [weak self] data in self?.byteHandler?(data) },
+      onClose: { [weak self] in self?.onTransportError?(SAMSocketError.closed) })
+    keepaliveTimer = makeDeadlineTimer { [weak self] in self?.keepAlive() }
+  }
+
+  /// Disconnects from the device.
+  public func close() {
+    keepaliveTimer?.cancel()
+    keepaliveTimer = nil
+    socket?.close()
+    socket = nil
+  }
+
+  /// Sends `data` to the device.
+  public func write(_ data: Data) throws {
+    guard let socket else { throw SAMSocketError.closed }
+    lastWrite = Date()
+    socket.write(data)
+  }
+
+  /// Asks the device to identify itself once nothing has been sent for a while
+  /// (`RNodeInterface.py:1151-1154`).
+  func keepAlive(now: Date = Date()) {
+    guard now.timeIntervalSince(lastWrite) > Self.keepaliveInterval else { return }
+    try? write(Data([KISS.fend, KISS.cmdDetect, KISS.detectReq, KISS.fend]))
+  }
 }
 
 #if os(macOS)

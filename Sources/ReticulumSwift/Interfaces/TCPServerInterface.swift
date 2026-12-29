@@ -47,6 +47,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// (`TCPInterface.py:551-555`, `:691-693`). The default, `0.0.0.0`, binds every IPv4 address,
   /// and `::` every address.
   public let bindIP: String
+  private let preferIPv6: Bool
+  private let i2pTunneled: Bool
   /// Interface bitrate in bits per second.
   @Locked public var bitrate: Int = 10_000_000
   private let onlineFlag = LockedFlag(false)
@@ -93,7 +95,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   /// status reporting read from another thread.
   ///
   /// See `InterfaceCounters`.
-  private let counters = InterfaceCounters()
+  fileprivate let counters = InterfaceCounters()
   /// Bytes received since the interface came up.
   public var rxBytes: Int { counters.rxBytes }
   /// Bytes sent since the interface came up.
@@ -136,10 +138,18 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   private var clientCounter = 0
 
   /// Creates a server listening on `port` of `bindIP`.
-  public init(name: String, port: UInt16, bindIP: String = "0.0.0.0") {
+  ///
+  /// `preferIPv6` binds the IPv6 address of a name that has both. `i2pTunneled` gives clients
+  /// Python's slower keepalive timers for I2P (`TCPInterface.py:206`).
+  public init(
+    name: String, port: UInt16, bindIP: String = "0.0.0.0", preferIPv6: Bool = false,
+    i2pTunneled: Bool = false
+  ) {
     self.name = name
     self.port = port
     self.bindIP = bindIP
+    self.preferIPv6 = preferIPv6
+    self.i2pTunneled = i2pTunneled
     self.queue = DispatchQueue(
       label: "ReticulumSwift.TCPServerInterface.\(name)", attributes: .concurrent)
   }
@@ -155,7 +165,8 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
     lock.lock()
     defer { lock.unlock() }
     guard acceptSource == nil else { return }
-    let fd = try RNSSocketOptions.listeningSocket(bindIP: bindIP, port: port)
+    let fd = try RNSSocketOptions.listeningSocket(
+      bindIP: bindIP, port: port, preferIPv6: preferIPv6)
     let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
     source.setEventHandler { [weak self] in self?.acceptOne(on: fd) }
     let closed = DispatchSemaphore(value: 0)
@@ -196,7 +207,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
   public func send(_ packet: Packet) throws {
     let raw = try packet.pack()
     let framed = HDLC.frame(wrapIfac(raw))
-    if !raw.isEmpty { counters.addTx(bytes: raw.count) }
+    counters.addTx(bytes: framed.count)
     lock.lock()
     let clients = spawned
     lock.unlock()
@@ -216,7 +227,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
     guard fd >= 0 else { return }
     // Python configures an accepted socket as it does a dialed one (`TCPInterface.py:241`,
     // `:259-261`, reached from `:591`).
-    RNSSocketOptions.applyTCPOptions(toFileDescriptor: fd)
+    RNSSocketOptions.applyTCPOptions(toFileDescriptor: fd, i2pTunneled: i2pTunneled)
     acceptedDescriptorHandlerForTesting?(fd)
     accept(fd, peer: Self.peerAddress(of: address))
   }
@@ -254,6 +265,7 @@ public final class TCPServerInterface: Interface, MtuAutoconfiguringInterface,
         self.deliveryQueue.async { [weak clientIface] in
           guard let ci = clientIface else { return }
           ci.noteRx(bytes: frame.count)
+          self.counters.addRx(bytes: frame.count)
           if let h = ci.rawInboundHandler {
             h(frame, ci)
           } else if let packet = try? Packet.unpack(frame) {
@@ -445,7 +457,9 @@ public final class TCPServerClientInterface: Interface, MtuAutoconfiguringInterf
     guard isOnline, let client = spawnedClient else { return }
     let raw = try packet.pack()
     let framed = HDLC.frame(wrapIfac(raw))
-    if !raw.isEmpty { counters.addTx(bytes: raw.count) }
+    // The framed length, here and on the server (`TCPInterface.py:342-344`).
+    counters.addTx(bytes: framed.count)
+    parentServer?.counters.addTx(bytes: framed.count)
     client.send(framed)
   }
 }

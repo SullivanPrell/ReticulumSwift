@@ -61,6 +61,8 @@ final class RuntimeAttributeParityTests: XCTestCase {
 
     // Ingress control tunables (`Reticulum.py:942-953` → `InterfaceState`)
     let state = concrete.interfaceState
+    state.outgoing = false
+    XCTAssertFalse(state.outgoing)
     state.icMaxHeldAnnounces = 42
     XCTAssertEqual(state.icMaxHeldAnnounces, 42)
     state.icBurstHold = 1.5

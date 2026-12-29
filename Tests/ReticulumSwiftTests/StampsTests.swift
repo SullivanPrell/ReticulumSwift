@@ -154,6 +154,22 @@ final class StampsTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(threads.wrappedValue.count, 2)
   }
 
+  /// `[stamps] max_workers` bounds the grind (`Stamps.py:767`).
+  func testMaxWorkersLimitsTheStampedKeyGrind() {
+    Stamps.maxWorkers = 1
+    defer { Stamps.maxWorkers = nil }
+    let threads = Locked(wrappedValue: Set<UInt>())
+    let deadline = Date().addingTimeInterval(0.3)
+    let found = Stamps.generateStampedKey(
+      material: Data("cores".utf8), stampCost: 40,
+      isCancelled: {
+        _ = threads.withLock { $0.insert(UInt(bitPattern: pthread_self())) }
+        return Date() > deadline
+      })
+    XCTAssertNil(found)
+    XCTAssertEqual(threads.wrappedValue.count, 1)
+  }
+
   func testDestinationStampPersistence() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }

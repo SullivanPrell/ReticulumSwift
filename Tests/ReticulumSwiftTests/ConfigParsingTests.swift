@@ -157,4 +157,82 @@ final class ConfigParsingTests: XCTestCase {
     let cfg = ReticulumConfig.parse(text)
     XCTAssertFalse(cfg.reticulum.allowProbes)
   }
+
+  // MARK: - Values as configobj reads them
+
+  /// The values RNS 1.6.2's `configobj` returns for the same file.
+  func testQuotedValuesLoseTheirQuotes() throws {
+    let cfg = ReticulumConfig.parse(
+      """
+      [interfaces]
+        [["Quoted Name"]] # trailing comment
+          type = TCPClientInterface
+          enabled = yes # comment
+          network_name = "my net"
+          passphrase = 'p#ss'
+          reachable_on = un#quoted
+          discovery_name = 'it"s'
+          group_id = x = y
+          devices = "en0", 'en1', en2
+      """)
+    let iface = try XCTUnwrap(cfg.interfaces.first)
+    XCTAssertEqual(iface.name, "Quoted Name")
+    XCTAssertTrue(iface.enabled)
+    XCTAssertEqual(iface["network_name"], "my net")
+    XCTAssertEqual(iface["passphrase"], "p#ss")
+    XCTAssertEqual(iface["reachable_on"], "un")
+    XCTAssertEqual(iface["discovery_name"], "it\"s")
+    XCTAssertEqual(iface["group_id"], "x = y")
+    XCTAssertEqual(iface["devices"], "en0,en1,en2")
+  }
+
+  /// `configobj` refuses the file.
+  ///
+  /// Dropping the key would bring the interface up without IFAC.
+  func testAnUnreadableValueIsKeptAsWritten() {
+    let cfg = ReticulumConfig.parse(
+      """
+      [interfaces]
+        [[Open]]
+          type = TCPClientInterface
+          passphrase = "unterminated
+      """)
+    XCTAssertEqual(cfg.interfaces.first?["passphrase"], "\"unterminated")
+  }
+
+  /// Either key enables a block, and a block with neither is skipped (`Reticulum.py:1323`).
+  func testEitherEnabledKeyEnablesABlock() {
+    let cfg = ReticulumConfig.parse(
+      """
+      [interfaces]
+        [[neither]]
+          type = AutoInterface
+        [[enabled only]]
+          type = AutoInterface
+          enabled = yes
+        [[interface_enabled only]]
+          type = AutoInterface
+          interface_enabled = yes
+        [[one of two]]
+          type = AutoInterface
+          interface_enabled = no
+          enabled = yes
+        [[off]]
+          type = AutoInterface
+          enabled = no
+      """)
+    XCTAssertEqual(cfg.interfaces.map(\.enabled), [false, true, true, true, false])
+  }
+
+  /// The list holds identity hashes (`Reticulum.py:673-682`), known to this node or not.
+  func testRemoteManagementAllowedKeepsEachIdentityHash() {
+    let cfg = ReticulumConfig.parse(
+      """
+      [reticulum]
+        remote_management_allowed = 9fb6d773498fb3feda407ed8ef2c3229, 2d882c5586e548d79b5af27bca1776dc
+      """)
+    XCTAssertEqual(
+      cfg.reticulum.remoteManagementAllowedHashes.map(\.hexString),
+      ["9fb6d773498fb3feda407ed8ef2c3229", "2d882c5586e548d79b5af27bca1776dc"])
+  }
 }

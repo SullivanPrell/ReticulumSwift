@@ -18,14 +18,17 @@ import Darwin
 /// Wire-compatible with `RNS.Interfaces.AutoInterface` (Python):
 /// - Sends a 32-byte discovery beacon (`sha256(groupID + linkLocalAddr)`) to
 ///   the IPv6 multicast address every `announceInterval` seconds.
-/// - Verifies received beacons and tracks peers by their link-local address.
+/// - Verifies received beacons and spawns one `AutoInterfacePeer` per link-local address.
+/// - Beacons each peer directly on `discoveryPort + 1` every `reversePeeringInterval`, for a
+///   network that carries multicast one way only.
 /// - Exchanges raw Reticulum packet bytes with peers via unicast UDP on
 ///   `dataPort`. No HDLC framing. Each datagram is one packet.
 ///
 /// Default group: "reticulum" (matches Python default).
 /// Default ports: discovery=29716, data=42671.
 /// Default multicast address: ff12:0:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx
-///   where the x-groups are derived from sha256("reticulum").
+///   where the x-groups are derived from sha256("reticulum"), `1` is the address type and `2`
+///   the scope.
 ///
 /// `@unchecked Sendable`: `peersLock` guards the peer and address tables and the timers, and
 /// `@Locked` the sockets and settings.
@@ -47,6 +50,33 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   public static let peeringTimeout = TimeInterval(22.0)
   /// Seconds between runs of the peer maintenance job.
   public static let peerJobInterval = TimeInterval(4.0)
+  /// Seconds between beacons sent directly to one peer (`AutoInterface.py:165`).
+  static let reversePeeringInterval = announceInterval * 3.25
+  /// How many recent datagrams are compared, and for how many seconds, to drop one that also
+  /// arrived over another network interface (`AutoInterface.py:75-76`).
+  private static let duplicateLimit = 48
+  private static let duplicateWindow = TimeInterval(0.75)
+
+  /// How far the discovery multicast travels: the scope digit of its address.
+  public enum DiscoveryScope: String, Sendable {
+    case link = "2"
+    case admin = "4"
+    case site = "5"
+    case organisation = "8"
+    case global = "e"
+
+    /// Reads the `discovery_scope` key without regard to case (`AutoInterface.py:201-212`).
+    init?(configName: String) {
+      switch configName.lowercased() {
+      case "link": self = .link
+      case "admin": self = .admin
+      case "site": self = .site
+      case "organisation": self = .organisation
+      case "global": self = .global
+      default: return nil
+      }
+    }
+  }
 
   /// Interfaces ignored on macOS (matching Python DARWIN_IGNORE_IFS).
   private static let darwinIgnoredIfs: Set<String> = ["awdl0", "llw0", "lo0", "en5"]
@@ -75,11 +105,18 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   /// Called with each inbound frame, before packet decoding.
   @Locked public var rawInboundHandler: (@Sendable (Data, any Interface) -> Void)?
 
-  /// Lock-guarded: written from this interface's I/O queue while the UI and
-  /// status reporting read from another thread.
+  /// Transport sends and receives through the peers instead (`AutoInterface.py:611`).
+  public var isRoutingEndpoint: Bool { false }
+
+  /// Called with each peer discovered.
   ///
-  /// See `InterfaceCounters`.
-  private let counters = InterfaceCounters()
+  /// `Transport.register(interface:)` sets it, so register the interface before starting it.
+  @Locked public var onPeerConnected: (@Sendable (any Interface) -> Void)?
+  /// Called with each peer that stopped beaconing.
+  @Locked public var onPeerDisconnected: (@Sendable (any Interface) -> Void)?
+
+  /// Bytes of every peer, which the peers count too.
+  let counters = InterfaceCounters()
   /// Total bytes received on this interface.
   public var rxBytes: Int { counters.rxBytes }
   /// Total bytes transmitted on this interface.
@@ -112,9 +149,13 @@ public final class AutoInterface: Interface, @unchecked Sendable {
   ///
   /// Guarded by `peersLock`; internal for tests.
   var ownLinkLocalAddresses: Set<String> = []
-  /// Peer table: link-local addr → (ifname, lastHeard, lastOutbound).
-  private var peers: [String: (ifname: String, lastHeard: Date, lastOutbound: Date)] = [:]
-  private let peersLock = NSLock()
+  /// Peer table by link-local address.
+  private var peers:
+    [String: (ifname: String, lastHeard: Date, lastOutbound: Date, interface: AutoInterfacePeer)] =
+      [:]
+  /// Hashes of the latest datagrams, oldest first.
+  private var recentData: [(hash: Data, at: Date)] = []
+  let peersLock = NSLock()
 
   /// How many peers this interface holds.
   ///
@@ -127,10 +168,16 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     return peers.count
   }
 
+  /// The interfaces of the peers this interface holds.
+  public var peerInterfaces: [AutoInterfacePeer] {
+    peersLock.withLock { peers.values.map(\.interface) }
+  }
+
   // Locked: the receive loops read these on their own threads while `stop()` closes them.
   @Locked private var discoverySocket: Int32 = -1
+  @Locked private var unicastDiscoverySocket: Int32 = -1
   @Locked private var dataSocket: Int32 = -1
-  /// Which pair of sockets is current: a closed descriptor's number gets reused, so the
+  /// Which set of sockets is current: a closed descriptor's number gets reused, so the
   /// number can't tell a receive loop that its socket is gone.
   @Locked private var socketGeneration = 0
   /// The generation a receive loop gave up on, for `peerJob` to bind again.
@@ -144,8 +191,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
   // MARK: - Derived
 
-  /// IPv6 multicast address derived from groupID.
-  private let mcastAddress: String
+  /// IPv6 multicast address derived from groupID, internal for tests.
+  let mcastAddress: String
 
   // MARK: - Init
 
@@ -159,7 +206,9 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     discoveryPort: UInt16 = AutoInterface.defaultDiscoveryPort,
     dataPort: UInt16 = AutoInterface.defaultDataPort,
     allowedInterfaces: [String] = [],
-    ignoredInterfaces: [String] = []
+    ignoredInterfaces: [String] = [],
+    discoveryScope: DiscoveryScope = .link,
+    permanentMulticastAddress: Bool = false
   ) {
     self.name = name
     self.groupID = groupID
@@ -168,14 +217,14 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     self.allowedInterfaces = Set(allowedInterfaces)
     self.ignoredInterfaces = Set(ignoredInterfaces)
 
-    // Derive multicast address: ff12:0:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx
+    // Derive multicast address: ff<type><scope>:0:xxxx:xxxx:xxxx:xxxx:xxxx:xxxx
     let h = Hashes.fullHash(groupID)
     let g = Array(h)
     func pair(_ lo: Int, _ hi: Int) -> String {
       unsafe String(format: "%04x", Int(g[lo]) + (Int(g[hi]) << 8))
     }
     let gt = "0:\(pair(3,2)):\(pair(5,4)):\(pair(7,6)):\(pair(9,8)):\(pair(11,10)):\(pair(13,12))"
-    self.mcastAddress = "ff12:\(gt)"
+    self.mcastAddress = "ff\(permanentMulticastAddress ? "0" : "1")\(discoveryScope.rawValue):\(gt)"
   }
 
   // MARK: - Lifecycle
@@ -196,7 +245,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
       return  // No suitable IPv6 interfaces: stay offline but don't throw
     }
     try setupDataSocket()
-    try setupDiscoverySocket(joining: ifnames)
+    try setupDiscoverySockets(joining: ifnames)
     // Before the loops: a receive loop that reads `false` exits and never restarts.
     isOnline = true
     startBeaconLoops(for: ifnames)
@@ -213,9 +262,12 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     let timers = announceTimers + [peerJobTimer].compactMap { $0 }
     announceTimers.removeAll()
     peerJobTimer = nil
+    let stopped = peers.values.map(\.interface)
+    peers.removeAll()
     peersLock.unlock()
     for timer in timers { timer.cancel() }
     closeSockets()
+    for peer in stopped { disconnect(peer) }
   }
 
   private func closeSockets() {
@@ -224,23 +276,21 @@ public final class AutoInterface: Interface, @unchecked Sendable {
       Darwin.close(discoverySocket)
       discoverySocket = -1
     }
+    if unicastDiscoverySocket >= 0 {
+      Darwin.close(unicastDiscoverySocket)
+      unicastDiscoverySocket = -1
+    }
     if dataSocket >= 0 {
       Darwin.close(dataSocket)
       dataSocket = -1
     }
   }
 
-  /// Transmits `packet` on the interface.
+  /// Transmits `packet` to every peer.
+  ///
+  /// Transport sends through the peers instead.
   public func send(_ packet: Packet) throws {
-    guard isOnline else { return }
-    let raw = wrapIfac(try packet.pack())
-    counters.addTx(bytes: raw.count)
-    peersLock.lock()
-    let currentPeers = peers
-    peersLock.unlock()
-    for (addr, info) in currentPeers {
-      sendDataToPeer(addr: addr, ifname: info.ifname, data: raw)
-    }
+    for peer in peerInterfaces { try? peer.send(packet) }
   }
 
   // MARK: - Interface discovery
@@ -261,6 +311,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
       guard family == AF_INET6 else { continue }
 
       // Apply filter rules.
+      if ifname == "lo0" { continue }  // Even when allowed (`AutoInterface.py:238`).
       if Self.darwinIgnoredIfs.contains(ifname) && !allowedInterfaces.contains(ifname) { continue }
       if ignoredInterfaces.contains(ifname) { continue }
       if !allowedInterfaces.isEmpty && !allowedInterfaces.contains(ifname) { continue }
@@ -313,9 +364,10 @@ public final class AutoInterface: Interface, @unchecked Sendable {
 
   // MARK: - Socket setup
 
-  private func setupDataSocket() throws {
+  /// A datagram socket on every address, sharing `port` with other processes.
+  private func boundSocket(_ port: UInt16, _ purpose: String) throws -> Int32 {
     let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
-    guard s >= 0 else { throw AutoInterfaceError.socketError("data socket") }
+    guard s >= 0 else { throw AutoInterfaceError.socketError("\(purpose) socket") }
     var reuseVal: Int32 = 1
     unsafe setsockopt(
       s, SOL_SOCKET, SO_REUSEADDR, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
@@ -323,7 +375,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
       s, SOL_SOCKET, SO_REUSEPORT, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
     var addr = sockaddr_in6()
     addr.sin6_family = UInt8(AF_INET6)
-    addr.sin6_port = dataPort.bigEndian
+    addr.sin6_port = port.bigEndian
     addr.sin6_addr = in6addr_any
     let bound = unsafe withUnsafePointer(to: &addr) {
       unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
@@ -332,39 +384,21 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     }
     guard bound == 0 else {
       Darwin.close(s)
-      throw AutoInterfaceError.socketError("bind data")
+      throw AutoInterfaceError.socketError("bind \(purpose)")
     }
-    dataSocket = s
+    return s
   }
 
-  private func setupDiscoverySocket(joining ifnames: [String]) throws {
-    let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
-    guard s >= 0 else { throw AutoInterfaceError.socketError("discovery socket") }
-    var reuseVal: Int32 = 1
-    unsafe setsockopt(
-      s, SOL_SOCKET, SO_REUSEADDR, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
-    unsafe setsockopt(
-      s, SOL_SOCKET, SO_REUSEPORT, &reuseVal, socklen_t(MemoryLayout.size(ofValue: reuseVal)))
+  private func setupDataSocket() throws {
+    dataSocket = try boundSocket(dataPort, "data")
+  }
 
-    var addr6 = sockaddr_in6()
-    addr6.sin6_family = UInt8(AF_INET6)
-    addr6.sin6_port = discoveryPort.bigEndian
-    addr6.sin6_addr = in6addr_any
-    let bound = unsafe withUnsafePointer(to: &addr6) {
-      unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
-        unsafe bind(s, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
-      }
-    }
-    guard bound == 0 else {
-      Darwin.close(s)
-      throw AutoInterfaceError.socketError("bind discovery")
-    }
-
-    // Join multicast group on each adopted interface.
+  private func setupDiscoverySockets(joining ifnames: [String]) throws {
+    discoverySocket = try boundSocket(discoveryPort, "discovery")
     for ifname in ifnames {
-      joinMulticast(socket: s, mcastAddr: mcastAddress, ifname: ifname)
+      joinMulticast(socket: discoverySocket, mcastAddr: mcastAddress, ifname: ifname)
     }
-    discoverySocket = s
+    unicastDiscoverySocket = try boundSocket(discoveryPort &+ 1, "unicast discovery")
   }
 
   private func joinMulticast(socket s: Int32, mcastAddr: String, ifname: String) {
@@ -406,24 +440,57 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     dst.sin6_port = discoveryPort.bigEndian
     guard unsafe inet_pton(AF_INET6, mcastAddress, &dst.sin6_addr) == 1 else { return }
 
-    unsafe token.withUnsafeBytes { ptr in
-      _ = unsafe withUnsafePointer(to: &dst) {
+    _ = Self.sendDatagram(token, on: s, to: &dst)
+  }
+
+  /// Beacons one peer directly, in case it can't hear this host's multicast
+  /// (`reverse_announce`, `AutoInterface.py:488-500`).
+  private func sendReverseBeacon(ifname: String, address: String) {
+    guard let token = beaconToken(for: ifname) else { return }
+    let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
+    guard s >= 0 else { return }
+    defer { Darwin.close(s) }
+    guard var dst = Self.socketAddress(address, on: ifname, port: discoveryPort &+ 1) else {
+      return
+    }
+    _ = Self.sendDatagram(token, on: s, to: &dst)
+  }
+
+  private static func sendDatagram(_ data: Data, on socket: Int32, to dst: inout sockaddr_in6)
+    -> Bool
+  {
+    unsafe data.withUnsafeBytes { ptr in
+      unsafe withUnsafePointer(to: &dst) {
         unsafe $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
           unsafe sendto(
-            s, ptr.baseAddress, ptr.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
+            socket, ptr.baseAddress, ptr.count, 0, sa, socklen_t(MemoryLayout<sockaddr_in6>.size))
         }
       }
-    }
+    } == data.count
+  }
+
+  /// The address of `port` on a link-local host reached through `ifname`.
+  private static func socketAddress(_ address: String, on ifname: String, port: UInt16)
+    -> sockaddr_in6?
+  {
+    var dst = sockaddr_in6()
+    dst.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+    dst.sin6_family = UInt8(AF_INET6)
+    dst.sin6_port = port.bigEndian
+    dst.sin6_scope_id = unsafe UInt32(if_nametoindex(ifname))
+    return unsafe inet_pton(AF_INET6, address, &dst.sin6_addr) == 1 ? dst : nil
   }
 
   // MARK: - Receive loops
 
   private func startReceiveLoops() {
     let generation = socketGeneration
-    let (discovery, data) = (discoverySocket, dataSocket)
-    // Discovery socket: receive peer beacons.
-    queue.async { [weak self] in
-      self?.discoveryReceiveLoop(on: discovery, generation: generation)
+    let data = dataSocket
+    // Discovery sockets: receive peer beacons.
+    for discovery in [discoverySocket, unicastDiscoverySocket] {
+      queue.async { [weak self] in
+        self?.discoveryReceiveLoop(on: discovery, generation: generation)
+      }
     }
     // Data socket: receive packet datagrams.
     queue.async { [weak self] in
@@ -431,7 +498,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     }
   }
 
-  /// Binds both sockets again after a receive loop gave up on one.
+  /// Binds the sockets again after a receive loop gave up on one.
   ///
   /// iOS reclaims a suspended app's sockets, and every later read on them fails at once. Python
   /// has no counterpart: a desktop system doesn't do this.
@@ -445,7 +512,7 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     peersLock.unlock()
     do {
       try setupDataSocket()
-      try setupDiscoverySocket(joining: ifnames)
+      try setupDiscoverySockets(joining: ifnames)
       startReceiveLoops()
     } catch {
       failedGeneration = socketGeneration  // The next peer job tries again.
@@ -466,7 +533,8 @@ public final class AutoInterface: Interface, @unchecked Sendable {
         failedGeneration = generation
         return
       }
-      guard n == 32 else { continue }
+      // A longer beacon counts by its first 32 bytes (`AutoInterface.py:386`).
+      guard n >= 32 else { continue }
       let addrStr = Self.descopedAddress(of: &src, length: srcLen)
       let receivedToken = Data(buf[0..<32])
       let expected = Hashes.fullHash(groupID + Data(addrStr.utf8))
@@ -494,41 +562,54 @@ public final class AutoInterface: Interface, @unchecked Sendable {
       guard n > 0 else { continue }
       // Data counts only from a peer that beaconed (`AutoInterface.py:613-615`); the socket
       // binds every address, so anything that reaches the port lands here.
-      guard refreshPeer(Self.descopedAddress(of: &src, length: srcLen)) else { continue }
       let raw = Data(buf[0..<n])
-      counters.addRx(bytes: raw.count)
-      if let h = rawInboundHandler {
-        h(raw, self)
-      } else if let packet = try? Packet.unpack(raw) {
-        inboundHandler?(packet, self)
-      }
+      peer(at: Self.descopedAddress(of: &src, length: srcLen), sent: raw)?.receive(raw)
     }
   }
 
   // MARK: - Peer management
 
   private func addPeer(addr: String, ifname: String?) {
-    peersLock.lock()
-    defer { peersLock.unlock() }
-    // Don't add ourselves.
-    if ownLinkLocalAddresses.contains(addr) { return }
-    let ifname = ifname ?? adoptedInterfaces.keys.first ?? ""
-    if let existing = peers[addr] {
-      peers[addr] = (
-        ifname: existing.ifname, lastHeard: Date(), lastOutbound: existing.lastOutbound
-      )
-    } else {
-      peers[addr] = (ifname: ifname, lastHeard: Date(), lastOutbound: Date())
+    let added: AutoInterfacePeer? = peersLock.withLock {
+      // Don't add ourselves.
+      if ownLinkLocalAddresses.contains(addr) { return nil }
+      guard peers[addr] == nil else {
+        peers[addr]?.lastHeard = Date()
+        return nil
+      }
+      guard isOnline else { return nil }
+      let ifname = ifname ?? adoptedInterfaces.keys.first ?? ""
+      let peer = AutoInterfacePeer(address: addr, ifname: ifname, parentInterface: self)
+      peers[addr] = (ifname: ifname, lastHeard: Date(), lastOutbound: Date(), interface: peer)
+      return peer
+    }
+    guard let added else { return }
+    onPeerConnected?(added)
+    // `stop()` on another thread can run before the callback registers the peer.
+    if !added.isOnline { onPeerDisconnected?(added) }
+  }
+
+  /// The peer a datagram counts for, or `nil` for a sender that never beaconed and for a
+  /// datagram that just arrived over another network interface (`AutoInterface.py:646-660`).
+  private func peer(at addr: String, sent data: Data) -> AutoInterfacePeer? {
+    let hash = Hashes.fullHash(data)
+    let now = Date()
+    return peersLock.withLock {
+      guard let peer = peers[addr] else { return nil }
+      let isDuplicate = recentData.contains {
+        $0.hash == hash && now.timeIntervalSince($0.at) < Self.duplicateWindow
+      }
+      guard !isDuplicate else { return nil }
+      peers[addr]?.lastHeard = now
+      recentData.append((hash: hash, at: now))
+      if recentData.count > Self.duplicateLimit { recentData.removeFirst() }
+      return peer.interface
     }
   }
 
-  /// Python's `refresh_peer`; false for an address that never beaconed.
-  private func refreshPeer(_ addr: String) -> Bool {
-    peersLock.lock()
-    defer { peersLock.unlock() }
-    guard let peer = peers[addr] else { return false }
-    peers[addr] = (ifname: peer.ifname, lastHeard: Date(), lastOutbound: peer.lastOutbound)
-    return true
+  private func disconnect(_ peer: AutoInterfacePeer) {
+    peer.stop()
+    onPeerDisconnected?(peer)
   }
 
   /// The numeric source address with its `%scope` suffix removed, the form peers are keyed by.
@@ -557,34 +638,31 @@ public final class AutoInterface: Interface, @unchecked Sendable {
     peersLock.unlock()
   }
 
-  private func peerJob() {
+  /// Drops silent peers and beacons the others directly, internal for tests.
+  func peerJob(now: Date = Date()) {
     rebindFailedSockets()
     followLinkLocalAddresses(scanLinkLocalAddresses())
-    let now = Date()
     peersLock.lock()
-    peers = peers.filter {
-      now.timeIntervalSince($0.value.lastHeard) < AutoInterface.peeringTimeout
+    let timedOut = peers.filter {
+      now.timeIntervalSince($0.value.lastHeard) >= AutoInterface.peeringTimeout
     }
+    for addr in timedOut.keys { peers.removeValue(forKey: addr) }
+    let due = peers.filter {
+      now.timeIntervalSince($0.value.lastOutbound) > Self.reversePeeringInterval
+    }
+    for addr in due.keys { peers[addr]?.lastOutbound = now }
     peersLock.unlock()
+    for peer in timedOut.values { disconnect(peer.interface) }
+    for (addr, peer) in due { sendReverseBeacon(ifname: peer.ifname, address: addr) }
   }
 
-  private func sendDataToPeer(addr: String, ifname: String, data: Data) {
-    guard dataSocket >= 0 else { return }
-    let scopedAddr = "\(addr)%\(ifname)"
-    var hints = unsafe addrinfo()
-    unsafe hints.ai_family = AF_INET6
-    unsafe hints.ai_socktype = SOCK_DGRAM
-    var res: UnsafeMutablePointer<addrinfo>? = nil
-    let portStr = String(dataPort)
-    guard unsafe getaddrinfo(scopedAddr, portStr, &hints, &res) == 0, let first = unsafe res else {
-      return
-    }
-    defer { unsafe freeaddrinfo(first) }
-    unsafe data.withUnsafeBytes { ptr in
-      _ = unsafe sendto(
-        dataSocket, ptr.baseAddress, ptr.count, 0,
-        first.pointee.ai_addr, first.pointee.ai_addrlen)
-    }
+  /// Sends `data` to `peer`, returning whether the system took it.
+  func sendData(_ data: Data, to peer: AutoInterfacePeer) -> Bool {
+    guard dataSocket >= 0,
+      let ifname = peersLock.withLock({ peers[peer.address]?.ifname }),
+      var dst = Self.socketAddress(peer.address, on: ifname, port: dataPort)
+    else { return false }
+    return Self.sendDatagram(data, on: dataSocket, to: &dst)
   }
 
   private func findInterface(byIndex idx: UInt32) -> String? {

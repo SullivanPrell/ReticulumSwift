@@ -127,9 +127,6 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   public var rxBytes: Int { counters.rxBytes }
   /// Total bytes transmitted on this interface.
   public var txBytes: Int { counters.txBytes }
-  // Each preceding add() corresponds to exactly one reassembled frame, so the
-  // packet counts are already tracked. Surfacing them lets the parent
-  // `I2PInterface` report a meaningful total instead of a hardcoded 0.
   /// Total packets received on this interface.
   public var rxPackets: Int { counters.rxPackets }
   /// Total packets transmitted on this interface.
@@ -151,10 +148,11 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
   @Locked public private(set) var tunnelState: TunnelState = .initializing
 
   /// Optional back-reference to parent interface.
-  ///
-  /// Python: outbound config peers have `parent_count = False`, so traffic
-  /// is *not* rolled up into the parent's counters.
   public weak var parentInterface: I2PInterface?
+  /// Python: `parent_count`, whether sent traffic adds to the parent's totals.
+  ///
+  /// The parent clears it on the peers it dials (`I2PInterface.py:842`).
+  @Locked var countsSentInParent = true
   /// Interface that spawned this one, or `nil` for a top-level interface.
   public var spawningInterface: (any Interface)? { parentInterface }
 
@@ -315,6 +313,7 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
     let framed = hdlcFrame(data)
     stream.write(framed)
     counters.addTx(bytes: framed.count)
+    if countsSentInParent { parentInterface?.counters.addTx(bytes: framed.count) }
   }
 
   // MARK: - SAM dial state machine
@@ -477,6 +476,7 @@ public final class I2PInterfacePeer: Interface, SpawnedInterface, @unchecked Sen
 
     feedBytes(data) { frame in
       counters.addRx(bytes: frame.count)
+      parentInterface?.counters.addRx(bytes: frame.count)
       if let raw = rawInboundHandler {
         raw(frame, self)
       } else if let packet = try? Packet.unpack(frame) {

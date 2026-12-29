@@ -467,7 +467,7 @@ public final class Reticulum: @unchecked Sendable {
   /// Whether link MTU discovery is enabled globally.
   ///
   /// Mirrors Python's `Reticulum.link_mtu_discovery()`, which defaults to true. Settable, because
-  /// the `[reticulum]` config section sets it (`Reticulum.py:537-539`).
+  /// the `[reticulum]` config section sets it (`Reticulum.py:659-662`).
   public static var linkMtuDiscoveryEnabled: Bool {
     get { linkMtuDiscoveryEnabledStorage.wrappedValue }
     set { linkMtuDiscoveryEnabledStorage.wrappedValue = newValue }
@@ -1800,6 +1800,7 @@ public final class Reticulum: @unchecked Sendable {
       interface.announceCap = cap / 100.0
     }
 
+    interface.interfaceState.outgoing = block.bool("outgoing") ?? true
     interface.bootstrapOnly = block.bool("bootstrap_only") ?? false
     interface.recursivePrs = block.bool("recursive_prs") ?? false
     interface.announcesFromInternal = block.bool("announces_from_internal") ?? true
@@ -2052,6 +2053,21 @@ public final class Reticulum: @unchecked Sendable {
     return (encoded, TimeInterval(interval))
   }
 
+  /// The address of the network interface a block's `device` names, or nil without that key.
+  ///
+  /// Python raises for one without an address (`TCPInterface.py:475`, `UDPInterface.py:52`). The
+  /// wildcard address in its place would listen on networks the operator didn't name.
+  private func deviceAddress(
+    _ block: ReticulumConfig.InterfaceConfig, _ lookup: (String) -> String?
+  ) throws -> String? {
+    guard let device = block["device"] else { return nil }
+    guard let address = lookup(device) else {
+      throw InterfaceConstructionError.invalidValue(
+        interface: block.name, key: "device", value: device)
+    }
+    return address
+  }
+
   /// Create, configure, register and start the interface one config block describes.
   ///
   /// Mirrors `Reticulum._synthesize_interface` (`Reticulum.py:843`). The caller decides
@@ -2111,7 +2127,16 @@ public final class Reticulum: @unchecked Sendable {
       guard let host = ifCfg["target_host"],
         let port = ifCfg.int("target_port")
       else { return nil }
-      let tcpClient = TCPClientInterface(name: ifCfg.name, host: host, port: UInt16(port))
+      // `fixed_mtu` (`TCPInterface.py:110-114`): 0 leaves the MTU to the bitrate.
+      let fixedMtu = ifCfg.int("fixed_mtu").flatMap { $0 == 0 ? nil : $0 }
+      if let fixedMtu, fixedMtu < Constants.mtu {
+        throw InterfaceConstructionError.invalidValue(
+          interface: ifCfg.name, key: "fixed_mtu", value: String(fixedMtu))
+      }
+      let tcpClient = TCPClientInterface(
+        name: ifCfg.name, host: host, port: UInt16(port),
+        kissFraming: ifCfg.bool("kiss_framing") ?? false,
+        i2pTunneled: ifCfg.bool("i2p_tunneled") ?? false, fixedMtu: fixedMtu)
       if ifCfg.bool("bootstrap_only") == true { tcpClient.bootstrapOnly = true }
       // Python: `max_reconnect_tries` from the interface block, else the class
       // default of None/unlimited (TCPInterface.py:109, 135).
@@ -2119,17 +2144,17 @@ public final class Reticulum: @unchecked Sendable {
       iface = tcpClient
 
     case "TCPServerInterface":
-      let listenPort = ifCfg.int("listen_port") ?? ifCfg.int("port") ?? 4242
-      // Python resolves `listen_ip` into `bind_ip` and renders it in `__str__`
-      // (Reticulum.py / TCPInterface.py:518). Ignoring it would make every
-      // listener report 0.0.0.0 whatever the configuration. `device` binds the
-      // named device's own address instead of the wildcard
-      // (`TCPServerInterface.get_address_for_if`, `TCPInterface.py:517,548`).
+      // `port` wins over `listen_port`, and `device` over `listen_ip` (`TCPInterface.py:531-532`,
+      // `:560-566`).
+      let listenPort = ifCfg.int("port") ?? ifCfg.int("listen_port") ?? 4242
+      let preferIPv6 = ifCfg.bool("prefer_ipv6") ?? false
       let bindIP =
-        ifCfg["listen_ip"]
-        ?? ifCfg["device"].flatMap(NetworkDeviceAddress.address(for:))
-        ?? "0.0.0.0"
-      iface = TCPServerInterface(name: ifCfg.name, port: UInt16(listenPort), bindIP: bindIP)
+        try deviceAddress(ifCfg) {
+          NetworkDeviceAddress.address(for: $0, preferIPv6: preferIPv6)
+        } ?? ifCfg["listen_ip"] ?? "0.0.0.0"
+      iface = TCPServerInterface(
+        name: ifCfg.name, port: UInt16(listenPort), bindIP: bindIP, preferIPv6: preferIPv6,
+        i2pTunneled: ifCfg.bool("i2p_tunneled") ?? false)
 
     case "UDPInterface":
       // `port` fills whichever of the two is unset (`UDPInterface.py:68-72`).
@@ -2138,7 +2163,7 @@ public final class Reticulum: @unchecked Sendable {
       // `device` names a network device whose broadcast address fills whichever of
       // bind and forward the block leaves unset (`UDPInterface.py:82-86`); explicit
       // `listen_ip` / `forward_ip` win, as they do there.
-      let deviceBroadcast = ifCfg["device"].flatMap(NetworkDeviceAddress.broadcast(for:))
+      let deviceBroadcast = try deviceAddress(ifCfg, NetworkDeviceAddress.broadcast(for:))
       let forwardHost = ifCfg["forward_ip"] ?? ifCfg["forward_host"] ?? deviceBroadcast
       iface = UDPInterface(
         name: ifCfg.name,
@@ -2160,19 +2185,30 @@ public final class Reticulum: @unchecked Sendable {
       let dataPort =
         ifCfg.int("data_port").map(UInt16.init)
         ?? AutoInterface.defaultDataPort
+      // The reference's keys, then the ones earlier releases read here.
       let allowed =
-        ifCfg["allowed_interfaces"]?
+        (ifCfg["devices"] ?? ifCfg["allowed_interfaces"])?
         .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
       let ignored =
-        ifCfg["ignored_interfaces"]?
+        (ifCfg["ignored_devices"] ?? ifCfg["ignored_interfaces"])?
         .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) } ?? []
+      // An unknown scope leaves `AutoInterface.py:201-212` without one, and the block fails.
+      let scope = try ifCfg["discovery_scope"].map { name in
+        guard let scope = AutoInterface.DiscoveryScope(configName: name) else {
+          throw InterfaceConstructionError.invalidValue(
+            interface: ifCfg.name, key: "discovery_scope", value: name)
+        }
+        return scope
+      }
       iface = AutoInterface(
         name: ifCfg.name,
         groupID: groupID,
         discoveryPort: discoveryPort,
         dataPort: dataPort,
         allowedInterfaces: allowed,
-        ignoredInterfaces: ignored
+        ignoredInterfaces: ignored,
+        discoveryScope: scope ?? .link,
+        permanentMulticastAddress: ifCfg["multicast_address_type"]?.lowercased() == "permanent"
       )
       #else
       iface = nil
@@ -2750,6 +2786,7 @@ public final class Reticulum: @unchecked Sendable {
     for identity in cfg.reticulum.remoteManagementAllowed {
       transport.remoteManagementAllowed.append(identity)
     }
+    transport.remoteManagementAllowedHashes += cfg.reticulum.remoteManagementAllowedHashes
     // Discovery-related static properties.
     // Mirrors Python Reticulum.__init__ config application block.
     if let rdv = cfg.reticulum.requiredDiscoveryValue {

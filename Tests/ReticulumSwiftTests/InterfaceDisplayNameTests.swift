@@ -125,6 +125,9 @@ final class InterfaceDisplayNameTests: XCTestCase {
         return nil
       }
       return "\(parentName)[\(i.name)]"
+    case let i as AutoInterfacePeer:
+      // AutoInterface.py:649-650: the device and the link-local address, which `name` joins.
+      return "AutoInterfacePeer[\(i.name)]"
     case let i as WeaveInterfacePeer:
       // WeaveInterface.py:1022-1023: `RNS.hexrep(endpoint_addr)`, which is
       // colon-delimited by default (RNS/__init__.py:176-183).

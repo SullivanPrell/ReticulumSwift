@@ -262,6 +262,13 @@ public enum Stamps {
     }
   }
 
+  /// Python: `MAX_WORKERS`, the most threads a stamped key grinds on. `nil` uses every core.
+  public static var maxWorkers: Int? {
+    get { maxWorkersStorage.wrappedValue }
+    set { maxWorkersStorage.wrappedValue = newValue }
+  }
+  private static let maxWorkersStorage = Locked<Int?>(wrappedValue: nil)
+
   /// Python: `generate_stamped_key`.
   ///
   /// Generates X25519 keys until the public key is a stamp meeting `stampCost` over `material`.
@@ -273,8 +280,10 @@ public enum Stamps {
     guard stampCost >= 0, stampCost <= Double(Transport.stampCostCap) else { return nil }
     let target = targetFromFP(costToFP(stampCost))
     let found = Mutex<(privateKey: Data, publicKey: Data)?>(nil)
-    // Every core, as Python grinds on Linux and Android (`Stamps.py:410-414`).
-    DispatchQueue.concurrentPerform(iterations: ProcessInfo.processInfo.activeProcessorCount) { _ in
+    // Every core, as Python grinds on Linux and Android (`Stamps.py:410-414`), up to the
+    // configured limit (`:767`).
+    let cores = ProcessInfo.processInfo.activeProcessorCount
+    DispatchQueue.concurrentPerform(iterations: min(cores, maxWorkers ?? cores)) { _ in
       // Per worker: the macOS 15.0 SDK doesn't mark `SHA256` `Sendable`, so it can't be captured.
       var base = SHA256()
       base.update(data: material)

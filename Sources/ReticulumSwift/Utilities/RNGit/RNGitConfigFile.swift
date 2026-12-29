@@ -219,6 +219,33 @@ public enum RNGitConfigFile {
     return root.frozen()
   }
 
+  /// What one line holds.
+  enum Line {
+    case section(depth: Int, name: String)
+    case entry(key: String, value: RNGitConfigValue)
+  }
+
+  /// Reads one line on its own, for `ReticulumConfig`, which skips a line ``parse(_:)`` refuses.
+  ///
+  /// `nil` for a blank line, a comment, or a line that is neither kind. A value `configobj`
+  /// refuses comes back as written.
+  static func line(_ text: String) -> Line? {
+    let stripped = text.trimmedForMicron
+    guard !stripped.isEmpty, !stripped.hasPrefix("#") else { return nil }
+    if let groups = sectionMarker.match(text), let open = groups[2], let name = groups[3],
+      let close = groups[4]
+    {
+      let depth = open.filter { $0 == "[" }.count
+      guard depth == close.filter({ $0 == "]" }).count, let name = try? unquote(name, line: 0)
+      else { return nil }
+      return .section(depth: depth, name: name)
+    }
+    guard let groups = keyword.match(text), let rawKey = groups[2], let value = groups[3],
+      let key = try? unquote(rawKey, line: 0)
+    else { return nil }
+    return .entry(key: key, value: (try? handle(value, line: 0)) ?? .scalar(value))
+  }
+
   /// The configuration the file at `url` spells out.
   public static func load(from url: URL) throws -> RNGitConfigSection {
     try parse(String(contentsOf: url, encoding: .utf8))

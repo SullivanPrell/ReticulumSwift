@@ -178,7 +178,7 @@ public final class InterfaceAnnouncer {
   /// wherever Python aborts the announce, which it does rather than publishing an endpoint
   /// that's wrong or unusable.
   public func announceData(for interface: any Interface) -> Data? {
-    let interfaceType = interface.statsTypeName
+    var interfaceType = interface.statsTypeName
     guard Self.discoverableInterfaceTypes.contains(interfaceType) else { return nil }
 
     // A `location_cmd` script overwrites the three location values before they're read
@@ -227,13 +227,17 @@ public final class InterfaceAnnouncer {
       info.append((.uint(DiscoveryFieldKey.operatorAddress.rawValue), .bytes(address)))
     }
 
-    // A TCP client is discoverable only as a KISS-over-TCP endpoint (`Discovery.py:149-151`), and
-    // `TCPClientInterface` has no KISS framing here, so this guard always fires.
+    // A TCP client is discoverable only as the software TNC it reaches (`Discovery.py:226-228`,
+    // `:276-280`).
     if interfaceType == "TCPClientInterface" {
-      Reticulum.log(
-        "Invalid interface discovery configuration for \(interface.displayName), "
-          + "aborting discovery announce", level: .error)
-      return nil
+      guard (interface as? TCPClientInterface)?.kissFraming == true else {
+        Reticulum.log(
+          "Invalid interface discovery configuration for \(interface.displayName), "
+            + "aborting discovery announce", level: .error)
+        return nil
+      }
+      interfaceType = "KISSInterface"
+      info[0].1 = .string(interfaceType)
     }
 
     switch interfaceType {

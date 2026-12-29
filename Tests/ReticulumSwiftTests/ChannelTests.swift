@@ -537,6 +537,68 @@ final class ChannelTests: XCTestCase {
     wait(for: [gotPong], timeout: 1.0)
   }
 
+  /// The receiver proves a packet before it checks the sequence, so a sender that never resends a
+  /// lost packet goes on counting later ones as delivered while the receiver discards them.
+  func testALostPacketIsResentWhileLaterOnesKeepFlowing() throws {
+    let pair = try makeEstablishedLinkPair()
+    let aChannel = pair.initiator.getChannel()
+    let bChannel = pair.responderLink.getChannel()
+    try bChannel.registerMessageType(PingMessage.self)
+    let first = Locked<UInt8?>(wrappedValue: nil)
+    bChannel.addMessageHandler { message in
+      if first.wrappedValue == nil { first.wrappedValue = (message as? PingMessage)?.value }
+      return true
+    }
+
+    aLoopback.isLosingPackets = true
+    try aChannel.send(PingMessage(value: 0))
+    aLoopback.isLosingPackets = false
+    for value in UInt8(1)...30 where first.wrappedValue == nil {
+      Thread.sleep(forTimeInterval: 0.05)
+      try aChannel.send(PingMessage(value: value))
+    }
+
+    XCTAssertEqual(first.wrappedValue, 0)
+  }
+
+  /// A receipt times out `timeout` seconds after sending, however late the timeout is set
+  /// (`Packet.py:555-556`).
+  func testATimeoutSetLateCountsFromSending() throws {
+    let pair = try makeEstablishedLinkPair()
+    aLoopback.isLosingPackets = true
+    let outlet = LinkChannelOutlet(link: pair.initiator)
+    let handle = outlet.send(Data([1]))
+    Thread.sleep(forTimeInterval: 1)
+    let timedOut = expectation(description: "timed out")
+    outlet.setPacketTimeoutCallback(handle, timeout: 1.1) { _ in timedOut.fulfill() }
+    wait(for: [timedOut], timeout: 0.7)
+  }
+
+  /// Python looks at receipts once a second (`Transport.py:339`), so five tries take over four
+  /// seconds however fast the link is.
+  func testAPeerThatPausesForTwoSecondsKeepsTheLink() throws {
+    let pair = try makeEstablishedLinkPair()
+    aLoopback.isLosingPackets = true
+    try pair.initiator.getChannel().send(PingMessage(value: 1))
+    Thread.sleep(forTimeInterval: 2)
+    XCTAssertEqual(pair.initiator.status, .active)
+  }
+
+  /// `Link.py:1270-1273`: without an open channel the packet isn't proved, so the sender retries.
+  func testAMessageSentBeforeThePeerOpensItsChannelArrives() throws {
+    let pair = try makeEstablishedLinkPair()
+    try pair.initiator.getChannel().send(PingMessage(value: 9))
+
+    let bChannel = pair.responderLink.getChannel()
+    try bChannel.registerMessageType(PingMessage.self)
+    let received = expectation(description: "B got the message")
+    bChannel.addMessageHandler { message in
+      if (message as? PingMessage)?.value == 9 { received.fulfill() }
+      return true
+    }
+    wait(for: [received], timeout: 3)
+  }
+
   func testGetChannelReturnsSameInstance() throws {
     let pair = try makeEstablishedLinkPair()
     let ch1 = pair.initiator.getChannel()
@@ -589,6 +651,7 @@ final class ChannelTests: XCTestCase {
 
   var aTransport: Transport!
   var bTransport: Transport!
+  private var aLoopback: ChannelTestLoopback!
 
   func makeEstablishedLinkPair() throws -> LinkPair {
     aTransport = Transport.unenforced()
@@ -601,6 +664,7 @@ final class ChannelTests: XCTestCase {
     bTransport.register(destination: bDestination)
 
     let aIface = ChannelTestLoopback(name: "A")
+    aLoopback = aIface
     let bIface = ChannelTestLoopback(name: "B")
     aIface.paired = bIface
     bIface.paired = aIface
@@ -625,12 +689,14 @@ private final class ChannelTestLoopback: Interface, @unchecked Sendable {
   var bitrate: Int = 0
   var isOnline: Bool = true
   weak var paired: ChannelTestLoopback?
+  @Locked var isLosingPackets = false
   var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
 
   init(name: String) { self.name = name }
   func start() throws { isOnline = true }
   func stop() { isOnline = false }
   func send(_ packet: Packet) throws {
+    if isLosingPackets { return }
     let raw = try packet.pack()
     let copy = try Packet.unpack(raw)
     paired?.inboundHandler?(copy, paired!)

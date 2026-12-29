@@ -132,6 +132,19 @@ final class InterfaceAnnouncerTests: XCTestCase {
     XCTAssertNil(try announcer().announceData(for: udp))
   }
 
+  /// A TCP client is announced only when it reaches a software TNC, and then as the
+  /// `KISSInterface` a listener would configure (`Discovery.py:226-228`, `:276-280`).
+  func testATCPClientAnnouncesOnlyWithKISSFraming() throws {
+    let tnc = TCPClientInterface(name: "tnc", host: "localhost", port: 8001, kissFraming: true)
+    tnc.discoveryFrequency = 144_800_000
+    let sent = try fields(try XCTUnwrap(try announcer().announceData(for: tnc)))
+    XCTAssertEqual(sent[0x00], .string("KISSInterface"))
+    XCTAssertEqual(sent[0x09], .uint(144_800_000))
+
+    let hdlc = TCPClientInterface(name: "hdlc", host: "localhost", port: 8001)
+    XCTAssertNil(try announcer().announceData(for: hdlc))
+  }
+
   // MARK: - Payload contents
 
   /// RNS 1.5.0 added `TRANSPORT_IMPL` and `TRANSPORT_VERS` so a discovering node can tell

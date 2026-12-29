@@ -135,11 +135,13 @@ final class AnnounceQueueDrainTests: XCTestCase {
   /// The RPC server drops the queues while other threads relay announces.
   func testDroppingQueuesWhileOthersAreAdded() {
     let transport = Transport.unenforced()
+    let fake = TCPClientInterface(name: "if1", host: "127.0.0.1", port: 1)
+    transport.register(interface: fake)
     DispatchQueue.concurrentPerform(iterations: 2000) { index in
       if index.isMultiple(of: 2) {
         transport.dropAnnounceQueues()
       } else {
-        transport.testInjectAnnounceQueue(interfaceName: "if\(index)")
+        transport.testInjectAnnounceQueue(for: fake)
       }
     }
     transport.dropAnnounceQueues()
