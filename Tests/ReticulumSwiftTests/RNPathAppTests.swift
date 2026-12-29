@@ -109,7 +109,7 @@ final class RNPathAppConstantsTests: XCTestCase {
     // and all nine utilities report it.
     XCTAssertEqual(RNPathApp.versionString, "rnpath \(Reticulum.version)")
     XCTAssertNotEqual(Reticulum.rnsProtocolVersion, Reticulum.version)
-    XCTAssertEqual(Reticulum.version, "2.0.0")
+    XCTAssertEqual(Reticulum.version, "2.0.1")
   }
 }
 

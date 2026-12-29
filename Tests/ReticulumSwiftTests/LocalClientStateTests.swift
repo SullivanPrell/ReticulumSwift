@@ -174,11 +174,12 @@ final class LocalClientStateTests: XCTestCase {
     XCTAssertEqual(client.role, .localClient)
     let transport = client.reticulum.transport
 
-    XCTAssertNil(transport.paths[seeded.destinationHash], "Transport.py:408")
+    XCTAssertFalse(transport.hasPath(to: seeded.destinationHash), "Transport.py:408")
     XCTAssertTrue(
       transport.pendingPathRestores.isEmpty,
       "a parked entry would install when a matching interface registers")
-    XCTAssertNil(transport.tunnels[seeded.tunnelID], "Transport.py:462")
+    XCTAssertNil(
+      transport.lock.withLock { transport.tunnels[seeded.tunnelID] }, "Transport.py:462")
     XCTAssertFalse(transport.testContainsPacketHash(seeded.packetHash), "Transport.py:340")
   }
 
