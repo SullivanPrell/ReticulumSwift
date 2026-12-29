@@ -182,6 +182,7 @@ final class AutoInterfaceTests: XCTestCase {
     transport.register(interface: host.iface)
     host.iface.gravity = 7
     try host.start()
+    host.beacon()
     Self.udpSend(Hashes.fullHash(host.iface.groupID + Data("::1".utf8)), toPort: host.discovery)
     waitUntil { host.iface.peerCount == 2 }
 
@@ -203,6 +204,7 @@ final class AutoInterfaceTests: XCTestCase {
     let host = try PeerHost(named: "send")
     defer { host.close() }
     try host.start()
+    host.beacon()
     waitUntil { host.iface.peerCount == 1 }
     let peer = try XCTUnwrap(host.iface.peerInterfaces.first)
 
@@ -225,6 +227,7 @@ final class AutoInterfaceTests: XCTestCase {
     let host = try PeerHost(named: "reverse")
     defer { host.close() }
     try host.start()
+    host.beacon()
     waitUntil { host.iface.peerCount == 1 }
     Self.udpSend(
       Hashes.fullHash(host.iface.groupID + Data("::1".utf8)), toPort: host.discovery + 1)
@@ -253,22 +256,36 @@ final class AutoInterfaceTests: XCTestCase {
     XCTAssertEqual(frames.wrappedValue, [Data("twice".utf8), Data("once".utf8)])
   }
 
+  /// A beacon that arrives by multicast makes a peer.
+  ///
+  /// The interface hears its own beacon on `en0`, whose address it's made to forget. A host that
+  /// blocks multicast, as some CI runners do, loses the plain datagram that goes first too.
+  func testAMulticastBeaconMakesAPeer() throws {
+    let host = try PeerHost(named: "multicast")
+    defer { host.close() }
+    try host.start()
+    let address = try XCTUnwrap(host.iface.adoptedInterfaces["en0"])
+    try XCTSkipUnless(
+      try Self.multicastReturns(from: host.iface.mcastAddress), "en0 doesn't carry multicast here")
+    host.iface.peersLock.withLock { host.iface.ownLinkLocalAddresses = [] }
+    waitUntil { host.iface.peerInterfaces.contains { $0.address == address } }
+  }
+
   private func waitUntil(_ condition: () -> Bool) {
     let deadline = Date().addingTimeInterval(5)
     while !condition(), Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
     XCTAssertTrue(condition(), "timed out")
   }
 
-  /// An `AutoInterface` that takes this host's own `en0` address for a peer's.
+  /// An `AutoInterface` and the sockets of a peer at `fe80::1` on `lo0`, which needs no network.
   ///
-  /// Its own multicast beacon then makes the peer. Two sockets bound to the address itself
-  /// receive what the peer would, ahead of the interface's wildcard sockets.
+  /// The sockets are bound to that address, so they receive ahead of the interface's wildcard ones.
   private final class PeerHost {
     let iface: AutoInterface
     let discovery: UInt16
     let data: UInt16
-    let ifname = "en0"
-    private(set) var address = ""
+    let ifname = "lo0"
+    let address = "fe80::1"
     private var sockets: [Int32] = []
 
     init(named name: String) throws {
@@ -282,9 +299,15 @@ final class AutoInterfaceTests: XCTestCase {
     func start() throws {
       try iface.start()
       try XCTSkipUnless(iface.isOnline, "en0 has no IPv6 link-local address on this host")
-      address = try XCTUnwrap(iface.adoptedInterfaces[ifname])
-      sockets = [try bound(toPort: data), try bound(toPort: discovery + 1)]
-      iface.peersLock.withLock { iface.ownLinkLocalAddresses = [] }
+      iface.peersLock.withLock { iface.adoptedInterfaces[ifname] = address }
+      sockets = [data, discovery + 1].map { boundSocket(at: address, on: ifname, port: $0) }
+    }
+
+    /// Sends the interface the peer's beacon.
+    func beacon() {
+      udpSend(
+        Hashes.fullHash(iface.groupID + Data(address.utf8)), toPort: discovery, at: address,
+        on: ifname)
     }
 
     func close() {
@@ -292,54 +315,71 @@ final class AutoInterfaceTests: XCTestCase {
       for socket in sockets { Darwin.close(socket) }
     }
 
-    func receiveData() -> Data? { Self.receive(on: sockets[0], within: 2) }
+    func receiveData() -> Data? { receive(on: sockets[0], within: 2) }
     func receiveBeacon(within seconds: Double = 2) -> Data? {
-      Self.receive(on: sockets[1], within: seconds)
-    }
-
-    private func bound(toPort port: UInt16) throws -> Int32 {
-      let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
-      var on: Int32 = 1
-      setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
-      setsockopt(s, SOL_SOCKET, SO_REUSEPORT, &on, socklen_t(MemoryLayout<Int32>.size))
-      var local = sockaddr_in6()
-      local.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-      local.sin6_family = sa_family_t(AF_INET6)
-      local.sin6_port = port.bigEndian
-      local.sin6_scope_id = if_nametoindex(ifname)
-      inet_pton(AF_INET6, address, &local.sin6_addr)
-      let result = withUnsafePointer(to: &local) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-          Darwin.bind(s, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
-        }
-      }
-      XCTAssertEqual(result, 0, "bind failed: \(errno)")
-      return s
-    }
-
-    private static func receive(on s: Int32, within seconds: Double) -> Data? {
-      var pending = pollfd(fd: s, events: Int16(POLLIN), revents: 0)
-      guard poll(&pending, 1, Int32(seconds * 1000)) == 1 else { return nil }
-      var buffer = [UInt8](repeating: 0, count: 2048)
-      let count = recv(s, &buffer, buffer.count, 0)
-      return count > 0 ? Data(buffer[..<count]) : nil
+      receive(on: sockets[1], within: seconds)
     }
   }
 
-  private static func udpSend(_ data: Data, toPort port: UInt16) {
+  private static func boundSocket(at address: String, on ifname: String, port: UInt16) -> Int32 {
+    let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
+    var on: Int32 = 1
+    setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, socklen_t(MemoryLayout<Int32>.size))
+    setsockopt(s, SOL_SOCKET, SO_REUSEPORT, &on, socklen_t(MemoryLayout<Int32>.size))
+    let result = withAddress(address, on: ifname, port: port) { Darwin.bind(s, $0, $1) }
+    XCTAssertEqual(result, 0, "bind failed: \(errno)")
+    return s
+  }
+
+  private static func receive(on s: Int32, within seconds: Double) -> Data? {
+    var pending = pollfd(fd: s, events: Int16(POLLIN), revents: 0)
+    guard poll(&pending, 1, Int32(seconds * 1000)) == 1 else { return nil }
+    var buffer = [UInt8](repeating: 0, count: 2048)
+    let count = recv(s, &buffer, buffer.count, 0)
+    return count > 0 ? Data(buffer[..<count]) : nil
+  }
+
+  /// Whether a datagram sent to `group` on `en0` comes back, without an `AutoInterface`.
+  private static func multicastReturns(from group: String) throws -> Bool {
+    let port = try freeLoopbackPorts(1)[0]
+    let s = boundSocket(at: "::", on: "", port: port)
+    defer { close(s) }
+    var index = if_nametoindex("en0")
+    var membership = ipv6_mreq()
+    membership.ipv6mr_interface = index
+    inet_pton(AF_INET6, group, &membership.ipv6mr_multiaddr)
+    setsockopt(
+      s, IPPROTO_IPV6, IPV6_JOIN_GROUP, &membership, socklen_t(MemoryLayout<ipv6_mreq>.size))
+    setsockopt(s, IPPROTO_IPV6, IPV6_MULTICAST_IF, &index, socklen_t(MemoryLayout<UInt32>.size))
+    let sent = withAddress(group, on: "en0", port: port) { sendto(s, "x", 1, 0, $0, $1) }
+    return sent == 1 && receive(on: s, within: 2) != nil
+  }
+
+  private static func udpSend(
+    _ data: Data, toPort port: UInt16, at address: String = "::1", on ifname: String = ""
+  ) {
     let s = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP)
     defer { close(s) }
-    var dst = sockaddr_in6()
-    dst.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
-    dst.sin6_family = sa_family_t(AF_INET6)
-    dst.sin6_port = port.bigEndian
-    dst.sin6_addr = in6addr_loopback
     data.withUnsafeBytes { bytes in
-      withUnsafePointer(to: &dst) {
-        $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-          _ = sendto(
-            s, bytes.baseAddress, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
-        }
+      withAddress(address, on: ifname, port: port) {
+        _ = sendto(s, bytes.baseAddress, bytes.count, 0, $0, $1)
+      }
+    }
+  }
+
+  private static func withAddress<Result>(
+    _ address: String, on ifname: String, port: UInt16,
+    _ body: (UnsafePointer<sockaddr>, socklen_t) -> Result
+  ) -> Result {
+    var socketAddress = sockaddr_in6()
+    socketAddress.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
+    socketAddress.sin6_family = sa_family_t(AF_INET6)
+    socketAddress.sin6_port = port.bigEndian
+    socketAddress.sin6_scope_id = if_nametoindex(ifname)
+    inet_pton(AF_INET6, address, &socketAddress.sin6_addr)
+    return withUnsafePointer(to: &socketAddress) {
+      $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+        body($0, socklen_t(MemoryLayout<sockaddr_in6>.size))
       }
     }
   }

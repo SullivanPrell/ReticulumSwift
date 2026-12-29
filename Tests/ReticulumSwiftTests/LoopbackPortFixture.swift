@@ -132,19 +132,35 @@ func freeLoopbackPort(
     "no loopback port could be proven free in \(attempts) attempts", file: file, line: line)
 }
 
-/// Returns `count` distinct loopback ports.
+/// Whether no UDP socket holds `port`, on IPv4 or IPv6.
+private func udpPortIsFree(_ port: UInt16) -> Bool {
+  let fd = Darwin.socket(AF_INET6, SOCK_DGRAM, 0)
+  guard fd >= 0 else { return false }
+  defer { Darwin.close(fd) }
+  var addr = sockaddr_in6()
+  addr.sin6_family = sa_family_t(AF_INET6)
+  addr.sin6_port = port.bigEndian
+  return withUnsafePointer(to: &addr) {
+    $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+      Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in6>.size))
+    }
+  } == 0
+}
+
+/// Returns `count` loopback ports, free for TCP and UDP.
 ///
-/// Each comes from ``freeLoopbackPort(attempts:nextCandidate:file:line:)``.
-///
-/// shortcut: each port is proven free for TCP only; a UDP socket holding the same number isn't
-/// detected. Add a UDP bind probe if a UDP suite flakes on it.
+/// Each comes from ``freeLoopbackPort(attempts:nextCandidate:file:line:)``. The port after it is
+/// free for UDP and isn't returned, because an `AutoInterface` binds the one after its discovery
+/// port.
 func freeLoopbackPorts(
-  _ count: Int, file: StaticString = #filePath, line: UInt = #line
+  _ count: Int, file: StaticString = #filePath, line: UInt = #line,
+  nextCandidate: () -> UInt16? = kernelAssignedLoopbackPort
 ) throws -> [UInt16] {
   var ports: [UInt16] = []
   for _ in 0..<(count * 4) where ports.count < count {
-    let port = try freeLoopbackPort(file: file, line: line)
-    if !ports.contains(port) { ports.append(port) }
+    let port = try freeLoopbackPort(nextCandidate: nextCandidate, file: file, line: line)
+    let isApart = ports.allSatisfy { abs(Int($0) - Int(port)) > 1 }
+    if isApart, udpPortIsFree(port), udpPortIsFree(port &+ 1) { ports.append(port) }
   }
   guard ports.count == count else {
     throw XCTSkip(
