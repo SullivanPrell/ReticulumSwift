@@ -3,6 +3,15 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- A path request that a transport node forwards for another node counts against the outgoing
+  interface's announce cap, as in Python (`Transport.py:3944-3957`). It isn't sent while announces
+  are queued there or the window is closed. Forwarded requests ignored the cap, so on a slow
+  interface they could use more than its 2%.
+
 ## [2.0.2] - queued announces leave when the window opens
 
 ### Fixed
