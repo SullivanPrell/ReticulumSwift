@@ -3,7 +3,7 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.1.0] - relaying on one interface, and one interface per local peer
 
 ### Added
 
@@ -24,6 +24,8 @@ All notable changes to ReticulumSwift are documented here. This project follows
 
 ### Changed
 
+- An interface block with neither `enabled` nor `interface_enabled` is skipped, as in Python
+  (`Reticulum.py:1323`). It used to start. Add `enabled = yes` to a block that relied on that.
 - A channel waits at least one second before it resends, which is how often Python looks at receipts
   (`Transport.py:339`). On a fast link, five tries took 0.8 seconds, so a peer that paused for a
   moment lost the link.
