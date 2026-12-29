@@ -3,6 +3,16 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [2.0.2] - queued announces leave when the window opens
+
+### Fixed
+
+- A queued announce leaves when its window opens, as in Python (`Transport.py:1864-1867`,
+  `Interface.py:492-494`). An interface sent one queued announce per pass of the 5-second jobs loop,
+  whatever its bitrate, so a node that relays many announces fell behind and dropped some.
+- `Transport.dropAnnounceQueues()` could crash if an announce was relayed at the same time, because it
+  took a lock that nothing else used for the queues.
+
 ## [2.0.1] - queued announce limits match Python
 
 ### Changed

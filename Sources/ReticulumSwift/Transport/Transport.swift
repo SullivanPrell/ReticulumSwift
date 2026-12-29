@@ -1673,9 +1673,9 @@ public final class Transport: @unchecked Sendable {
 
   /// Discards every queued announce without sending it.
   public func dropAnnounceQueues() {
-    lock.lock()
+    queueLock.lock()
     announceQueues.removeAll()
-    lock.unlock()
+    queueLock.unlock()
   }
 
   /// Extract the announce emission timestamp from a random blob (bytes 5..9, big-endian).
@@ -7644,7 +7644,11 @@ public final class Transport: @unchecked Sendable {
     )
     // The queue keeps the unmangled packet: Python queues `packet.raw` (`:1554`, `:1561`)
     // and applies the delta only to what it transmits at once (`:1594-1597`).
-    if canSend { try? transmit(deltaMangled(packet, for: iface), on: iface) }
+    if canSend {
+      try? transmit(deltaMangled(packet, for: iface), on: iface)
+    } else {
+      scheduleDrain(of: queue, forInterfaceNamed: iface.name)
+    }
   }
 
   /// Extract the emission timestamp from an announce's random hash
@@ -7677,25 +7681,44 @@ public final class Transport: @unchecked Sendable {
     return Data(bytes[start..<start + 10])
   }
 
-  /// Drain any queued announces onto their respective interfaces.
+  /// Drains every announce queue.
   ///
-  /// Called from the jobs loop every `jobInterval` seconds.
+  /// Each queue has its own timer. This pass, from the jobs loop, resumes a queue whose interface
+  /// was offline when that timer fired.
   private func drainAnnounceQueues() {
-    let now = Date().timeIntervalSince1970
     queueLock.lock()
     let snapshot = announceQueues
     queueLock.unlock()
+    for (name, queue) in snapshot { drain(queue, forInterfaceNamed: name) }
+  }
+
+  /// Sends what `queue` may send now, then schedules the next drain.
+  private func drain(_ queue: AnnounceQueue, forInterfaceNamed name: String) {
     lock.lock()
     let ifaceSnapshot = interfaces
     lock.unlock()
-    for (name, queue) in snapshot {
-      guard let iface = ifaceSnapshot.first(where: { $0.name == name && $0.isOnline }) else {
-        continue
-      }
-      let packets = queue.drain(
-        now: now, bitrate: iface.bitrate,
-        announceCap: iface.announceCap)
-      for pkt in packets { try? transmit(pkt, on: iface) }
+    guard let iface = ifaceSnapshot.first(where: { $0.name == name && $0.isOnline }) else { return }
+    let packets = queue.drain(
+      now: Date().timeIntervalSince1970, bitrate: iface.bitrate, announceCap: iface.announceCap)
+    for pkt in packets { try? transmit(pkt, on: iface) }
+    scheduleDrain(of: queue, forInterfaceNamed: name)
+  }
+
+  /// Drains `queue` when its window opens, unless a drain is already scheduled.
+  ///
+  /// Mirrors Python's `threading.Timer(wait_time, interface.process_announce_queue)`
+  /// (`Transport.py:1864-1867`, `Interface.py:492-494`). The timer holds the queue weakly, so it
+  /// does nothing after `dropAnnounceQueues()`.
+  private func scheduleDrain(of queue: AnnounceQueue, forInterfaceNamed name: String) {
+    guard isRunning, let delay = queue.claimDrainTimer(now: Date().timeIntervalSince1970) else {
+      return
+    }
+    DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + delay) {
+      [weak self, weak queue] in
+      guard let queue else { return }
+      queue.releaseDrainTimer()
+      guard let self, self.isRunning else { return }
+      self.drain(queue, forInterfaceNamed: name)
     }
   }
 

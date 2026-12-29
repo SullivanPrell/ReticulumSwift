@@ -13,12 +13,12 @@ import Foundation
 /// Per-interface announce queue.
 ///
 /// Buffers forwarded announces when the
-/// interface's bitrate cap would be exceeded, and drains them on a timer.
+/// interface's bitrate cap would be exceeded. `Transport` drains it when the window opens.
 ///
 /// Mirrors Python's per-interface `announce_queue` + `announce_cap` /
 /// `announce_allowed_at` attributes attached to Interface objects in
 /// `Transport.outbound`.
-final class AnnounceQueue {
+final class AnnounceQueue: @unchecked Sendable {
 
   struct Entry {
     var destinationHash: Data
@@ -49,8 +49,10 @@ final class AnnounceQueue {
   /// Kept in sync with `entries`, which can hold `maxQueued` items.
   private var queuedDests: Set<Data> = []
   var allowedAt: TimeInterval = 0  // wall clock when next announce may go out
+  /// Whether a drain is scheduled, so that the queue has one timer at a time.
+  private var isDrainScheduled = false
 
-  /// Guards `entries`, `queuedDests`, and `allowedAt`.
+  /// Guards `entries`, `queuedDests`, `allowedAt`, and `isDrainScheduled`.
   ///
   /// The Transport fetches a
   /// queue object (under its own `queueLock`), releases that lock, then calls
@@ -122,6 +124,24 @@ final class AnnounceQueue {
     guard entries.count < AnnounceQueue.maxQueued else { return }
     entries.append(entry)
     queuedDests.insert(entry.destinationHash)
+  }
+
+  /// Claims the queue's one timer, and returns the seconds until the window opens.
+  ///
+  /// Returns nil when the queue is empty or its timer is taken.
+  func claimDrainTimer(now: TimeInterval) -> TimeInterval? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard !entries.isEmpty, !isDrainScheduled else { return nil }
+    isDrainScheduled = true
+    return max(allowedAt - now, 0)
+  }
+
+  /// Frees the timer that `claimDrainTimer(now:)` took, once it fires.
+  func releaseDrainTimer() {
+    lock.lock()
+    isDrainScheduled = false
+    lock.unlock()
   }
 
   /// Drain entries that are now within their transmission window.
