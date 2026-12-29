@@ -3,7 +3,7 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.0.3] - forwarded path requests share the announce cap
 
 ### Fixed
 
