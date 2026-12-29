@@ -907,9 +907,9 @@ public final class Transport: @unchecked Sendable {
 
   /// A forwarded announce pending a single retransmission.
   ///
-  /// Mirrors Python's `Transport.announce_table` 9-tuple (`IDX_AT_*`). Swift makes the first
-  /// send when it inserts the entry, so an entry holds what Python's holds after its first
-  /// jobs-loop send (`Transport.py:778-781`).
+  /// Mirrors Python's `Transport.announce_table` entry (`IDX_AT_*`). Swift relays to the other
+  /// interfaces when it inserts the entry, so the first jobs-loop send goes only to the one the
+  /// announce arrived on.
   struct AnnounceTableEntry {
     var timestamp: TimeInterval  // IDX_AT_TIMESTAMP, when forwarded
     var retransmitTimeout: TimeInterval  // IDX_AT_RTRNS_TMO: next retry time
@@ -918,9 +918,9 @@ public final class Transport: @unchecked Sendable {
     var packet: Packet  // IDX_AT_PACKET: the received announce
     var localRebroadcasts: Int  // IDX_AT_LCL_RBRD: sibling rebroadcasts heard
     var blockRebroadcasts: Bool  // IDX_AT_BLCK_RBRD: emit as PATH_RESPONSE
-    var attachedInterfaceName: String?  // IDX_AT_ATTCHD_IF: restrict retransmit to one iface
-    var receivingInterfaceName: String  // iface the announce arrived on (never echoed back)
-    var dedupInterfaceNames: Set<String> = []  // IDX_AT_DEDUP_IFS: delivered it again, skipped
+    var receivingInterface: ObjectIdentifier  // iface the announce arrived on
+    /// `IDX_AT_DEDUP_IFS`: interfaces that delivered the announce again, skipped.
+    var dedupInterfaces: Set<ObjectIdentifier> = []
   }
   /// Pending announce retransmissions keyed by destination hash.
   ///
@@ -1212,6 +1212,8 @@ public final class Transport: @unchecked Sendable {
   @Locked public private(set) var blackholeDestination: Destination?
   /// Identities permitted to reach the remote management destination.
   @Locked public var remoteManagementAllowed: [Identity] = []
+  /// Hashes of further identities permitted there, as `remote_management_allowed` lists them.
+  @Locked public var remoteManagementAllowedHashes: [Data] = []
 
   /// Called for every valid announce this node receives.
   @Locked public var onAnnounceReceived: (@Sendable (Announce.Decoded, any Interface) -> Void)?
@@ -1251,7 +1253,7 @@ public final class Transport: @unchecked Sendable {
   /// Per-interface announce queues.
   ///
   /// Keyed by interface name.
-  private var announceQueues: [String: AnnounceQueue] = [:]
+  private var announceQueues: [ObjectIdentifier: AnnounceQueue] = [:]
   private let queueLock = NSLock()
 
   /// Packet hashlist for replay/loop prevention.
@@ -2102,6 +2104,19 @@ public final class Transport: @unchecked Sendable {
     return true
   }
 
+  /// Drops entries that are no longer blocked and have been quiet for `RATE_TABLE_RETAIN`, an hour
+  /// or the longest announce rate target (`Transport.py:716-720`, `Storage.py:121`).
+  private func cullAnnounceRateTable() {
+    let now = Date().timeIntervalSince1970
+    lock.lock()
+    let horizon = now - interfaces.reduce(3600) { max($0, $1.announceRateTarget ?? 0) }
+    lock.unlock()
+    metricsLock.lock()
+    defer { metricsLock.unlock() }
+    let stale = announceRateTable.filter { $1.last < horizon && $1.blockedUntil <= now }.keys
+    for destinationHash in stale { announceRateTable[destinationHash] = nil }
+  }
+
   /// Test helper: number of timestamps stored for `destinationHash` in the rate table.
   func announceRateTimestampCount(for destinationHash: Data) -> Int {
     metricsLock.lock()
@@ -2152,19 +2167,16 @@ public final class Transport: @unchecked Sendable {
   }
 
   /// Seed a named announce queue so tests can verify `dropAnnounceQueues()` clears it.
-  func testInjectAnnounceQueue(interfaceName: String) {
-    queueLock.lock()
-    defer { queueLock.unlock() }
-    if announceQueues[interfaceName] == nil {
-      announceQueues[interfaceName] = AnnounceQueue()
-    }
+  func testInjectAnnounceQueue(for interface: any Interface) {
+    _ = announceQueue(for: interface)
   }
 
-  /// Returns `true` if a queue entry exists for the given interface name.
+  /// Returns `true` if a registered interface of the given name has a queue.
   public func hasAnnounceQueue(for interfaceName: String) -> Bool {
-    queueLock.lock()
-    defer { queueLock.unlock() }
-    return announceQueues[interfaceName] != nil
+    lock.lock()
+    let named = interfaces.filter { $0.name == interfaceName }
+    lock.unlock()
+    return named.contains { announceQueueCount(for: $0) != nil }
   }
 
   // MARK: - Ingress burst control (mirrors Python Interface.should_ingress_limit / hold_announce / process_held_announces)
@@ -2466,7 +2478,7 @@ public final class Transport: @unchecked Sendable {
   public func announceQueueCount(for interface: any Interface) -> Int? {
     queueLock.lock()
     defer { queueLock.unlock() }
-    return announceQueues[interface.name]?.count
+    return announceQueues[ObjectIdentifier(interface)]?.count
   }
 
   /// Force-set the `heldRelease` timestamp for `interface`.
@@ -3367,6 +3379,13 @@ public final class Transport: @unchecked Sendable {
       mesh.onPeerConnected = { [weak self] peer in self?.register(interface: peer) }
       mesh.onPeerDisconnected = { [weak self] peer in self?.deregister(interface: peer) }
     }
+    #if canImport(Darwin)
+    // Python adds one `AutoInterfacePeer` per peer (`AutoInterface.py:591`).
+    if let auto = interface as? AutoInterface {
+      auto.onPeerConnected = { [weak self] peer in self?.register(interface: peer) }
+      auto.onPeerDisconnected = { [weak self] peer in self?.deregister(interface: peer) }
+    }
+    #endif
     interfacesLock.withLock { registeredInterfaces.append(interface) }
     // Create a frequency tracker for this interface.
     trackersLock.lock()
@@ -3511,6 +3530,9 @@ public final class Transport: @unchecked Sendable {
     ifaceCurrentTxSpeed.removeValue(forKey: key)
     ifaceAnnounceSpeeds.removeValue(forKey: key)
     metricsLock.unlock()
+    queueLock.lock()
+    announceQueues.removeValue(forKey: key)
+    queueLock.unlock()
     lock.unlock()
   }
 
@@ -4202,7 +4224,7 @@ public final class Transport: @unchecked Sendable {
         identity: identity, direction: .in, kind: .single,
         appName: "rnstransport", aspects: ["remote", "management"])
       {
-        let allowed = remoteManagementAllowed
+        let allowed = remoteManagementAllowed.map(\.hash) + remoteManagementAllowedHashes
         // Registered as a NATIVE handler, not a bytes one: Python's rnstatus does
         // `isinstance(request_receipt.response, list)` on the decoded value (rnstatus.py:112). A
         // bytes handler makes `dispatchRequest` wrap the
@@ -4210,7 +4232,7 @@ public final class Transport: @unchecked Sendable {
         // fails and rnstatus reports "Couldn't get RNS status
         // from remote transport instance". A Swift client would NOT catch this:
         // `handleIncomingResponse` unwraps a .bytes payload transparently.
-        mgmt.registerNativeRequestHandler(path: "/status", allow: .list, allowedList: allowed) {
+        mgmt.registerNativeRequestHandler(path: "/status", allow: .list, allowedHashes: allowed) {
           [weak self] _, data, _, _, _ -> MsgPack.Value? in
           guard let self else { return nil }
           // Python also guards on `remote_identity != None` (Transport.py:2851);
@@ -4228,7 +4250,7 @@ public final class Transport: @unchecked Sendable {
           }
           return .array(response)
         }
-        mgmt.registerRequestHandler(path: "/path", allow: .list, allowedList: allowed) {
+        mgmt.registerRequestHandler(path: "/path", allow: .list, allowedHashes: allowed) {
           [weak self] _, data, _, _, _ -> Data? in
           guard let self else { return nil }
           guard let data, case .array(let arr) = (try? MsgPack.decode(data)) ?? .nil,
@@ -4381,6 +4403,7 @@ public final class Transport: @unchecked Sendable {
     runLinkJobs()
     sweepPendingLocalPathRequests()
     rotatePathRequestTags()
+    cullAnnounceRateTable()
     processAnnounceRetries()
     drainAnnounceQueues()
     sampleInterfaceSpeeds()
@@ -4500,10 +4523,9 @@ public final class Transport: @unchecked Sendable {
     let emitted = announceEmitted(forwarded)
     for iface in snapshot
     where iface.isOnline && iface.isRoutingEndpoint
-      && iface.name != entry.receivingInterfaceName
-      && !entry.dedupInterfaceNames.contains(iface.name)
+      && (entry.retries > 1 || entry.receivingInterface == ObjectIdentifier(iface))
+      && !entry.dedupInterfaces.contains(ObjectIdentifier(iface))
     {
-      if let restrict = entry.attachedInterfaceName, iface.name != restrict { continue }
       emitRelayedAnnounce(forwarded, on: iface, emitted: emitted, now: now)
     }
   }
@@ -4516,7 +4538,7 @@ public final class Transport: @unchecked Sendable {
     guard !interface.sharedMedium, var entry = announceTable[packet.destinationHash],
       let waiting = try? entry.packet.packetHash(), waiting == (try? packet.packetHash())
     else { return }
-    entry.dedupInterfaceNames.insert(interface.name)
+    entry.dedupInterfaces.insert(ObjectIdentifier(interface))
     announceTable[packet.destinationHash] = entry
   }
 
@@ -5186,7 +5208,7 @@ public final class Transport: @unchecked Sendable {
       guard let outbound = path.nextHopInterface, outbound.isOnline else {
         // Path exists but interface is offline, so broadcast as fallback.
         for iface in interfaces where iface.isOnline && iface.isRoutingEndpoint {
-          try? transmit(deltaMangled(packet, for: iface), on: iface)
+          try? emit(deltaMangled(packet, for: iface), on: iface)
         }
         return receipt
       }
@@ -5213,7 +5235,7 @@ public final class Transport: @unchecked Sendable {
       for iface in interfaces where iface.isOnline && iface.isRoutingEndpoint {
         // A link's packets leave only on its attached interface (`Transport.py:1757`).
         if packet.destinationType == .link, iface !== link?.attachedInterface { continue }
-        try? transmit(deltaMangled(packet, for: iface), on: iface)
+        try? emit(deltaMangled(packet, for: iface), on: iface)
       }
     }
     return receipt
@@ -5242,6 +5264,12 @@ public final class Transport: @unchecked Sendable {
     metricsLock.lock()
     txPackets += 1
     metricsLock.unlock()
+  }
+
+  /// Sends what Python sends from the broadcast loop of `Transport.outbound`, which skips an
+  /// interface configured with `outgoing = no` (`Transport.py:1752`).
+  private func emit(_ packet: Packet, on interface: any Interface) throws {
+    if interface.interfaceState.outgoing { try transmit(packet, on: interface) }
   }
 
   /// Announce a destination on all interfaces, or a specific interface.
@@ -5373,7 +5401,7 @@ public final class Transport: @unchecked Sendable {
     destination.announceTimebase = Int(now)
     timebaseLock.unlock()
     if let iface = onInterface {
-      try transmit(packet, on: iface)
+      try emit(packet, on: iface)
       return nil
     }
     return try send(packet, generateReceipt: false)
@@ -5777,7 +5805,6 @@ public final class Transport: @unchecked Sendable {
     guard let path, relays(packet, from: interface, along: path) else { return }
     guard packet.hops < propagationLimit else { return }
     guard let outbound = path.nextHopInterface, outbound.isOnline else { return }
-    guard outbound !== interface else { return }
     let now = Date()
     // `proof_timeout = extra_link_proof_timeout(outbound_interface) + now +
     // ESTABLISHMENT_TIMEOUT_PER_HOP * max(1, remaining_hops)` (`Transport.py:2061-2062`).
@@ -6659,7 +6686,7 @@ public final class Transport: @unchecked Sendable {
         localForward.headerType = .type2
         localForward.transportID = transportInstanceID
         for iface in localTargets {
-          try? transmit(localForward, on: iface)
+          try? emit(localForward, on: iface)
         }
       }
 
@@ -6697,24 +6724,21 @@ public final class Transport: @unchecked Sendable {
         let now = Date().timeIntervalSince1970
         relayAnnounce(forwarded, receivedOn: interface, now: now)
 
-        // The announce_table insert inside Python's `if should_add:` block, as it stands after
-        // the first jobs-loop send, which just went out: retries one past the initial count.
-        // That count is `PATHFINDER_R` for a local client (`Transport.py:2356-2360`), whose
-        // entry is then complete, and 0 otherwise, which leaves one retransmission after the
-        // grace window unless neighbours carry it on (`:778-781`).
-        let initialRetries = fromLocalClient ? Transport.pathRequestRetries : 0
+        // The announce_table insert inside Python's `if should_add:` block
+        // (`Transport.py:2708-2746`). The interface it arrived on gets its copy from the jobs
+        // loop, after a random window that keeps relays on one radio channel apart. An entry for
+        // a local client's announce is complete: Python sends it once, and its own copy tells the
+        // client nothing.
         lock.lock()
         announceTable[decoded.destinationHash] = AnnounceTableEntry(
           timestamp: now,
-          retransmitTimeout: now + Transport.pathfinderG
-            + Double.random(in: 0..<Transport.pathfinderRW),
-          retries: initialRetries + 1,
+          retransmitTimeout: now + Double.random(in: 0..<Transport.pathfinderRW),
+          retries: fromLocalClient ? Transport.localRebroadcastsMax : 0,
           hops: Int(announceHops),
           packet: packet,
           localRebroadcasts: 0,
           blockRebroadcasts: false,
-          attachedInterfaceName: nil,
-          receivingInterfaceName: interface.name
+          receivingInterface: ObjectIdentifier(interface)
         )
         lock.unlock()
       }
@@ -6735,7 +6759,7 @@ public final class Transport: @unchecked Sendable {
         answer.headerType = .type2
         answer.transportType = .transport
         answer.transportID = transportInstanceID
-        try? transmit(deltaMangled(answer, for: desiring), on: desiring)
+        try? emit(deltaMangled(answer, for: desiring), on: desiring)
       }
 
       // Answer the peers waiting on a search for this destination
@@ -6765,7 +6789,7 @@ public final class Transport: @unchecked Sendable {
         // `new_announce.send()` (`:2455`) leaves through `Transport.outbound`, which applies
         // `local_hops_delta` (`:1594-1597`).
         for target in waiting.requestingInterfaces where target !== interface {
-          try? transmit(deltaMangled(replay, for: target), on: target)
+          try? emit(deltaMangled(replay, for: target), on: target)
         }
       }
       // `# Resolve potential in-flight path requests` (`Transport.py:2478-2481`). The
@@ -6894,6 +6918,7 @@ public final class Transport: @unchecked Sendable {
       data: body
     )
     if let iface = onInterface {
+      guard iface.interfaceState.outgoing else { return }
       try transmit(packet, on: iface)
       // Mirrors Python: `interface.sent_path_request(size=len(raw))` after sending
       // (`Transport.py:1601`).
@@ -7131,7 +7156,7 @@ public final class Transport: @unchecked Sendable {
       response.transportID = transportInstanceID
       // Python's answer leaves through `Transport.outbound` (`:808-813`), which applies
       // `local_hops_delta` (`:1594-1597`).
-      try? transmit(deltaMangled(response, for: interface), on: interface)
+      try? emit(deltaMangled(response, for: interface), on: interface)
       // `if not Transport.owner.is_connected_to_shared_instance:
       // RNS.Identity._used_destination_data(packet.destination_hash)` (`Transport.py:3521`).
       if !isConnectedToSharedInstance { markDestinationUsed(target) }
@@ -7522,7 +7547,7 @@ public final class Transport: @unchecked Sendable {
     )
     // Send on the same interface the data packet arrived on, so
     // the proof travels back toward the sender.
-    try? transmit(proof, on: sourceInterface)
+    try? emit(proof, on: sourceInterface)
   }
 
   // MARK: - Announce queue helpers
@@ -7619,6 +7644,7 @@ public final class Transport: @unchecked Sendable {
   private func emitRelayedAnnounce(
     _ packet: Packet, on iface: any Interface, emitted: TimeInterval, now: TimeInterval
   ) {
+    guard iface.interfaceState.outgoing else { return }
     let nextHop = nextHopInterface(for: packet.destinationHash)
     // Interface-mode-based forwarding filter (mirrors Python Transport.outbound):
     // - Announces received from ACCESS_POINT interfaces (clients talking "up")
@@ -7650,7 +7676,7 @@ public final class Transport: @unchecked Sendable {
     if canSend {
       try? transmit(deltaMangled(packet, for: iface), on: iface)
     } else {
-      scheduleDrain(of: queue, forInterfaceNamed: iface.name)
+      scheduleDrain(of: queue, for: ObjectIdentifier(iface))
     }
   }
 
@@ -7658,8 +7684,8 @@ public final class Transport: @unchecked Sendable {
   private func announceQueue(for iface: any Interface) -> AnnounceQueue {
     queueLock.lock()
     defer { queueLock.unlock() }
-    let queue = announceQueues[iface.name, default: AnnounceQueue()]
-    announceQueues[iface.name] = queue
+    let queue = announceQueues[ObjectIdentifier(iface), default: AnnounceQueue()]
+    announceQueues[ObjectIdentifier(iface)] = queue
     return queue
   }
 
@@ -7701,19 +7727,20 @@ public final class Transport: @unchecked Sendable {
     queueLock.lock()
     let snapshot = announceQueues
     queueLock.unlock()
-    for (name, queue) in snapshot { drain(queue, forInterfaceNamed: name) }
+    for (key, queue) in snapshot { drain(queue, for: key) }
   }
 
   /// Sends what `queue` may send now, then schedules the next drain.
-  private func drain(_ queue: AnnounceQueue, forInterfaceNamed name: String) {
+  private func drain(_ queue: AnnounceQueue, for key: ObjectIdentifier) {
     lock.lock()
     let ifaceSnapshot = interfaces
     lock.unlock()
-    guard let iface = ifaceSnapshot.first(where: { $0.name == name && $0.isOnline }) else { return }
+    guard let iface = ifaceSnapshot.first(where: { ObjectIdentifier($0) == key && $0.isOnline })
+    else { return }
     let packets = queue.drain(
       now: Date().timeIntervalSince1970, bitrate: iface.bitrate, announceCap: iface.announceCap)
     for pkt in packets { try? transmit(pkt, on: iface) }
-    scheduleDrain(of: queue, forInterfaceNamed: name)
+    scheduleDrain(of: queue, for: key)
   }
 
   /// Drains `queue` when its window opens, unless a drain is already scheduled.
@@ -7721,7 +7748,7 @@ public final class Transport: @unchecked Sendable {
   /// Mirrors Python's `threading.Timer(wait_time, interface.process_announce_queue)`
   /// (`Transport.py:1864-1867`, `Interface.py:492-494`). The timer holds the queue weakly, so it
   /// does nothing after `dropAnnounceQueues()`.
-  private func scheduleDrain(of queue: AnnounceQueue, forInterfaceNamed name: String) {
+  private func scheduleDrain(of queue: AnnounceQueue, for key: ObjectIdentifier) {
     guard isRunning, let delay = queue.claimDrainTimer(now: Date().timeIntervalSince1970) else {
       return
     }
@@ -7730,7 +7757,7 @@ public final class Transport: @unchecked Sendable {
       guard let queue else { return }
       queue.releaseDrainTimer()
       guard let self, self.isRunning else { return }
-      self.drain(queue, forInterfaceNamed: name)
+      self.drain(queue, for: key)
     }
   }
 
@@ -7779,7 +7806,6 @@ public final class Transport: @unchecked Sendable {
   private func forward(_ packet: Packet, from sourceInterface: Interface, path: PathEntry) {
     guard packet.hops < propagationLimit else { return }
     guard let outbound = path.nextHopInterface, outbound.isOnline else { return }
-    guard outbound !== sourceInterface else { return }  // never bounce
     var forwarded = packet
     // `to_local_client` holds for a path Python counts as 0 hops (`Transport.py:1968`), which
     // a local client's destination is and a mesh neighbour isn't.
@@ -7859,7 +7885,7 @@ public final class Transport: @unchecked Sendable {
     )
     interface.interfaceState.tunnelSynthesis.emitted = true
     guard interface.isOnline else { return }
-    try? transmit(packet, on: interface)
+    try? emit(packet, on: interface)
     interface.wantsTunnel = false
     if !reverse {
       interface.interfaceState.tunnelSynthesis.localTunnelID = Hashes.fullHash(tunnelIDData)

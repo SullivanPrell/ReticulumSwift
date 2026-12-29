@@ -50,23 +50,19 @@ public final class I2PInterface: Interface, @unchecked Sendable {
 
   // MARK: - Traffic counters
   //
-  // The parent does no I/O of its own. Every byte moves through a dialed (`peerInterfaces`) or
-  // accepted (`spawned`) peer with its own lock-guarded counters, so these sum the peers.
+  // The parent does no I/O of its own. Its peers add to these totals, which outlive them.
+  let counters = InterfaceCounters()
 
-  private var allPeers: [I2PInterfacePeer] {
-    lock.lock()
-    defer { lock.unlock() }
-    return peerInterfaces + spawned
-  }
-
-  /// Total bytes received across every peer.
-  public var rxBytes: Int { allPeers.reduce(0) { $0 + $1.rxBytes } }
-  /// Total bytes transmitted across every peer.
-  public var txBytes: Int { allPeers.reduce(0) { $0 + $1.txBytes } }
+  /// Total bytes received across every peer (`Transport.py:1983-1984`).
+  public var rxBytes: Int { counters.rxBytes }
+  /// Total bytes transmitted by accepted peers.
+  ///
+  /// Python leaves dialed peers out (`I2PInterface.py:576`, `:842`).
+  public var txBytes: Int { counters.txBytes }
   /// Total packets received across every peer.
-  public var rxPackets: Int { allPeers.reduce(0) { $0 + $1.rxPackets } }
-  /// Total packets transmitted across every peer.
-  public var txPackets: Int { allPeers.reduce(0) { $0 + $1.txPackets } }
+  public var rxPackets: Int { counters.rxPackets }
+  /// Total packets transmitted by accepted peers.
+  public var txPackets: Int { counters.txPackets }
 
   // Hardware MTU
   /// Hardware maximum transmission unit in bytes, or `nil` when unconstrained.
@@ -195,6 +191,7 @@ public final class I2PInterface: Interface, @unchecked Sendable {
         name: "\(name) to \(peerAddr)",
         targetI2PDestination: peerAddr,
         parentInterface: self)
+      peer.countsSentInParent = false
       peer.samPort = daemon.samPort
       peer.socketFactory = samSocketFactory
       peer.ifacIdentity = ifacIdentity

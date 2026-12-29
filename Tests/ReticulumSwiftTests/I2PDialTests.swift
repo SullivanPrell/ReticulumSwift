@@ -560,6 +560,42 @@ final class I2PInterfacePeerSpawnTests: XCTestCase {
       "Python parent I2PInterface never transmits (process_outgoing: pass)")
   }
 
+  /// The parent keeps its own totals: everything received, and what accepted peers sent
+  /// (`Transport.py:1983-1984`, `I2PInterface.py:576`, `:842`).
+  func testTheParentsTotalsOutliveItsPeers() {
+    let dialed = streamSocket()
+    let accepted = streamSocket()
+    let factory = MockSAMSocketFactory([sessionSocket(), dialed, sessionSocket(), accepted])
+    let iface = makeInterface(peers: [fakeB64Dest], factory: factory)
+    let dialedOnline = expectation(description: "dialed peer online")
+    iface.onPeerConnected = { _ in dialedOnline.fulfill() }
+    try? iface.start()
+    wait(for: [dialedOnline], timeout: 3)
+    let peer = I2PInterfacePeer(
+      name: "accepted", targetI2PDestination: fakeB64Dest, parentInterface: iface)
+    peer.socketFactory = { factory.make() }
+    iface.addSpawnedInterface(peer)
+    let acceptedOnline = expectation(description: "accepted peer online")
+    peer.onConnected = { _ in acceptedOnline.fulfill() }
+    try? peer.start()
+    wait(for: [acceptedOnline], timeout: 3)
+
+    let payload = Data([1, 2, 3])
+    iface.peerInterfaces[0].processOutgoing(payload)
+    peer.processOutgoing(payload)
+    dialed.pushInbound(HDLC.frame(payload))
+    accepted.pushInbound(HDLC.frame(payload))
+    iface.removeSpawnedInterface(peer)
+    peer.stop()
+
+    XCTAssertEqual(iface.txBytes, HDLC.frame(payload).count)
+    XCTAssertEqual(iface.txPackets, 1)
+    XCTAssertEqual(iface.rxBytes, 2 * payload.count)
+    XCTAssertEqual(iface.rxPackets, 2)
+    iface.stop()
+    XCTAssertEqual(iface.rxPackets, 2)
+  }
+
   func testStartSpawnsOnePeerPerConfiguredDestination() {
     let factory = MockSAMSocketFactory([
       sessionSocket(), streamSocket(),

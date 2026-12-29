@@ -3,6 +3,60 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- `TCPRNodeTransport`, and `port = tcp://<host>` in an `RNodeInterface` block, which reach an RNode
+  over Wi-Fi (`RNodeInterface.py:188-193`).
+- `AutoInterfacePeer`. An `AutoInterface` now spawns one interface per peer, as Python does
+  (`AutoInterface.py:649-650`), and `AutoInterface` itself carries no traffic.
+  `AutoInterface.peerInterfaces`, `onPeerConnected` and `onPeerDisconnected` follow them.
+- `AutoInterface` reads `devices`, `ignored_devices`, `discovery_scope` and
+  `multicast_address_type`, and beacons back to a peer it hears by unicast.
+- `TCPClientInterface` reads `kiss_framing`, `i2p_tunneled` and `fixed_mtu`. `TCPServerInterface`
+  reads `i2p_tunneled` and `prefer_ipv6`.
+- `Stamps.maxWorkers`, set by `max_workers` in `[stamps]`, limits the threads that a stamped key
+  grinds on (`Reticulum.py:581-583`).
+- `InterfaceState.outgoing`.
+- A `TCPClientInterface` with KISS framing announces itself for discovery as a `KISSInterface`
+  (`Discovery.py:226-228`).
+
+### Changed
+
+- A channel waits at least one second before it resends, which is how often Python looks at receipts
+  (`Transport.py:339`). On a fast link, five tries took 0.8 seconds, so a peer that paused for a
+  moment lost the link.
+- Sent bytes count what goes on the wire, framing and access code included, for TCP, Backbone, local
+  and UDP interfaces.
+
+### Fixed
+
+- A transport node with one interface relays between two neighbors on it. Announces, link requests
+  and link traffic weren't sent back out of the interface they came in on, so two nodes that could
+  each hear only the relay never reached each other (`Transport.py:1741-1752`, `:2439-2491`,
+  `:2708-2746`).
+- Clients of one TCP server have separate announce queues. They shared one, because the queues were
+  keyed by a name that every client has.
+- A channel message lost in transit is resent while later messages keep flowing. Each send restarted
+  the timers of all the earlier messages, so the receiver ran out of room and dropped messages that
+  the sender counted as delivered.
+- A channel packet that arrives before the channel is open isn't proved, so the sender tries again
+  (`Link.py:1270-1273`). It was proved, then dropped.
+- A proof that arrives while its channel packet is still being sent counts.
+- `remote_management_allowed` takes effect. The list was read but never reached the management
+  destination, so every remote `rnstatus` and `rnpath` was refused.
+- `outgoing = no` stops an interface from sending. It was ignored.
+- A quoted value in the config loses its quotes, and `#` inside quotes doesn't start a comment.
+- An interface block is on when either `enabled` or `interface_enabled` says so.
+- `port` and `device` win over `listen_port` and `listen_ip` for a TCP server. A `device` without an
+  address is an error (`TCPInterface.py:475`). The server listened on every device instead.
+- A server's row and the node's totals include the bytes its clients send.
+- An `I2PInterface` keeps its totals when a peer leaves. They count what accepted peers send and
+  what every peer receives (`I2PInterface.py:842`).
+- The announce rate table drops entries that are quiet for an hour (`Transport.py:1057-1060`). It
+  grew for as long as the node ran.
+
 ## [2.0.3] - forwarded path requests share the announce cap
 
 ### Fixed

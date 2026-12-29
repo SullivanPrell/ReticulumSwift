@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: LicenseRef-Reticulum
 //===----------------------------------------------------------------------===//
 
+import Network
 import XCTest
 
 @testable import ReticulumSwift
@@ -451,6 +452,217 @@ final class InterfaceConstructionTests: XCTestCase {
         + "(`TCPInterface.py:517,548`); it was read by nothing")
   }
 
+  private func server(_ keys: String) throws -> TCPServerInterface {
+    let stack = makeStack()
+    try stack.synthesizeInterfaces(
+      from: parse(
+        """
+          [[Server]]
+            type = TCPServerInterface
+            enabled = yes
+            \(keys.replacingOccurrences(of: "\n", with: "\n        "))
+        """))
+    let server = try XCTUnwrap(stack.transport.interfaces.first as? TCPServerInterface)
+    server.stop()
+    return server
+  }
+
+  /// `port` wins over `listen_port`, and `device` over `listen_ip` (`TCPInterface.py:531-532`,
+  /// `:560-566`).
+  func testTCPServerKeyPrecedence() throws {
+    let ports = try freeLoopbackPorts(2)
+    let server = try server(
+      "listen_port = \(ports[0])\nport = \(ports[1])\nlisten_ip = 0.0.0.0\ndevice = lo0")
+    XCTAssertEqual(server.port, ports[1])
+    XCTAssertEqual(server.bindIP, "127.0.0.1")
+  }
+
+  /// A device with only IPv6 addresses, such as Yggdrasil's, and `prefer_ipv6` bind IPv6
+  /// (`TCPInterface.py:478-505`).
+  func testTCPServerBindsIPv6() throws {
+    XCTAssertEqual(try server("listen_port = 0\ndevice = lo0\nprefer_ipv6 = yes").bindIP, "::1")
+
+    let port = try freeLoopbackPort()
+    let stack = makeStack()
+    try stack.synthesizeInterfaces(
+      from: parse(
+        """
+          [[Server]]
+            type = TCPServerInterface
+            enabled = yes
+            listen_ip = localhost
+            listen_port = \(port)
+            prefer_ipv6 = yes
+        """))
+    let named = try XCTUnwrap(stack.transport.interfaces.first as? TCPServerInterface)
+    defer { named.stop() }
+    XCTAssertEqual(named.displayName, "TCPServerInterface[Server/localhost:\(port)]")
+    let client = TCPClientInterface(name: "six", host: "::1", port: port)
+    defer { client.stop() }
+    try client.start()
+    XCTAssertTrue(client.isOnline)
+  }
+
+  /// A device that is absent fails (`TCPInterface.py:475`, `UDPInterface.py:52`).
+  ///
+  /// Listening on every address in its place would open the port to networks the operator
+  /// didn't name.
+  func testAnAbsentDeviceIsAnErrorAndNotEveryAddress() {
+    XCTAssertThrowsError(try server("listen_port = 0\ndevice = nosuch0"))
+    XCTAssertThrowsError(
+      try makeStack().synthesizeInterfaces(
+        from: parse(
+          """
+            [[Segment]]
+              type = UDPInterface
+              enabled = yes
+              device = nosuch0
+              port = 0
+          """)))
+  }
+
+  // MARK: - TCP client keys
+
+  private func client(_ keys: String, port: UInt16) throws -> TCPClientInterface {
+    let stack = makeStack()
+    try stack.synthesizeInterfaces(
+      from: parse(
+        """
+          [[Client]]
+            type = TCPClientInterface
+            enabled = yes
+            target_host = 127.0.0.1
+            target_port = \(port)
+            \(keys.replacingOccurrences(of: "\n", with: "\n        "))
+        """))
+    return try XCTUnwrap(stack.transport.interfaces.first as? TCPClientInterface)
+  }
+
+  /// `kiss_framing` talks to a software TNC: KISS frames both ways, the port nibble ignored, and
+  /// no tunnel (`TCPInterface.py:260`, `:333-334`, `:371-401`).
+  func testTCPClientKISSFraming() throws {
+    let received = Locked(wrappedValue: Data())
+    let accepted = Locked<NWConnection?>(wrappedValue: nil)
+    let (listener, port) = try readyLoopbackListener { connection in
+      accepted.wrappedValue = connection
+      connection.start(queue: .global())
+      connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { data, _, _, _ in
+        received.wrappedValue = data ?? Data()
+      }
+    }
+    defer { listener.cancel() }
+    let client = try client("kiss_framing = yes\nfixed_mtu = 500", port: port)
+    defer { client.stop() }
+    XCTAssertFalse(client.wantsTunnel)
+    XCTAssertEqual(client.hwMtu, 500)
+    XCTAssertTrue(client.fixedMtu)
+    XCTAssertFalse(client.autoconfigureMtu)
+
+    let packet = Packet(
+      destinationType: .plain, packetType: .data, destinationHash: Data(repeating: 0xC0, count: 16),
+      data: Data([0xDB, 0x7E, 0x7D]))
+    try client.send(packet)
+    let raw = try packet.pack()
+    for _ in 0..<100 where received.wrappedValue.isEmpty { usleep(20_000) }
+    XCTAssertEqual(received.wrappedValue, KISS.frame(raw))
+    XCTAssertEqual(client.txBytes, KISS.frame(raw).count)
+
+    let inbound = expectation(description: "a frame from TNC port 1")
+    client.rawInboundHandler = { frame, _ in
+      XCTAssertEqual(frame, raw)
+      inbound.fulfill()
+    }
+    accepted.wrappedValue?.send(
+      content: KISS.frameData(Data([1]), command: 0x06) + KISS.frameData(raw, command: 0x10),
+      completion: .idempotent)
+    wait(for: [inbound], timeout: 5)
+  }
+
+  /// `fixed_mtu` below the protocol's MTU raises (`TCPInterface.py:112`).
+  func testTCPClientFixedMTUBelowTheProtocolsIsAnError() throws {
+    let port = try freeLoopbackPort()
+    XCTAssertThrowsError(try client("fixed_mtu = 499", port: port))
+  }
+
+  /// `i2p_tunneled` selects the slower keepalive timers, on both sides (`TCPInterface.py:182-206`,
+  /// `:592`).
+  func testI2PTunneledSelectsTheSlowerKeepalive() throws {
+    let port = try freeLoopbackPort()
+    let stack = makeStack()
+    try stack.synthesizeInterfaces(
+      from: parse(
+        """
+          [[Server]]
+            type = TCPServerInterface
+            enabled = yes
+            listen_ip = 127.0.0.1
+            listen_port = \(port)
+            i2p_tunneled = yes
+        """))
+    let server = try XCTUnwrap(stack.transport.interfaces.first as? TCPServerInterface)
+    defer { server.stop() }
+    let idle = Locked<Int32>(wrappedValue: 0)
+    let accepted = expectation(description: "accepted")
+    server.acceptedDescriptorHandlerForTesting = { fd in
+      var value: Int32 = 0
+      var length = socklen_t(MemoryLayout<Int32>.size)
+      getsockopt(fd, Int32(IPPROTO_TCP), TCP_KEEPALIVE, &value, &length)
+      idle.wrappedValue = value
+      accepted.fulfill()
+    }
+    let client = try client("i2p_tunneled = yes", port: port)
+    defer { client.stop() }
+    wait(for: [accepted], timeout: 5)
+    XCTAssertEqual(client.handedOverTCPOptionsForTesting?.keepaliveIdle, 10)
+    XCTAssertEqual(idle.wrappedValue, 10)
+  }
+
+  // MARK: - Traffic
+
+  /// `txb` is the bytes put on the medium, IFAC and framing included, and a server's client adds
+  /// to the server too (`TCPInterface.py:342-344`, `UDPInterface.py:134`).
+  func testTransmittedBytesCountTheFrameAndReachTheServer() throws {
+    let port = try freeLoopbackPort()
+    let server = TCPServerInterface(name: "hub", port: port, bindIP: "127.0.0.1")
+    let udp = UDPInterface(name: "udp", forwardHost: "127.0.0.1", forwardPort: port)
+    let client = TCPClientInterface(name: "tcp", host: "127.0.0.1", port: port)
+    for iface: any Interface in [server, udp, client] {
+      Reticulum.applyIfacConfiguration(
+        to: iface, from: .init(name: "x", type: "x", enabled: true, parameters: ["passphrase": "p"])
+      )
+    }
+    let spawned = Locked<(any Interface)?>(wrappedValue: nil)
+    let connected = expectation(description: "connected")
+    server.onClientConnected = {
+      spawned.wrappedValue = $0
+      connected.fulfill()
+    }
+    try server.start()
+    defer { server.stop() }
+    try client.start()
+    defer { client.stop() }
+    try udp.start()
+    defer { udp.stop() }
+    wait(for: [connected], timeout: 5)
+
+    let packet = Packet(
+      destinationType: .plain, packetType: .data, destinationHash: Data(repeating: 1, count: 16),
+      data: Data(repeating: 0x7E, count: 40))
+    let framed = HDLC.frame(client.wrapIfac(try packet.pack())).count
+    try client.send(packet)
+    XCTAssertEqual(client.txBytes, framed)
+    let accepted = try XCTUnwrap(spawned.wrappedValue)
+    try accepted.send(packet)
+    XCTAssertEqual(accepted.txBytes, framed)
+    XCTAssertEqual(server.txBytes, framed)
+    try udp.send(packet)
+    XCTAssertEqual(udp.txBytes, udp.wrapIfac(try packet.pack()).count)
+
+    for _ in 0..<100 where accepted.rxBytes == 0 { usleep(20_000) }
+    XCTAssertGreaterThan(accepted.rxBytes, 0)
+    XCTAssertEqual(server.rxBytes, accepted.rxBytes)
+  }
+
   /// The manual's `device = eth0` / `port = 4242` block: `port` fills whichever of
   /// `listen_port` and `forward_port` is unset (`UDPInterface.py:68-72`).
   func testUDPPortKeyFillsListenAndForwardPorts() throws {
@@ -470,4 +682,47 @@ final class InterfaceConstructionTests: XCTestCase {
     XCTAssertEqual(udp.listenPort, UInt16(port))
     XCTAssertEqual(udp.forwardPort, UInt16(port))
   }
+
+  // MARK: - AutoInterface keys
+
+  #if canImport(Darwin)
+  private func autoInterface(_ keys: String) throws -> AutoInterface {
+    let ports = try freeLoopbackPorts(2)
+    let stack = makeStack()
+    try stack.synthesizeInterfaces(
+      from: parse(
+        """
+          [[Auto]]
+            type = AutoInterface
+            enabled = yes
+            group_id = \(UUID())
+            discovery_port = \(ports[0])
+            data_port = \(ports[1])
+            \(keys)
+        """))
+    let iface = try XCTUnwrap(stack.transport.interfaces.first as? AutoInterface)
+    iface.stop()
+    return iface
+  }
+
+  /// `devices` and `ignored_devices` choose the network interfaces (`AutoInterface.py:111-112`).
+  func testAutoInterfaceReadsTheDeviceKeys() throws {
+    XCTAssertTrue(try autoInterface("devices = \"nosuch0\", nosuch1").adoptedInterfaces.isEmpty)
+
+    let all = try autoInterface("").adoptedInterfaces.keys
+    try XCTSkipIf(all.isEmpty, "no IPv6 link-local interface on this host")
+    XCTAssertTrue(
+      try autoInterface("ignored_devices = \(all.joined(separator: ", "))")
+        .adoptedInterfaces.isEmpty)
+  }
+
+  /// `discovery_scope` and `multicast_address_type` choose the group's address
+  /// (`AutoInterface.py:177-212`).
+  func testAutoInterfaceReadsTheMulticastKeys() throws {
+    let iface = try autoInterface(
+      "discovery_scope = Site\n        multicast_address_type = permanent")
+    XCTAssertEqual(iface.mcastAddress.prefix(5), "ff05:")
+    XCTAssertThrowsError(try autoInterface("discovery_scope = planet"))
+  }
+  #endif
 }

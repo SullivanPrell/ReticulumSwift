@@ -11,11 +11,8 @@
 import Foundation
 import Network
 
-/// Connects to a remote Reticulum node over TCP and exchanges HDLC-framed
-/// packet bytes.
-///
-/// Wire-compatible with `RNS.Interfaces.TCPInterface` running
-/// in HDLC mode (`kiss_framing=False`, the default).
+/// Connects to a remote Reticulum node over TCP and exchanges HDLC-framed packet bytes, or
+/// KISS-framed ones with a software TNC.
 ///
 /// `@unchecked Sendable`: `stateLock` guards the connection state and `@Locked` the settings.
 public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @unchecked Sendable {
@@ -46,7 +43,11 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   /// Hardware maximum transmission unit in bytes.
   @Locked public var hwMtu: Int? = 262_144
   /// Whether the link maximum transmission unit is negotiated with the peer.
-  public let autoconfigureMtu: Bool = true
+  public var autoconfigureMtu: Bool { !fixedMtu }
+  /// Whether `hwMtu` is the configured `fixed_mtu`.
+  public let fixedMtu: Bool
+  let kissFraming: Bool
+  private let i2pTunneled: Bool
 
   /// Called with each packet decoded from an inbound frame.
   @Locked public var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
@@ -86,13 +87,12 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
 
   private var connection: NWConnection?
   private let queue: DispatchQueue
-  private var decoder = HDLC.FrameDecoder()
   private var reconnectTimer: DispatchSourceTimer?
   private var reconnectCount: Int = 0
   private var everConnected = false
   private var stopped = false
   private var dials = 0
-  /// Guards `connection`, its `decoder`, `reconnectTimer`, `reconnectCount`, `stopped`,
+  /// Guards `connection`, `reconnectTimer`, `reconnectCount`, `stopped`,
   /// `everConnected` and `dials`, which are touched both from the caller thread (start/stop/send)
   /// and from this interface's serial queue (connect/stateUpdate/receive).
   ///
@@ -134,10 +134,20 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   }
 
   /// Creates a client interface connecting to a TCP host and port.
-  public init(name: String, host: String, port: UInt16) {
+  ///
+  /// `kissFraming` is for a software TNC, `i2pTunneled` selects Python's slower keepalive timers,
+  /// and `fixedMtu` replaces the MTU the bitrate gives (`TCPInterface.py:103-117`).
+  public init(
+    name: String, host: String, port: UInt16, kissFraming: Bool = false, i2pTunneled: Bool = false,
+    fixedMtu: Int? = nil
+  ) {
     self.name = name
     self.host = host
     self.port = port
+    self.kissFraming = kissFraming
+    self.i2pTunneled = i2pTunneled
+    self.fixedMtu = fixedMtu != nil
+    if let fixedMtu { self.hwMtu = fixedMtu }
     self.queue = DispatchQueue(label: "ReticulumSwift.TCPClientInterface.\(name)")
   }
 
@@ -182,8 +192,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
     stateLock.unlock()
     guard let conn, isOnline else { return }
     let raw = try packet.pack()
-    let framed = HDLC.frame(wrapIfac(raw))
-    counters.addTx(bytes: raw.count)  // Python counts raw (unframed) bytes
+    let framed = kissFraming ? KISS.frame(wrapIfac(raw)) : HDLC.frame(wrapIfac(raw))
+    counters.addTx(bytes: framed.count)
     conn.send(content: framed, completion: .contentProcessed { _ in })
   }
 
@@ -207,7 +217,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
       stateLock.unlock()
       return
     }
-    let socketOptions = RNSSocketOptions.tcpParameters(connectTimeout: Self.initialConnectTimeout)
+    let socketOptions = RNSSocketOptions.tcpParameters(
+      connectTimeout: Self.initialConnectTimeout, i2pTunneled: i2pTunneled)
     handedOverTCPOptionsForTesting = socketOptions.options
     let conn = NWConnection(to: endpoint, using: socketOptions.parameters)
     // Cancel whatever is being replaced. A reconnect fires from a timer, not from
@@ -215,9 +226,6 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
     // leaves it in CLOSE_WAIT until something closes this half.
     let superseded = connection
     connection = conn
-    // Each connection gets a fresh frame decoder; carrying a half-decoded frame
-    // across a reconnect would corrupt the first packet of the new session.
-    decoder = HDLC.FrameDecoder()
     dials += 1
     stateLock.unlock()
     superseded?.cancel()
@@ -244,7 +252,8 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
         self.everConnected = true
         self.stateLock.unlock()
         self.isOnline = true
-        self.noteConnected()
+        // A software TNC has no tunnel to synthesize (`TCPInterface.py:260`).
+        if !self.kissFraming { self.noteConnected() }
         if reconnected {
           // Python: `RNS.log("Reconnected socket for "+str(self)+".", LOG_INFO)`
           Reticulum.log("Reconnected socket for \(self.displayName).", level: .info)
@@ -333,24 +342,36 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
   private func beginReceiveLoop() {
     stateLock.lock()
     let current = connection
-    let decoder = self.decoder
     stateLock.unlock()
     guard let current else { return }
-    receive(on: current, decoder: decoder)
+    // Each connection gets a fresh frame decoder; carrying a half-decoded frame
+    // across a reconnect would corrupt the first packet of the new session.
+    if kissFraming {
+      let decoder = KISS.FrameDecoder()
+      // The high nibble is a TNC port, which Python strips (`TCPInterface.py:384-388`).
+      receive(on: current) { data, _, _ in
+        decoder.feed(data).filter { $0.command & 0x0F == KISS.cmdData }.map(\.data)
+      }
+    } else {
+      let decoder = HDLC.FrameDecoder()
+      receive(on: current) { decoder.feed($0, hwMtu: $1, ifacSize: $2) }
+    }
   }
 
   /// Reads `current` until it ends.
   ///
   /// The loop keeps its own connection and decoder, so a superseded connection
   /// never feeds the live one's decoder or starts a second receive on it.
-  private func receive(on current: NWConnection, decoder: HDLC.FrameDecoder) {
+  private func receive(
+    on current: NWConnection, decode: @escaping (Data, _ hwMtu: Int?, _ ifacSize: Int) -> [Data]
+  ) {
     // Only this connection's receive chain feeds the decoder, one callback at a time.
-    nonisolated(unsafe) let decoder = decoder
+    nonisolated(unsafe) let decode = decode
     current.receive(minimumIncompleteLength: 1, maximumLength: 4096) {
       [weak self] data, _, isComplete, error in
       guard let self else { return }
       if let data, !data.isEmpty {
-        let frames = unsafe decoder.feed(data, hwMtu: self.hwMtu, ifacSize: self.ifacSize)
+        let frames = unsafe decode(data, self.hwMtu, self.ifacSize)
         for frame in frames {
           self.counters.addRx(bytes: frame.count)  // Python counts unframed payload bytes
           if let h = self.rawInboundHandler {
@@ -377,7 +398,7 @@ public final class TCPClientInterface: Interface, MtuAutoconfiguringInterface, @
         self.dropAndScheduleReconnect(current)
         return
       }
-      unsafe self.receive(on: current, decoder: decoder)
+      unsafe self.receive(on: current, decode: decode)
     }
   }
 }

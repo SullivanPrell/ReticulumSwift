@@ -49,6 +49,11 @@ final class AnnounceRetryTests: XCTestCase {
     return (t, inbound, outbound)
   }
 
+  /// Runs the job pass that ends the random window (`Transport.py:2712`).
+  private func sendFirstCopies(_ t: Transport) {
+    t.processAnnounceRetries(now: Date().timeIntervalSince1970 + Transport.pathfinderRW)
+  }
+
   private func makeAnnounce(_ aspect: String) throws -> (Packet, Data) {
     let id = Identity()
     let dest = try Destination(
@@ -57,8 +62,10 @@ final class AnnounceRetryTests: XCTestCase {
     return (try Announce.make(for: dest), dest.hash)
   }
 
-  /// After the immediate forward, exactly one retransmission fires once the
-  /// grace period elapses; a further job pass does nothing (retry limit hit).
+  /// The interface the announce arrived on gets its first copy after the random window, then
+  /// one retransmission goes out everywhere once the grace period elapses.
+  ///
+  /// A further job pass does nothing (retry limit hit).
   func testRetransmitsOnceAfterGrace() throws {
     let (t, inbound, outbound) = makeNode()
     let (announce, _) = try makeAnnounce("retry")
@@ -68,7 +75,8 @@ final class AnnounceRetryTests: XCTestCase {
     let firstHops = outbound.sent[0].hops
 
     // Before the grace window elapses, no retry.
-    t.processAnnounceRetries(now: Date().timeIntervalSince1970)
+    sendFirstCopies(t)
+    XCTAssertEqual(inbound.sent.count, 1)
     XCTAssertEqual(outbound.sent.count, 1, "no retry before the grace window")
 
     // After the grace window, exactly one retransmission.
@@ -95,6 +103,8 @@ final class AnnounceRetryTests: XCTestCase {
     inbound.inboundHandler?(announce, inbound)
     XCTAssertEqual(outbound.sent.count, 1)
 
+    sendFirstCopies(t)
+
     // A downstream node re-broadcast the forward one hop further on.
     var passedOn = announce
     passedOn.headerType = .type2
@@ -115,6 +125,8 @@ final class AnnounceRetryTests: XCTestCase {
 
     inbound.inboundHandler?(announce, inbound)
     XCTAssertEqual(outbound.sent.count, 1)
+
+    sendFirstCopies(t)
 
     // Two sibling transport nodes at the same distance re-broadcast it.
     for _ in 0..<Transport.localRebroadcastsMax {
@@ -159,6 +171,7 @@ final class AnnounceRetryTests: XCTestCase {
     let (t, inbound, _) = makeNode()
     let (announce, hash) = try makeAnnounce("culled")
     inbound.inboundHandler?(announce, inbound)
+    sendFirstCopies(t)
 
     t.detach(interface: inbound)
     t.sweepExpiredPaths()

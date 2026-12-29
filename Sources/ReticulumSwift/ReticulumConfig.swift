@@ -93,10 +93,10 @@ public struct ReticulumConfig: Sendable {
     ///
     /// Mirrors Python's `enable_remote_management = True`.
     public var remoteManagementEnabled: Bool = false
-    /// Identities allowed to access remote management.
-    ///
-    /// Mirrors Python's `remote_management_allowed = <hex>`.
+    /// Identities allowed to access remote management, besides the file's.
     public var remoteManagementAllowed: [Identity] = []
+    /// Identity hashes `remote_management_allowed` lists (`Reticulum.py:673-682`).
+    public var remoteManagementAllowedHashes: [Data] = []
     /// Whether callers may attach, detach and reload interfaces on this instance.
     ///
     /// Mirrors Python's `enable_interface_management`, on unless set to a false value
@@ -190,10 +190,10 @@ public struct ReticulumConfig: Sendable {
     ///
     /// Mirrors Python's `network_identity` (`Reticulum.py:513-534`).
     public var networkIdentityPath: String? = nil
-    /// Mirrors Python's `use_implicit_proof` (`Reticulum.py:568-571`), which assigns both
+    /// Mirrors Python's `use_implicit_proof` (`Reticulum.py:696-699`), which assigns both
     /// directions. `nil` keeps the default of `true`.
     public var useImplicitProof: Bool? = nil
-    /// Mirrors Python's `link_mtu_discovery` (`Reticulum.py:537-539`). `nil` keeps the
+    /// Mirrors Python's `link_mtu_discovery` (`Reticulum.py:659-662`). `nil` keeps the
     /// default of `true`.
     public var linkMtuDiscovery: Bool? = nil
     /// Overrides the bitrate reported by the shared-instance interface.
@@ -303,9 +303,11 @@ public struct ReticulumConfig: Sendable {
     public var destinationCost, destinationValue, prCost, prValue, lrCost: Double?
     /// `lr_stamp_timeout` and `pr_stamp_timeout` in seconds, unclamped.
     public var lrStampTimeout, prStampTimeout: Double?
+    /// `max_workers`, unclamped.
+    public var maxWorkers: Int?
 
     /// Applies the section, clamping costs to `STAMP_COST_CAP`, `lr_cost` to `LINK_COST_CAP`
-    /// and the timeouts to at least 20 ms.
+    /// and the timeouts to at least 20 ms. `max_workers` sets ``Stamps/maxWorkers``.
     public func apply(to stamps: inout StampSettings) {
       if enforceStamps {
         stamps.enforced = true
@@ -322,6 +324,7 @@ public struct ReticulumConfig: Sendable {
       if let v = lrCost { stamps.lrCost = max(0, min(v, Double(Transport.linkCostCap))) }
       if let v = lrStampTimeout { stamps.linkStampTimeout = max(0.020, v) }
       if let v = prStampTimeout { stamps.prStampTimeout = max(0.020, v) }
+      if let v = maxWorkers { Stamps.maxWorkers = max(1, v) }
     }
   }
 
@@ -456,50 +459,36 @@ public struct ReticulumConfig: Sendable {
       currentSubBlocks = []
     }
 
-    for rawLine in text.components(separatedBy: .newlines) {
-      // Strip inline comments. `components(separatedBy:)` always yields at least one
-      // element, so the fallback is unreachable.
-      let line = (rawLine.components(separatedBy: "#").first ?? rawLine)
-        .trimmingCharacters(in: .whitespaces)
-      guard !line.isEmpty else { continue }
-
-      // [[[Sub-block]]]: must be tested before `[[`, which its brackets also satisfy;
-      // that precedence inversion is what leaked RNodeMulti radio rows out as top-level
-      // interfaces named `[sub]`.
-      if line.hasPrefix("[[[") && line.hasSuffix("]]]") {
+    for rawLine in text.pythonLines {
+      let key: String
+      let value: String
+      switch RNGitConfigFile.line(rawLine) {
+      case .section(let depth, let name) where depth >= 3:
         // A sub-block outside any interface has nothing to attach to; configobj would
         // reject the file, this parser stays lenient like the rest of its error paths.
         guard currentIfaceName != nil else { continue }
         flushSubBlock()
-        currentSubName = String(line.dropFirst(3).dropLast(3))
-          .trimmingCharacters(in: .whitespaces)
+        currentSubName = name
         continue
-      }
-
-      // [[Interface subsection]]
-      if line.hasPrefix("[[") && line.hasSuffix("]]") {
+      case .section(2, let name):
         flushInterface()
-        currentIfaceName = String(line.dropFirst(2).dropLast(2))
-          .trimmingCharacters(in: .whitespaces)
+        currentIfaceName = name
         continue
-      }
-
-      // [Top-level section]
-      if line.hasPrefix("[") && line.hasSuffix("]") {
+      case .section(_, let name):
         // Flush pending interface when leaving [interfaces].
         if currentSection == "interfaces" { flushInterface() }
-        currentSection = String(line.dropFirst().dropLast())
-          .trimmingCharacters(in: .whitespaces)
+        currentSection = name
         if currentSection == "interfaces" { cfg.hasInterfacesSection = true }
         continue
+      case .entry(let name, let parsed):
+        key = name.lowercased()
+        switch parsed {
+        case .scalar(let text): value = text
+        case .list(let items): value = items.joined(separator: ",")
+        case .section: continue
+        }
+      case nil: continue
       }
-
-      // key = value
-      guard let eqRange = line.range(of: "=") else { continue }
-      let key = String(line[line.startIndex..<eqRange.lowerBound])
-        .trimmingCharacters(in: .whitespaces).lowercased()
-      let value = String(line[eqRange.upperBound...])
-        .trimmingCharacters(in: .whitespaces)
 
       switch currentSection {
       case "reticulum":
@@ -535,12 +524,8 @@ public struct ReticulumConfig: Sendable {
           for hexHash in value.components(separatedBy: ",").map({
             $0.trimmingCharacters(in: .whitespaces)
           }) {
-            if hexHash.count == 32,
-              let hashData = Data(hex: hexHash),
-              let identity = Identity.recall(destinationHash: hashData)
-            {
-              cfg.reticulum.remoteManagementAllowed.append(identity)
-            }
+            guard hexHash.count == 32, let hashData = Data(hex: hexHash) else { continue }
+            cfg.reticulum.remoteManagementAllowedHashes.append(hashData)
           }
         case "discover_interfaces":
           cfg.reticulum.discoverInterfaces = parseBool(value) ?? false
@@ -631,16 +616,6 @@ public struct ReticulumConfig: Sendable {
         case "use_implicit_proof":
           if let b = parseBool(value) { cfg.reticulum.useImplicitProof = b }
         case "link_mtu_discovery":
-          // Divergence from the reference, recorded rather than replicated: Python
-          // assigns only on `True` (`Reticulum.py:537-539`) against a class default of
-          // `LINK_MTU_DISCOVERY = True` (`:105`), so `link_mtu_discovery = no` can't
-          // disable anything there. Every neighbouring option in the same chain
-          // (`use_implicit_proof`, `discover_interfaces`, `publish_blackhole`) assigns
-          // both directions, so this reads as a slip rather than a decision, and the
-          // `interface-configuration` spec requires the key to be able to disable
-          // discovery. Honoured both ways here. Local policy: declining to raise a
-          // link's MTU is a case the negotiation already handles, so no peer can tell
-          // this apart from a node that didn't offer a larger MTU.
           if let b = parseBool(value) { cfg.reticulum.linkMtuDiscovery = b }
         case "force_shared_instance_bitrate":
           if let n = Int(value) { cfg.reticulum.forceSharedInstanceBitrate = n }
@@ -722,6 +697,7 @@ public struct ReticulumConfig: Sendable {
         case "lr_cost": cfg.stamps.lrCost = Double(value)
         case "lr_stamp_timeout": cfg.stamps.lrStampTimeout = Double(value)
         case "pr_stamp_timeout": cfg.stamps.prStampTimeout = Double(value)
+        case "max_workers": cfg.stamps.maxWorkers = Int(value)
         default: cfg.unrecognisedKeys.append("stamps.\(key)")
         }
       case "interfaces":
@@ -751,12 +727,9 @@ public struct ReticulumConfig: Sendable {
 
 // MARK: - Helpers
 
-/// Mirrors Python Reticulum line 928:
-/// enabled if `interface_enabled == true` OR `enabled == true`; defaults to true if neither key present.
+/// Either key enables a block, and a block with neither is skipped (`Reticulum.py:1323`).
 private func resolveEnabled(_ kv: [String: String]) -> Bool {
-  if let v = kv["interface_enabled"], let b = parseBool(v) { return b }
-  if let v = kv["enabled"], let b = parseBool(v) { return b }
-  return true
+  ["interface_enabled", "enabled"].contains { kv[$0].flatMap(parseBool) == true }
 }
 
 private func parseBool(_ s: String) -> Bool? {

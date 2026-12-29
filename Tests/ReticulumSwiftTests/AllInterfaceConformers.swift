@@ -25,6 +25,7 @@ enum InterfaceConformers {
   /// `TCPServerClientInterface` in Swift and publishes `TCPClientInterface`, as Python does.
   static let expectedTypeNames: Set<String> = [
     "AutoInterface",
+    "AutoInterfacePeer",
     "AX25KISSInterface",
     "BackboneInterface",
     "BLEMeshInterface",
@@ -54,7 +55,9 @@ enum InterfaceConformers {
   static func everyConcreteInterface() throws -> [any Interface] {
     var all: [any Interface] = []
 
-    all.append(AutoInterface(name: "auto0"))
+    let auto = AutoInterface(name: "auto0")
+    all.append(auto)
+    all.append(AutoInterfacePeer(address: "fe80::1", ifname: "en0", parentInterface: auto))
     all.append(BackboneInterface(name: "backbone0", host: "10.0.0.1", port: 4242))
     let mesh = BLEMeshInterface(name: "ble0", transport: RegistryBLEMeshTransport())
     all.append(mesh)

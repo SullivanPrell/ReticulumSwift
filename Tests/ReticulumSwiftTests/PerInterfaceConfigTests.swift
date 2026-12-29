@@ -382,4 +382,62 @@ final class PerInterfaceConfigTests: XCTestCase {
     XCTAssertEqual(
       try synthesise("    hop_limiter = 500").interfaceState.hopLimiter, Transport.pathfinderM)
   }
+
+  // MARK: - Outgoing
+
+  private final class Port: Interface, @unchecked Sendable {
+    let name: String
+    var bitrate = 0
+    var isOnline = true
+    var inboundHandler: (@Sendable (Packet, any Interface) -> Void)?
+    private(set) var sent: [Packet] = []
+    init(_ name: String) { self.name = name }
+    func start() throws {}
+    func stop() {}
+    func send(_ packet: Packet) throws { sent.append(packet) }
+  }
+
+  /// `outgoing = no` clears `interface.OUT` (`Reticulum.py:1242-1243`), which only the broadcast
+  /// loop of `Transport.outbound` reads (`Transport.py:1752`): a known path still uses it.
+  func testOutgoingNoHoldsBackEverythingButKnownPaths() throws {
+    let config = try ReticulumConfig.parse(
+      """
+      [interfaces]
+        [[Feed]]
+          type = UDPInterface
+          enabled = yes
+          outgoing = no
+      """)
+    let feed = Port("feed")
+    let open = Port("open")
+    Reticulum.applyInterfaceConfiguration(to: feed, from: try XCTUnwrap(config.interfaces.first))
+    let transport = Transport.unstamped()
+    transport.transportEnabled = true
+    transport.register(interface: feed)
+    transport.register(interface: open)
+
+    func destination() throws -> Destination {
+      try Destination(
+        identity: Identity(), direction: .in, kind: .single, appName: "feed", aspects: ["one"])
+    }
+    let local = try destination()
+    transport.register(destination: local)
+    try transport.announce(destination: local, isPathResponse: true)
+    try transport.announce(destination: local, isPathResponse: true, onInterface: feed)
+    try transport.requestPath(for: Data(repeating: 1, count: 16))
+    try transport.requestPath(for: Data(repeating: 2, count: 16), onInterface: feed)
+    open.inboundHandler?(try Announce.make(for: destination()), open)
+    XCTAssertEqual(open.sent.count, 2, "an announce and a path request")
+
+    let remote = try destination()
+    feed.inboundHandler?(try Announce.make(for: remote), feed)
+    transport.processAnnounceRetries(now: Date().timeIntervalSince1970 + 60)
+    XCTAssertEqual(feed.sent.map(\.packetType), [])
+
+    try transport.send(
+      Packet(
+        destinationType: .single, packetType: .data, destinationHash: remote.hash,
+        data: remote.encrypt(Data("known".utf8))))
+    XCTAssertEqual(feed.sent.map(\.destinationHash), [remote.hash])
+  }
 }

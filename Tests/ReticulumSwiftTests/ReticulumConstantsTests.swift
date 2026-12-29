@@ -79,7 +79,9 @@ final class ReticulumConstantsTests: XCTestCase {
 
   func testTransportDropAnnounceQueuesEmptiesQueues() {
     let t = Transport()
-    t.testInjectAnnounceQueue(interfaceName: "fake0")
+    let fake = TCPClientInterface(name: "fake0", host: "127.0.0.1", port: 1)
+    t.register(interface: fake)
+    t.testInjectAnnounceQueue(for: fake)
     XCTAssertTrue(t.hasAnnounceQueue(for: "fake0"), "queue must exist before drop")
 
     t.dropAnnounceQueues()
@@ -118,7 +120,9 @@ final class ReticulumConstantsTests: XCTestCase {
     try rns.start()
     defer { rns.stop() }
 
-    rns.transport.testInjectAnnounceQueue(interfaceName: "fake1")
+    let fake = TCPClientInterface(name: "fake1", host: "127.0.0.1", port: 1)
+    rns.transport.register(interface: fake)
+    rns.transport.testInjectAnnounceQueue(for: fake)
     XCTAssertTrue(rns.transport.hasAnnounceQueue(for: "fake1"))
 
     _ = rns.dropAnnounceQueues()

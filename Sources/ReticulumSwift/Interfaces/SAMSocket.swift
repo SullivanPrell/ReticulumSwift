@@ -73,6 +73,7 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
 
   private let host: String
   private let port: UInt16
+  private let i2pTunneled: Bool
   private let queue: DispatchQueue
 
   private let cond = NSCondition()
@@ -91,9 +92,15 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
   @Locked private(set) var handedOverTCPOptionsForTesting: NWProtocolTCP.Options?
 
   /// Creates a socket addressed at the SAM bridge.
-  public init(host: String = "127.0.0.1", port: UInt16) {
+  public convenience init(host: String = "127.0.0.1", port: UInt16) {
+    self.init(host: host, port: port, i2pTunneled: true)
+  }
+
+  /// Creates a socket to any host. `i2pTunneled` selects the slower keepalive timers for I2P.
+  init(host: String, port: UInt16, i2pTunneled: Bool) {
     self.host = host
     self.port = port
+    self.i2pTunneled = i2pTunneled
     self.queue = DispatchQueue(label: "ReticulumSwift.NWSAMSocket.\(port)")
   }
 
@@ -102,12 +109,12 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
     guard let nwPort = NWEndpoint.Port(rawValue: port) else {
       throw SAMSocketError.connectFailed("invalid SAM port \(port)")
     }
-    // This carries I2P-tunneled traffic, so it takes Python's I2P timing set: `I2PInterfacePeer`
+    // To the bridge, this carries I2P-tunneled traffic, so it takes Python's I2P timing set: `I2PInterfacePeer`
     // and `I2PInterface` both set `i2p_tunneled = True` (`I2PInterface.py:356`, `:742`), which
     // selects `I2P_USER_TIMEOUT` and `I2P_PROBE_*` in `TCPClientInterface.set_timeouts_*`
     // (`TCPInterface.py:190-194`, `:204-207`). The direct-TCP timers would tear down a healthy
     // tunnel, because I2P round trips are long.
-    let socketOptions = RNSSocketOptions.i2pParameters()
+    let socketOptions = RNSSocketOptions.tcpParameters(i2pTunneled: i2pTunneled)
     handedOverTCPOptionsForTesting = socketOptions.options
     let connection = NWConnection(
       to: .hostPort(host: NWEndpoint.Host(host), port: nwPort),
@@ -150,7 +157,7 @@ public final class NWSAMSocket: SAMSocket, @unchecked Sendable {
     cond.unlock()
     guard ok else {
       connection.cancel()
-      throw SAMSocketError.connectFailed("SAM bridge at \(host):\(port) unreachable")
+      throw SAMSocketError.connectFailed("\(host):\(port) unreachable")
     }
   }
 

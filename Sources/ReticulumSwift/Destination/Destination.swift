@@ -386,17 +386,19 @@ public final class Destination: @unchecked Sendable {
   ///   - allow: Access policy. Defaults to `.none`, matching Python's `ALLOW_NONE`, so
   ///     serving requests is opt-in.
   ///   - allowedList: Identities permitted when `allow == .list`.
+  ///   - allowedHashes: Hashes of further identities permitted when `allow == .list`.
   ///   - autoCompress: Whether resource responses are compressed.
   ///   - handler: Called with each admitted request.
   public func registerRequestHandler(
     path: String,
     allow: AllowPolicy = .none,
     allowedList: [Identity] = [],
+    allowedHashes: [Data] = [],
     autoCompress: Resource.AutoCompress = .enabled,
     handler: @escaping RequestHandler
   ) {
     let key = Hashes.truncatedHash(Data(path.utf8))
-    let hashes = Set(allowedList.map { $0.hash })
+    let hashes = Set(allowedList.map { $0.hash } + allowedHashes)
     let entry = RequestHandlerEntry(
       path: path, handler: handler, nativeHandler: nil, responseGenerator: nil,
       allow: allow, allowedHashes: hashes,
@@ -417,11 +419,12 @@ public final class Destination: @unchecked Sendable {
     path: String,
     allow: AllowPolicy = .none,
     allowedList: [Identity] = [],
+    allowedHashes: [Data] = [],
     autoCompress: Resource.AutoCompress = .enabled,
     handler: @escaping NativeRequestHandler
   ) {
     let key = Hashes.truncatedHash(Data(path.utf8))
-    let hashes = Set(allowedList.map { $0.hash })
+    let hashes = Set(allowedList.map { $0.hash } + allowedHashes)
     let entry = RequestHandlerEntry(
       path: path, handler: { _, _, _, _, _ in nil }, nativeHandler: handler,
       responseGenerator: nil,

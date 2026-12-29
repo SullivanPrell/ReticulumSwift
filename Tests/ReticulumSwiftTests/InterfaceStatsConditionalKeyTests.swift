@@ -202,7 +202,9 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
 
     let sharedInstance = PosixTCPServer(name: "Shared Instance", port: 4273)
     let mesh = BLEMeshInterface(name: "ble-parent", transport: RegistryBLEMeshTransport())
+    let auto = AutoInterface(name: "auto-parent")
     let spawned: [any SpawnedInterface] = [
+      AutoInterfacePeer(address: "fe80::1", ifname: "en0", parentInterface: auto),
       BLEMeshPeerInterface(peerID: "0102030405060708", parentInterface: mesh),
       LocalServerClientInterface(
         name: "51002", parentServer: sharedInstance, peerHost: "127.0.0.1", peerPort: 51002),
@@ -237,7 +239,7 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
       }
       XCTAssertEqual(hash, Hashes.fullHash(Data(parent.displayName.utf8)))
     }
-    withExtendedLifetime((server, sharedInstance, i2p, weave, multi, mesh)) {}
+    withExtendedLifetime((server, sharedInstance, i2p, weave, multi, mesh, auto)) {}
   }
 
   /// The control, and the reason the keys are conditional: upstream omits them when the
@@ -269,6 +271,7 @@ final class InterfaceStatsConditionalKeyTests: XCTestCase {
     XCTAssertEqual(
       try spawnedConformerNames(),
       [
+        "AutoInterfacePeer",
         "BLEMeshPeerInterface",
         "I2PInterfacePeer",
         "LocalServerClientInterface",

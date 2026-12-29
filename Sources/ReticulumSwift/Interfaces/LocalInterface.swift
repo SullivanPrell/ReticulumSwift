@@ -247,7 +247,7 @@ public final class LocalInterface: Interface, MtuAutoconfiguringInterface,
     guard let conn, isOnline else { return }
     let raw = try packet.pack()
     let framed = HDLC.frame(wrapIfac(raw))
-    counters.addTx(bytes: raw.count)
+    counters.addTx(bytes: framed.count)
     conn.send(content: framed, completion: .contentProcessed { _ in })
   }
 
