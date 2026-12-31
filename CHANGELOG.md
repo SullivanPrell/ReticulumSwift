@@ -3,7 +3,7 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [2.1.1] - a client no longer asks the instance for each path request
 
 ### Fixed
 
