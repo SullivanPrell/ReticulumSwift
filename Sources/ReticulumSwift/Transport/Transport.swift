@@ -1485,6 +1485,11 @@ public final class Transport: @unchecked Sendable {
   /// (`Reticulum.py:2196-2217`).
   public func mediumPathTimeout() -> TimeInterval {
     if let sharedInstance { return (try? sharedInstance.mediumPathTimeout()) ?? 0 }
+    return ownMediumPathTimeout()
+  }
+
+  /// ``mediumPathTimeout()`` from this node's own interfaces, which never waits on the instance.
+  private func ownMediumPathTimeout() -> TimeInterval {
     guard let lowest = lowestInterfaceBitrate else { return 0 }
     let bitrate = Double(max(lowest, Transport.minimumBitrate))
     return 2 * (Double(Constants.mtu) * 8 / bitrate) + Constants.defaultPerHopTimeout
@@ -1498,8 +1503,10 @@ public final class Transport: @unchecked Sendable {
   /// (`Transport.py:3556`). The fixed floor covers an ordinary network; the medium term
   /// stretches the wait to a real round trip when the slowest link is slow enough that 15
   /// seconds would expire before the answer could physically arrive.
+  ///
+  /// Its callers hold `lock`, so it must not ask the shared instance.
   func discoveryPathRequestTimeout() -> TimeInterval {
-    max(Transport.pathRequestTimeout, mediumPathTimeout())
+    max(Transport.pathRequestTimeout, ownMediumPathTimeout())
   }
 
   /// Claim `destinationHash` as under search, and report whether the claim is new.

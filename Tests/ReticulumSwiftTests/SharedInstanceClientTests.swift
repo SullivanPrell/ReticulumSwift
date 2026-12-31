@@ -126,6 +126,32 @@ final class SharedInstanceClientTests: XCTestCase {
       client.getNextHop(for: destination.hash), instance.getNextHop(for: destination.hash))
   }
 
+  /// `preprocess_inbound` calls `Transport.medium_path_timeout()` (`Transport.py:2253`).
+  ///
+  /// That reads the node's own interfaces. Only `Reticulum.get_medium_path_timeout()` asks the
+  /// instance.
+  func testAnIncomingPathRequestDoesNotAskTheInstance() throws {
+    radio.bitrate = 400
+    instance.transport.prioritizeInterfaces()
+    XCTAssertGreaterThan(
+      client.transport.mediumPathTimeout(), Transport.pathRequestTimeout + 5,
+      "the control: the instance's answer is longer than the client's own wait")
+
+    let target = Data(repeating: 0x77, count: 16)
+    for tag in [UInt8(1), 2] {
+      loopback.inboundHandler?(
+        Packet(
+          destinationType: .plain, packetType: .data,
+          destinationHash: Transport.pathRequestDestinationHash,
+          data: target + Data(count: 16) + Data(repeating: tag, count: 16)),
+        loopback)
+    }
+
+    let entry = try XCTUnwrap(client.transport.discoveryPathRequest(for: target))
+    XCTAssertEqual(
+      entry.timeout - Date().timeIntervalSince1970, Transport.pathRequestTimeout, accuracy: 2)
+  }
+
   /// `Link.py:317` and `Packet.py:440` both add `get_first_hop_timeout` to a per-hop wait.
   func testLinksAndReceiptsWaitForTheInstancesRadio() throws {
     let destination = try announcedDestination()
