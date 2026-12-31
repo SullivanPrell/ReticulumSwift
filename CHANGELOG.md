@@ -3,6 +3,16 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- A client of a shared instance no longer calls the instance for each repeated path request it hears.
+  2.0.0 made `Transport.mediumPathTimeout()` ask the instance, and the receive path used it while it
+  held the transport's lock. It uses the node's own interfaces again, as Python does
+  (`Transport.py:2253`). A client with the wrong RPC key filled the instance's log with
+  `RPC auth failed`.
+
 ## [2.1.0] - relaying on one interface, and one interface per local peer
 
 ### Added
