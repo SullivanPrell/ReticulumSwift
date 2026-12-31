@@ -47,6 +47,48 @@ final class BackgroundMemoryTests: XCTestCase {
     return (server, try XCTUnwrap(spawned.wrappedValue), fd)
   }
 
+  /// Cleaning a folder of saved announces costs a batch of names, however many files it holds.
+  func testCleaningALargeAnnounceCacheStaysSmall() throws {
+    let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let folder = base.appendingPathComponent("announces")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: base) }
+    for index in 0..<20_000 {
+      let path = folder.path + "/" + String(format: "%064x", index)
+      Darwin.close(Darwin.open(path, O_CREAT | O_WRONLY, 0o600))
+    }
+    let transport = Transport.unenforced()
+    transport.cacheDirectory = base
+    let kept = Data(repeating: 0, count: 31) + [7]
+    transport.restore(
+      path: Transport.PathEntry(
+        destinationHash: Data(repeating: 1, count: 16), nextHopInterfaceName: "eth0", hops: 1,
+        lastHeard: Date(), identityHash: Data(repeating: 2, count: 16), cachedAnnounceHash: kept),
+      forDestination: Data(repeating: 1, count: 16))
+
+    let before = heap().size_in_use
+    let peak = Locked<Int>(wrappedValue: Int(before))
+    let sampled = expectation(description: "sampler stopped")
+    let cleaning = Locked<Bool>(wrappedValue: true)
+    Thread.detachNewThread {
+      while cleaning.wrappedValue {
+        var stats = malloc_statistics_t()
+        malloc_zone_statistics(nil, &stats)
+        peak.wrappedValue = max(peak.wrappedValue, Int(stats.size_in_use))
+        usleep(500)
+      }
+      sampled.fulfill()
+    }
+    try transport.cleanAnnounceCache()
+    cleaning.wrappedValue = false
+    wait(for: [sampled], timeout: 5)
+
+    let grown = peak.wrappedValue - Int(before)
+    XCTAssertLessThan(grown, 1_000_000, "\(grown) bytes to clean 20,000 files")
+    XCTAssertEqual(
+      try FileManager.default.contentsOfDirectory(atPath: folder.path), [kept.hexString])
+  }
+
   /// Frames waiting for a suspended app cost their own bytes, not an operation each.
   ///
   /// They arrive in order once it reads its socket again.
