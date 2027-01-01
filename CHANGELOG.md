@@ -3,6 +3,16 @@
 All notable changes to ReticulumSwift are documented here. This project follows
 [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+
+- `Transport.cleanAnnounceCache()` reads and removes the saved announces in batches, so its memory no
+  longer grows with the number of files. 2.0.0 made the jobs loop call it every five minutes. On an
+  iPhone, a folder that nothing had cleaned before took the network extension past its memory limit.
+  iOS then ended the process before it removed a file, so the same thing happened five minutes after
+  each restart.
+
 ## [2.1.1] - a client no longer asks the instance for each path request
 
 ### Fixed

@@ -119,25 +119,51 @@ extension Transport {
   /// Mirrors Python's `Transport.clean_announce_cache()`.
   public func cleanAnnounceCache() throws {
     guard let dir = announcesDirectory else { return }
-    guard FileManager.default.fileExists(atPath: dir.path) else { return }
+    guard let folder = unsafe opendir(dir.path) else {
+      if errno == ENOENT { return }
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+    }
+    defer { unsafe closedir(folder) }
 
-    // List the files before the tables: an accepted announce enters the path table before its
-    // file is written, so every listed file still in use is named in the snapshot.
-    let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+    // In batches, each with its own pool: the folder can hold hundreds of thousands of files, and
+    // one listing of them takes an iOS network extension past its 50 MiB.
+    var more = true
+    while more {
+      autoreleasepool {
+        // List the files before the tables: an accepted announce enters the path table before its
+        // file is written, so every listed file still in use is named in the snapshot.
+        var files: [String] = []
+        while files.count < 1_024, let entry = unsafe readdir(folder) {
+          files.append(unsafe Self.fileName(entry))
+        }
+        more = !files.isEmpty
+        let referenced = referencedAnnounces()
+        for name in files where name != "." && name != ".." && !referenced.contains(name) {
+          try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        }
+      }
+    }
+  }
+
+  /// The entry's name, read in place: `readdir` allocates only the bytes the name needs, so a copy
+  /// of the whole `d_name` array can read past them.
+  private static func fileName(_ entry: UnsafeMutablePointer<dirent>) -> String {
+    unsafe withUnsafePointer(to: &entry.pointee.d_name) {
+      unsafe String(cString: UnsafeRawPointer($0).assumingMemoryBound(to: CChar.self))
+    }
+  }
+
+  /// The file names of the announces that a path or a tunnel still uses.
+  private func referencedAnnounces() -> Set<String> {
     lock.lock()
     let pathsSnapshot = paths
     let tunnelsSnapshot = tunnels
     lock.unlock()
-    // Collect all hashes referenced by active paths and tunnels.
     let activeHashes = Set(pathsSnapshot.values.compactMap { $0.cachedAnnounceHash?.hexString })
     let tunnelHashes = Set(
       tunnelsSnapshot.values.flatMap { $0.paths.values }
         .compactMap { $0.cachedAnnounceHash?.hexString })
-    let referenced = activeHashes.union(tunnelHashes)
-
-    for name in files where !referenced.contains(name) {
-      try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
-    }
+    return activeHashes.union(tunnelHashes)
   }
 
   /// Remove packet-cache entries older than `destinationTimeout`, leaving `announces/` alone.
