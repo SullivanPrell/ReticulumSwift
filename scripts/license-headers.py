@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Apply or verify the repository license header on every source file.
 
-The template is `scripts/license-header.txt`; `${year}` is filled with the current
-year at apply time so the attribution cannot go stale. Generated sources and build
+The template is `scripts/license-header.txt`; `${year}` is the year a file's header already
+has, or the current year for a file without one. Generated sources and build
 directories are excluded. Run with --check to verify without writing.
 """
 import argparse
@@ -23,8 +23,12 @@ MARKER = "SPDX-License-Identifier: LicenseRef-Reticulum"
 def template(root):
     path = os.path.join(root, "scripts", "license-header.txt")
     with open(path, encoding="utf-8") as handle:
-        text = handle.read()
-    return text.replace("${year}", str(datetime.date.today().year))
+        return handle.read()
+
+
+def year(text):
+    found = re.search(r"Copyright \(c\) (\d{4}) \w+ contributors", text[:2000])
+    return found.group(1) if found else str(datetime.date.today().year)
 
 
 def sources(root, roots):
@@ -44,7 +48,7 @@ def has_header(text):
 
 
 def strip_stale_header(text, prefix):
-    """Remove a previously applied banner block so the year can be refreshed."""
+    """Remove a previously applied banner block so the current one can replace it."""
     p = re.escape(prefix)
     banner = rf"(?:#![^\n]*\n)?({p}===-+==={p}\n(?:{p}[^\n]*\n)*?{p}===-+==={p}\n)"
     match = re.match(banner, text)
@@ -59,6 +63,7 @@ def apply(path, header, check):
         original = handle.read()
     if not original.strip():
         return False
+    header = header.replace("${year}", year(original))
     prefix = "#" if path.endswith(".sh") else "//"
     comment = header if prefix == "//" else header.replace("//", "#")
     body = strip_stale_header(original, prefix)
